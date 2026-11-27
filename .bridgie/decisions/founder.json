@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 9,
+  "next_id": 17,
   "decisions": [
     {
       "id": "D1",
@@ -239,6 +239,190 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D9",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Success metric and baseline. Your stated goal (D6) is attention, a LinkedIn audience and possibly freelance work, but the recorded metric (D5) is 'shipped and playable by 2026-12-11'. That passes even if nobody notices, so the bet can't fail on its own goal. Before choosing, pull a baseline from LinkedIn analytics: the median impressions, comments and profile views across your last 10 posts. What number, read on which date, says the showcase worked?",
+      "options": [
+        "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
+        "Enquiries: at least 3 DMs or enquiries (role, freelance or Bridgie) that mention the game, by 2027-01-31",
+        "Audience: follower and profile-view growth in the 30 days after posting vs the 30 days before",
+        "Shipped is the only bar; I accept that attention goes unmeasured",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.085Z"
+    },
+    {
+      "id": "D10",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Who is the bet actually for? The Who and Problem sections describe players (a junior payments-ops analyst, tycoon gamers), but D3 and D6 make the customer a LinkedIn reader and the game a sample. Tycoon gamers with no payments background are mostly not in your LinkedIn network, so D1's 'mix' and D8's 'both equally' spend effort on a group the chosen channel can't reach. Check who engages with you today: the job-title and industry breakdown of your recent posts' viewers in LinkedIn analytics. Which reader has to act, and what action counts?",
+      "options": [
+        "Payments and fintech peers and hiring managers: follow, comment, refer or message",
+        "Founders or teams who would hire a freelancer: send an enquiry",
+        "Builders curious about Bridgie itself: ask to try it or follow its progress",
+        "Tycoon gamers: then add a games channel (itch.io, Reddit) and a player metric, because LinkedIn won't reach them",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.087Z"
+    },
+    {
+      "id": "D11",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "What should the attention turn into, and does a game prove it? You're a senior back-end payments developer, but a browser game mostly shows front-end and game work plus AI-assisted building. Someone hiring for payments back-end work may see it as a toy. Test it: show a mock post (a screenshot plus a two-line pitch) to 3–5 people who have hired a freelancer or contractor, and ask what they would hire you for after seeing it. Which offer is the showcase selling?",
+      "options": [
+        "Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly",
+        "Building products for domain experts with Bridgie: the public decision record is the product and the game is the sample",
+        "Game or front-end work",
+        "No specific offer; general visibility for now",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.088Z"
+    },
+    {
+      "id": "D12",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Why will this post stand out? By 2026, 'I built a game with AI' is a common LinkedIn post, and the only why-now (D3) is that building got cheap, which is just as true for everyone else posting one. If the novelty is gone, the angle has to carry the post, and nobody has checked which angle works. Scan 10 similar posts from the last 90 days: record reactions and comments relative to each author's follower count, and note which angle drew comments. Which angle are you betting on?",
+      "options": [
+        "Insider realism: a payments person shows what reserves and settlement really do",
+        "Process: the public Bridgie record of every decision a non-game-developer made",
+        "The game itself: people play it, share results and tag colleagues",
+        "Not checked; run the scan of similar posts before building",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.090Z"
+    },
+    {
+      "id": "D13",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "What does 'playable end to end' mean on 2026-12-11? The idea has at least six systems (approving payments, chargebacks, settlement, reserves, hiring staff who run your rules, staff mistakes). You have never made a game, and the appetite is 2 weeks and $20 of tokens. Without a cut line, the core idea (staff running your rules) is the last thing built and the first thing dropped. Which slice must work for the bet to count as shipped?",
+      "options": [
+        "Garage loop only: approve or decline payments, one chargeback, one settlement day; no hiring",
+        "Garage loop plus the first hire running one rule you set, with one visible staff mistake; everything else cut",
+        "Every stage in the idea",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.091Z"
+    },
+    {
+      "id": "D14",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Is your employer OK with this? You work in payments and plan to publish a game that models risk rules, reserves and settlement, plus a public record of the decisions behind it. Many employment contracts and social-media or outside-activity policies cover side projects and public content in the employer's field. Answering this needs the contract or policy text, or an answer from your manager or HR, not memory. The bet's risk is tagged 'money', but the game handles no real money; the real exposure is your job and reputation. What does the policy say?",
+      "options": [
+        "Checked the contract and policy: side projects and posts in this field are allowed without approval",
+        "The policy needs manager or legal sign-off; I'll request it before posting",
+        "Not checked yet",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.092Z"
+    },
+    {
+      "id": "D15",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Can LinkedIn readers play it? A large share of LinkedIn reading happens on phones, inside LinkedIn's in-app browser, and posts with outbound links are widely reported to get less reach (unverified). A desktop-only management game opened from a phone feed may lose most visitors on the first screen. Test it: open a one-screen prototype from a LinkedIn post or a DM to yourself on a phone, and check that input, layout and saving work. Which delivery do you commit to?",
+      "options": [
+        "Mobile-first: fully playable on a phone in LinkedIn's in-app browser",
+        "Desktop-only; the post carries a short video or GIF and the link goes in the first comment",
+        "Desktop-only with the link in the post; accept the drop-off",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.093Z"
+    },
+    {
+      "id": "D16",
+      "type": "sign",
+      "raised_by": null,
+      "context": "Sign \"Fintech founder: first-person payments tycoon\"? lane product, risk money, confidence opinion, appetite 2w.",
+      "options": [
+        "sign",
+        "kill",
+        "need more evidence"
+      ],
+      "allow_free_text": false,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:05:24.095Z"
     }
   ]
 }

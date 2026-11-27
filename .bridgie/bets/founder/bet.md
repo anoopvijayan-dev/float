@@ -4,7 +4,7 @@ title: "Fintech founder: first-person payments tycoon"
 lane: product
 risk: money
 owner: Claude
-status: draft
+status: evidence
 confidence: opinion
 appetite: { time: 2w, tokens_usd: 20 }
 kill_criteria: []
@@ -65,6 +65,13 @@ Questions raised by the grill. Answer them on the decision surface (`bridgie ope
 - D6: What is the baseline? Without an existing audience or a place to post, any player-count target is a guess.
 - D7: Training prices differ by region (UK £, US $, EU €). Steam game prices are in US dollars. Which geography should the price comparison and any posting plan target?
 - D8: There are two competitor sets with different price bands. Payments staff can get training that costs $0–$2,495, often paid for by their employer. Tycoon gamers can buy $10–$15 Steam games. Which segment should the next research pass go deeper on?
+- D9: Success metric and baseline. Your stated goal (D6) is attention, a LinkedIn audience and possibly freelance work, but the recorded metric (D5) is 'shipped and playable by 2026-12-11'. That passes even if nobody notices, so the bet can't fail on its own goal. Before choosing, pull a baseline from LinkedIn analytics: the median impressions, comments and profile views across your last 10 posts. What number, read on which date, says the showcase worked?
+- D10: Who is the bet actually for? The Who and Problem sections describe players (a junior payments-ops analyst, tycoon gamers), but D3 and D6 make the customer a LinkedIn reader and the game a sample. Tycoon gamers with no payments background are mostly not in your LinkedIn network, so D1's 'mix' and D8's 'both equally' spend effort on a group the chosen channel can't reach. Check who engages with you today: the job-title and industry breakdown of your recent posts' viewers in LinkedIn analytics. Which reader has to act, and what action counts?
+- D11: What should the attention turn into, and does a game prove it? You're a senior back-end payments developer, but a browser game mostly shows front-end and game work plus AI-assisted building. Someone hiring for payments back-end work may see it as a toy. Test it: show a mock post (a screenshot plus a two-line pitch) to 3–5 people who have hired a freelancer or contractor, and ask what they would hire you for after seeing it. Which offer is the showcase selling?
+- D12: Why will this post stand out? By 2026, 'I built a game with AI' is a common LinkedIn post, and the only why-now (D3) is that building got cheap, which is just as true for everyone else posting one. If the novelty is gone, the angle has to carry the post, and nobody has checked which angle works. Scan 10 similar posts from the last 90 days: record reactions and comments relative to each author's follower count, and note which angle drew comments. Which angle are you betting on?
+- D13: What does 'playable end to end' mean on 2026-12-11? The idea has at least six systems (approving payments, chargebacks, settlement, reserves, hiring staff who run your rules, staff mistakes). You have never made a game, and the appetite is 2 weeks and $20 of tokens. Without a cut line, the core idea (staff running your rules) is the last thing built and the first thing dropped. Which slice must work for the bet to count as shipped?
+- D14: Is your employer OK with this? You work in payments and plan to publish a game that models risk rules, reserves and settlement, plus a public record of the decisions behind it. Many employment contracts and social-media or outside-activity policies cover side projects and public content in the employer's field. Answering this needs the contract or policy text, or an answer from your manager or HR, not memory. The bet's risk is tagged 'money', but the game handles no real money; the real exposure is your job and reputation. What does the policy say?
+- D15: Can LinkedIn readers play it? A large share of LinkedIn reading happens on phones, inside LinkedIn's in-app browser, and posts with outbound links are widely reported to get less reach (unverified). A desktop-only management game opened from a phone feed may lose most visitors on the first screen. Test it: open a one-screen prototype from a LinkedIn post or a DM to yourself on a phone, and check that input, layout and saving work. Which delivery do you commit to?
 
 ## Evidence tasks
 

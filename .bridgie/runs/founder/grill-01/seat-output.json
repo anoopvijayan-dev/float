@@ -1,0 +1,111 @@
+{
+  "seat": "grill",
+  "summary_md": "**Verdict:** This is a portfolio and marketing bet written up as a product bet. The real customer is a LinkedIn reader, not the player, and the only metric (shipped by 2026-12-11) passes even if the real goal, attention and freelance work, gets nothing.\n**Strongest assumption:** a payments-themed game plus a public Bridgie record will stand out among many 'built a game with AI' posts and turn views into enquiries. There is no scan of similar posts and no LinkedIn baseline.\n**Weakest evidence:** every Who and Problem line is the owner's opinion. D2's quote was picked from options offered, not said by any player. Nothing reaches anecdote, data or test.\n**Pre-mortem 1 (scope):** six systems, a first-ever game, 2 weeks and $20 of tokens. Hiring staff who run your rules, the core idea, arrives late or broken, so the post shows an approve/decline clicker.\n**Pre-mortem 2 (reach):** the post gets normal reach (phones in LinkedIn's in-app browser, link penalty), no enquiries arrive, and with no attention metric or baseline nobody can say whether it worked. The unchecked employer policy is a further risk.",
+  "questions": [
+    {
+      "context": "Success metric and baseline. Your stated goal (D6) is attention, a LinkedIn audience and possibly freelance work, but the recorded metric (D5) is 'shipped and playable by 2026-12-11'. That passes even if nobody notices, so the bet can't fail on its own goal. Before choosing, pull a baseline from LinkedIn analytics: the median impressions, comments and profile views across your last 10 posts. What number, read on which date, says the showcase worked?",
+      "options": [
+        "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
+        "Enquiries: at least 3 DMs or enquiries (role, freelance or Bridgie) that mention the game, by 2027-01-31",
+        "Audience: follower and profile-view growth in the 30 days after posting vs the 30 days before",
+        "Shipped is the only bar; I accept that attention goes unmeasured",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Who is the bet actually for? The Who and Problem sections describe players (a junior payments-ops analyst, tycoon gamers), but D3 and D6 make the customer a LinkedIn reader and the game a sample. Tycoon gamers with no payments background are mostly not in your LinkedIn network, so D1's 'mix' and D8's 'both equally' spend effort on a group the chosen channel can't reach. Check who engages with you today: the job-title and industry breakdown of your recent posts' viewers in LinkedIn analytics. Which reader has to act, and what action counts?",
+      "options": [
+        "Payments and fintech peers and hiring managers: follow, comment, refer or message",
+        "Founders or teams who would hire a freelancer: send an enquiry",
+        "Builders curious about Bridgie itself: ask to try it or follow its progress",
+        "Tycoon gamers: then add a games channel (itch.io, Reddit) and a player metric, because LinkedIn won't reach them",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "What should the attention turn into, and does a game prove it? You're a senior back-end payments developer, but a browser game mostly shows front-end and game work plus AI-assisted building. Someone hiring for payments back-end work may see it as a toy. Test it: show a mock post (a screenshot plus a two-line pitch) to 3–5 people who have hired a freelancer or contractor, and ask what they would hire you for after seeing it. Which offer is the showcase selling?",
+      "options": [
+        "Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly",
+        "Building products for domain experts with Bridgie: the public decision record is the product and the game is the sample",
+        "Game or front-end work",
+        "No specific offer; general visibility for now",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Why will this post stand out? By 2026, 'I built a game with AI' is a common LinkedIn post, and the only why-now (D3) is that building got cheap, which is just as true for everyone else posting one. If the novelty is gone, the angle has to carry the post, and nobody has checked which angle works. Scan 10 similar posts from the last 90 days: record reactions and comments relative to each author's follower count, and note which angle drew comments. Which angle are you betting on?",
+      "options": [
+        "Insider realism: a payments person shows what reserves and settlement really do",
+        "Process: the public Bridgie record of every decision a non-game-developer made",
+        "The game itself: people play it, share results and tag colleagues",
+        "Not checked; run the scan of similar posts before building",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "What does 'playable end to end' mean on 2026-12-11? The idea has at least six systems (approving payments, chargebacks, settlement, reserves, hiring staff who run your rules, staff mistakes). You have never made a game, and the appetite is 2 weeks and $20 of tokens. Without a cut line, the core idea (staff running your rules) is the last thing built and the first thing dropped. Which slice must work for the bet to count as shipped?",
+      "options": [
+        "Garage loop only: approve or decline payments, one chargeback, one settlement day; no hiring",
+        "Garage loop plus the first hire running one rule you set, with one visible staff mistake; everything else cut",
+        "Every stage in the idea",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Is your employer OK with this? You work in payments and plan to publish a game that models risk rules, reserves and settlement, plus a public record of the decisions behind it. Many employment contracts and social-media or outside-activity policies cover side projects and public content in the employer's field. Answering this needs the contract or policy text, or an answer from your manager or HR, not memory. The bet's risk is tagged 'money', but the game handles no real money; the real exposure is your job and reputation. What does the policy say?",
+      "options": [
+        "Checked the contract and policy: side projects and posts in this field are allowed without approval",
+        "The policy needs manager or legal sign-off; I'll request it before posting",
+        "Not checked yet",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Can LinkedIn readers play it? A large share of LinkedIn reading happens on phones, inside LinkedIn's in-app browser, and posts with outbound links are widely reported to get less reach (unverified). A desktop-only management game opened from a phone feed may lose most visitors on the first screen. Test it: open a one-screen prototype from a LinkedIn post or a DM to yourself on a phone, and check that input, layout and saving work. Which delivery do you commit to?",
+      "options": [
+        "Mobile-first: fully playable on a phone in LinkedIn's in-app browser",
+        "Desktop-only; the post carries a short video or GIF and the link goes in the first comment",
+        "Desktop-only with the link in the post; accept the drop-off",
+        "Don't know"
+      ],
+      "allow_free_text": true
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "confidence",
+      "text": "Keep confidence at 'opinion'. The only inputs are the owner's beliefs and choices from offered options (D1–D8); there is no interview, data pull or test. It moves to 'data' once the LinkedIn baseline and the scan of similar posts are in, and to 'test' once a mock post or phone prototype has been shown to real readers."
+    },
+    {
+      "kind": "task",
+      "text": "Before building, pull a LinkedIn analytics baseline: for the last 10 posts, the median impressions, reactions, comments and profile views, plus the job-title and industry breakdown of viewers. Record these in the bet as the baseline for the attention metric."
+    },
+    {
+      "kind": "task",
+      "text": "Scan 10 similar 'built a game or app with AI' LinkedIn posts from the last 90 days. Record reactions and comments relative to each author's follower count, and which angle (realism, process, playable link) drew comments."
+    },
+    {
+      "kind": "task",
+      "text": "Read the employment contract and the outside-activity and social-media policies before posting. Record the relevant clause and whether approval is needed. Use no rule, threshold or number taken from the employer's internal practice."
+    },
+    {
+      "kind": "test",
+      "text": "Turn 'playable end to end' into a check: a scripted playthrough goes from the first payment to the first hire running a player-set rule, plus one staff mistake, on both phone and desktop screen sizes, passing by 2026-12-11."
+    },
+    {
+      "kind": "design",
+      "text": "The bet body no longer matches its decision log. Who, Problem, Expected outcome and the 200-player targets still describe a player bet, while D3, D5 and D6 make it a LinkedIn showcase. Rewrite those sections around the LinkedIn reader and the attention metric, and set kill_criteria, which is currently empty."
+    },
+    {
+      "kind": "gotcha",
+      "text": "2026-11-27: when the owner's why-now is a showcase, the customer is the showcase's audience and the channel is the product. Grill the channel, the reader's action and an attention baseline, not the end-user's problem."
+    }
+  ],
+  "artifact_md": "# Grill: founder (grill-01)\n\n## Reframe\nThe decision log (D3, D5, D6) turns this from a player bet into a LinkedIn showcase for Bridgie, with the game as the sample. The bet body still describes players and a 200-player target, and kill_criteria is empty.\n\n## Evidence\n| Claim | Source | Tier |\n|---|---|---|\n| Payments staff never see the whole pipeline | Owner belief | opinion |\n| Tycoon players want 'something that feels like a real business' (D2) | Picked from offered options | opinion |\n| No game covers payments end to end | Not checked | none |\n| A LinkedIn showcase brings attention or freelance work (D6) | Owner belief | opinion |\n| A game of this scope can be built in 2 weeks for $20 of tokens (D3) | Owner belief, untested at this scope | opinion |\n\n## Pre-mortem (read 2027-05-27)\n1. **Scope:** six systems, a first-ever game, 2 weeks, $20 of tokens. Hiring staff who run your rules arrives late or broken, so the showcase is an approve/decline clicker and says little about the business.\n2. **Reach:** the post looks like every other 'built a game with AI' post. Phone readers in LinkedIn's in-app browser drop off and reach is normal. No enquiries arrive, and with only a 'shipped' metric the bet is logged as a success that taught nothing.\n- Further risk: the employer's policy on public payments content hasn't been checked.\n\n## What would raise confidence\n- **data:** a LinkedIn analytics baseline; a scan of 10 similar posts.\n- **test:** a mock post shown to 3–5 people who hire freelancers; a phone prototype opened from LinkedIn."
+}
