@@ -75,6 +75,7 @@ Things that need real-world evidence before signing.
 Every answer and decision, dated.
 - 2026-11-27 D1 (question): other — A mix of the first two: payments or fintech people who want to understand the whole pipeline, and tycoon game players with no payments background. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D3 (question): other — It is cheap to build now, but the real reason is the showcase. I am a senior back-end developer (with front-end and platform experience) working in payments, active on LinkedIn, and I have never built a game. The point is to show how Bridgie builds something for a person who has the business knowledge and knows what to build, but has zero background in the domain being built (games). → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D5 (question): Personal: a shipped, playable portfolio piece, with no external metric — Shipped showcase: shipped and playable end to end by 2026-12-11, with the Bridgie record (decisions, tests, acceptance) public alongside it. → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
