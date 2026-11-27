@@ -116,6 +116,7 @@ Every answer and decision, dated.
 - 2026-11-27 owner Claude → anoop: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
 - 2026-11-27 appetite 2w/$20 → 6w/$150: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
 - 2026-11-27 D24 (question): Drop the price part from E-panel entirely → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D25 (question): Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
