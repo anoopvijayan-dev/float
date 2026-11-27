@@ -153,13 +153,20 @@
         "Don't know"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
-      "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T21:54:29.357Z"
+      "status": "answered",
+      "answer": "other",
+      "free_text": "LinkedIn. Actual player numbers are not the point: it is a portfolio piece to bring attention and an audience to my profile, and possibly freelance work.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:14.948Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.357Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D7",
