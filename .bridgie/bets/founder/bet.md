@@ -47,17 +47,16 @@ The only candidate trigger is on the builder's side. A playable browser game is 
 
 ## Expected outcome
 
-The baseline is unknown: there is no existing audience and no posting plan. The owner should supply one.
+Set by the owner on 2026-11-27 (relayed through Claude Code). This replaces the framer's assumed targets (200 players, a 2026-12-11 ship date).
 
-Proposed target, all of it assumed:
-
-- The game ships as a public browser link by 2026-12-11, the end of the 2-week appetite.
-- By 2026-12-25 it has at least 200 unique players.
-- At least 30% of them reach the first hire, the point where staff start running your rules, which is the game's core idea.
-- At least 10% come back within 7 days.
-- It's read from in-game event counts, with nothing personally identifying, on 2026-12-25.
-
-If the owner picks the training use instead, the outcome becomes "one named payments team uses it in onboarding by 2027-01-31". If the owner picks the personal portfolio route, it becomes "shipped and playable end-to-end by 2026-12-11". (assumption)
+- **Goal:** the game is a LinkedIn showcase that brings people to the owner's profile and sells Bridgie and the owner's ability to build products (freelance). This replaces the payments back-end offer in D11 and D18 and the payments-expertise angle in D19. The payments realism is the proof, not the pitch.
+- **How it's decided:** by launching. The launch post is the test, not interviews.
+- **Metric:** launch post reach and work enquiries.
+- **Baseline:** median impressions of the owner's last 10 LinkedIn posts, pulled before posting; 0 work enquiries from posts today.
+- **Target:** 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game.
+- **Read by:** 2027-01-15 (7 days after a launch around 2027-01-08, the end of the 6-week appetite).
+- **Kill:** the launch post is below the owner's usual reach (1x median impressions) after 7 days.
+- **Scope:** the full six-system game, in real 3D first person, playable on phone and desktop (D13, D22, D23).
 
 ## Open questions
 
