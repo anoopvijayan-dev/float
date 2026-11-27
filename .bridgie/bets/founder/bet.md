@@ -96,6 +96,7 @@ Every answer and decision, dated.
 - 2026-11-27 D4 (question): other — Internal onboarding docs, shadowing other teams, asking colleagues; and reading payments-company blogs, newsletters and social media threads. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D7 (question): UK/EU → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D13 (question): Every stage in the idea — Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'. → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D22 (question): The full six-system game — Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'. → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
