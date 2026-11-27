@@ -100,6 +100,7 @@ Every answer and decision, dated.
 - 2026-11-27 D10 (question): Payments and fintech peers and hiring managers: follow, comment, refer or message → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D17 (question): Payments and fintech people in my UK/EU network; tycoon gamers become a non-goal → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D11 (question): Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D18 (question): Payments back-end or platform work → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
