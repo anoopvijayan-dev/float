@@ -108,6 +108,7 @@ Every answer and decision, dated.
 - 2026-11-27 D14 (question): Checked the contract and policy: side projects and posts in this field are allowed without approval → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D21 (question): Allowed; I have read the text → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D15 (question): other — Both phone and desktop: fully playable on both, including touch controls for the 3D view. → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D23 (question): Both phone and desktop → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
