@@ -351,13 +351,20 @@
         "Don't know"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
-      "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T22:05:24.091Z"
+      "status": "answered",
+      "answer": "Every stage in the idea",
+      "free_text": "Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:35.516Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.091Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D14",
