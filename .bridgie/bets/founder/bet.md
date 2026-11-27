@@ -2,11 +2,11 @@
 id: founder
 title: "Fintech founder: first-person payments tycoon"
 lane: product
-risk: money
-owner: Claude
+risk: ux
+owner: anoop
 status: evidence
 confidence: opinion
-appetite: { time: 2w, tokens_usd: 20 }
+appetite: { time: 6w, tokens_usd: 150 }
 kill_criteria: []
 non_goals: []
 created: 2026-11-27
@@ -109,6 +109,9 @@ Every answer and decision, dated.
 - 2026-11-27 D21 (question): Allowed; I have read the text → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D15 (question): other — Both phone and desktop: fully playable on both, including touch controls for the 3D view. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D23 (question): Both phone and desktop → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 risk money → ux: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
+- 2026-11-27 owner Claude → anoop: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
+- 2026-11-27 appetite 2w/$20 → 6w/$150: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
 
 ## Idea
 
