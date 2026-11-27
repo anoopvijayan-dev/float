@@ -527,13 +527,20 @@
         "don't know"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "Payments expertise: a payments engineer's honest model of the pipeline",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T22:17:49.340Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.042Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.340Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D20",
