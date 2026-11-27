@@ -256,13 +256,20 @@
         "Don't know"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T22:05:24.085Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.192Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.085Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D10",
