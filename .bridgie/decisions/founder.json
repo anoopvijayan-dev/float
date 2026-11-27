@@ -697,13 +697,20 @@
         "Drop the price part from E-panel entirely"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "Drop the price part from E-panel entirely",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T22:31:42.409Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:32:36.347Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:31:42.409Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D25",
