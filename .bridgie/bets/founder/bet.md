@@ -7,9 +7,14 @@ owner: anoop
 status: evidence
 confidence: opinion
 appetite: { time: 6w, tokens_usd: 150 }
-kill_criteria: []
+kill_criteria: [Launch post below my usual reach (1x median impressions) after 7 days]
 non_goals: []
 created: 2026-11-27
+outcome_metric:
+  name: Launch post reach and work enquiries
+  baseline: median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts
+  target: 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game
+  read_by: 2027-01-15
 ---
 
 # Fintech founder: first-person payments tycoon
@@ -117,6 +122,8 @@ Every answer and decision, dated.
 - 2026-11-27 appetite 2w/$20 → 6w/$150: Owner's correction before signing: a free game with no real money (risk was picked by the agent, not the owner); owner was the container's git name; appetite resized for the full six-system 3D game on phone and desktop (by anoop through claude-code (relayed))
 - 2026-11-27 D24 (question): Drop the price part from E-panel entirely → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D25 (question): Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 outcome metric → Launch post reach and work enquiries; baseline median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts; target 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game; read by 2027-01-15: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
+- 2026-11-27 kill criterion added: Launch post below my usual reach (1x median impressions) after 7 days: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 
 ## Idea
 
