@@ -73,6 +73,7 @@ Things that need real-world evidence before signing.
 ## Decision log
 
 Every answer and decision, dated.
+- 2026-11-27 D1 (question): other — A mix of the first two: payments or fintech people who want to understand the whole pipeline, and tycoon game players with no payments background. → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
