@@ -63,6 +63,8 @@ Questions raised by the grill. Answer them on the decision surface (`bridgie ope
 - D4: What does the player do today instead? I assumed onboarding docs, shadowing and public write-ups for payments staff, and existing sims for gamers.
 - D5: What result would make this bet a success, and on what date is it read? I proposed at least 200 players, 30% hiring their first staff member and 10% returning within 7 days, read on 2026-12-25.
 - D6: What is the baseline? Without an existing audience or a place to post, any player-count target is a guess.
+- D7: Training prices differ by region (UK £, US $, EU €). Steam game prices are in US dollars. Which geography should the price comparison and any posting plan target?
+- D8: There are two competitor sets with different price bands. Payments staff can get training that costs $0–$2,495, often paid for by their employer. Tycoon gamers can buy $10–$15 Steam games. Which segment should the next research pass go deeper on?
 
 ## Evidence tasks
 

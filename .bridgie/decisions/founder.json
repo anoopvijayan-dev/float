@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 7,
+  "next_id": 9,
   "decisions": [
     {
       "id": "D1",
@@ -139,6 +139,50 @@
       "decided_at": null,
       "effect": null,
       "created_at": "2026-11-27T21:54:29.357Z"
+    },
+    {
+      "id": "D7",
+      "type": "question",
+      "raised_by": {
+        "seat": "researcher",
+        "run": "researcher-01"
+      },
+      "context": "Training prices differ by region (UK £, US $, EU €). Steam game prices are in US dollars. Which geography should the price comparison and any posting plan target?",
+      "options": [
+        "US",
+        "UK/EU",
+        "Global, English-speaking"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:57:09.353Z"
+    },
+    {
+      "id": "D8",
+      "type": "question",
+      "raised_by": {
+        "seat": "researcher",
+        "run": "researcher-01"
+      },
+      "context": "There are two competitor sets with different price bands. Payments staff can get training that costs $0–$2,495, often paid for by their employer. Tycoon gamers can buy $10–$15 Steam games. Which segment should the next research pass go deeper on?",
+      "options": [
+        "Payments staff (training substitute)",
+        "Tycoon gamers (entertainment)",
+        "Both equally"
+      ],
+      "allow_free_text": false,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:57:09.355Z"
     }
   ]
 }
