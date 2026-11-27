@@ -80,6 +80,7 @@ Every answer and decision, dated.
 - 2026-11-27 D8 (question): Both equally → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D2 (question): "Tycoon games are all theme parks and factories; I want something that feels like a real business" → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D4 (question): other — Internal onboarding docs, shadowing other teams, asking colleagues; and reading payments-company blogs, newsletters and social media threads. → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D7 (question): UK/EU → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
