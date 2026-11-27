@@ -4,7 +4,7 @@ title: "Fintech founder: first-person payments tycoon"
 lane: product
 risk: ux
 owner: anoop
-status: evidence
+status: signed
 confidence: opinion
 appetite: { time: 6w, tokens_usd: 150 }
 kill_criteria: [Launch post below my usual reach (1x median impressions) after 7 days]
@@ -15,6 +15,29 @@ outcome_metric:
   baseline: median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts
   target: 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game
   read_by: 2027-01-15
+sign_track: launch
+signed_at: "2026-11-27T23:01:22.168Z"
+signed_by: anoop
+governance:
+  at: "2026-11-27T23:01:22.168Z"
+  rules:
+    tiers: [adversarial]
+    approvers: 1
+    cross_family: false
+    auto_accept: false
+    human_ack_before_build: false
+    humans_only: [accept, governance]
+    relay: true
+    owner_override: true
+    floor_risk: data
+    sizes:
+      small: { harden: false, skip_tiers: [behavioural, dual_run] }
+      medium: { harden: null, skip_tiers: [] }
+      large: { harden: true, skip_tiers: [] }
+    commands: null
+    sandbox: auto
+    sandbox_network: [api.nuget.org, files.pythonhosted.org, pypi.org, registry.npmjs.org]
+    drift_check: true
 ---
 
 # Fintech founder: first-person payments tycoon
@@ -123,6 +146,7 @@ Every answer and decision, dated.
 - 2026-11-27 D25 (question): Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 outcome metric → Launch post reach and work enquiries; baseline median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts; target 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game; read by 2027-01-15: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 kill criterion added: Launch post below my usual reach (1x median impressions) after 7 days: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
+- 2026-11-27 D16 (sign): sign → bet signed [anoop through claude-code (relayed)]
 
 ## Idea
 
