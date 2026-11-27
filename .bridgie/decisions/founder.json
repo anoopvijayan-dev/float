@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 24,
+  "next_id": 26,
   "decisions": [
     {
       "id": "D1",
@@ -682,6 +682,50 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D24",
+      "type": "question",
+      "raised_by": {
+        "seat": "evidence",
+        "run": "evidence-01"
+      },
+      "context": "E-panel asks to confirm 'the price range' (the panel's Van Westendorp result was £1–10). The game is free and the goal is attention on LinkedIn (D5, D6, D9). Asking people what they would pay for something you'll never charge for gets made-up answers. What they actually give a free post is time: do they leave the feed, and how long do they stay. Which version of the price part should the interviews test?",
+      "options": [
+        "Replace price with time: ask how long they last stayed on a free thing shared in the feed, and record their minutes before closing the mock (recommended)",
+        "Keep price: ask what they last paid for a game or a self-funded learning tool, as a check on the panel's £1–10",
+        "Drop the price part from E-panel entirely"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:31:42.409Z"
+    },
+    {
+      "id": "D25",
+      "type": "question",
+      "raised_by": {
+        "seat": "evidence",
+        "run": "evidence-01"
+      },
+      "context": "Who goes on the recruitment list? The plan needs 5–8 people from your UK/EU network covering the D17 audience: payments engineers, product or ops peers, junior ops, risk or disputes analysts, and at least 1 hiring manager (D10, D18). At least 2 should be people who rarely react to your posts, because the objection being tested comes from feed skimmers. Interviewing only fans who already comment would bias the result towards 'yes'.",
+      "options": [
+        "Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react",
+        "Only people I can reach this week through direct messages, whatever their role",
+        "Other: I'll name the people"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:31:42.413Z"
     }
   ]
 }
