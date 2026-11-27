@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "chair",
+      "adapter": "claude-code",
+      "model": "opus",
+      "started_at": "2026-11-27T22:12:51Z",
+      "duration_s": 298,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 8,
+      "tokens_out": 33276,
+      "tokens_cache_read": 251630,
+      "tokens_cache_write": 51789,
+      "tokens_total": 336703,
+      "usd": 1.13019
+    }
+  ]
+}

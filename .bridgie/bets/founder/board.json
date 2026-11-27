@@ -1,0 +1,24 @@
+{
+  "bet": "founder",
+  "date": "2026-11-27",
+  "vote": "3 fund if",
+  "average_score": 4.3,
+  "members": [
+    {
+      "lens": "offer",
+      "score": 5,
+      "vote": "fund if"
+    },
+    {
+      "lens": "moat",
+      "score": 4,
+      "vote": "fund if"
+    },
+    {
+      "lens": "product",
+      "score": 4,
+      "vote": "fund if"
+    }
+  ],
+  "chair_summary": "The board votes fund-if, all three lenses (moat 4, offer 5, product 4): build only once the conditions are met. Nobody argued no, but that yes rests on the 2-week, $20 downside, not on evidence.\nBiggest shared risk (all three lenses): the core idea, staff who run your rules, has no cut line (D13), so it is built last and dropped first, and what ships is an approve/decline game in payments dress.\nSharpest disagreement: moat calls the owner's payments knowledge the whole edge; offer calls it the biggest exposure, because a simplified model posted to payments peers gets corrected in the comments, and D14 may restrict it.\nStrongest version: one short, phone-checked path for UK/EU payments people (payment → chargeback and reserve → settlement → first hire running your rule → their mistake), labelled 'simplified', with the Bridgie record behind a link as proof of back-end judgement.\nFirst: before any code, read the employment policy (D14) and pull the LinkedIn baseline and viewer breakdown (D9, D10); then write the cut line with the hire in it."
+}

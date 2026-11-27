@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 17,
+  "next_id": 24,
   "decisions": [
     {
       "id": "D1",
@@ -423,6 +423,167 @@
       "decided_at": null,
       "effect": null,
       "created_at": "2026-11-27T22:05:24.095Z"
+    },
+    {
+      "id": "D17",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Who must the 2026-12-11 version work for? Your answers so far are 'a mix' (D1) and 'both equally' (D8), but LinkedIn (D6) mostly reaches payments people, and all three lenses say one opening can't serve gamers, payments people and hirers. Check the D10 job-title and industry breakdown of your recent viewers in LinkedIn analytics before answering.",
+      "options": [
+        "Payments and fintech people in my UK/EU network; tycoon gamers become a non-goal",
+        "Tycoon gamers with no payments background",
+        "People who might hire me for freelance or contract work",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.335Z"
+    },
+    {
+      "id": "D18",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What should a reader who likes the post hire you for? A browser game mostly shows front-end and game work (D11). Answer after showing a mock post (a screenshot and a two-line pitch) to 3–5 people who have hired a freelancer, and after the D14 check confirms outside work is allowed.",
+      "options": [
+        "Payments back-end or platform work",
+        "Building products with AI for people who know their domain but not the tech (the Bridgie way)",
+        "Nothing for hire: audience and followers only",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.338Z"
+    },
+    {
+      "id": "D19",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which angle carries the post? Cheap building is just as true for everyone else (D3, D12), so novelty won't carry it, and the board leans away from making the tool the headline. Run the D12 scan of 10 similar posts from the last 90 days first, and note which angle drew comments relative to each author's follower count.",
+      "options": [
+        "Payments expertise: a payments engineer's honest model of the pipeline",
+        "The public Bridgie record: how a domain expert directed the build",
+        "Built a game with AI with no game background",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.340Z"
+    },
+    {
+      "id": "D20",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What result, read on which date, says the showcase worked? 'Shipped and playable' (D5) passes even if nobody notices (D9). First pull the median impressions, comments and profile views across your last 10 posts; the target has to sit above that baseline.",
+      "options": [
+        "Profile views above my last-10-post median, read on a date I set",
+        "Comments from payments people above my last-10-post median",
+        "Inbound messages about work, at a count I set",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.341Z"
+    },
+    {
+      "id": "D21",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What does your employer's policy say about side projects and public content in your field (D14)? This needs the contract or policy text, or a written answer from your manager or HR, not memory. It decides whether you can publish at all and whether freelance work can be offered.",
+      "options": [
+        "Allowed; I have read the text",
+        "Allowed with approval; I will get it in writing before posting",
+        "Restricted: no outside paid work, or no public content in my field",
+        "don't know"
+      ],
+      "allow_free_text": false,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.343Z"
+    },
+    {
+      "id": "D22",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which slice must work by 2026-12-11 for the bet to count as shipped (D13)? Every lens wants the first hire inside it. 'First-person' is read as you, the founder, doing each job yourself, not a 3D view, unless you say otherwise.",
+      "options": [
+        "Full path: payment → chargeback and reserve → settlement → first hire running your rule → a staff mistake",
+        "Smaller: payment → chargeback → reserve, with the hire as a stretch",
+        "The full six-system game",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.344Z"
+    },
+    {
+      "id": "D23",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which delivery will you commit to, and how many minutes from opening the link to the first hire? A LinkedIn reader probably opens the link on a phone inside the in-app browser (D15). Run the one-screen phone check from a LinkedIn DM first, and set the minute target before any player test.",
+      "options": [
+        "Phone-first: it works inside LinkedIn's in-app browser",
+        "Desktop only, with a phone screen that says so and shows a short clip",
+        "Both phone and desktop",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T22:17:49.346Z"
     }
   ]
 }
