@@ -78,6 +78,7 @@ Every answer and decision, dated.
 - 2026-11-27 D5 (question): Personal: a shipped, playable portfolio piece, with no external metric — Shipped showcase: shipped and playable end to end by 2026-12-11, with the Bridgie record (decisions, tests, acceptance) public alongside it. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D6 (question): other — LinkedIn. Actual player numbers are not the point: it is a portfolio piece to bring attention and an audience to my profile, and possibly freelance work. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D8 (question): Both equally → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D2 (question): "Tycoon games are all theme parks and factories; I want something that feels like a real business" → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
