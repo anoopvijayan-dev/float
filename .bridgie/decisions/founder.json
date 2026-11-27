@@ -1,5 +1,144 @@
 {
   "bet": "founder",
-  "next_id": 1,
-  "decisions": []
+  "next_id": 7,
+  "decisions": [
+    {
+      "id": "D1",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Who is the primary player? The idea doesn't say, and the answer changes how real the game must be, where it gets posted and what success means. I assumed a junior payments-ops or risk person.",
+      "options": [
+        "Someone working in payments or fintech (ops, risk, support) who wants to understand the whole pipeline",
+        "A management or tycoon game player with no payments background who wants a fresh setting",
+        "An aspiring or early-stage fintech founder who wants to feel what running one is like",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.351Z"
+    },
+    {
+      "id": "D2",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Which problem does the game solve, in the player's own words? No quotes or evidence exist, so the 'Problem in their words' section is assumed.",
+      "options": [
+        "\"I only see my bit of the pipeline and don't get why the other teams make the calls they do\"",
+        "\"Tycoon games are all theme parks and factories; I want something that feels like a real business\"",
+        "\"Learning how payments work from docs and threads is dry and doesn't stick\"",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.353Z"
+    },
+    {
+      "id": "D3",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Why now? I wrote 'nothing we know of changed', and the only candidate is that the game is now cheap to build.",
+      "options": [
+        "Nothing changed; it's a personal itch and that's fine",
+        "AI-assisted building makes a 2-week browser game feasible where it wasn't before",
+        "A specific outside trigger (a fintech news cycle, a hiring wave, a community asking for it); please name it",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.354Z"
+    },
+    {
+      "id": "D4",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What does the player do today instead? I assumed onboarding docs, shadowing and public write-ups for payments staff, and existing sims for gamers.",
+      "options": [
+        "Internal onboarding docs, shadowing other teams, asking colleagues",
+        "Plays existing sims such as Papers, Please, Startup Company or Game Dev Tycoon",
+        "Reads payments-company blogs, newsletters and social media threads",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.355Z"
+    },
+    {
+      "id": "D5",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What result would make this bet a success, and on what date is it read? I proposed at least 200 players, 30% hiring their first staff member and 10% returning within 7 days, read on 2026-12-25.",
+      "options": [
+        "Public-link traction: unique players, how many reach the first hire, and how many come back",
+        "Adoption: at least one payments team uses it in onboarding or training",
+        "Personal: a shipped, playable portfolio piece, with no external metric",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.356Z"
+    },
+    {
+      "id": "D6",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What is the baseline? Without an existing audience or a place to post, any player-count target is a guess.",
+      "options": [
+        "No audience and no posting plan; start from zero",
+        "An existing following or newsletter of a known size (please give the number)",
+        "A specific community to post in (Hacker News, a subreddit, a fintech Slack or Discord)",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-27T21:54:29.357Z"
+    }
+  ]
 }
