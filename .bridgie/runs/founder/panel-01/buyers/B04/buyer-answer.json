@@ -1,0 +1,15 @@
+{
+  "card": "B04",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "I read Stripe and Checkout.com posts to understand settlement and reserves, which aren't my team's area, so a playable version made by a payments engineer is worth a tap. If the settlement part holds up, it goes in our team chat for the next new joiner.",
+  "objection": "It says 'browser on your phone', not the LinkedIn in-app browser, which is where I'll actually tap it. If it's cramped, loses my progress or wants me to 'open in Safari', I'll close it and probably forget to come back.",
+  "would_flip": "Showing it runs properly inside the LinkedIn app, for example a screen recording in the post or a line saying it's tested in LinkedIn's in-app browser, would take away my doubt.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 8,
+    "too_expensive": 15
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "card": "B06",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd see 'payments tycoon game' in the first line, think 'cute', and keep scrolling. I don't open links from the feed, and nothing here tells me it stays interesting past the first hour of approving payments.",
+  "objection": "Tycoon loops get repetitive fast, and the pitch only lists the jobs, not what changes once you've done each one ten times. I'd also want to see one real mechanic, like how the chargeback windows or reserve rules are modelled, before I trust 'built by a payments engineer'.",
+  "would_flip": "A screenshot in the post showing a specific modelling choice I could argue with, like a reserve calculation or a chargeback timeline, because I'd open it to correct it.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 5,
+    "getting_expensive": 15,
+    "too_expensive": 30
+  }
+}

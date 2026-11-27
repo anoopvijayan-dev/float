@@ -1,0 +1,15 @@
+{
+  "card": "B01",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd read it on my phone and maybe like it, but I don't open links out of the feed. 'Built by a payments engineer' doesn't tell me whose engineer, so in two seconds it looks like another vendor's recruiting or marketing gimmick.",
+  "objection": "The pitch never says who the engineer works for or who's paying for this. 'Free, nothing to buy' is exactly what a promotional tie-in for a processor, an employer or Bridgie would say.",
+  "would_flip": "A screenshot in the post showing a real chargeback window or reserve hold, plus a plain line saying it's a personal project with no employer or vendor behind it.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

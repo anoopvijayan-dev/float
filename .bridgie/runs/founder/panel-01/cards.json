@@ -1,0 +1,228 @@
+{
+  "seed": 1,
+  "n": 20,
+  "business": "Founder: a free first-person 3D browser game where you start a payments company in a garage, do every job yourself, then hire staff who run your rules. It is a LinkedIn showcase for the owner's payments back-end and platform work.",
+  "target": "Payments and fintech people in the owner's UK/EU LinkedIn network: peers and hiring managers. The action that counts is to follow, comment, refer or message (D10, D17). Tycoon gamers with no payments background are a non-goal (D17). Price is free, so 'buying' means clicking through, playing to the first hire and then engaging with the post or profile.",
+  "cards": [
+    {
+      "id": "B01",
+      "name": "Omar",
+      "age": 64,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 108300,
+      "behaviour": "Feed skimmer",
+      "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+      "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+      "objection": "Payments-themed games read as vendor promotion (research: Fraud Tycoon called a 'promotional tie-in'). Is this just an ad for Bridgie or an employer?"
+    },
+    {
+      "id": "B02",
+      "name": "Tom",
+      "age": 64,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 80000,
+      "behaviour": "Lunch-break player",
+      "how": "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved.",
+      "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+      "objection": "'I built a game with AI' is a common post by 2026, so why should I click this one?"
+    },
+    {
+      "id": "B03",
+      "name": "Chen",
+      "age": 28,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 36300,
+      "behaviour": "Insider sceptic",
+      "how": "Opens the game to check whether the model is right. Plays far enough to test chargeback windows or reserves, then comments with a correction or 'this is actually right'.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+    },
+    {
+      "id": "B04",
+      "name": "Fatima",
+      "age": 30,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 57400,
+      "behaviour": "Team sharer",
+      "how": "Forwards the link to their team chat or to a new joiner as 'this explains settlement better than our wiki'. Rarely comments in public.",
+      "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+      "objection": "It will not work properly on my phone inside the LinkedIn app."
+    },
+    {
+      "id": "B05",
+      "name": "Fatima",
+      "age": 30,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 91200,
+      "behaviour": "Team sharer",
+      "how": "Forwards the link to their team chat or to a new joiner as 'this explains settlement better than our wiki'. Rarely comments in public.",
+      "habit": "Shares useful explainers in team Slack or Teams rather than reposting in public.",
+      "objection": "I don't have time for a management game. How long until something interesting happens?"
+    },
+    {
+      "id": "B06",
+      "name": "Ravi",
+      "age": 41,
+      "segment": "Hiring manager or head of payments, engineering or platform (possible client for consulting)",
+      "income": 151600,
+      "behaviour": "Feed skimmer",
+      "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "Tycoon games turn repetitive after the first hour (research: Startup Company complaints)."
+    },
+    {
+      "id": "B07",
+      "name": "Priya",
+      "age": 35,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 35000,
+      "behaviour": "Team sharer",
+      "how": "Forwards the link to their team chat or to a new joiner as 'this explains settlement better than our wiki'. Rarely comments in public.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "A browser game shows front-end and game work, not the back-end payments skill I would hire for (D11)."
+    },
+    {
+      "id": "B08",
+      "name": "Ingrid",
+      "age": 27,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 32500,
+      "behaviour": "Lunch-break player",
+      "how": "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "Does it need an account, or does it track me?"
+    },
+    {
+      "id": "B09",
+      "name": "Chen",
+      "age": 64,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 94500,
+      "behaviour": "Quiet evaluator",
+      "how": "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all.",
+      "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+      "objection": "Payments-themed games read as vendor promotion (research: Fraud Tycoon called a 'promotional tie-in'). Is this just an ad for Bridgie or an employer?"
+    },
+    {
+      "id": "B10",
+      "name": "Sofia",
+      "age": 61,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 39800,
+      "behaviour": "Lunch-break player",
+      "how": "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "'I built a game with AI' is a common post by 2026, so why should I click this one?"
+    },
+    {
+      "id": "B11",
+      "name": "Jordan",
+      "age": 23,
+      "segment": "Hiring manager or head of payments, engineering or platform (possible client for consulting)",
+      "income": 159500,
+      "behaviour": "Quiet evaluator",
+      "how": "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all.",
+      "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+      "objection": "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+    },
+    {
+      "id": "B12",
+      "name": "Ben",
+      "age": 52,
+      "segment": "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments",
+      "income": 44100,
+      "behaviour": "Phone clicker who bounces",
+      "how": "Taps the link inside LinkedIn's in-app browser. Leaves if the first screen loads slowly, the touch controls are awkward or there is a sign-up wall.",
+      "habit": "Shares useful explainers in team Slack or Teams rather than reposting in public.",
+      "objection": "It will not work properly on my phone inside the LinkedIn app."
+    },
+    {
+      "id": "B13",
+      "name": "Sofia",
+      "age": 29,
+      "segment": "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments",
+      "income": 56400,
+      "behaviour": "Feed skimmer",
+      "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "I don't have time for a management game. How long until something interesting happens?"
+    },
+    {
+      "id": "B14",
+      "name": "Maya",
+      "age": 43,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 84200,
+      "behaviour": "Insider sceptic",
+      "how": "Opens the game to check whether the model is right. Plays far enough to test chargeback windows or reserves, then comments with a correction or 'this is actually right'.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "Tycoon games turn repetitive after the first hour (research: Startup Company complaints)."
+    },
+    {
+      "id": "B15",
+      "name": "Fatima",
+      "age": 29,
+      "segment": "Hiring manager or head of payments, engineering or platform (possible client for consulting)",
+      "income": 114300,
+      "behaviour": "Quiet evaluator",
+      "how": "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "A browser game shows front-end and game work, not the back-end payments skill I would hire for (D11)."
+    },
+    {
+      "id": "B16",
+      "name": "Maya",
+      "age": 45,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 33500,
+      "behaviour": "Feed skimmer",
+      "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "Does it need an account, or does it track me?"
+    },
+    {
+      "id": "B17",
+      "name": "Luca",
+      "age": 51,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 39100,
+      "behaviour": "Feed skimmer",
+      "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+      "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+      "objection": "Payments-themed games read as vendor promotion (research: Fraud Tycoon called a 'promotional tie-in'). Is this just an ad for Bridgie or an employer?"
+    },
+    {
+      "id": "B18",
+      "name": "Chen",
+      "age": 56,
+      "segment": "Mid or senior payments engineer, product or ops peer",
+      "income": 68900,
+      "behaviour": "Phone clicker who bounces",
+      "how": "Taps the link inside LinkedIn's in-app browser. Leaves if the first screen loads slowly, the touch controls are awkward or there is a sign-up wall.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "'I built a game with AI' is a common post by 2026, so why should I click this one?"
+    },
+    {
+      "id": "B19",
+      "name": "Alex",
+      "age": 29,
+      "segment": "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments",
+      "income": 36600,
+      "behaviour": "Quiet evaluator",
+      "how": "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+    },
+    {
+      "id": "B20",
+      "name": "Leila",
+      "age": 26,
+      "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "income": 32300,
+      "behaviour": "Lunch-break player",
+      "how": "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved.",
+      "habit": "Comments in public mainly to correct or add expertise, not to praise.",
+      "objection": "It will not work properly on my phone inside the LinkedIn app."
+    }
+  ]
+}

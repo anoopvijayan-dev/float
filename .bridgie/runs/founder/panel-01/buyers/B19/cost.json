@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "buyer",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-27T22:30:18Z",
+      "duration_s": 13,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 2,
+      "tokens_out": 766,
+      "tokens_cache_read": 28692,
+      "tokens_cache_write": 22383,
+      "tokens_total": 51843,
+      "usd": 0.20013039999999999
+    }
+  ]
+}

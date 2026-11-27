@@ -1,0 +1,15 @@
+{
+  "card": "B02",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "This one is a payments engineer modelling chargeback windows, settlement and reserves, and the decision record is public, so it's a cheap way to poke at the parts of the pipeline my team doesn't touch. I'll save it and give it one lunch break on desktop.",
+  "objection": "The post doesn't say whether my progress is saved. If I lose the run after 15 minutes I won't come back, and 'built by a payments engineer' still reads a bit like every other 'I built a game with AI' post.",
+  "would_flip": "A clear line that progress saves between sessions, plus one concrete example of a real mechanic, like a chargeback landing weeks after settlement and eating into the reserve.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

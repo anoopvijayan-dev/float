@@ -83,6 +83,7 @@ Questions raised by the grill. Answer them on the decision surface (`bridgie ope
 ## Evidence tasks
 
 Things that need real-world evidence before signing.
+- [ ] E-panel: confirm the panel's top reason to pass ("I'd read it on my phone and maybe like it, but I don't open links out of the feed. 'Built by a payments engineer' doesn't tell me whose engineer, so in two seconds it looks like another vendor's recruiting or marketing gimmick.") and the price range with at least 5 real buyers (interviews or a priced landing page)
 
 ## Decision log
 

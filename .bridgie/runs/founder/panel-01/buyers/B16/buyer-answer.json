@@ -1,0 +1,15 @@
+{
+  "card": "B16",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'm on my phone on the train and I don't open links, I react to the first line and keep scrolling. A chargeback game sounds a bit like my actual job, but nothing in the post tells me it's quick or worth leaving the feed for.",
+  "objection": "It says free, but it never says whether I need to sign up or whether it tracks me. If I have to make an account or it's logging what I do, I'm not tapping it.",
+  "would_flip": "A screenshot of an actual chargeback decision right in the post, with a clear 'no sign-up, no tracking, plays in 2 minutes on your phone' line.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 1.99,
+    "getting_expensive": 4.99,
+    "too_expensive": 9.99
+  }
+}
