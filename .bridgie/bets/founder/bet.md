@@ -99,6 +99,7 @@ Every answer and decision, dated.
 - 2026-11-27 D22 (question): The full six-system game — Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'. → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D10 (question): Payments and fintech peers and hiring managers: follow, comment, refer or message → recorded [anoop through claude-code (relayed)]
 - 2026-11-27 D17 (question): Payments and fintech people in my UK/EU network; tycoon gamers become a non-goal → recorded [anoop through claude-code (relayed)]
+- 2026-11-27 D11 (question): Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 

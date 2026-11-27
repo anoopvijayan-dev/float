@@ -311,13 +311,20 @@
         "Don't know"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T22:05:24.088Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:36.178Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.088Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D12",
