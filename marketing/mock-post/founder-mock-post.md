@@ -17,7 +17,7 @@ so don't improve it before them (see "Keep it as is" below).
 > The record of every decision behind the build is public too. If the model is wrong, tell me where in
 > the comments.
 >
-> [link]
+> https://anoopvijayan-dev.github.io/float/
 
 Image: `founder-mock-post.png` (1080 × 1350 portrait, rendered at 2x). It's a staged scene built in Three.js,
 the stack the real game will use, not a screenshot of a working game.
