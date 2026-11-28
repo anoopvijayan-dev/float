@@ -24,3 +24,13 @@ default_lane: product
 # build: { parallel: 3 }
 # What a task's size adds or drops (see policy/default.yaml):
 # sizes: { floor_risk: data, small: { harden: false, skip_tiers: [behavioural, dual_run] } }
+
+# The owner's choice (2026-11-27, relayed): this project's product bets build real code (the founder game),
+# so verify requires engineering-grade tiers, not only the AI reviewer. Stricter than the default,
+# so bets signed before this change are not stopped by it.
+lanes:
+  product:
+    tiers_default: [mechanical, specified, contracts, adversarial]
+    by_risk:
+      data: { tiers: [mechanical, specified, contracts, adversarial, behavioural, mutation] }
+      security: { tiers: [mechanical, specified, contracts, adversarial, behavioural] }
