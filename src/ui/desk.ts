@@ -1,6 +1,7 @@
-// The 2D desk: the HUD, the list of stations and their work panels, and the merchants panel. The
-// authorisation queue, disputes and settlement open from their stations; merchant applications
-// arrive with onboarding.
+// The 2D desk: the HUD, the list of stations and their work panels, and the books: the merchants
+// panel and the event feed (R57). The authorisation queue, disputes, settlement and the ledger
+// (postings by account and by payment, R58) open from their stations; merchant applications
+// arrive with onboarding. Over the 3D view the same list and panels are shown.
 
 import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
@@ -8,10 +9,12 @@ import { disputesQueue } from '../sim/disputes.ts';
 import { authorisationQueue } from '../sim/payments.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
+import { createFeedPanel } from './feed.ts';
 import { createHud } from './hud.ts';
 import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
 import { createDisputesPanel } from './panels/disputes.ts';
+import { createLedgerPanel } from './panels/ledger.ts';
 import { createMerchantsPanel } from './panels/merchants.ts';
 import { createSettlementPanel } from './panels/settlement.ts';
 import { STATIONS } from './stations.ts';
@@ -102,9 +105,26 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const settlement = createSettlementPanel(doc, params, actions);
   const disputes = createDisputesPanel(doc, params, actions);
   const merchants = createMerchantsPanel(doc, params, actions);
-  const panels: Partial<Record<(typeof STATIONS)[number]['id'], Togglable>> = { authorisation: auth, disputes, settlement };
+  const ledger = createLedgerPanel(doc, params);
+  const panels: Partial<Record<StationId, Togglable>> = { authorisation: auth, disputes, settlement, ledger };
+  // The job stations show their backlog; the ledger has none.
   const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
-  const toggles = new Map<StationId | 'merchants', Toggle>();
+  const backlogOf: Partial<Record<StationId, HTMLElement>> = backlogs;
+  const toggles = new Map<StationId | 'merchants' | 'feed', Toggle>();
+  const only = (target: Toggle) => {
+    for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
+  };
+  // Following a payment from the feed swaps the feed for the ledger, on that payment.
+  const feed = createFeedPanel(doc, params, {
+    onFollow: (paymentId) => {
+      const target = toggles.get('ledger') as Toggle;
+      ledger.showPayment(paymentId);
+      only(target);
+      if (!target.panel.open) target.set(true);
+      ledger.element.tabIndex = -1;
+      ledger.element.focus({ preventScroll: true });
+    },
+  });
   for (const station of STATIONS) {
     const item = doc.createElement('li');
     const name = doc.createElement('strong');
@@ -114,7 +134,9 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     if (panel !== undefined && station.id !== 'applications') {
       const toggle = toggleButton(doc, station.name, panel, () => actions.onStationOpen?.(station.id));
       toggles.set(station.id, toggle);
-      item.append(backlogs[station.id], doc.createTextNode(' '), toggle.button);
+      const backlog = backlogOf[station.id];
+      if (backlog !== undefined) item.append(backlog, doc.createTextNode(' '));
+      item.append(toggle.button);
     } else {
       item.append(doc.createTextNode('No work yet.'));
     }
@@ -127,7 +149,14 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('merchants', booksToggle);
   books.append(booksName, doc.createTextNode(' · Satisfaction, reserves held and reserve settings. '), booksToggle.button);
   list.append(books);
-  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element);
+  const feedItem = doc.createElement('li');
+  const feedName = doc.createElement('strong');
+  feedName.textContent = 'Event feed';
+  const feedToggle = toggleButton(doc, 'Event feed', feed);
+  toggles.set('feed', feedToggle);
+  feedItem.append(feedName, doc.createTextNode(' · Money that moved without your say, and why. '), feedToggle.button);
+  list.append(feedItem);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -142,6 +171,8 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       disputes.update(state);
       settlement.update(state);
       merchants.update(state);
+      ledger.update(state);
+      feed.update(state);
     },
     openStation(id) {
       const target = toggles.get(id);

@@ -10,7 +10,7 @@ import { hudValue } from '../app/hud-locator.ts';
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 
 const PREVIEW = '/off/play/';
-const FREE = 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.';
+const FREE = 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.';
 const LOCKED = 'Walk with WASD or the arrow keys and look with the mouse. Esc pauses.';
 const inView = (name: string) => `${name}: press E or click to open it.`;
 const isOpen = (name: string) => `${name} is open: keys are its shortcuts. Close it, or click the view, to walk again.`;
@@ -213,6 +213,31 @@ test('number keys and the station list move the player to a station and open its
   await expect(region('Authorisation queue')).toBeVisible();
   await page.getByRole('button', { name: 'Close Authorisation queue' }).click();
   await expect(prompt(page)).toHaveText(inView('Authorisation queue'));
+  expect(errors).toEqual([]);
+});
+
+test('the ledger is a station in the garage: key 5, E at its desk, or the list open the ledger (R58)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await start(page);
+  const ledger = page.getByRole('region', { name: 'Ledger' });
+  await page.keyboard.press('5');
+  await expect(ledger).toBeVisible();
+  await expect(ledger.getByRole('region', { name: 'Postings by account' })).toBeVisible();
+  await expect(prompt(page)).toHaveText(isOpen('Ledger'));
+  await page.getByRole('button', { name: 'Close Ledger' }).click();
+  // The player stands at the ledger's desk, looking at its screen, and E opens it there.
+  await expect(prompt(page)).toHaveText(inView('Ledger'));
+  await page.keyboard.press('e');
+  await expect(ledger).toBeVisible();
+  await page.getByRole('button', { name: 'Close Ledger' }).click();
+  // From another station, the list's Open Ledger takes the player back to the ledger's desk.
+  await page.keyboard.press('1');
+  await page.getByRole('button', { name: 'Close Authorisation queue' }).click();
+  await expect(prompt(page)).toHaveText(inView('Authorisation queue'));
+  await page.getByRole('button', { name: 'Open Ledger' }).click();
+  await expect(ledger).toBeVisible();
+  await page.getByRole('button', { name: 'Close Ledger' }).click();
+  await expect(prompt(page)).toHaveText(inView('Ledger'));
   expect(errors).toEqual([]);
 });
 

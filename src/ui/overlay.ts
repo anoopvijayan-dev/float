@@ -26,7 +26,7 @@ export function promptText(s: OverlayState): string {
   if (s.panel !== null) return `${s.panel} is open: keys are its shortcuts. Close it, or click the view, to walk again.`;
   if (s.inView !== null) return s.hasWork ? `${s.inView}: press E or click to open it.` : `${s.inView}: no work here yet.`;
   if (s.locked) return 'Walk with WASD or the arrow keys and look with the mouse. Esc pauses.';
-  return 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.';
+  return 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.';
 }
 
 export interface Overlay {

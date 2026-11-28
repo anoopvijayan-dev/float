@@ -1,5 +1,5 @@
 // Where the stations stand in the garage (R4, R7): each one's desk on the floor, the screen the
-// player looks at, and the spot the player is moved to when they pick it. The four stations are the
+// player looks at, and the spot the player is moved to when they pick it. The stations are the
 // shared list in ui/stations.ts, in the same order, so number key 1 is the first one listed. The
 // garage geometry, collision and "which station is in view" all read these numbers.
 
@@ -46,12 +46,14 @@ function place(id: StationId, desk: FloorBox, target: Omit<Point, 'y'>, stand: {
   return Object.freeze({ id, desk: Object.freeze(desk), target: Object.freeze(point), stand: Object.freeze(facing(stand.x, stand.z, point)) });
 }
 
-// Two desks on the back wall, one on each side wall. Each screen sits at the wall side of its desk.
+// Two desks on the back wall, one on each side wall, and the ledger's by the roller door, to the
+// right of where the player starts. Each screen sits at the wall side of its desk.
 export const PLACEMENTS: readonly Placement[] = Object.freeze([
   place('authorisation', { minX: -2.0, maxX: -0.4, minZ: -2.9, maxZ: -2.1 }, { x: -1.2, z: -2.6 }, { x: -1.2, z: -1.2 }),
   place('disputes', { minX: 0.4, maxX: 2.0, minZ: -2.9, maxZ: -2.1 }, { x: 1.2, z: -2.6 }, { x: 1.2, z: -1.2 }),
   place('settlement', { minX: 2.1, maxX: 2.9, minZ: -0.6, maxZ: 1.0 }, { x: 2.6, z: 0.2 }, { x: 1.2, z: 0.2 }),
   place('applications', { minX: -2.9, maxX: -2.1, minZ: -0.6, maxZ: 1.0 }, { x: -2.6, z: 0.2 }, { x: -1.2, z: 0.2 }),
+  place('ledger', { minX: 0.4, maxX: 2.0, minZ: 2.1, maxZ: 2.9 }, { x: 1.2, z: 2.6 }, { x: 1.2, z: 1.2 }),
 ]);
 
 /** The garage for walking: its walls and its desks. */
