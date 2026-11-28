@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
-import { advanceClock, minuteOfDay, msToCutoff, START_CLOCK } from '../../src/sim/clock.ts';
+import { advanceClock, MAX_DAYS_PER_ADVANCE, minuteOfDay, msToCutoff, START_CLOCK } from '../../src/sim/clock.ts';
 
 const P = PARAMS.clock;
 
@@ -60,4 +60,16 @@ describe('business-day clock (R15)', () => {
     expect(() => advanceClock(START_CLOCK, 1.5, P)).toThrow(RangeError);
     expect(() => advanceClock(START_CLOCK, Number.NaN, P)).toThrow(RangeError);
   });
+
+  // Hardener probe: one tick of 1,000,000 days took 306 ms and made 2,000,000 events; at the
+  // safe-integer limit it would not finish. One advance is capped at 30 business days.
+  it('refuses to cross more than 30 business days in one advance', () => {
+    expect(MAX_DAYS_PER_ADVANCE).toBe(30);
+    const max = 30 * 120_000;
+    expect(advanceClock(START_CLOCK, max, P).clock).toEqual({ day: 31, msIntoDay: 0 });
+    expect(advanceClock(START_CLOCK, max, P).events).toHaveLength(60);
+    expect(() => advanceClock(START_CLOCK, max + 1, P)).toThrow('at most 30 business days');
+    expect(() => advanceClock(START_CLOCK, Number.MAX_SAFE_INTEGER, P)).toThrow(RangeError);
+  });
 });
+

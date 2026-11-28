@@ -129,6 +129,52 @@ describe('double-entry ledger (R19)', () => {
   });
 });
 
+// Hardener sweep (seed 20261128, 3000 cases): a Number running total that passes beyond the
+// safe-integer range lost pence even when the final balance was back in range, and balances()
+// returned unsafe values. Sums are now exact, and an unsafe balance is refused, not shown.
+describe('balances near the safe-integer limit', () => {
+  const M = Number.MAX_SAFE_INTEGER;
+  const pair = (L: LedgerState, amount: number) =>
+    post(L, entry([{ account: 'salaries', amount }, { account: 'cash', amount: -amount }])).ledger;
+
+  it('is exact when the running total passes beyond the safe range and comes back', () => {
+    let L = pair(EMPTY_LEDGER, M);
+    L = pair(L, M - 1);
+    expect(() => balance(L, 'salaries')).toThrow(RangeError);
+    expect(() => balances(L)).toThrow(RangeError);
+    L = pair(L, -M);
+    expect(balance(L, 'salaries')).toBe(M - 1); // a Number running total gives M - 2
+    expect(balances(L)).toEqual(new Map([['salaries', M - 1], ['cash', -(M - 1)]]));
+    expect(trialBalance(L)).toBe(0n);
+  });
+
+  it('matches an exact BigInt sum over seeded random large postings (seed 20261128)', () => {
+    let rng = createRng(20261128);
+    const accounts: AccountId[] = ['cash', 'margin', 'fines', 'salaries'];
+    let L: LedgerState = EMPTY_LEDGER;
+    const want = new Map<AccountId, bigint>();
+    const limit = BigInt(M);
+    for (let i = 0; i < 400; i++) {
+      const pick = nextBelow(rng, 12);
+      rng = pick.rng;
+      const size = nextIntBetween(rng, 1, 1_000_000);
+      rng = size.rng;
+      const amount = (pick.value % 2 === 0 ? 1 : -1) * (pick.value < 6 ? M - size.value : size.value);
+      const a = accounts[pick.value % 4];
+      const b = accounts[(pick.value + 1) % 4];
+      L = post(L, entry([{ account: a, amount }, { account: b, amount: -amount }])).ledger;
+      want.set(a, (want.get(a) ?? 0n) + BigInt(amount));
+      want.set(b, (want.get(b) ?? 0n) - BigInt(amount));
+      for (const account of accounts) {
+        const w = want.get(account) ?? 0n;
+        if (w > limit || w < -limit) expect(() => balance(L, account)).toThrow(RangeError);
+        else expect(BigInt(balance(L, account))).toBe(w);
+      }
+      expect(trialBalance(L)).toBe(0n);
+    }
+  });
+});
+
 // P1 (ledger part): random postings, some deliberately wrong; after every one the ledger sums to
 // zero and each balance equals the sum kept independently here.
 describe('P1: the ledger always sums to zero and balances are the sums of their postings', () => {

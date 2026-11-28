@@ -115,4 +115,14 @@ describe('fixed-step loop (R10, R16)', () => {
     expect(() => new FixedStepLoop({ stepMs: 50, maxFrameMs: 49, onStep, scheduler })).toThrow(RangeError);
     expect(() => new FixedStepLoop({ stepMs: 50, maxFrameMs: 50, onStep, scheduler })).not.toThrow();
   });
+
+  // Hardener sweep (seed 20261128): one NaN elapsed time stopped game time for good.
+  it('counts a NaN frame as no time and keeps running after it', () => {
+    const { loop, steps } = setup();
+    expect(loop.advance(Number.NaN)).toBe(0);
+    expect(loop.advance(100)).toBe(2);
+    expect(loop.advance(Number.POSITIVE_INFINITY)).toBe(20);
+    expect(loop.advance(Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(steps).toHaveLength(22);
+  });
 });

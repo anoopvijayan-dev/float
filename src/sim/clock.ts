@@ -26,9 +26,18 @@ export function msToCutoff(clock: ClockState, p: ClockParams): number {
   return p.realMsPerBusinessDay - clock.msIntoDay;
 }
 
+/**
+ * The most business days one advance may cross. The loop sends at most a second per frame; a bigger
+ * value is a bug or a crafted input, and an unbounded one would run (and emit events) for hours.
+ */
+export const MAX_DAYS_PER_ADVANCE = 30;
+
 /** Moves the clock on by `ms` real milliseconds, ending and starting days on the way. */
 export function advanceClock(clock: ClockState, ms: number, p: ClockParams): { clock: ClockState; events: ClockEvent[] } {
   if (!Number.isSafeInteger(ms) || ms < 0) throw new RangeError(`elapsed time must be whole milliseconds, 0 or more (got ${ms})`);
+  if (ms > MAX_DAYS_PER_ADVANCE * p.realMsPerBusinessDay) {
+    throw new RangeError(`elapsed time must be at most ${MAX_DAYS_PER_ADVANCE} business days (got ${ms} ms)`);
+  }
   const events: ClockEvent[] = [];
   let { day, msIntoDay } = clock;
   let left = ms;

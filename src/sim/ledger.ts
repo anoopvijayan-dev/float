@@ -111,22 +111,34 @@ export function post(ledger: LedgerState, input: PostingInput): { ledger: Ledger
   return { ledger: { currency: ledger.currency, postings: [...ledger.postings, posting], nextSeq: ledger.nextSeq + 1 }, posting };
 }
 
-/** The balance of one account: the sum of its lines over every posting. */
+// Sums are worked in BigInt: a running Number total that passes beyond the safe-integer range
+// loses pence silently even when the final balance is back in range (hardener sweep, seed 20261128).
+
+/** The balance of one account: the sum of its lines over every posting. Throws if it is not safe. */
 export function balance(ledger: LedgerState, account: AccountId): Pence {
-  let total = 0;
+  let total = 0n;
   for (const posting of ledger.postings) {
-    for (const line of posting.lines) if (line.account === account) total += line.amount;
+    for (const line of posting.lines) if (line.account === account) total += BigInt(line.amount);
   }
-  return assertPence(total, `balance of ${account}`);
+  return toPence(total, `balance of ${account}`);
 }
 
-/** Every account that has a line, with its balance. */
+/** Every account that has a line, with its balance. Throws if any balance is not safe. */
 export function balances(ledger: LedgerState): Map<AccountId, Pence> {
-  const result = new Map<AccountId, Pence>();
+  const totals = new Map<AccountId, bigint>();
   for (const posting of ledger.postings) {
-    for (const line of posting.lines) result.set(line.account, (result.get(line.account) ?? 0) + line.amount);
+    for (const line of posting.lines) totals.set(line.account, (totals.get(line.account) ?? 0n) + BigInt(line.amount));
   }
+  const result = new Map<AccountId, Pence>();
+  for (const [account, total] of totals) result.set(account, toPence(total, `balance of ${account}`));
   return result;
+}
+
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
+function toPence(total: bigint, what: string): Pence {
+  if (total > MAX_SAFE || total < -MAX_SAFE) throw new RangeError(`${what} must be a whole number of pence (got ${total}, beyond the safe range)`);
+  return Number(total);
 }
 
 /** The sum of every line in the ledger, which is zero for a sound ledger (P1). */

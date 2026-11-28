@@ -54,7 +54,8 @@ export class FixedStepLoop {
 
   /** Counts `elapsedMs` of real time and runs the whole steps it completes. Returns how many. */
   advance(elapsedMs: number): number {
-    const counted = Math.min(Math.max(elapsedMs, 0), this.options.maxFrameMs);
+    // NaN would poison the accumulator for good (every later comparison false), so it counts as no time.
+    const counted = Number.isNaN(elapsedMs) ? 0 : Math.min(Math.max(elapsedMs, 0), this.options.maxFrameMs);
     this.accumulator += counted;
     let steps = 0;
     while (this.accumulator >= this.options.stepMs) {
