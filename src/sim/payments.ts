@@ -7,7 +7,8 @@
 // A payment enters the queue when its arrival time passes. The player approves it (captured at once
 // into the next settlement batch), declines it (earns nothing; a genuine one is a false decline that
 // lowers the merchant's satisfaction) or holds it for review (it stays in the queue until the end
-// of the business day and is then declined as abandoned). Undecided payments stay in the queue.
+// of the business day and is then declined as abandoned). Undecided payments stay in the queue
+// until their merchant fails or leaves, when they are withdrawn (R32, R43).
 
 import type { MerchantTypeParams, Params, PaymentParams, SignalLikelihood } from '../params/params.ts';
 import { minuteOfDay } from './clock.ts';
@@ -43,11 +44,16 @@ export interface PaymentTruth {
 
 export type PaymentStatus = 'pending' | 'held' | 'captured' | 'declined';
 
+export type DeclineReason = 'decided' | 'abandoned' | 'merchantStopped';
+
 export interface PaymentDecision {
   readonly action: 'approve' | 'decline';
   readonly by: 'player';
-  /** `abandoned`: held to the end of the business day and declined then (R23). */
-  readonly reason: 'decided' | 'abandoned';
+  /**
+   * `abandoned`: held to the end of the business day and declined then (R23). `merchantStopped`:
+   * withdrawn from the queue because its merchant failed or left (R32, R43).
+   */
+  readonly reason: DeclineReason;
   readonly day: number;
   readonly minute: number;
 }
@@ -80,7 +86,7 @@ export type PaymentEvent =
   | { readonly type: 'paymentArrived'; readonly paymentId: string; readonly merchantId: string }
   | { readonly type: 'paymentHeld'; readonly paymentId: string; readonly merchantId: string }
   | { readonly type: 'paymentCaptured'; readonly paymentId: string; readonly merchantId: string; readonly amount: Pence; readonly postingId: string }
-  | { readonly type: 'paymentDeclined'; readonly paymentId: string; readonly merchantId: string; readonly reason: 'decided' | 'abandoned' }
+  | { readonly type: 'paymentDeclined'; readonly paymentId: string; readonly merchantId: string; readonly reason: DeclineReason }
   | {
       readonly type: 'merchantSatisfactionChanged';
       readonly merchantId: string;
@@ -308,11 +314,12 @@ function replacePayment(state: GameState, payment: Payment): GameState {
   return { ...state, payments: { ...state.payments, items: state.payments.items.map((p) => (p.id === payment.id ? payment : p)) } };
 }
 
-// Declines a queued payment; a genuine one is a false decline and costs the merchant satisfaction.
-function decline(state: GameState, payment: Payment, reason: 'decided' | 'abandoned', at: { day: number; minute: number }, params: Params, events: PaymentEvent[]): GameState {
+// Declines a queued payment; a genuine one is a false decline and costs the merchant satisfaction,
+// unless it is withdrawn because the merchant stopped.
+function decline(state: GameState, payment: Payment, reason: DeclineReason, at: { day: number; minute: number }, params: Params, events: PaymentEvent[]): GameState {
   let next = replacePayment(state, { ...payment, status: 'declined', decision: { action: 'decline', by: 'player', reason, ...at } });
   events.push({ type: 'paymentDeclined', paymentId: payment.id, merchantId: payment.merchantId, reason });
-  if (!payment.truth.fraudulent) {
+  if (!payment.truth.fraudulent && reason !== 'merchantStopped') {
     const merchant = findMerchant(next, payment.merchantId);
     const changed = withSatisfaction(merchant, -params.merchants.falseDeclinePenalty);
     if (changed !== merchant) {
@@ -359,6 +366,17 @@ export function endPaymentsDay(state: GameState, day: number, params: Params): {
   for (const payment of state.payments.items) {
     if (payment.status !== 'held') continue;
     next = decline(next, payment, 'abandoned', { day, minute: params.clock.cutoffMinute }, params, events);
+  }
+  return { state: next, events };
+}
+
+/** Withdraws every undecided payment of the merchants that have just failed or left, at no cost to satisfaction (R32, R43). */
+export function withdrawPayments(state: GameState, merchantIds: ReadonlySet<string>, at: { readonly day: number; readonly minute: number }, params: Params): { state: GameState; events: PaymentEvent[] } {
+  const events: PaymentEvent[] = [];
+  let next = state;
+  for (const payment of state.payments.items) {
+    if ((payment.status !== 'pending' && payment.status !== 'held') || !merchantIds.has(payment.merchantId)) continue;
+    next = decline(next, payment, 'merchantStopped', at, params, events);
   }
   return { state: next, events };
 }

@@ -6,13 +6,14 @@
 // charged back and whose window has closed was charged back exactly once.
 import { describe, expect, it } from 'vitest';
 import { EVIDENCE_KINDS, PARAMS } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { disputesQueue } from '../../src/sim/disputes.ts';
 import { balance, trialBalance } from '../../src/sim/ledger.ts';
 import { authorisationQueue } from '../../src/sim/payments.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const D = P.disputes;
 const SEED = 20_261_207;
 const GAMES = 300;

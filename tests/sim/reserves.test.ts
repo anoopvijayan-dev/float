@@ -3,15 +3,16 @@
 // sign-up and changed later from the merchant panel's command.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type ReserveSetting } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import { createStartingMerchants, type Merchant } from '../../src/sim/merchants.ts';
 import type { Payment } from '../../src/sim/payments.ts';
-import { holdbackFor, holdReleaseDay, holdRemaining, parseReserveSetting, reserveChangeCount, reserveHeld, takeHold, type ReserveHold } from '../../src/sim/reserves.ts';
+import { holdbackFor, holdReleaseDay, holdRemaining, holdWaitsForChargebacks, parseReserveSetting, reserveChangeCount, reserveHeld, takeHold, type ReserveHold } from '../../src/sim/reserves.ts';
 import { createRng } from '../../src/sim/rng.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const R = P.reserves;
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const ROLLING_10: ReserveSetting = { kind: 'rolling', bps: 1_000 };
@@ -334,6 +335,9 @@ describe('random play (P5)', () => {
       let s = createInitialState(Math.floor(r() * 2 ** 32), P);
       let c = 0;
       const releasedAt = new Map<string, number[]>();
+      // Chargebacks unresolved, by id, to their merchant; and each merchant's opens at which one was.
+      const openCb = new Map<string, string>();
+      const blocked = new Map<string, Set<number>>();
       const days = 8 + Math.floor(r() * 25);
       while (s.clock.day <= days) {
         const roll = r();
@@ -355,13 +359,21 @@ describe('random play (P5)', () => {
           out = tick(s, 1 + Math.floor(r() * 60_000), P);
         }
         s = out.state;
-        for (const e of out.events) if (e.type === 'reserveReleased') releasedAt.set(e.holdId, [...(releasedAt.get(e.holdId) ?? []), s.clock.day]);
+        for (const e of out.events) {
+          if (e.type === 'dayStarted') for (const m of openCb.values()) blocked.set(m, (blocked.get(m) ?? new Set()).add(e.day));
+          if (e.type === 'chargebackArrived') openCb.set(e.chargebackId, e.merchantId);
+          if (e.type === 'chargebackAccepted' || e.type === 'chargebackWon' || e.type === 'chargebackLost' || e.type === 'chargebackLostByDefault') openCb.delete(e.chargebackId);
+          if (e.type === 'reserveReleased') releasedAt.set(e.holdId, [...(releasedAt.get(e.holdId) ?? []), s.clock.day]);
+        }
         expect(trialBalance(s.ledger)).toBe(0n);
       }
       const byId = new Map(s.merchants.map((x) => [x.id, x]));
       for (const hold of s.reserves.holds as ReserveHold[]) {
         holds++;
-        const due = holdReleaseDay(hold, byId.get(hold.merchantId)!, R);
+        const merchant = byId.get(hold.merchantId)!;
+        let due = holdReleaseDay(hold, merchant, R);
+        // A hold that waits for chargebacks goes at the first open from its day with none unresolved.
+        if (due !== null && holdWaitsForChargebacks(hold, merchant)) while (blocked.get(hold.merchantId)?.has(due) === true) due++;
         const seen = releasedAt.get(hold.id) ?? [];
         if (holdRemaining(s.reserves, hold) === 0) {
           // Used up recovering chargebacks before its day: there is nothing left to release (P5).

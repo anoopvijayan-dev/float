@@ -4,7 +4,9 @@
 // fixed holds a share of each payout until the reserve reaches its target, and releases it all once
 // the merchant has left and its window has closed. Every hold is its own record, released exactly
 // once, never before its day. A change of setting applies from the next batch; money already held
-// keeps the terms it was held under.
+// keeps the terms it was held under. A failed merchant's reserve is kept, every hold of it, until
+// its last chargeback window has closed and none of its chargebacks is still open or being fought
+// (R32); a fixed reserve after the merchant leaves waits the same way.
 //
 // The recovery waterfall (R31, P4) splits what a lost chargeback costs: the merchant's unsettled
 // funds first, then its reserve, and only the rest from your cash. Reserve used for a recovery is
@@ -135,8 +137,13 @@ export function holdbackFor(setting: ReserveSetting, payout: Pence, held: Pence,
   return Math.min(applyBps(payout, params.fixedHoldBps), Math.max(0, setting.targetPence - held));
 }
 
-/** The business day a hold is released on, or null while that day is not yet known. */
+/**
+ * The first business day a hold can be released on, or null while that day is not yet known. A
+ * failed merchant's holds, rolling or fixed, are all kept until its last chargeback window has closed
+ * (R32), and later still while one of its chargebacks is unresolved (see holdWaitsForChargebacks).
+ */
 export function holdReleaseDay(hold: ReserveHold, merchant: Merchant, params: ReserveParams): number | null {
+  if (merchant.failedDay !== null) return merchant.failedDay + params.failedReleaseAfterDays;
   if (hold.releaseDay !== null) return hold.releaseDay;
   return merchant.leftDay === null ? null : merchant.leftDay + params.fixedReleaseAfterDays;
 }
@@ -177,10 +184,31 @@ export function takeHold(
   return { ...state, ledger, reserves: { ...state.reserves, holds: [...state.reserves.holds, hold], nextHoldSeq: state.reserves.nextHoldSeq + 1 } };
 }
 
-/** At the open of business day `day`, pays what is left of every hold whose release day has come back to its merchant. */
+/**
+ * Whether a hold waits for the merchant's chargebacks: a failed merchant's holds and a fixed hold
+ * after the merchant leaves are kept to cover the chargebacks on its past payments, so they are not
+ * released while any of its chargebacks is still open or being fought (R32, R43). A rolling hold of
+ * a merchant that is still trading, or has left, keeps to its own day.
+ */
+export function holdWaitsForChargebacks(hold: ReserveHold, merchant: Merchant): boolean {
+  return merchant.failedDay !== null || hold.releaseDay === null;
+}
+
+/** The merchants with a chargeback still open or being fought. */
+export function merchantsWithOpenChargebacks(state: GameState): ReadonlySet<string> {
+  const open = new Set<string>();
+  for (const c of state.disputes.items) if (c.status === 'open' || c.status === 'fighting') open.add(c.merchantId);
+  return open;
+}
+
+/**
+ * At the open of business day `day`, pays what is left of every hold whose release day has come back
+ * to its merchant, except a hold that waits for chargebacks while its merchant has one unresolved.
+ */
 export function releaseDueHolds(state: GameState, day: number, params: Params): { state: GameState; events: ReserveEvent[] } {
   const events: ReserveEvent[] = [];
   const byId = new Map(state.merchants.map((m) => [m.id, m]));
+  const disputed = merchantsWithOpenChargebacks(state);
   let ledger = state.ledger;
   let changed = false;
   const holds = state.reserves.holds.map((hold) => {
@@ -189,6 +217,7 @@ export function releaseDueHolds(state: GameState, day: number, params: Params): 
     if (merchant === undefined) throw new RangeError(`hold ${hold.id} is for unknown merchant ${hold.merchantId}`);
     const due = holdReleaseDay(hold, merchant, params.reserves);
     if (due === null || due > day) return hold;
+    if (disputed.has(merchant.id) && holdWaitsForChargebacks(hold, merchant)) return hold;
     // A hold used up by recoveries has nothing left to release, so it is never released (P5).
     const amount = holdRemaining(state.reserves, hold);
     if (amount === 0) return hold;
@@ -249,7 +278,7 @@ export function reserveChangeError(state: GameState, merchantId: unknown, settin
   if (typeof merchantId !== 'string' || merchantId.length === 0 || merchantId.length > 32) return 'merchant id must be 1 to 32 characters';
   const merchant = state.merchants.find((m) => m.id === merchantId);
   if (merchant === undefined) return `no merchant ${merchantId}`;
-  if (merchant.status !== 'active') return `${merchant.name} has left`;
+  if (merchant.status !== 'active') return `${merchant.name} has ${merchant.status}`;
   if (sameSetting(merchant.reserve, setting)) return `${merchant.name}'s reserve is already set so`;
   return null;
 }

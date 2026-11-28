@@ -4,6 +4,7 @@
 // each payout and release expected on its own day, and cash and every reserve account reconciled.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type ReserveSetting } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import type { Payment } from '../../src/sim/payments.ts';
@@ -13,7 +14,7 @@ import { createInitialState, type GameState } from '../../src/sim/state.ts';
 // its deadline inside a game, so nothing is recovered from a merchant. Refunds and the recovery
 // waterfall are booked against settlement in tests/sim/recovery.sweep.test.ts.
 const NO_REFUNDS = Object.fromEntries(Object.entries(PARAMS.merchants.types).map(([k, t]) => [k, { ...t, refundBps: { minBps: 0, maxBps: 0 } }])) as unknown as typeof PARAMS.merchants.types;
-const P = { ...PARAMS, merchants: { ...PARAMS.merchants, types: NO_REFUNDS }, disputes: { ...PARAMS.disputes, evidenceDays: 1_000 } };
+const P = steady({ ...PARAMS, merchants: { ...PARAMS.merchants, types: NO_REFUNDS }, disputes: { ...PARAMS.disputes, evidenceDays: 1_000 } });
 const R = P.reserves;
 const SEED = 7_041_226;
 const GAMES = 300;
@@ -37,6 +38,8 @@ interface BookHold {
   kind: ReserveSetting['kind'];
   takenDay: number;
   released: boolean;
+  /** Kept past its day because its merchant had a chargeback unresolved at that open. */
+  waited: boolean;
 }
 
 /** The book's own line for a merchant: gross, fees, hold and payout. */
@@ -57,7 +60,7 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
   it('settles, holds, pays out, delays and releases exactly as the book says, to the penny', () => {
     const r = rand(SEED);
     const settings: ReserveSetting[] = [...R.choices, { kind: 'fixed', targetPence: 1 }, { kind: 'fixed', targetPence: R.maxFixedTargetPence }, { kind: 'rolling', bps: R.maxRollingBps }, { kind: 'rolling', bps: 1 }];
-    const stats = { batches: 0, holds: 0, releases: 0, payouts: 0, missed: 0 };
+    const stats = { batches: 0, holds: 0, releases: 0, payouts: 0, missed: 0, waited: 0 };
     for (let g = 0; g < GAMES; g++) {
       let s = createInitialState(Math.floor(r() * 2 ** 32), P);
       const template = s.payments.scheduled[0];
@@ -72,6 +75,8 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
       let cashOut = 0;
       const capturedAmount = new Map<string, number>();
       const chargedBack = new Map<string, number>();
+      // Chargebacks arrived and not yet resolved, by id, to their merchant.
+      const openCb = new Map<string, string>();
       const heldBy = (id: string) => holds.filter((h) => h.merchantId === id && !h.released).reduce((a, h) => a + h.amount, 0);
       const preview = () =>
         s.merchants.filter((m) => (pending.get(m.id) ?? []).length > 0).map((m) => ({ merchantId: m.id, ...line(pending.get(m.id)!, msc.get(m.id)!, setting.get(m.id)!, heldBy(m.id)) }));
@@ -127,8 +132,10 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
             expect(e.amount).toBe(capturedAmount.get(e.paymentId));
             expect(e.fee).toBe(P.payments.chargebackFeePence);
             chargedBack.set(e.chargebackId, e.amount);
+            openCb.set(e.chargebackId, e.merchantId);
             cashOut += e.amount + e.fee;
           }
+          if (e.type === 'chargebackAccepted' || e.type === 'chargebackWon' || e.type === 'chargebackLost' || e.type === 'chargebackLostByDefault') openCb.delete(e.chargebackId);
           if (e.type === 'chargebackWon') {
             expect(e.amountReturned).toBe(chargedBack.get(e.chargebackId));
             cashIn += e.amountReturned;
@@ -143,7 +150,7 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
               cashIn += l.gross - l.interchange;
               if (l.hold > 0) {
                 expectedHeld.push({ merchantId: l.merchantId, amount: l.hold, releaseDay: setting.get(l.merchantId)!.kind === 'rolling' ? day + R.rollingHoldDays : null });
-                holds.push({ merchantId: l.merchantId, amount: l.hold, kind: setting.get(l.merchantId)!.kind, takenDay: day, released: false });
+                holds.push({ merchantId: l.merchantId, amount: l.hold, kind: setting.get(l.merchantId)!.kind, takenDay: day, released: false, waited: false });
               }
             }
             ranExpect = { captures: lines.reduce((a, l) => a + pending.get(l.merchantId)!.length, 0), payout: lines.reduce((a, l) => a + l.payout, 0), margin: lines.reduce((a, l) => a + l.margin, 0), payoutDay: day + 1 };
@@ -176,8 +183,14 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
               const window = leftDay.has(h.merchantId) ? Math.max(leftDay.get(h.merchantId)! + R.fixedReleaseAfterDays, h.takenDay + 1) : null;
               const at = h.kind === 'rolling' ? h.takenDay + R.rollingHoldDays : window;
               if (at === null || at > e.day) continue;
-              // Never before its day, and on it exactly: every open is passed through.
-              expect(at).toBe(e.day);
+              // A fixed hold of a merchant that has left waits while one of its chargebacks is unresolved (R43).
+              if (h.kind === 'fixed' && [...openCb.values()].includes(h.merchantId)) {
+                h.waited = true;
+                stats.waited++;
+                continue;
+              }
+              // Never before its day, and on it exactly unless it waited: every open is passed through.
+              if (!h.waited) expect(at).toBe(e.day);
               h.released = true;
               cashOut += h.amount;
               expectedReleased.push({ merchantId: h.merchantId, amount: h.amount });
@@ -207,6 +220,8 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
     expect(stats.batches).toBeGreaterThan(500);
     expect(stats.holds).toBeGreaterThan(300);
     expect(stats.releases).toBeGreaterThan(50);
+    // Some fixed holds wait past their day on an unresolved chargeback.
+    expect(stats.waited).toBeGreaterThan(0);
     expect(stats.payouts).toBeGreaterThan(500);
     expect(stats.missed).toBeGreaterThan(200);
     console.log(`settlement sweep seed ${SEED}: ${JSON.stringify(stats)}`);

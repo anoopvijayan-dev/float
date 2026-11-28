@@ -75,10 +75,16 @@ export function settlementModel(state: GameState, params: Params): SettlementMod
     .map((b) => {
       const captures = b.merchants.reduce((n, l) => n + l.captures, 0);
       const margin = b.merchants.reduce((n, l) => n + l.margin, 0);
-      const payout = b.merchants.reduce((n, l) => n + l.payout, 0);
       const reserve = b.merchants.reduce((n, l) => n + l.reserveHold, 0);
-      const paid = b.paidDay === null ? `to pay on Day ${b.payoutDay}` : `paid on Day ${b.paidDay}`;
-      return `${b.id}, ${formatGameTime(b.day, b.minute)}: ${count(captures, 'capture')}, margin ${formatMoney(margin)}, reserve holds ${formatMoney(reserve)}, payouts ${formatMoney(payout)} ${paid}.`;
+      if (b.paidDay === null) {
+        const payout = b.merchants.reduce((n, l) => n + l.payout, 0);
+        return `${b.id}, ${formatGameTime(b.day, b.minute)}: ${count(captures, 'capture')}, margin ${formatMoney(margin)}, reserve holds ${formatMoney(reserve)}, payouts ${formatMoney(payout)} to pay on Day ${b.payoutDay}.`;
+      }
+      // A line that was due money but has no payout posting was withheld: its merchant had failed.
+      const withheld = b.merchants.reduce((n, l) => n + (l.payoutPostingId === null ? Math.max(0, l.payout - l.recovered) : 0), 0);
+      const paid = b.merchants.reduce((n, l) => n + (l.payoutPostingId === null ? 0 : l.payout), 0);
+      const kept = withheld > 0 ? `, ${formatMoney(withheld)} withheld` : '';
+      return `${b.id}, ${formatGameTime(b.day, b.minute)}: ${count(captures, 'capture')}, margin ${formatMoney(margin)}, reserve holds ${formatMoney(reserve)}, payouts ${formatMoney(paid)} paid on Day ${b.paidDay}${kept}.`;
     });
   const missed = state.settlement.missed
     .slice(-HISTORY_SHOWN)

@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 5;
+export const PARAMS_VERSION = 6;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -107,6 +107,8 @@ export interface MerchantParams {
   readonly falseDeclinePenalty: number;
   /** Satisfaction points a merchant loses when its payout slips a business day for a missed cutoff (R35). */
   readonly latePayoutPenalty: number;
+  /** A merchant whose satisfaction is below this leaves at the next open (R43). */
+  readonly leaveBelowSatisfaction: number;
   readonly types: { readonly [T in MerchantTypeId]: MerchantTypeParams };
 }
 
@@ -124,6 +126,8 @@ export interface ReserveParams {
   readonly fixedHoldBps: number;
   /** Business days after a merchant leaves before its fixed reserve is released: its chargeback window. */
   readonly fixedReleaseAfterDays: number;
+  /** Business days after a merchant fails before its reserve, rolling or fixed, is released: its last chargeback window (R32). */
+  readonly failedReleaseAfterDays: number;
   /** The largest rolling share, and the largest fixed target, a reserve can be set to. */
   readonly maxRollingBps: number;
   readonly maxFixedTargetPence: number;
@@ -237,6 +241,7 @@ export const PARAMS: Params = deepFreeze({
     satisfactionStart: 80,
     falseDeclinePenalty: 5,
     latePayoutPenalty: 10,
+    leaveBelowSatisfaction: 30,
     types: {
       cafe: {
         name: 'Café',
@@ -280,6 +285,7 @@ export const PARAMS: Params = deepFreeze({
     rollingHoldDays: 9,
     fixedHoldBps: 2_000,
     fixedReleaseAfterDays: 12,
+    failedReleaseAfterDays: 12,
     maxRollingBps: 5_000,
     maxFixedTargetPence: 2_000_000,
     choices: [

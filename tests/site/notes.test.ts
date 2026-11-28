@@ -101,6 +101,7 @@ describe('parameter table (P12)', () => {
       'Merchant satisfaction at the start': '80 out of 100',
       'Satisfaction lost per false decline': '5 points',
       'Satisfaction lost for a late payout': '10 points',
+      'Satisfaction a merchant leaves below': 'below 30 out of 100, at the next open',
       'Merchant type: cafe':
         'Café, low risk; merchant service charge 1.50%; average ticket £6.50; 6 payments a business day on average; 1 merchant at the start; ' +
         'hidden fraud rate 0.50% to 2.00%; dispute rate 0.10% to 0.40%; refund rate 0.50% to 1.50%; failure rate 0.05% to 0.20% a business day',
@@ -114,7 +115,8 @@ describe('parameter table (P12)', () => {
         'failure rate 0.10% to 0.30% a business day',
       'Rolling reserve hold period': '9 business days',
       'Share of each payout a fixed reserve holds': '20.00% of each payout, until the target is held',
-      'Fixed reserve release after the merchant leaves': '12 business days after it leaves',
+      'Fixed reserve release after the merchant leaves': '12 business days after it leaves, and later while a chargeback on it is unresolved',
+      'Reserve release after a merchant fails': '12 business days after it fails, rolling or fixed, and later while a chargeback on it is unresolved',
       'Largest rolling reserve': '50.00% of each payout',
       'Largest fixed reserve': '£20,000.00',
       'Reserve settings you can choose': 'rolling 0.00%; rolling 5.00%; rolling 10.00%; rolling 20.00%; fixed £250.00; fixed £1,000.00; fixed £5,000.00',
@@ -192,12 +194,14 @@ describe('parameter table (P12)', () => {
       'merchants.satisfactionStart',
       'merchants.falseDeclinePenalty',
       'merchants.latePayoutPenalty',
+      'merchants.leaveBelowSatisfaction',
       'merchants.types.cafe',
       'merchants.types.electronics',
       'merchants.types.subscriptions',
       'reserves.rollingHoldDays',
       'reserves.fixedHoldBps',
       'reserves.fixedReleaseAfterDays',
+      'reserves.failedReleaseAfterDays',
       'reserves.maxRollingBps',
       'reserves.maxFixedTargetPence',
       'reserves.choices',
@@ -241,7 +245,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 5.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 6.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });
