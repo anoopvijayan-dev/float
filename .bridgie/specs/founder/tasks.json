@@ -396,8 +396,8 @@
         "src/ui/overlay.ts",
         "tests/e2e/desktop-3d.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T11",
       "evidence": null,
