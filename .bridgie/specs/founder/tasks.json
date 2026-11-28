@@ -286,10 +286,10 @@
         "src/ui/panels/disputes.ts",
         "tests/sim/recovery*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T08",
       "evidence": null,
       "escalation": null
     },
