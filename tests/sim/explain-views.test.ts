@@ -266,7 +266,7 @@ describe('the event feed (R57)', () => {
       { account: 'Chargeback fees', amount: '+£20.00 debit' },
       { account: 'Your cash', amount: '−£140.00 credit' },
     ]);
-    expect(entries[2].text).toBe(`Settlement batch-1 held £11.71 of ${GADGETS}’s payout in its rolling reserve, until Day 10 · 09:00. The reserve is the merchant’s money, held by you to cover its chargebacks.`);
+    expect(entries[2].text).toBe(`Settlement batch-1, which you ran, held £11.71 of ${GADGETS}’s payout in its rolling reserve, until Day 10 · 09:00. The reserve is the merchant’s money, held by you to cover its chargebacks.`);
   });
 
   it('explains a loss by default', () => {
@@ -287,11 +287,20 @@ describe('the event feed (R57)', () => {
     const entry = feedEntries(s, P).find((e) => e.key === 'hold-1:released')!;
     expect(entry.title).toBe(`Reserve released: £9.76 to ${GADGETS}`);
     expect(entry.when).toBe('Day 10 · 09:00');
-    expect(entry.text).toBe(`Hold hold-1, taken from ${GADGETS}’s payout in batch-1 on Day 1, reached the end of its hold, so what was left of it was paid back from its reserve out of your cash.`);
+    expect(entry.text).toBe(`Hold hold-1, taken from ${GADGETS}’s payout in batch-1 on Day 1 (a settlement you ran), reached the end of its hold, so what was left of it was paid back from its reserve out of your cash.`);
     expect(entry.accounts).toEqual([
       { account: `${GADGETS}: reserve`, amount: '+£9.76 debit' },
       { account: 'Your cash', amount: '−£9.76 credit' },
     ]);
+  });
+
+  it('names the player as who ran a hold\'s settlement even once the batch record is gone', () => {
+    const made = add(game(), 10_000);
+    let s = apply(made.state, { type: 'approvePayment', payload: { paymentId: made.id } });
+    s = toOpen(apply(s, { type: 'runSettlement', payload: {} }), 1 + P.reserves.rollingHoldDays);
+    const gone = { ...s, settlement: { ...s.settlement, batches: [] } };
+    const entry = feedEntries(gone, P).find((e) => e.key === 'hold-1:released')!;
+    expect(entry.text).toContain('in batch-1 on Day 1 (a settlement you ran), reached');
   });
 
   it('explains payouts delayed by a missed cutoff, which move no money yet', () => {

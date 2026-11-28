@@ -31,6 +31,11 @@ export interface FeedEntry {
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
+/** Who ran the settlement batch, as the feed names them; a batch only the records lost is the player's. */
+function ranBy(state: GameState, batchId: string): string {
+  return holderText(state.settlement.batches.find((b) => b.id === batchId)?.by ?? 'player');
+}
+
 function approvedText(state: GameState, paymentId: string): string {
   const payment = state.payments.items.find((p) => p.id === paymentId);
   const d = payment?.decision;
@@ -79,7 +84,7 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
       const until = h.releaseDay === null ? 'until the merchant leaves and its window closes' : `until ${formatGameTime(h.releaseDay, params.clock.openMinute)}`;
       return {
         title: `Reserve hold: ${formatMoney(h.amount)} from ${merchant(h.merchantId)}`,
-        text: `Settlement ${h.batchId} held ${formatMoney(h.amount)} of ${merchant(h.merchantId)}’s payout in its ${h.kind} reserve, ${until}. The reserve is the merchant’s money, held by you to cover its chargebacks.`,
+        text: `Settlement ${h.batchId}, which ${ranBy(state, h.batchId)} ran, held ${formatMoney(h.amount)} of ${merchant(h.merchantId)}’s payout in its ${h.kind} reserve, ${until}. The reserve is the merchant’s money, held by you to cover its chargebacks.`,
       };
     }
     case 'reserveReleased': {
@@ -87,7 +92,7 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
       const amount = cause.posting === null ? 0 : (cause.posting.lines.find((l) => l.account === 'cash')?.amount ?? 0);
       return {
         title: `Reserve released: ${formatMoney(-amount)} to ${merchant(h.merchantId)}`,
-        text: `Hold ${h.id}, taken from ${merchant(h.merchantId)}’s payout in ${h.batchId} on Day ${h.takenDay}, reached the end of its hold, so what was left of it was paid back from its reserve out of your cash.`,
+        text: `Hold ${h.id}, taken from ${merchant(h.merchantId)}’s payout in ${h.batchId} on Day ${h.takenDay} (a settlement ${ranBy(state, h.batchId)} ran), reached the end of its hold, so what was left of it was paid back from its reserve out of your cash.`,
       };
     }
     case 'refundMade': {

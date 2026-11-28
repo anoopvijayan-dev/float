@@ -1,7 +1,7 @@
 // Desktop controls for the 3D garage (R5, R7, R8). WASD or the arrow keys walk; a click on the view
 // captures the pointer, and the mouse then looks around; E, or a click while captured, works the
 // station in view; a click on a station while the pointer is free goes straight to it; number keys
-// 1 to 4 go to the stations in list order. Esc releases the pointer and pauses: the shell's Esc
+// 1 to 5 go to the stations in list order. Esc releases the pointer and pauses: the shell's Esc
 // handler opens the pause menu, and if the browser swallowed the key to end pointer lock itself,
 // `unexpectedUnlock` does instead. While a panel is open, keys are that panel's shortcuts (A
 // approve, D decline) and nothing here walks.

@@ -12,7 +12,7 @@ import { hudValue } from '../app/hud-locator.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 const PREVIEW = '/off/play/';
-const FREE = 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.';
+const FREE = 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.';
 /** Real milliseconds per game minute: a business day of 09:00 to 17:00 is 2 real minutes (R15). */
 const REAL_MS_PER_GAME_MINUTE = (2 * 60 * 1000) / (8 * 60);
 
