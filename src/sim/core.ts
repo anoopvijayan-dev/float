@@ -4,7 +4,8 @@
 // always give the same game (R20) and a repeated command id changes nothing (R21).
 
 import type { Params } from '../params/params.ts';
-import { advanceClock, type ClockEvent } from './clock.ts';
+import { advanceClock, msToCutoff, type ClockEvent } from './clock.ts';
+import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { createInitialState, type GameState } from './state.ts';
 
 export const MAX_COMMAND_ID_LENGTH = 64;
@@ -12,6 +13,9 @@ export const MAX_COMPANY_NAME_LENGTH = 40;
 
 export type CommandPayloads = {
   setCompanyName: { readonly name: string };
+  approvePayment: { readonly paymentId: string };
+  declinePayment: { readonly paymentId: string };
+  holdPayment: { readonly paymentId: string };
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -22,6 +26,7 @@ export type Command = {
 
 export type SimEvent =
   | ClockEvent
+  | PaymentEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -61,7 +66,17 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (hasControlChar(name)) throw new Rejection('name must not contain control characters');
     return { state: { ...state, companyName: name }, events: [{ type: 'companyNamed', name }] };
   },
+  approvePayment: (state, payload, params) => paymentDecision(state, payload, 'approve', params),
+  declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
+  holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
 };
+
+function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
+  if (!isPlainObject(payload)) throw new Rejection('payment id must be text');
+  const error = decisionError(state, payload.paymentId, action);
+  if (error !== null) throw new Rejection(error);
+  return decidePayment(state, payload.paymentId as string, action, params);
+}
 
 /** Applies one player command. A command whose id was already applied returns the same state. */
 export function applyCommand(state: GameState, command: Command, params: Params): StepResult {
@@ -89,11 +104,33 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   };
 }
 
-/** Moves game time on by `ms` real milliseconds of play. */
+/**
+ * Moves game time on by `ms` real milliseconds of play. Payments arrive as their times pass; at each
+ * cutoff the day's held payments are abandoned, and the next day's payments are scheduled.
+ */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
-  const { clock, events } = advanceClock(state.clock, ms, params.clock);
-  if (clock === state.clock) return { state, events };
-  return { state: { ...state, clock }, events };
+  // Checks the elapsed time once, whole, before any of it is applied.
+  const whole = advanceClock(state.clock, ms, params.clock);
+  if (whole.clock === state.clock) return { state, events: whole.events };
+  const events: SimEvent[] = [];
+  let current = state;
+  let left = ms;
+  for (;;) {
+    const piece = Math.min(left, msToCutoff(current.clock, params.clock));
+    const arrivals: PaymentEvent[] = [];
+    current = arrivePayments(current, current.clock.msIntoDay + piece, arrivals);
+    events.push(...arrivals);
+    const moved = advanceClock(current.clock, piece, params.clock);
+    left -= piece;
+    current = { ...current, clock: moved.clock };
+    for (const event of moved.events) {
+      events.push(event);
+      const result = event.type === 'dayEnded' ? endPaymentsDay(current, event.day, params) : { state: scheduleDay(current, event.day, params), events: [] };
+      current = result.state;
+      events.push(...result.events);
+    }
+    if (left === 0) return { state: current, events };
+  }
 }
 
 export function step(state: GameState, input: Input, params: Params): StepResult {

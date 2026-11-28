@@ -20,7 +20,7 @@ test('the desk HUD shows day and time, cutoff and cash, and the clock runs', asy
   // One game minute per 250 ms of play: within 3 s the clock has moved past 09:05.
   await expect(time).toHaveText(/^Day 1 · 09:(0[5-9]|1\d)$/, { timeout: 5000 });
   await expect(page.getByRole('heading', { level: 2, name: 'Stations' })).toBeVisible();
-  await expect(page.getByText('Authorisation queue')).toBeVisible();
+  await expect(page.getByRole('listitem').getByText('Authorisation queue', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

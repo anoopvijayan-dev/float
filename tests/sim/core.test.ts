@@ -24,9 +24,11 @@ describe('a new game', () => {
     const state = createInitialState(7, P);
     expect(state.stateVersion).toBe(STATE_VERSION);
     expect(STATE_VERSION).toBe(1);
-    expect(state.paramsVersion).toBe(1);
+    expect(state.paramsVersion).toBe(2);
     expect(state.seed).toBe(7);
-    expect(state.rng).toEqual(createRng(7));
+    // Setting up the starting merchants and day 1's payments draws from the seeded generator (R20).
+    expect(state.rng).not.toEqual(createRng(7));
+    expect(createInitialState(7, P)).toEqual(state);
     expect(state.clock).toEqual({ day: 1, msIntoDay: 0 });
     expect(state.appliedCommandIds).toEqual([]);
     expect(state.companyName).toBe('');
@@ -150,7 +152,7 @@ describe('time through the core', () => {
     expect(tick(start, 0, P).state).toBe(start);
     const later = tick(start, 120_000, P);
     expect(later.state.clock).toEqual({ day: 2, msIntoDay: 0 });
-    expect(later.events).toEqual([
+    expect(later.events.filter((e) => e.type === 'dayEnded' || e.type === 'dayStarted')).toEqual([
       { type: 'dayEnded', day: 1 },
       { type: 'dayStarted', day: 2 },
     ]);

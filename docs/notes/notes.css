@@ -29,7 +29,8 @@ th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom
 thead th { color: var(--amber); font-weight: 600; }
 tbody th { color: var(--text); }
 td { color: var(--muted); }
-.params td:nth-child(2) { color: var(--text); white-space: nowrap; }
+/* Short values stay on one line; a long one (a merchant type's whole profile) wraps in its cell. */
+.params td:nth-child(2) { color: var(--text); min-width: 11ch; }
 /* On a phone, each value row stacks instead of scrolling sideways; the wide concept table scrolls inside its box. */
 .concepts { min-width: 640px; }
 @media (max-width: 600px) {

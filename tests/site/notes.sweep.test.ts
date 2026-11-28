@@ -58,6 +58,8 @@ function drawParams(rand: Rand): Params {
     version: int(rand, 1, 999),
     clock: { openMinute: open, cutoffMinute: cutoff, realMsPerBusinessDay: ms, compressionDaysPerGameDay: factor },
     money: { currency: 'GBP', startingCashPence: cash },
+    payments: PARAMS.payments,
+    merchants: PARAMS.merchants,
   };
 }
 
@@ -89,7 +91,10 @@ describe(`notes generator sweep (seed ${SEED}, ${CASES} cases)`, () => {
         `${duration(c.realMsPerBusinessDay)}. Chargeback windows, evidence deadlines, reserve hold periods and the monitoring period are all ` +
         `compressed by one factor: one game day stands for ${unit(c.compressionDaysPerGameDay, 'real day')}.`;
       const problems = [
-        JSON.stringify(shownValues(html)) === JSON.stringify(expected) ? '' : `values ${JSON.stringify(shownValues(html))}`,
+        // The clock and money rows, drawn here; the payments and merchants rows are checked in notes.test.ts.
+        JSON.stringify(Object.fromEntries(Object.entries(shownValues(html)).filter(([k]) => k in expected))) === JSON.stringify(expected)
+          ? ''
+          : `values ${JSON.stringify(shownValues(html))}`,
         timeCompressionText(p) === sentence ? '' : `sentence ${timeCompressionText(p)}`,
         html.includes(`<p class="compression">${sentence}</p>`) ? '' : 'page sentence differs from notice',
         html.includes(`Parameter file version ${p.version}.`) ? '' : 'version',
