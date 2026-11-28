@@ -152,6 +152,7 @@ Every answer and decision, dated.
 - 2026-11-27 kill criterion added: Launch post below my usual reach (1x median impressions) after 7 days: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 D16 (sign): sign → bet signed [anoop through claude-code (relayed)]
 - 2026-11-28 D26 (question): First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D27 (question): Protect the core: switch off onboarding, reconciliation breaks, pre-arbitration and the office move by flag, and ship them after launch if at all (recommended) → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
