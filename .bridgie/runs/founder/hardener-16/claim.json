@@ -1,0 +1,44 @@
+{
+  "task": "T12",
+  "claims": [
+    {
+      "text": "On-screen stick walks; drag-to-look works off the stick, including two thumbs at once; tap on a station travels there and opens its panel; stick hidden while a panel is open. Passes in portrait and landscape on Pixel 7 (Chromium) and real WebKit (iPhone 13).",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts tests/e2e/desktop-3d.spec.ts",
+      "proof_output": "25 passed, 23 skipped (1.3m): all 9 touch.spec cases pass on [phone] and [iphone-webkit]; desktop-3d passes on [desktop]. The skips are by design: touch tests skip on the desktop profile and the keyboard-and-mouse tests skip on the phone profiles."
+    },
+    {
+      "text": "Every visible control, the stick included, is at least 44x44 CSS px with no panel open, with each panel open, and in the pause menu and settings, in both orientations; no horizontal scroll.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts -g '44'",
+      "proof_output": "Passed on phone and iphone-webkit in portrait and landscape (part of the 25 passed above)."
+    },
+    {
+      "text": "No rotate prompt: turning the phone mid-game keeps the same game running (the clock advances, the queue stays in view), the stick never overlaps the station list or Pause, and the page never says rotate or turn your phone.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts -g 'turning the phone'",
+      "proof_output": "Passed on phone (4.0s) and iphone-webkit (2.9s)."
+    },
+    {
+      "text": "Seeded sweep: stickVector matches a separate polar model (knob held to the rim, speed in 0..1 and 0 inside the dead zone, unit direction with up as forward and right as strafe, speed never falling as the thumb moves out) and isTap matches a distance-and-time model. Seed 0x7a12, 3000 cases at each of radii 48, 1 and 200, 500 rays for monotonic speed, 3000 tap cases, with boundary values. No mismatches; kept as a test.",
+      "proof_cmd": "npx vitest run tests/view3d/touch.property.test.ts",
+      "proof_output": "Test Files 1 passed (1), Tests 5 passed (5)"
+    },
+    {
+      "text": "No regressions: lint, typecheck and the unit suite pass; a fresh build gives the same content-hashed bundle as the one committed under docs/play.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run build && git status --short docs/",
+      "proof_output": "eslint clean; tsc clean; Test Files 51 passed, Tests 570 passed; git status docs/ empty (index-VSOP_p44.js, index-CVeM2wpD.css unchanged)"
+    },
+    {
+      "text": "Two-writers / shared state: not applicable. touch.ts writes no storage, files, caches or locks; it only changes in-memory pose and calls the panels' existing open and close.",
+      "proof_cmd": "grep -c 'localStorage' src/view3d/input/touch.ts",
+      "proof_output": "0"
+    },
+    {
+      "text": "Idempotency, migrations, authz and rollback: not applicable. This is not a money or data path; no save format or command is added. Rollback is reverting the T12 commit, since the preview bundle is rebuilt from src.",
+      "proof_cmd": "git show --stat 76c0a67 -- src/sim src/save",
+      "proof_output": "(no files: the change touches neither the simulation core nor saves)"
+    }
+  ],
+  "files_changed": [
+    "tests/view3d/touch.property.test.ts"
+  ],
+  "notes": "Gap for the owner: no run on a real phone or in LinkedIn's in-app browser. The safe-area insets (notch, home bar) and real multi-touch on iOS are only proven by emulation until the D15 phone check from a LinkedIn DM on an iPhone and an Android phone. Not tested: in-app-browser gestures (pull-to-refresh, pinch-zoom, edge back-swipe) competing with drag-to-look. The canvas and stick use touch-action:none, but the in-app browser's own gestures are unverified."
+}
