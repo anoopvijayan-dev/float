@@ -1,0 +1,69 @@
+{
+  "task": "T10",
+  "claims": [
+    {
+      "text": "R40 finding 1: the cash check now treats a settlement batch as one movement (its net to cash). A merchant line whose refunds exceed its captures, posted before another merchant's positive line, no longer ends the run when the batch as a whole can be covered. A batch whose net debit equals cash leaves cash at 0 and play goes on; a penny more ends the run, naming the batch ('Settlement batch-N: 2 merchant lines netted') and its net. A posting that moves no cash (a reserve hold) does not split a batch. Any other cash posting does split it, and so do two batches back to back. runEndChain uses the same movements.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.test.ts -t \"net\"",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  3 passed | 34 skipped (37)"
+    },
+    {
+      "text": "R40 findings 2 and 3: the rewind/new-game wiring moved from main.ts into createRunEnd (src/app/rewind.ts), and main.ts now only composes it. DayStarts.target carries the ended run's company name, so a rewind to day 1 keeps a name typed at the open. A fake-DOM test drives createGameOver through the real store and core: hidden alert dialog while the run goes on; on run end it shows the cause and chain as text, focuses the heading once, labels the rewind 'Rewind to the start of day N' or hides it when that start is not kept; the Rewind and New game clicks put the right state in the store with the name kept.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.gameover.test.ts tests/sim/bank.hud.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  27 passed (27)"
+    },
+    {
+      "text": "All sponsor bank tests pass, including the earlier R17/R37/R38/R39/P11 tests and properties.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank",
+      "proof_output": "Test Files  4 passed (4)\n      Tests  65 passed (65)"
+    },
+    {
+      "text": "The full unit suite passes.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  46 passed (46)\n      Tests  522 passed (522)"
+    },
+    {
+      "text": "End-to-end tests pass in all three browser projects (desktop, phone, iphone-webkit).",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "126 passed (2.0m)"
+    },
+    {
+      "text": "Lint, typecheck, build and contracts pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:contracts",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\n✓ built in 132ms\nlaunch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html\nNo test files found, exiting with code 0"
+    }
+  ],
+  "files_changed": [
+    "src/sim/bank.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "tests/sim/bank.test.ts",
+    "tests/sim/bank.hud.test.ts",
+    "tests/sim/bank.gameover.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CKjgbw7L.js",
+    "docs/play/assets/index-D508DWqI.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/sim/bank.ts:382 R40: checkCash ends the run at the first posting that takes cash below zero, and runSettlement posts each merchant's line separately, so a merchant line with refunds exceeding captures, posted before another merchant's positive line, ends the run although the batch nets a credit to cash.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced with the new test 'judges a settlement batch on its net to cash, not merchant line by merchant line' (bank.test.ts): cash £10, the first merchant has a £50 refund and no captures, the second has captures, and collateral is already held. It failed before the fix: the run ended at the first merchant's line. The fix adds cashMoves() in bank.ts, which merges each settlement batch's merchant postings (found through batch.merchants[].postingId) into one movement. checkCash and runEndChain now both walk these movements. New tests: the net case; an exact-cash boundary (0 left: play on; 1p short: run ends, naming 'Settlement batch-1: 2 merchant lines netted' with the net amount, and the same link in the chain); a reserve hold inside a batch does not split it, a cash posting between lines does, and two batches back to back stay separate. Each of these mutants was killed: the guard on non-cash postings dropped, the batch-id equality dropped, the line count off by one, < changed to <=."
+    },
+    {
+      "finding": "minor src/app/rewind.ts:33 R40: record() keeps the first state seen at a day's open, so the day-1 start has companyName '' and rewinding to day 1 drops the player's company name; a later New game reuses the empty name.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced: with the old target(), 'rewinds a run that ends on day 1 to the start of day 1 with the name typed at the open' and the day-2-then-day-1 rewind test both fail (3 tests failed when I reverted only that line). Fix: DayStarts.target returns the kept start with the ended run's company name (the same object when the names already match). The name is the player's label, not the day's play, and New game already keeps it the same way. The 'keeps the first state seen' test in bank.hud.test.ts now also asserts the name is carried."
+    },
+    {
+      "finding": "minor src/ui/gameover.ts:66 R40: the end-of-run screen (createGameOver DOM, focus, rewind button label and hidden state) and main.ts's onRewind/onNewGame wiring are not exercised by any test the runner ran.",
+      "disposition": "reproduced",
+      "evidence": "Confirmed: no test referenced createGameOver or onRewind. The wiring moved from main.ts into createRunEnd(store, params, {newSeed, command}) in src/app/rewind.ts. main.ts now just makes it, passes it to createGameOver as its actions, and subscribes gameOver.update(state, runEnd.rewindDay()). New tests/sim/bank.gameover.test.ts (7 tests, run by test:unit) drives createGameOver on a stand-in document, the same pattern as tests/site/notice.test.ts, through a real store and core. It covers: role, aria-labelledby, hidden while the run goes on; heading, cause and chain text equal to gameOverModel; focus taken once; rewind label per day, and hidden with no effect when the start is not kept; Rewind and New game clicks change the store (day, seed, cash, name, screen hidden); a new game's day starts begin again. There is no browser e2e of the end screen, because a production build has no way to reach a run end quickly and adding one would be a test hook (R78)."
+    },
+    {
+      "finding": "minor: the producer's performance figures and 300-game rewind probe came from scratchpad scripts not in the repo, and files_changed named docs/play/assets/index-BlD6NYl2.js, which was not in the diff.",
+      "disposition": "reproduced",
+      "evidence": "Those claims were unproven. This claim makes no performance or probe claims; every claim above is a runner-runnable npm/vitest command with its output. files_changed lists exactly the paths in `git show --stat HEAD`: the rebuilt asset index-CKjgbw7L.js was added, index-D508DWqI.js was deleted, and docs/play/index.html was updated."
+    }
+  ],
+  "notes": "src/main.ts is not in the task's touches list, but the previous attempt already wired the game-over screen there and the finding is about that wiring. I moved the wiring into src/app/rewind.ts (which is listed), so main.ts is now smaller. No shared contract changed. The batch netting reads settlement.batches[].merchants[].postingId, which already exists; settlement.ts is unchanged. UncoveredDebit.postingId for a netted batch is the batch's last line posting."
+}

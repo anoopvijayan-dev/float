@@ -24,3 +24,24 @@ default_lane: product
 # build: { parallel: 3 }
 # What a task's size adds or drops (see policy/default.yaml):
 # sizes: { floor_risk: data, small: { harden: false, skip_tiers: [behavioural, dual_run] } }
+
+# The owner's choice (2026-11-27, relayed): this project's product bets build real code (the founder game),
+# so verify requires engineering-grade tiers, not only the AI reviewer. Stricter than the default,
+# so bets signed before this change are not stopped by it.
+lanes:
+  product:
+    tiers_default: [mechanical, specified, contracts, adversarial]
+    by_risk:
+      data: { tiers: [mechanical, specified, contracts, adversarial, behavioural, mutation] }
+      security: { tiers: [mechanical, specified, contracts, adversarial, behavioural] }
+
+# Commands for each required tier (the product lane has none of its own). Each task worktree starts
+# without node_modules, so mechanical installs first; the later tiers run in the same worktree.
+# The npm scripts are the contract every task keeps (see .bridgie/learn/gotchas.md).
+verify:
+  commands:
+    mechanical: ['npm ci --no-audit --no-fund', 'npm run lint', 'npm run typecheck', 'npm run build']
+    specified: ['npm run test:unit']
+    contracts: ['npm run test:contracts']
+    behavioural: ['npm run test:e2e']
+mutation: { test: 'npm run test:unit' }

@@ -1,0 +1,42 @@
+{
+  "task": "T09",
+  "criteria": [
+    {
+      "id": "R32",
+      "tier": "adversarial",
+      "check": "Failure drawn at open from its own stream (src/sim/merchants.ts startMerchantsDay; state.ts merchantRng). Payments stop: scheduleDay skips non-active (src/sim/payments.ts:225), undecided payments withdrawn with reason merchantStopped and no satisfaction cost (payments.ts withdrawPayments; core.ts startDay). Payouts stop: merchantSettlement failed => reserveHold 0, payout 0 (settlement.ts:156-169); payDuePayouts withholds (settlement.ts:344-347); refunds stopped (refunds.ts:124). Reserve kept: holdReleaseDay uses failedDay+failedReleaseAfterDays (reserves.ts:146), and releaseDueHolds skips while the merchant has open/fighting chargebacks (reserves.ts:220). Chargeback scheduling is untouched, so chargebacks keep arriving; recovery waterfall goes withheld unsettled -> reserve -> cash. Last approval is by failedDay-1, so the last arrival is by failedDay+11 < release day. Covered by merchants.test.ts, merchants.sweep, merchants.late.sweep and merchants.probe, all within the runner's 42/42 unit files.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-12/specified-5.log"
+    },
+    {
+      "id": "R43",
+      "tier": "adversarial",
+      "check": "startMerchantsDay sets status left when satisfaction < leaveBelowSatisfaction (30, params.ts) at the open; satisfaction falls through false declines (payments.ts decline) and late payouts (settlement.ts endSettlementDay). The merchant's payments are withdrawn and no more are scheduled; it is still paid what it is owed; a rolling reserve releases on its hold day; a fixed reserve releases at leftDay+12, later while chargebacks are open; chargebacks keep arriving (scheduling unchanged). Tests in merchants.test.ts 'merchant churn' block passed in the runner's unit run.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-12/specified-5.log"
+    },
+    {
+      "id": "P4",
+      "tier": "adversarial",
+      "check": "splitRecovery (reserves.ts) takes unsettled funds, then reserve, then cash. For a failed merchant the withheld payouts stay in unsettledFunds.nextBatch (paid batches are excluded from pending payouts), so they are used before the reserve. The reserve is no longer released ahead of open chargebacks (reserves.ts:220). P4 is checked at each recovery in merchants.sweep (post-step) and merchants.probe (at the posting, from raw ledger lines), and in event order in merchants.late.sweep, which reaches waited releases (claimed 44). All passed in the runner's unit run.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-12/specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/merchants.ts",
+      "line": 91,
+      "criterion": "R32",
+      "claim": "The 'Payouts withheld' field and the merchantFailed event's 'withheld' (src/sim/merchants.ts:169) show the raw unsettled balance. Before settlement runs, that includes gross captures not yet batched, so it overstates what is actually withheld by the merchant service charge still to be taken (and by any unnetted refunds).",
+      "repro": "game({ m2: { failureBps: 10000 } }), approve £100 for m2 on day 1 without settling, then tick to day 2: the card shows 'Payouts withheld £100.00'. Run settlement on day 2 (MSC £2.40 is charged): the same field drops to £97.60, although no payout was ever due of £100."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

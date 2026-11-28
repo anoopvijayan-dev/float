@@ -1,0 +1,99 @@
+{
+  "task": "T03",
+  "criteria": [
+    {
+      "id": "R2",
+      "tier": "adversarial",
+      "check": "src/ui/title.ts:7-11,98-106 render the title, one-line pitch, exact simplified label and personal-project credit as textContent. title.ts:84-94 put a single submit Start button (Continue/New game when canContinue), with a once guard at title.ts:57-79. main.ts mounts createTitle with canContinue:false, and play() starts the desk. playwright.config.ts adds an iPhone 13 project with a '[LinkedInApp]' UA, named iphone-webkit only when the WebKit executable exists. behavioural-7.log shows '[iphone-webkit] › title-pause.e2e.ts:40 title screen (R2)' passing for /off/play/ and /on/, plus one-tap start, the name-refusal retry and double tap, alongside the desktop and phone (Pixel 7 Chromium, standing in for the Android in-app WebView) projects. That closes the iOS gap from attempt 1. Continue is unreachable until saving lands (see the minor finding).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-05/behavioural-7.log"
+    },
+    {
+      "id": "R16",
+      "tier": "adversarial",
+      "check": "src/app/pause.ts:24-60: PauseController runs only when no reason is held, has the reasons title/menu/hidden/tutorial/hiring/rules, and fires onChange only on a running transition. main.ts starts it held by 'title' (plus 'hidden' if document.hidden) and wires visibilitychange to hold/release 'hidden'. menu.ts holds 'menu' only after the dialog is on screen and releases it on close or on the close event while shut, for both native and non-native dialogs. FixedStepLoop.start resets last=null, so no time accrues across a stop. There is no persistence yet, so no time can pass while the game is closed. Unit pause.test.ts and settings.sweep.test.ts (3000 sequences against a model) pass in specified-5 (21 files, 208 tests). e2e 'pause menu (R16)', 'without a native modal dialog' and 'Esc again and again' pass on desktop, phone and iphone-webkit (behavioural-7.log). Tutorial, hiring and rules screens do not exist yet; their reasons are covered at unit level.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-05/behavioural-7.log"
+    },
+    {
+      "id": "R78",
+      "tier": "adversarial",
+      "check": "src/main.ts:57 imports ./app/debug.ts only when import.meta.env.MODE === 'development'. scripts/build.ts:271,284 call viteBuild with no mode, so production builds use mode 'production'. The committed docs/play/assets/index-CuF9xwi0.js in the diff contains no __floatDebug, skipDays, seed parser or data-hud (hud.ts drops dataset.hud, and tests use the dt/dd locator). tests/build/no-debug.test.ts builds with launch on and off, asserts a single entry chunk and no markers, and confirms that a development build does contain them. It falls under the unit project include tests/**/*.test.ts (vitest.config.ts:9), and the specified-5 unit run passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-05/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-05/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 133,
+      "criterion": "R2",
+      "claim": "The 'continues play' half of R2 is unreachable: the title is always created with canContinue:false, and the Continue branch in src/ui/title.ts:84-90 has no test. Expected until saving (R65) lands, but the branch is unproven.",
+      "repro": "Load /off/play/ with any localStorage contents: no Continue button is ever rendered. grep tests/ for a test that clicks 'Continue' and none exists."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 82,
+      "criterion": null,
+      "claim": "The settings panel's 'remembered' hint is fixed to loaded.available at boot. If a later saveSettings fails (quota full, storage revoked), storedIsCurrent turns false but the panel still says 'Settings are kept on this device.'",
+      "repro": "Start a game, then in the console replace localStorage.setItem with a function that throws QuotaExceededError. Open Pause > Settings, toggle 2D desk mode, go Back, then open Settings again: the hint still reads 'Settings are kept on this device.' and a reload loses the change."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "task": "T02",
+  "claims": [
+    {
+      "text": "Input note: the seven lane checklists were listed as missing from this run's inputs (context.json 'missing'). I walked them from /home/user/bridgie/lanes/engineering/checklists/*.md, which list the same seven names.",
+      "proof_cmd": "cat .bridgie/runs/founder/hardener-03/context.json; ls /home/user/bridgie/lanes/engineering/checklists",
+      "proof_output": "\"missing\":[\"lane_checklist:failure-modes\",\"lane_checklist:data\",\"lane_checklist:security\",\"lane_checklist:performance\",\"lane_checklist:observability\",\"lane_checklist:operability\",\"lane_checklist:docs\"]\ndata.md docs.md failure-modes.md observability.md operability.md performance.md security.md"
+    },
+    {
+      "text": "Probe (money, R18/R19/P1): done, and it found a defect, now fixed. I ran a seeded sweep (mulberry32, seed 20261128, 3000 cases per area, plus seeds 1, 2 and 3 at 2000 cases each) against independent models. mulDivHalfUp was checked against a BigInt floor((2|p|+d)/2d) reference with a mirror check, including values at ±MAX_SAFE_INTEGER. formatMoney was checked against Intl en-GB on an exact decimal string. The clock was checked against a closed-form day and ms-into-day after random splits, plus the dayEnded count and the minute range. Ledger balance() and balances() were checked against exact BigInt sums with amounts near the safe limit. The DEFECT: balance() kept a Number running total. When the total passed beyond the safe-integer range and came back, it returned the wrong pence (got 737174, want 737172), and balances() returned unsafe values with no error. Both now sum in BigInt and refuse an unsafe balance. A deterministic test and a seeded test (seed 20261128, 400 postings) are kept in tests/sim/ledger.test.ts. The deterministic test fails on the old code.",
+      "proof_cmd": "node .bridgie/runs/founder/hardener-03/sweep.ts <original HEAD src> ; node .bridgie/runs/founder/hardener-03/sweep.ts $PWD [seed 20261128 count 3000; seeds 1,2,3 count 2000]",
+      "proof_output": "HEAD before the fix: {\"seed\":20261128,\"count\":3000,\"fails\":{\"balances\":2786,\"balance\":1623,\"loop\":1}}, e.g. balance {\"x\":\"salaries\",\"got\":\"737174\",\"want\":\"737172\",\"postings\":7}\nAfter the fix: {\"seed\":20261128,\"count\":3000,\"fails\":{}} ; seeds 1, 2, 3: {\"fails\":{}}\nOld ledger.ts/loop.ts with the new tests: × is exact when the running total passes beyond the safe range and comes back; × counts a NaN frame as no time. Tests 2 failed | 24 passed"
+    },
+    {
+      "text": "Probe (loop, R16): done, and it found a defect, now fixed. One NaN elapsed time made the accumulator NaN, so no game time passed again for the rest of the session. A NaN frame now counts as no time. A test covers NaN, +Infinity (capped to 1 s) and −Infinity (0).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/loop.test.ts",
+      "proof_output": "✓ counts a NaN frame as no time and keeps running after it (fails on the original loop.ts, see the claim above)"
+    },
+    {
+      "text": "Security, 'input validated at the boundary': done. The core already validates the command envelope, including the id length, plain-object checks, prototype-named types and company-name control characters (tests in core.test.ts). Elapsed time was not bounded: one tick of 1,000,000 days took 306 ms and made 2,000,000 events, and at the safe-integer limit it would not finish. advanceClock now refuses more than MAX_DAYS_PER_ADVANCE = 30 business days in one advance. The shell sends at most 1 s per frame. A test covers the cap. No raw HTML interpolation: src has 0 uses of innerHTML, insertAdjacentHTML, outerHTML, localStorage or fetch(.",
+      "proof_cmd": "node .bridgie/runs/founder/hardener-03/perf.ts $PWD (before the cap); npx vitest run --project unit tests/sim/clock.test.ts; grep -rn 'innerHTML|insertAdjacentHTML|outerHTML|localStorage|fetch(' src | wc -l",
+      "proof_output": "tick of 1000 days: 0.3 ms, 2000 events\ntick of 100000 days: 7.2 ms, 200000 events\ntick of 1000000 days: 306.4 ms, 2000000 events\n✓ refuses to cross more than 30 business days in one advance\n0"
+    },
+    {
+      "text": "Failure modes, idempotency (R21/P8) on the money/data path: done. A repeated command id returns the identical state and a commandIgnored event. A refused command is not recorded. Doubling every command over seeded random runs (seeds 3 to 6, 300 inputs each) equals applying each once. Dispatch: a control that sends its one command twice changes the game once.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  16 passed (16)\n      Tests  167 passed (167)  (includes core.test.ts 'P8: ... with every command doubled (seed 3..6)' and dispatch.test.ts)"
+    },
+    {
+      "text": "Failure modes, timeouts and retries on external calls, and dead-letter paths: not applicable. The core and shell make no external calls (no fetch, no storage, no network: see the grep above), so there is nothing to time out or retry.",
+      "proof_cmd": "grep -rn 'fetch(\\|XMLHttpRequest\\|WebSocket' src | wc -l",
+      "proof_output": "0"
+    },
+    {
+      "text": "Failure modes, partial failure: done for the ledger and core. post() validates before it builds a new ledger, so a refused posting leaves the ledger reference unchanged. That is checked after every posting in the P1 property test (8 seeds × 300, 1 in 5 corrupted). A handler rejection returns the input state untouched. Gap: an exception thrown inside the rAF callback stops the loop without rescheduling it. The error boundary and crash screen are R83 (a later task); see notes.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/ledger.test.ts tests/sim/core.test.ts",
+      "proof_output": "all pass; ledger P1 'expect(ledger).toBe(before)' on every refused posting"
+    },
+    {
+      "text": "Two writers on shared state: run for real in-process. T02 touches no files, locks, storage or caches; saving is a later task. The only shared state is the in-memory Store, and JS runs it on one thread. I ran the re-entrant case for real, where a listener dispatches during notification: every listener ends on the latest state and the store is consistent.",
+      "proof_cmd": "node .bridgie/runs/founder/hardener-03/reentrant.ts $PWD",
+      "proof_output": "{\"storeName\":\"Second\",\"lastSeenBySecondListener\":\"Second\",\"seen\":[\"Second\",\"Second\"]}"
+    },
+    {
+      "text": "Data, migration additive and reversible: gap, handed to the save task and not marked n/a. T02 persists nothing yet, since main.ts creates the state in memory and nothing is written. The state carries stateVersion = 1 and paramsVersion = 1, so the save task's migration chain (R69) has its version keys. No migration exists yet to be additive or reversible. Backfill: none, because there is no data. PII: the only player text is companyName, which is trimmed, limited to 40 characters, has control characters refused, and is held in memory only.",
+      "proof_cmd": "grep -rn 'localStorage\\|sessionStorage\\|indexedDB' src | wc -l; npx vitest run tests/sim/core.test.ts -t 'company name'",
+      "proof_output": "0\n✓ trims and allows up to 40 characters ✓ refuses control characters and anything that is not text"
+    },
+    {
+      "text": "Security, authz on every new entry point: not applicable, as the design's Security notes state. The site is static with no server, API or account. The new entry points (applyCommand, tick, dispatch) are in-page functions, and they validate their input as claimed above.",
+      "proof_cmd": "git diff 57094ab --stat -- src | tail -1",
+      "proof_output": "src only: app/, params/, sim/, ui/, main.ts; no server code"
+    },
+    {
+      "text": "Security, secrets and dependencies: done. No secrets are in src or tests/sim. T02 adds no dependency: package.json and package-lock.json are unchanged against the T01 base.",
+      "proof_cmd": "grep -rniE 'secret|token|password|api[_-]?key' src tests/sim | wc -l; git diff 57094ab --stat -- package.json package-lock.json",
+      "proof_output": "0\n(empty)"
+    },
+    {
+      "text": "Performance, hot paths measured: done, with gaps that need design (see notes). The per-frame HUD read (cash summed from the ledger) costs 0.107 ms at 1,000 postings, 0.283 ms at 10,000 and 0.788 ms at 50,000, after the BigInt fix, inside a 16 ms frame. Both append paths are quadratic. Applying 30,000 commands took 6.2 s in total because appliedCommandIds is scanned and copied on each command, and their ids take 288,891 bytes of JSON. 50,000 ledger posts took 14.2 s in total because the postings array is copied on each post. The bundle is 9.75 kB (4.05 kB gzip). N+1 queries and pagination do not apply: there is no database or API.",
+      "proof_cmd": "node .bridgie/runs/founder/hardener-03/perf.ts $PWD; npm run build",
+      "proof_output": "commands 1000: 5.5 ms total; ids JSON 7891 bytes\ncommands 10000: 278.2 ms total; ids JSON 88891 bytes\ncommands 30000: 6195.7 ms total; ids JSON 288891 bytes\npostings 1000: post 3.1 ms total; hudModel 0.107 ms per frame\npostings 10000: post 98.4 ms total; hudModel 0.283 ms per frame\npostings 50000: post 14244 ms total; hudModel 0.788 ms per frame\ndocs/play/assets/index-BzubhL_e.js 9.75 kB │ gzip: 4.05 kB"
+    },
+    {
+      "text": "Observability: partly done, with a gap noted. By design there is no telemetry in the page. The core's trace is its event stream (commandApplied, commandIgnored and commandRejected, each with the command id, plus dayEnded and dayStarted), and every posting has an id, a seq, a day, a minute and a memo. The e2e test proves in a real browser that the clock runs from the loop and stops while the page is hidden. Gap: the alert is the synthetic check (R82), which is a later task.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "✓ [desktop]/[phone] the desk HUD shows day and time, cutoff and cash, and the clock runs ✓ no game time passes while the page is hidden ... 20 passed (13.1s)"
+    },
+    {
+      "text": "Operability, flag and rollback: done. The core path has no flag by design (R81), and the game stays on /play/ behind launch=off. Rollback is reverting the T02 commit and rebuilding. No stored data exists to repair, and the build is reproducible: I rebuilt docs/play/ from the hardened source and included it. No config or secrets change for the deploy.",
+      "proof_cmd": "npm run build && git status --short docs",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n D docs/play/assets/index-eeJEc6b2.js\n M docs/play/index.html\n?? docs/play/assets/index-BzubhL_e.js (rebuilt from the hardened source)"
+    },
+    {
+      "text": "Docs: done in code, with one gap noted. The contracts are documented at the point of use: the core boundary header in core.ts, the ledger sign convention, half-up rounding, the loop cap, and now MAX_DAYS_PER_ADVANCE and the BigInt summing. Gaps: there is no changelog file in the repo, and design.md does not yet state the one-advance cap. Both are left to the owner.",
+      "proof_cmd": "ls CHANGELOG* 2>/dev/null | wc -l; grep -n MAX_DAYS_PER_ADVANCE src/sim/clock.ts",
+      "proof_output": "0\nsrc/sim/clock.ts: export const MAX_DAYS_PER_ADVANCE = 30;"
+    },
+    {
+      "text": "All gates pass after hardening: lint, typecheck, unit tests (167), contracts (none yet), build and e2e (20 on desktop and phone).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "eslint exit 0; tsc exit 0; Test Files 16 passed (16) Tests 167 passed (167); contracts: no test files (passWithNoTests); CSP ok ×2; 20 passed (13.1s)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/ledger.ts",
+    "src/app/loop.ts",
+    "src/sim/clock.ts",
+    "tests/sim/ledger.test.ts",
+    "tests/sim/loop.test.ts",
+    "tests/sim/clock.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BzubhL_e.js",
+    "docs/play/assets/index-eeJEc6b2.js (deleted, replaced by the rebuild)"
+  ],
+  "notes": "Gaps that need the owner or a design decision. I made no code change for these.\n1. Command-id dedupe grows without limit. appliedCommandIds is an array that is scanned with includes() and copied on every command. 30,000 commands took 6.2 s in total, and the ids take 289 KB of JSON against the 512 KB save budget (R73). A design answer is needed before the save task: for example, a Set kept beside the array, plus a per-session high-water mark (ids are <session>-<n>), so a session's ids fold into one number. This changes how R21 is stored, so the owner should decide it.\n2. The ledger append copies the whole postings array on every post(). 50,000 posts took 14.2 s in total, and the HUD read rises linearly, to 0.79 ms per frame at 50,000. The design's compaction (folding closed payments into daily totals) should land with the payments and save tasks, perhaps with a cached cash total that a test checks against the postings so R19 still holds.\n3. MAX_DAYS_PER_ADVANCE = 30 is a new core contract: tick refuses more than 30 business days in one call. design.md should state it, or move it to params if a later fast-forward needs more.\n4. An exception thrown inside the rAF callback (onStep or onFrame) stops the loop without rescheduling it, and nothing shows the player. That belongs to R83 (error boundary and crash screen, a later task).\n5. advanceClock trusts clock.msIntoDay to be in [0, day length). Validating a loaded save's state belongs to the save task (R67).\n6. The seven lane checklists were missing from this run's inputs. I used the engineering lane's copies. The runner's wiring for the product lane may need a fix.\n7. Sweep scripts are kept in the run directory: sweep.ts (seed 20261128, count 3000), perf.ts and reentrant.ts. The sweep's failing cases are kept as tests in tests/sim/ledger.test.ts and tests/sim/loop.test.ts."
+}

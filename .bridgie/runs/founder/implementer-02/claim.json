@@ -1,0 +1,51 @@
+{
+  "task": "T01",
+  "claims": [
+    {
+      "text": "With launch off (the default), the root holding page now has the site CSP right after the charset and no inline <style>. Its styles are in docs/holding.css. The committed docs/index.html is the build's own output.",
+      "proof_cmd": "npm run build && grep -c Content-Security-Policy docs/index.html; grep -c '<style' docs/index.html; git status --short docs/index.html docs/holding.css",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n1\n0\n(no changes: the build output matches the committed files)"
+    },
+    {
+      "text": "The holding page's content is unchanged: the body is byte-identical to the original, every original meta and title tag is kept in order, and holding.css is the original style block. A rebuild leaves both files byte-identical. Every launch-off build audits the root page, and the page list is [play/index.html, index.html].",
+      "proof_cmd": "npx vitest run --project unit",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  76 passed (76)"
+    },
+    {
+      "text": "In a real browser (desktop and phone), /off/ serves the holding page styled from holding.css, with one CSP meta. The CSP blocks an injected inline script there and reports a script-src violation. There are no console errors, missing assets or requests to other origins.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "16 passed (9.0s)  (includes [desktop]/[phone] 'the root still serves the holding page, styled, under the CSP' and 'the CSP blocks inline script on the holding page at the root')"
+    },
+    {
+      "text": "Going launch on, then off, deleting holding/ and launching again leaves /holding/ with holding.css. The build now fails on any audited page that links a local file that is missing.",
+      "proof_cmd": "npx vitest run --project unit tests/build/build.test.ts -t \"holding page at the root|rollback|missing\"",
+      "proof_output": "Tests  5 passed | 15 skipped (20)"
+    },
+    {
+      "text": "Lint, typecheck and contracts still pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nvitest contracts: no test files, passWithNoTests"
+    }
+  ],
+  "files_changed": [
+    "scripts/build.ts",
+    "tests/build/build.test.ts",
+    "tests/build/site.e2e.ts",
+    "tests/build/fixtures/holding-original.html",
+    "docs/index.html",
+    "docs/holding.css"
+  ],
+  "dispositions": [
+    {
+      "finding": "major docs/index.html:16 (R77): while the launch flag is off, the root page has no Content-Security-Policy and uses an inline <style> block; the build leaves it unchanged and tests/build/build.test.ts:46 locks that in.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced: grep -c Content-Security-Policy on the original docs/index.html gave 0. Fix: the launch-off branch of buildLocked (scripts/build.ts) now runs writeHoldingPage on the root page every time, using the existing idempotent transformHoldingPage. That moves the inline styles to docs/holding.css and adds the CSP meta. The root page is always in the audited pages. The byte-identical test was replaced. The new tests start from the original page (tests/build/fixtures/holding-original.html, taken from commit 4192ac3). They check that the body is byte-identical, the head tags are the same plus the CSP, holding.css equals the original style block, a rebuild changes nothing, and the build output matches the committed docs/. e2e: '/off/' has the CSP, is styled, and blocks inline script. The committed docs/index.html and docs/holding.css are the build output, so the live root is covered before launch."
+    },
+    {
+      "finding": "minor scripts/build.ts:179 (R80): keepHoldingPage writes holding/holding.css only when the root page still has inline <style> blocks, and its copy loop skips holding.css; launch on → off → rm -rf docs/holding → launch on leaves /holding/ linking a missing holding.css, and the audit does not check that linked local files exist.",
+      "disposition": "reproduced",
+      "evidence": "keepHoldingPage now copies every local file the transformed page links, holding.css included, before writing the page. A stylesheet taken from inline styles overrides that copy. The build also fails with '<page>: missing local file <file>' for any audited page that links a local file that is not on disk (missingLocalFiles). Tests: 'keeps the stylesheet with /holding/ when launching again after a rollback' runs the exact repro and checks holding/holding.css equals the original CSS. 'fails when a page links a local file that does not exist' checks the new audit."
+    }
+  ],
+  "notes": "This settles the design conflict the reviewer raised by changing how the holding page is built, not what it shows. design.md:61 says 'the holding page, kept as it is'. The body and every meta and title tag stay byte-identical, and the CSS is moved into holding.css unchanged. Only the inline <style> becomes <link rel=\"stylesheet\" href=\"holding.css\"> and the CSP meta is added, which R77 requires. The og:image URL, garage.jpg and og.jpg are untouched. docs/index.html and the new docs/holding.css are not in the task's touches list. They had to be committed as build output, or the live root would still lack the CSP until the next deploy. If the owner wants the holding page's bytes left untouched until launch, R77 would need a stated exception instead. docs/play/ is still untracked, as after the earlier attempt. Committing the preview build is left to deployment."
+}

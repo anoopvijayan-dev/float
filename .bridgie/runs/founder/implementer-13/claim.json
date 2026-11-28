@@ -1,0 +1,80 @@
+{
+  "task": "T09",
+  "claims": [
+    {
+      "text": "R32/P4: a failed merchant's reserve is no longer released on failedDay + failedReleaseAfterDays while any of its chargebacks is open or being fought. The verifier's repro (£300 disputed at m2, chargeback arriving day 13 and left unanswered) now keeps the £29.28 at the day-14 open, and the day-16 loss recovers £263.52 from withheld funds, £29.28 from reserve and £27.20 from cash, not £56.48. Nothing is released afterwards.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts --reporter=verbose -t \"reserve past its release day while a chargeback\"",
+      "proof_output": "✓ |unit| tests/sim/merchants.test.ts > merchant failure at its hidden failure rate (R32) > keeps its reserve past its release day while a chargeback arrived in the window is still open, and recovers from it before your cash (R32, P4)"
+    },
+    {
+      "text": "A failed merchant's reserve is kept while a fight is in progress, through the day it resolves. What is left (£58.56 here) is released once, at the next open.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts --reporter=verbose -t \"being fought\"",
+      "proof_output": "✓ |unit| tests/sim/merchants.test.ts > merchant failure at its hidden failure rate (R32) > keeps its reserve while a chargeback is being fought and releases what is left once at the open after the fight resolves"
+    },
+    {
+      "text": "R43: the same wait applies to a departed merchant's fixed reserve. A departed merchant's rolling holds still release on their own day while a chargeback is open, which covers both sides of holdWaitsForChargebacks.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts --reporter=verbose -t \"chargeback on the merchant is open|rolling reserve on its own day\"",
+      "proof_output": "✓ keeps a fixed reserve past its release day while a chargeback on the merchant is open\n✓ releases a rolling reserve on its own day after it leaves, even while one of its chargebacks is open"
+    },
+    {
+      "text": "Minor finding settlement.ts:374: a missed cutoff no longer lists a failed merchant as delayed and no longer takes latePayoutPenalty from it. A trading merchant in the same miss is still listed. When only a failed merchant has captures waiting, no notice is raised.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts --reporter=verbose -t \"delayed when settlement misses|no missed-cutoff notice\"",
+      "proof_output": "✓ does not count a failed merchant as delayed when settlement misses the cutoff, as it is paid nothing\n✓ raises no missed-cutoff notice when only a failed merchant has captures waiting"
+    },
+    {
+      "text": "Minor finding settlement.ts:341: the settlement panel's batch history now counts only lines that were actually paid as paid, and shows a failed merchant's withheld payout separately ('payouts £X paid on Day 2, £87.84 withheld.').",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts --reporter=verbose -t \"withheld, not paid\"",
+      "proof_output": "✓ |unit| tests/sim/merchants.test.ts > merchant failure at its hidden failure rate (R32) > shows a withheld payout as withheld, not paid, in the batch history"
+    },
+    {
+      "text": "The merchants panel and the notes page say the reserve waits on open chargebacks. The panel names how many are open, covering singular, plural and none.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts tests/site/notes.test.ts --reporter=verbose -t \"waits past its day|every simulation parameter\"",
+      "proof_output": "✓ says a failed merchant's reserve waits past its day while a chargeback on it is unresolved\n✓ shows every simulation parameter with the value the simulation uses"
+    },
+    {
+      "text": "The independent books in the settlement sweep, the reserves random play, the merchants sweep and the merchants probe now model the new rule: a hold that waits goes at the first open from its day with no chargeback unresolved. The settlement sweep asserts it reaches the wait (stats.waited > 0), and the reserves random play reaches it too (it failed with [23] vs [22] before its book was updated).",
+      "proof_cmd": "npx vitest run tests/sim/settlement.sweep.test.ts tests/sim/reserves.test.ts tests/sim/merchants.sweep.test.ts tests/sim/merchants.probe.test.ts tests/site/notes.test.ts",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  46 passed (46)"
+    },
+    {
+      "text": "Full gate passes: lint, typecheck, unit, contracts, build and e2e.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "eslint . (no output); tsc --noEmit (no output); unit: Test Files 41 passed (41), Tests 455 passed (455); contracts: passWithNoTests; build: CSP ok play/index.html, index.html, notes/index.html; e2e: 123 passed (1.9m)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/reserves.ts",
+    "src/sim/settlement.ts",
+    "src/ui/panels/merchants.ts",
+    "src/ui/panels/settlement.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-N_VBvyvj.js",
+    "docs/play/assets/index-DGJ2yJ2U.js",
+    "tests/sim/merchants.test.ts",
+    "tests/sim/merchants.sweep.test.ts",
+    "tests/sim/merchants.probe.test.ts",
+    "tests/sim/reserves.test.ts",
+    "tests/sim/settlement.sweep.test.ts",
+    "tests/site/notes.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/sim/reserves.ts:144 (R32): a failed merchant's whole reserve is released on failedDay + failedReleaseAfterDays while chargebacks that arrived in the window are still open, so the reserve's share of a later loss falls on cash.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced with the verifier's scenario as a test: it failed before the fix because reserveReleased fired at the day-14 open. Fix in releaseDueHolds (src/sim/reserves.ts): a hold that waits for chargebacks (holdWaitsForChargebacks: any hold of a failed merchant, or a fixed hold after the merchant leaves) is not released while the merchant has a chargeback with status 'open' or 'fighting' (merchantsWithOpenChargebacks). It goes at the first open after they are resolved. holdReleaseDay is unchanged and is now documented as the earliest day. This also covers the ordering point (release before resolveFights/endDisputesDay): a fight resolving at an open keeps the reserve that day, and the release follows at the next open. Tests: 'keeps its reserve past its release day while a chargeback arrived in the window is still open...' now asserts fromUnsettled 26352, fromReserve 2928, fromCash 2720 and no release. Also 'keeps its reserve while a chargeback is being fought...' and 'keeps a fixed reserve past its release day while a chargeback on the merchant is open'."
+    },
+    {
+      "finding": "minor src/sim/settlement.ts:374 (R32): a missed cutoff lists a failed merchant as 'delayed' with a £0.00 payout and takes latePayoutPenalty from it.",
+      "disposition": "reproduced",
+      "evidence": "endSettlementDay now leaves out merchants with status 'failed' before building the delay list, so there is no payoutsDelayed entry for them and no latePayout satisfaction change. If no other merchant is delayed, no notice is raised at all. Tests: 'does not count a failed merchant as delayed when settlement misses the cutoff, as it is paid nothing' (the day-2 miss lists only m1, and m2's satisfaction is unchanged) and 'raises no missed-cutoff notice when only a failed merchant has captures waiting'."
+    },
+    {
+      "finding": "minor src/sim/settlement.ts:341 (R32): payDuePayouts sets paidDay on a batch with a withheld line, so the settlement panel's batch summary says the withheld amount was paid.",
+      "disposition": "reproduced",
+      "evidence": "paidDay stays on the batch, because other code uses it to mean the payout day has been processed. The panel (src/ui/panels/settlement.ts) now counts as paid only lines that have a payoutPostingId. Lines that were due money and have no payout posting are shown as withheld: 'payouts £X paid on Day 2, £87.84 withheld.'. Test: 'shows a withheld payout as withheld, not paid, in the batch history'. The existing settlement-panel test for a fully paid batch still passes unchanged."
+    }
+  ],
+  "notes": "Design choice: the reserve waits on 'any chargeback of the merchant open or fighting', not on a longer fixed day such as failedDay + window + evidence + max fight. This rule holds whatever the params are, and it lets the reserve go as soon as nothing is pending. Pre-arbitration is not implemented in disputes.ts yet. When it is, its open and fighting states should be added to merchantsWithOpenChargebacks. I applied the same wait to a departed merchant's fixed reserve (R43), since it had the same gap. A departed merchant's rolling holds keep their own day, as for a trading merchant. The merchants sweep and probe books were updated to the new rule, but with their random answering they never hit a wait (waitedReleases 0). The wait is covered by the unit tests, the settlement sweep (asserted > 0) and the reserves random play. Nothing was committed: the runner owns commits."
+}

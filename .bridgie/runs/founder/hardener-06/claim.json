@@ -1,0 +1,55 @@
+{
+  "task": "T04",
+  "claims": [
+    {
+      "text": "Generated values are correct across many parameter sets: a seeded sweep (seed 20261128, 1500 cases: opening/cutoff at 00:00/00:01/23:59 edges, day lengths of 1 ms to 10,000,000 ms that fall on minute, second and millisecond boundaries, compression factors 1 to 10^7 including comma grouping, starting cash 0, 1p, negatives and ±MAX_SAFE_INTEGER, both launch flags) checks every value-table row and the time sentence against an independent integer oracle. It also checks that the page sentence is identical to the in-game notice's, that the version is shown, that no placeholder is left, and that every page passes auditHtml. A second sweep (seed 20261129, 1500 cases) reads each formatRealDuration result back to the same milliseconds. Kept as tests/site/notes.sweep.test.ts. Nothing failed.",
+      "proof_cmd": "npx vitest run --project unit tests/site/",
+      "proof_output": "Test Files  3 passed (3)  Tests  30 passed (30)"
+    },
+    {
+      "text": "A bad parameter fails the build with its name. The sweep found that renderNotes formatted the time sentence before validating, so a null compression factor threw 'Cannot read properties of null (reading toLocaleString)' instead of naming the parameter. Fixed in scripts/build-notes.ts by building the value table (which checks each value is whole) first. The test covers 1.5, NaN, ±Infinity, '540', null, undefined and 2^53 for all four clock parameters.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes.sweep.test.ts  (before the fix: 1 failed, compressionDaysPerGameDay=null)",
+      "proof_output": "3 passed after the fix; before it: AssertionError: compressionDaysPerGameDay=null: expected to throw /must be a whole number/ but got 'Cannot read properties of null (reading 'toLocaleString')'"
+    },
+    {
+      "text": "Two writers to docs/ (two real processes): two concurrent buildSite runs into one copy of docs/. One completed (3 pages, notes included) and the other was refused by .build.lock. The lock file was removed afterwards, a third build then succeeded, and the notes page it wrote is byte-identical to the committed docs/notes/index.html.",
+      "proof_cmd": "node scripts/.tw-probe.ts $S/tw/docs A & node scripts/.tw-probe.ts $S/tw/docs B & wait; ls $S/tw/docs/.build.lock; node scripts/.tw-probe.ts $S/tw/docs C; cmp $S/tw/docs/notes/index.html docs/notes/index.html",
+      "proof_output": "A refused: Another build is writing .../tw/docs ... ; B ok 3 pages ; ls: cannot access '.../.build.lock': No such file or directory ; C ok 3 pages ; notes-identical-to-committed"
+    },
+    {
+      "text": "Idempotent build, and committed output is current: npm run build run twice leaves git status for docs/ clean, so the committed docs/notes and docs/play match what the build writes.",
+      "proof_cmd": "npm run build && git status --short docs && npm run build && git status --short docs",
+      "proof_output": "CSP ok play/index.html; CSP ok index.html; CSP ok notes/index.html; (no docs changes after either build)"
+    },
+    {
+      "text": "Rollback path: a launch-on build moves the notes Back link to '../', drops noindex (0 robots metas) and moves the game to the root. A launch-off build afterwards restores every tracked docs/ file. The only leftover is the untracked docs/holding/ that T03's launch flow creates by design, and the probe's copy of it was deleted. A code rollback is a git revert: notes are generated, with no stored data.",
+      "proof_cmd": "FLOAT_FLAG_LAUNCH=on npm run build; grep -o 'href=\"[^\"]*\">Back' docs/notes/index.html; grep -c robots docs/notes/index.html; npm run build; git status --short docs",
+      "proof_output": "href=\"../\">Back ; 0 ; after rollback: ?? docs/holding/ only (untracked, T03 behaviour; removed)"
+    },
+    {
+      "text": "End-to-end on real browsers: /notes/ loads under the CSP with no other origins, no console errors and no HTTP errors, and has no sideways scroll at phone width. The title screen and the pause menu open the notes in a new tab and the run is kept. The notice appears with the first shown cutoff, does not take focus, does not stop the clock and stays gone once dismissed. Its link targets ../notes/ before launch and notes/ after. Covered for desktop Chrome, Pixel 7 and iPhone on real WebKit.",
+      "proof_cmd": "npx playwright test",
+      "proof_output": "108 passed (1.0m); projects: desktop, phone, iphone-webkit"
+    },
+    {
+      "text": "The verify scripts pass: lint, typecheck, test:unit, test:contracts.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint clean; tsc clean; Test Files 24 passed (24), Tests 238 passed (238); contracts: no test files (passWithNoTests)"
+    },
+    {
+      "text": "Authz on new entry points: not applicable beyond the page itself. /notes/ is a static page generated at build time, with no server, input or storage. The only external inputs are params (a frozen constant) and a fixed template. Values are HTML-escaped and an unknown currency is refused (existing test). The page carries the site CSP and is audited in every build.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes.test.ts -t 'site policy|currency'",
+      "proof_output": "passes the site policy ... ; refuses a currency the money format cannot show ... (in the 30 passing site tests)"
+    },
+    {
+      "text": "Not applicable: idempotency of commands and reversible migrations. T04 adds no command, no ledger posting and no save field, so no money or data path is touched.",
+      "proof_cmd": "git diff 33add5f --stat -- src/sim src/save",
+      "proof_output": "(empty: no changes under src/sim or src/save)"
+    }
+  ],
+  "files_changed": [
+    "scripts/build-notes.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Gap for the owner: the time notice's 'once' lasts only for the page session (an in-memory flag in createTimeNotice). After a reload or Continue it shows again. R15 says one-time, so the shown or dismissed state should be stored with tutorial progress in the save once src/save lands. That needs a save field and a migration, so it is left for the save task rather than added here. The notes link is target=_blank (no popup blocker issue, since the player taps it), but in LinkedIn's in-app browser a new tab may open in the system browser. That is worth checking in the D15 phone check. Rollback builds leave an untracked docs/holding/ (T03 design, not T04)."
+}

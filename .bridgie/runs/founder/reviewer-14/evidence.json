@@ -1,0 +1,79 @@
+{
+  "task": "T10",
+  "criteria": [
+    {
+      "id": "R17",
+      "tier": "adversarial",
+      "check": "src/ui/hud.ts hudModel/ROWS: time, cutoff, next evidence deadline, cash, reserves held (sum of reserveHeld), collateral required vs held (collateralRequirement/collateralHeld), period ratio and thresholds; all derived from ledger/records each draw. Runner-run: tests/sim/bank.e2e.ts passed in chromium and iphone-webkit (behavioural log), bank.hud.test.ts and hud.test.ts among the 47 unit files passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-14/behavioural-7.log"
+    },
+    {
+      "id": "R37",
+      "tier": "adversarial",
+      "check": "src/sim/bank.ts collateralRequirement (3-day settled volume x band bps, min £500, band = max(period band, last review band)); settleCollateral posts collateral/cash top-up at settlement (src/sim/core.ts:96-102); collateralReasons + src/ui/hud.ts collateralText explain the rise. Exact-cash and penny-short tests and the independent-book sweep (bank.properties.test.ts) ran in test:unit.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R38",
+      "tier": "adversarial",
+      "check": "bank.ts periodOfDay/periodRatio count disputes.items.arrivedDay and batch.paymentIds inside the period; ratioBand compares exactly; thresholds 65/90 bps apply from 5 chargebacks (src/params/params.ts bank). Edges 5/555 vs 5/556 and 4 vs 5 chargebacks tested in bank.test.ts.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R39",
+      "tier": "adversarial",
+      "check": "bank.ts reviewPeriod at the cutoff of each period's last day (core.ts endDay); reviewOutcome pass/warning/fine/termination after 2 consecutive excessive periods; warning raises collateral via reviewBand; hud.ts reviewText explains with chargebacks, settled, ratio, thresholds and the run count. Unit tests and the sweep reach every outcome.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R40",
+      "tier": "adversarial",
+      "check": "bank.ts checkCash (netted per settlement batch via cashMoves) plus pre-checks in settleCollateral/reviewPeriod end the run; termination ends it; runEndChain gives the chain; core.ts refuses commands and stops time after runEnd; src/app/rewind.ts rewinds to the previous business day's start keeping the company name; src/ui/gameover.ts shows cause, chain, Rewind and New game. Prior findings 1-3 fixed and covered by bank.cash.sweep.test.ts, bank.test.ts, bank.gameover.test.ts (unit project, 47/47 files passed). Remaining gaps are minor.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "P11",
+      "tier": "adversarial",
+      "check": "periodRatio counts only chargebacks received and payments settled; refund postings (unsettled/networkSettlement) carry no chargebackFees/chargebackLosses lines. bank.properties.test.ts checks the ratio against an independent book after every step and asserts refund postings carry no chargeback fee.",
+      "result": "pass",
+      "artifact": null
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/bank.ts",
+      "line": 283,
+      "criterion": "R40",
+      "claim": "When a settlement batch's net cash line is a debit larger than cash and a collateral top-up is also due, settleCollateral sees cash already below zero and ends the run naming the collateral top-up (with a negative 'cash before') instead of the batch debit that could not be covered; checkCash then returns early because runEnd is set.",
+      "repro": "First settlement of a run (top-up £500 due) where refunds exceed captures so the batch nets -£50 to cash with cash at £10: cash becomes -£40, settleCollateral hits cash < topUp, and the screen reads 'Cash could not cover a collateral top-up to the sponsor bank: £500.00 needed, −£40.00 in cash.' The bank.test.ts net-debit case pre-holds collateral so topUp is 0 and misses this."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 68,
+      "criterion": "R40",
+      "claim": "The real end-of-run screen and its Rewind/New game buttons are never exercised from main.ts; bank.gameover.test.ts re-creates the wiring on a stand-in document, so a regression in main.ts wiring would go unnoticed.",
+      "repro": "Remove gameOver.element from app.replaceChildren in src/main.ts: test:unit (47 files) and test:e2e (126 tests) still pass."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/core.ts",
+      "line": 220,
+      "criterion": "R40",
+      "claim": "With no hiring yet, every run end happens before the first hire, contrary to R41/P14. Outside T10's requirements, but after this merge P14 is false until the R41 task gates checkCash/reviewPeriod/settleCollateral.",
+      "repro": "Any seed: run settlement with cash below £500 on day 1 (bank.test.ts 'ends the run, taking nothing, when cash is a penny short') ends the run with no hire made."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

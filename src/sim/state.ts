@@ -1,0 +1,82 @@
+// The game state: plain, serialisable data that the core owns. Later systems add their own fields.
+
+import type { Params } from '../params/params.ts';
+import { EMPTY_BANK, type BankState } from './bank.ts';
+import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
+import { createDisputes, type DisputesState } from './disputes.ts';
+import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
+import { createStartingMerchants, type Merchant } from './merchants.ts';
+import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
+import { createRefunds, type RefundsState } from './refunds.ts';
+import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
+import { createRng, type RngState } from './rng.ts';
+import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
+
+/** The shape version of GameState, for the save format's migrations. */
+export const STATE_VERSION = 1;
+
+export interface GameState {
+  readonly stateVersion: number;
+  readonly paramsVersion: number;
+  readonly seed: number;
+  readonly rng: RngState;
+  readonly clock: ClockState;
+  readonly ledger: LedgerState;
+  /** Merchants taking payments, each with its hidden profile (R24). */
+  readonly merchants: readonly Merchant[];
+  /** The stream merchant failures are drawn from (R32), apart from the payments' stream. */
+  readonly merchantRng: RngState;
+  /** Payments scheduled for today, and every payment that has arrived (R22, R23). */
+  readonly payments: PaymentsState;
+  /** Settlement batches and their payouts (R33, R35). */
+  readonly settlement: SettlementState;
+  /** Every reserve hold and release, and every change of a merchant's reserve setting (R36). */
+  readonly reserves: ReservesState;
+  /** Chargebacks to come, and every chargeback that has arrived with its response and outcome (R25–R30). */
+  readonly disputes: DisputesState;
+  /** Refunds to come, and every refund the merchants have made (R26). */
+  readonly refunds: RefundsState;
+  /** The sponsor bank: collateral assessments, monitoring reviews and the run's end (R37–R40). */
+  readonly bank: BankState;
+  /** Ids of every command already applied, oldest first (R21). */
+  readonly appliedCommandIds: readonly string[];
+  /** The optional company name the player typed; the only text a player types (R75). */
+  readonly companyName: string;
+}
+
+/**
+ * A new game: day 1 at 09:00, the founder's starting cash paid in through the ledger, the starting
+ * merchants signed up, and day 1's payments scheduled.
+ */
+export function createInitialState(seed: number, params: Params): GameState {
+  const started = createStartingMerchants(createRng(seed), params.merchants, params.reserves);
+  const amount = params.money.startingCashPence;
+  const { ledger } = post(EMPTY_LEDGER, {
+    day: START_CLOCK.day,
+    minute: minuteOfDay(START_CLOCK, params.clock),
+    memo: 'Founder pays in starting capital',
+    lines: [
+      { account: 'cash', amount },
+      { account: 'founderCapital', amount: -amount },
+    ],
+  });
+  const state: GameState = {
+    stateVersion: STATE_VERSION,
+    paramsVersion: params.version,
+    seed,
+    rng: started.rng,
+    clock: START_CLOCK,
+    ledger,
+    merchants: started.merchants,
+    merchantRng: createRng((seed ^ 0x3c6ef372) >>> 0),
+    payments: EMPTY_PAYMENTS,
+    settlement: EMPTY_SETTLEMENT,
+    reserves: EMPTY_RESERVES,
+    disputes: createDisputes(seed),
+    refunds: createRefunds(seed),
+    bank: EMPTY_BANK,
+    appliedCommandIds: [],
+    companyName: '',
+  };
+  return scheduleDay(state, START_CLOCK.day, params);
+}

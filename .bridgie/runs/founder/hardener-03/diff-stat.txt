@@ -1,0 +1,27 @@
+ src/app/dispatch.ts        |  45 +++++++++
+ src/app/loop.ts            |  75 +++++++++++++++
+ src/main.ts                |  27 +++++-
+ src/params/params.ts       |  51 ++++++++++
+ src/sim/clock.ts           |  45 +++++++++
+ src/sim/core.ts            | 108 +++++++++++++++++++++
+ src/sim/ledger.ts          | 137 ++++++++++++++++++++++++++
+ src/sim/money.ts           |  53 +++++++++++
+ src/sim/rng.ts             |  79 +++++++++++++++
+ src/sim/state.ts           |  47 +++++++++
+ src/ui/desk.ts             |  30 ++++++
+ src/ui/format.ts           |  24 +++++
+ src/ui/hud.ts              |  59 ++++++++++++
+ src/ui/stations.ts         |  14 +++
+ tests/sim/clock.test.ts    |  63 ++++++++++++
+ tests/sim/core.test.ts     | 233 +++++++++++++++++++++++++++++++++++++++++++++
+ tests/sim/desk.e2e.ts      |  41 ++++++++
+ tests/sim/dispatch.test.ts |  51 ++++++++++
+ tests/sim/format.test.ts   |  30 ++++++
+ tests/sim/hud.test.ts      |  52 ++++++++++
+ tests/sim/ledger.test.ts   | 187 ++++++++++++++++++++++++++++++++++++
+ tests/sim/loop.test.ts     | 118 +++++++++++++++++++++++
+ tests/sim/money.test.ts    |  75 +++++++++++++++
+ tests/sim/params.test.ts   |  24 +++++
+ tests/sim/purity.test.ts   |  40 ++++++++
+ tests/sim/rng.test.ts      | 140 +++++++++++++++++++++++++++
+ 26 files changed, 1847 insertions(+), 1 deletion(-)

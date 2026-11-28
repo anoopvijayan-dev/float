@@ -1,0 +1,56 @@
+{
+  "task": "T04",
+  "claims": [
+    {
+      "text": "scripts/build-notes.ts generates the model notes page from site/notes/index.html (hand-written prose) plus a parameter table built from src/params/params.ts. Every parameter leaf must have a note and every note a parameter, or the build fails. Shown values match the params, and changed params change the page (P12). The time-compression statement shares one function with the in-game notice (R15).",
+      "proof_cmd": "npx vitest run --project unit tests/site",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  27 passed (27)"
+    },
+    {
+      "text": "scripts/build.ts writes docs/notes/ (index.html, notes.css, icon.svg) on every build with launch on or off. It audits the page against the site policy: CSP, no inline code, no other origins, noindex while launch is off. It adds the page to BuildResult.pages.",
+      "proof_cmd": "npm run build",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html"
+    },
+    {
+      "text": "The generated page states the compression in the same words as the notice, from params.",
+      "proof_cmd": "grep -o 'compression\">[^<]*' docs/notes/index.html",
+      "proof_output": "compression\">Game time is compressed. A business day runs from 09:00 to the 17:00 settlement cutoff in 2 real minutes. Chargeback windows, evidence deadlines, reserve hold periods and the monitoring period are all compressed by one factor: one game day stands for 10 real days."
+    },
+    {
+      "text": "In real browsers (desktop Chrome, Pixel 7, iPhone WebKit): /notes/ loads cleanly at /off/ and /on/ with no console errors, no 4xx and no other-origin requests, and with no sideways scroll. The title screen and the pause menu link to /notes/ in a new tab, so the run is kept. The one-time time notice appears with the first shown cutoff (not on the title screen), does not stop the clock or take focus, and stays gone once dismissed.",
+      "proof_cmd": "npx playwright test tests/site",
+      "proof_output": "27 passed (11.9s)"
+    },
+    {
+      "text": "The once-only rule of the notice is unit-tested. Mutants removing the shown guard or flipping the plural test are killed.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notice.test.ts (with `if (shown) return false;` mutated to `if (false)`)",
+      "proof_output": "Tests  2 failed | 2 passed (4)"
+    },
+    {
+      "text": "The whole project still passes lint, typecheck, unit, contracts and e2e.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint: no output; tsc: no output; Test Files  23 passed (23) Tests  235 passed (235); contracts: No test files found, exiting with code 0; e2e: 108 passed (1.0m)"
+    }
+  ],
+  "files_changed": [
+    "scripts/build-notes.ts",
+    "scripts/build.ts",
+    "site/notes/index.html",
+    "site/notes/notes.css",
+    "src/ui/notice.ts",
+    "src/ui/title.ts",
+    "src/ui/menu.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/site/notes.test.ts",
+    "tests/site/notice.test.ts",
+    "tests/site/notes.e2e.ts",
+    "tests/build/build.test.ts",
+    "docs/notes/index.html",
+    "docs/notes/notes.css",
+    "docs/notes/icon.svg",
+    "docs/play/index.html",
+    "docs/play/assets/*"
+  ],
+  "notes": "Files outside the task's touches list:\n- src/main.ts wires the notice and the notes links into the shell.\n- src/style.css styles them.\n- tests/build/build.test.ts: three BuildResult.pages expectations now include docs/notes/index.html.\n- tests/site/notice.test.ts and tests/site/notes.e2e.ts are extra proof.\n- docs/ holds rebuilt output: docs/notes/ is new and docs/play/ changed hashes.\nNotes /notes/ is noindex while launch is off, like the /play/ preview. Links open in a new tab (target=_blank, rel=noopener) so following one never loses the run. notesHref is ../notes/ from /play/ and notes/ from the launched root.\nThe notice is 'one-time' per game. It is held in memory, and today every page load is a new game, since there is no continue yet. When saving lands (R65), the seen flag should go with the save's tutorial progress. I did not add a storage key the design does not list.\nToday the HUD's settlement cutoff is the first cutoff shown, so the notice appears when play starts. Later panels that show a window or deadline should call notice.deadlineShown(), which does nothing after the first call.\nOnly clock and money values are in params so far. The page's parameter table grows automatically as later tasks add params, and the build fails until each new param has a note in scripts/build-notes.ts. The concept table is hand-written prose from the design and holds no numbers, so it cannot drift from params.\nNothing is committed; the runner owns commits."
+}

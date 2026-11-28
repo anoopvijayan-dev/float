@@ -1,0 +1,12 @@
+import { pathToFileURL } from 'node:url';
+const root = process.argv[2];
+const { createStore } = await import(pathToFileURL(`${root}/src/app/dispatch.ts`).href);
+const { createInitialState } = await import(pathToFileURL(`${root}/src/sim/state.ts`).href);
+const { PARAMS } = await import(pathToFileURL(`${root}/src/params/params.ts`).href);
+const store = createStore(createInitialState(1, PARAMS), PARAMS);
+let fired = false;
+store.subscribe(() => { if (!fired) { fired = true; store.dispatch({ id: 'b', type: 'setCompanyName', payload: { name: 'Second' } }); } });
+const seen: string[] = [];
+store.subscribe((s: { companyName: string }) => seen.push(s.companyName));
+store.dispatch({ id: 'a', type: 'setCompanyName', payload: { name: 'First' } });
+console.log(JSON.stringify({ storeName: store.state.companyName, lastSeenBySecondListener: seen.at(-1), seen }));

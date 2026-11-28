@@ -1,0 +1,238 @@
+// The core boundary: commands (each with an id, a type and a payload) and elapsed time go in; new
+// state and domain events come out. The core never reads the DOM, the wall clock, storage or
+// Math.random, and it never changes the state it is given, so the same seed and the same inputs
+// always give the same game (R20) and a repeated command id changes nothing (R21).
+
+import type { EvidenceKind, Params, ReserveSetting } from '../params/params.ts';
+import { checkCash, reviewPeriod, settleCollateral, type BankEvent } from './bank.ts';
+import { advanceClock, minuteOfDay, msToCutoff, type ClockEvent } from './clock.ts';
+import { acceptChargeback, arriveChargebacks, endDisputesDay, fightChargeback, parseEvidence, resolveFights, responseError, scheduleChargeback, type Chargeback, type DisputeEvent } from './disputes.ts';
+import { startMerchantsDay, type MerchantEvent } from './merchants.ts';
+import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
+import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
+import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
+import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
+import { createInitialState, type GameState } from './state.ts';
+
+export const MAX_COMMAND_ID_LENGTH = 64;
+export const MAX_COMPANY_NAME_LENGTH = 40;
+
+export type CommandPayloads = {
+  setCompanyName: { readonly name: string };
+  approvePayment: { readonly paymentId: string };
+  declinePayment: { readonly paymentId: string };
+  holdPayment: { readonly paymentId: string };
+  runSettlement: Readonly<Record<string, never>>;
+  setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
+  acceptChargeback: { readonly chargebackId: string };
+  fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
+};
+
+export type CommandType = keyof CommandPayloads;
+
+export type Command = {
+  [T in CommandType]: { readonly id: string; readonly type: T; readonly payload: CommandPayloads[T] };
+}[CommandType];
+
+export type SimEvent =
+  | ClockEvent
+  | PaymentEvent
+  | SettlementEvent
+  | DisputeEvent
+  | RefundEvent
+  | MerchantEvent
+  | BankEvent
+  | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
+  | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
+  | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
+  | { readonly type: 'companyNamed'; readonly name: string };
+
+export interface StepResult {
+  readonly state: GameState;
+  readonly events: readonly SimEvent[];
+}
+
+export type Input = { readonly kind: 'tick'; readonly ms: number } | { readonly kind: 'command'; readonly command: Command };
+
+class Rejection extends Error {}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+// Each handler returns the changed state and its events, or throws a Rejection.
+type Handler<T extends CommandType> = (state: GameState, payload: CommandPayloads[T], params: Params) => StepResult;
+
+function hasControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
+const handlers: { [T in CommandType]: Handler<T> } = {
+  setCompanyName(state, payload) {
+    if (!isPlainObject(payload) || typeof payload.name !== 'string') throw new Rejection('name must be text');
+    const name = payload.name.trim();
+    if (name.length > MAX_COMPANY_NAME_LENGTH) throw new Rejection(`name must be at most ${MAX_COMPANY_NAME_LENGTH} characters`);
+    if (hasControlChar(name)) throw new Rejection('name must not contain control characters');
+    return { state: { ...state, companyName: name }, events: [{ type: 'companyNamed', name }] };
+  },
+  approvePayment(state, payload, params) {
+    // A capture settles the payment's chargeback and refund fates from its hidden truth (R25, R26).
+    const result = paymentDecision(state, payload, 'approve', params);
+    const captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
+    if (captured === undefined) throw new RangeError(`no payment ${payload.paymentId}`);
+    return { state: scheduleRefund(scheduleChargeback(result.state, captured, params), captured, params), events: result.events };
+  },
+  declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
+  holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
+  runSettlement(state, payload, params) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('settlement takes no options');
+    const error = settlementError(state);
+    if (error !== null) throw new Rejection(error);
+    // The sponsor bank sizes collateral at every settlement and takes any shortfall from cash (R37).
+    const settled = runSettlement(state, params);
+    const batch = settled.state.settlement.batches[settled.state.settlement.batches.length - 1];
+    const at = { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) };
+    const collateral = settleCollateral(settled.state, batch.id, at, params);
+    return { state: collateral.state, events: [...settled.events, ...collateral.events] };
+  },
+  setReserve(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('merchant id must be text');
+    const setting = parseReserveSetting(payload.reserve, params.reserves);
+    if (typeof setting === 'string') throw new Rejection(setting);
+    const error = reserveChangeError(state, payload.merchantId, setting);
+    if (error !== null) throw new Rejection(error);
+    return changeReserve(state, payload.merchantId as string, setting, params);
+  },
+  acceptChargeback(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
+    const error = responseError(state, payload.chargebackId);
+    if (error !== null) throw new Rejection(error);
+    return acceptChargeback(state, payload.chargebackId as string, params);
+  },
+  fightChargeback(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
+    const error = responseError(state, payload.chargebackId);
+    if (error !== null) throw new Rejection(error);
+    const chargeback = state.disputes.items.find((c) => c.id === payload.chargebackId) as Chargeback;
+    const evidence = parseEvidence(payload.evidence, chargeback);
+    if (typeof evidence === 'string') throw new Rejection(evidence);
+    return fightChargeback(state, chargeback.id, evidence, params);
+  },
+};
+
+function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
+  if (!isPlainObject(payload)) throw new Rejection('payment id must be text');
+  const error = decisionError(state, payload.paymentId, action);
+  if (error !== null) throw new Rejection(error);
+  return decidePayment(state, payload.paymentId as string, action, params);
+}
+
+/** Applies one player command. A command whose id was already applied returns the same state. */
+export function applyCommand(state: GameState, command: Command, params: Params): StepResult {
+  const raw: unknown = command;
+  if (!isPlainObject(raw) || typeof raw.id !== 'string' || raw.id === '' || raw.id.length > MAX_COMMAND_ID_LENGTH) {
+    const id = isPlainObject(raw) && typeof raw.id === 'string' ? raw.id : '';
+    return { state, events: [{ type: 'commandRejected', id, reason: `command id must be 1 to ${MAX_COMMAND_ID_LENGTH} characters` }] };
+  }
+  const { id } = raw;
+  if (state.appliedCommandIds.includes(id)) return { state, events: [{ type: 'commandIgnored', id, reason: 'already applied' }] };
+  if (typeof raw.type !== 'string' || !Object.hasOwn(handlers, raw.type)) {
+    return { state, events: [{ type: 'commandRejected', id, reason: `unknown command type ${JSON.stringify(raw.type)}` }] };
+  }
+  if (state.bank.runEnd !== null) return { state, events: [{ type: 'commandRejected', id, reason: 'the run has ended' }] };
+  const handler = handlers[command.type] as Handler<CommandType>;
+  let result: StepResult;
+  try {
+    result = handler(state, command.payload, params);
+  } catch (e) {
+    if (e instanceof Rejection) return { state, events: [{ type: 'commandRejected', id, reason: e.message }] };
+    throw e;
+  }
+  // A command whose debit cash cannot cover ends the run (R40).
+  const checked = checkCash(state, result.state);
+  return {
+    state: { ...checked.state, appliedCommandIds: [...state.appliedCommandIds, id] },
+    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events],
+  };
+}
+
+// At a cutoff, the day's held payments are abandoned, an unrun settlement delays its payouts,
+// unanswered chargebacks at their deadline are lost by default, and at the end of a monitoring
+// period the sponsor bank reviews it.
+function endDay(state: GameState, day: number, params: Params): StepResult {
+  const payments = endPaymentsDay(state, day, params);
+  const settlement = endSettlementDay(payments.state, day, params);
+  const disputes = endDisputesDay(settlement.state, day, params);
+  const review = reviewPeriod(disputes.state, day, params);
+  return { state: review.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...review.events] };
+}
+
+// At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make
+// the refunds due, fights due resolve, chargebacks due arrive, then the day's payments are scheduled.
+function startDay(state: GameState, day: number, params: Params): StepResult {
+  const merchants = startMerchantsDay(state, day, params);
+  const stopped = new Set(merchants.events.map((e) => e.merchantId));
+  const withdrawn = stopped.size === 0 ? { state: merchants.state, events: [] } : withdrawPayments(merchants.state, stopped, { day, minute: params.clock.openMinute }, params);
+  const payouts = payDuePayouts(withdrawn.state, day, params);
+  const releases = releaseDueHolds(payouts.state, day, params);
+  const refunds = makeDueRefunds(releases.state, day, params);
+  const fights = resolveFights(refunds.state, day, params);
+  const chargebacks = arriveChargebacks(fights.state, day, params);
+  return {
+    state: scheduleDay(chargebacks.state, day, params),
+    events: [...merchants.events, ...withdrawn.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
+  };
+}
+
+/**
+ * Moves game time on by `ms` real milliseconds of play, until the run ends. Payments arrive as their times pass; at each
+ * cutoff the day's held payments are abandoned, a missed settlement delays its payouts,
+ * unanswered chargebacks at their deadline are lost by default and a period's end is reviewed; at each open merchants fail or leave, the due payouts and
+ * reserve releases are paid, refunds are made, fights resolve, chargebacks arrive and the day's payments are scheduled.
+ */
+export function tick(state: GameState, ms: number, params: Params): StepResult {
+  // Checks the elapsed time once, whole, before any of it is applied.
+  const whole = advanceClock(state.clock, ms, params.clock);
+  if (whole.clock === state.clock) return { state, events: whole.events };
+  // Once the run has ended, no more game time passes (R40).
+  if (state.bank.runEnd !== null) return { state, events: [] };
+  const events: SimEvent[] = [];
+  let current = state;
+  let left = ms;
+  for (;;) {
+    const piece = Math.min(left, msToCutoff(current.clock, params.clock));
+    const arrivals: PaymentEvent[] = [];
+    current = arrivePayments(current, current.clock.msIntoDay + piece, arrivals);
+    events.push(...arrivals);
+    const moved = advanceClock(current.clock, piece, params.clock);
+    left -= piece;
+    current = { ...current, clock: moved.clock };
+    for (const event of moved.events) {
+      events.push(event);
+      const result = event.type === 'dayEnded' ? endDay(current, event.day, params) : startDay(current, event.day, params);
+      // A debit cash cannot cover ends the run there, and the rest of the time is not played (R40).
+      const checked = checkCash(current, result.state);
+      current = checked.state;
+      events.push(...result.events, ...checked.events);
+      if (current.bank.runEnd !== null) return { state: current, events };
+    }
+    if (left === 0) return { state: current, events };
+  }
+}
+
+export function step(state: GameState, input: Input, params: Params): StepResult {
+  return input.kind === 'tick' ? tick(state, input.ms, params) : applyCommand(state, input.command, params);
+}
+
+/** Plays a new game from `seed` through `inputs`. Used by tests and error reports, not by saves. */
+export function replay(seed: number, inputs: readonly Input[], params: Params): GameState {
+  let state = createInitialState(seed, params);
+  for (const input of inputs) state = step(state, input, params).state;
+  return state;
+}

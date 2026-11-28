@@ -2,7 +2,7 @@
 id: founder
 title: "Fintech founder: first-person payments tycoon"
 lane: product
-risk: ux
+risk: security
 owner: anoop
 status: signed
 confidence: opinion
@@ -19,9 +19,14 @@ sign_track: launch
 signed_at: "2026-11-27T23:01:22.168Z"
 signed_by: anoop
 governance:
-  at: "2026-11-27T23:01:22.168Z"
+  at: "2026-11-28T10:06:47.791Z"
   rules:
-    tiers: [adversarial]
+    tiers:
+      - mechanical
+      - specified
+      - contracts
+      - adversarial
+      - behavioural
     approvers: 1
     cross_family: false
     auto_accept: false
@@ -34,10 +39,11 @@ governance:
       small: { harden: false, skip_tiers: [behavioural, dual_run] }
       medium: { harden: null, skip_tiers: [] }
       large: { harden: true, skip_tiers: [] }
-    commands: null
+    commands: 5e893e4ecf6a
     sandbox: auto
     sandbox_network: [api.nuget.org, files.pythonhosted.org, pypi.org, registry.npmjs.org]
     drift_check: true
+  accepted_by: anoop
 ---
 
 # Fintech founder: first-person payments tycoon
@@ -108,6 +114,10 @@ Questions raised by the grill. Answer them on the decision surface (`bridgie ope
 - D23: Which delivery will you commit to, and how many minutes from opening the link to the first hire? A LinkedIn reader probably opens the link on a phone inside the in-app browser (D15). Run the one-screen phone check from a LinkedIn DM first, and set the minute target before any player test.
 - D24: E-panel asks to confirm 'the price range' (the panel's Van Westendorp result was £1–10). The game is free and the goal is attention on LinkedIn (D5, D6, D9). Asking people what they would pay for something you'll never charge for gets made-up answers. What they actually give a free post is time: do they leave the feed, and how long do they stay. Which version of the price part should the interviews test?
 - D25: Who goes on the recruitment list? The plan needs 5–8 people from your UK/EU network covering the D17 audience: payments engineers, product or ops peers, junior ops, risk or disputes analysts, and at least 1 hiring manager (D10, D18). At least 2 should be people who rarely react to your posts, because the objection being tested comes from feed skimmers. Interviewing only fans who already comment would bias the result towards 'yes'.
+- D26: D23 left the time target open, and the board wants it in the acceptance test before any play test. The design assumes about 2 real minutes per business day and windows compressed ×10, so the first hire lands around day 2. Which targets go into R46?
+- D27: The week-3 checkpoint is the kill criterion the board asked for, scaled from day 7 of 14 to week 3 of 6. If the core path (payment → chargeback and reserve → settlement → first hire → their mistake → bank review) isn't playable in 3D on a phone at the preview URL by the end of week 3, what gives?
+- D28: The holding page promises no sign-up, no cookies and no tracking, and the design keeps that promise with no telemetry in the page. The cost: you'll only learn where players stall from the play tests. The alternative is a cookieless third-party counter of three events (opened, first hire, first-review report), disclosed on the title screen. Which do you want?
+- D29: The game links to the public build record (D5). The record holds your employer-policy answers (D14, D21) and, once you pull it, your LinkedIn baseline. The design builds a readable record page from a publish list you control. What goes on it?
 
 ## Evidence tasks
 
@@ -147,7 +157,18 @@ Every answer and decision, dated.
 - 2026-11-27 outcome metric → Launch post reach and work enquiries; baseline median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts; target 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game; read by 2027-01-15: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 kill criterion added: Launch post below my usual reach (1x median impressions) after 7 days: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 D16 (sign): sign → bet signed [anoop through claude-code (relayed)]
+- 2026-11-28 D26 (question): First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D27 (question): Protect the core: switch off onboarding, reconciliation breaks, pre-arbitration and the office move by flag, and ship them after launch if at all (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D28 (question): No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D29 (question): Bet, decision log, requirements, design, test results and acceptance, leaving out D14, D21 and any LinkedIn analytics numbers (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D30 (approve_design): approve → design approved [anoop through claude-code (relayed)]
+- 2026-11-28 D31 (governance): accept the change → the bet is now held to the current policy [anoop through claude-code (relayed)]
 
 ## Idea
 
 A first-person browser game where you start a payments company in a garage, do every job yourself (approve payments, fight chargebacks, run settlement), then hire staff who run the rules you set, and survive their mistakes
+
+## Risk log
+
+- 2026-11-28 risk ux → data: requirement R16 is tagged risk: data
+- 2026-11-28 risk data → security: requirement R67 is tagged risk: security

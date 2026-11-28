@@ -1,0 +1,127 @@
+{
+  "task": "T03",
+  "claims": [
+    {
+      "text": "Checklist source: the lane checklists (failure-modes, data, security, performance, observability, operability, docs) were missing from inputs (inputs.json 'missing'); the product lane has none, so the engineering lane's checklists were used, one claim per line below.",
+      "proof_cmd": "cat /home/user/float/.bridgie/runs/founder/hardener-04/inputs.json; ls /home/user/bridgie/lanes/product/ /home/user/bridgie/lanes/engineering/checklists/",
+      "proof_output": "\"missing\": [\"lane_checklist:failure-modes\", ... \"lane_checklist:docs\"]; product: attacks.md gotchas.md; engineering/checklists: data.md docs.md failure-modes.md observability.md operability.md performance.md security.md"
+    },
+    {
+      "text": "Baseline before hardening: every verify command passes on the implementer's commit (lint, typecheck, build with CSP audit, unit, contracts, e2e).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint/typecheck clean; build: 'CSP ok play/index.html', 'CSP ok index.html', git status clean (committed docs/play matched the fresh build); unit: 20 files, 201 tests passed; contracts: no files (passWithNoTests); e2e: 44 passed"
+    },
+    {
+      "text": "failure-modes / idempotency, two writers (GAP FOUND AND FIXED): the settings record is shared state in localStorage. Run for real in two tabs, tab A turned 2D mode on, then tab B moved the field of view, and B's whole-record write put desk2d back to false (lost update). Fix: the settings panel now reports one (key, value) change. main.ts applies it with the new changeSetting() on top of the record stored now (only when this tab's last write succeeded) and follows other tabs through the 'storage' event. Kept as an e2e test that fails on the old code and passes on the fix, plus unit tests for changeSetting.",
+      "proof_cmd": "npx playwright test tests/app/title-pause.e2e.ts -g 'two tabs' --project desktop (on HEAD src/main.ts + src/ui/settings.ts, then on the fix); probe before fix printed localStorage",
+      "proof_output": "probe on HEAD: STORED {\"version\":1,\"desk2d\":false,...,\"fov\":90,...}. Kept test on HEAD code: ✘ Expected: \"2d\" Received: \"3d\" (1 failed). On the fix it passes within the full e2e run: 50 passed. Unit changeSetting tests: 3 cases pass (other tab's change kept; own record used when nothing stored / storage throws / last write failed; tampered stored record re-validated, bad value refused)."
+    },
+    {
+      "text": "failure-modes / idempotency of mutations: a double tap on Start runs onStart once (title 'once' guard), and setCompanyName goes through the id-checked dispatch (repeat id ignored, from T02). A double-click e2e shows one game, one dialog on Esc and no page errors. Esc open/close four times in a row leaves the menu working and time running again.",
+      "proof_cmd": "npm run test:e2e (tests 'a double tap on Start starts one game', 'Esc opens and closes the menu again and again, and time runs after (R16)')",
+      "proof_output": "both pass on desktop and phone projects; e2e total 50 passed (29.3s)"
+    },
+    {
+      "text": "failure-modes / input parsing, seeded sweep: parseSettings over 3000 generated stored records (seed 20261128), covering duplicate keys (last wins), JSON-escaped key and value spellings, numeric spellings (6e1, 60.0, -0, 1e400), version spellings, prototype keys, padding past 1024 characters, framing and non-objects. Expected results come from the generator's labels. withSetting accepts exactly what the parser keeps. No bug found. Mutation check: FOV_MAX+1, a loose version comparison (!=) and an unconditional onChange in pause were each caught.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings.sweep.test.ts (and with each of three sed mutations applied, then restored)",
+      "proof_output": "clean: 4 tests passed. FOV_MAX+1: 2 failed (case 3). version '!=': 1 failed (case 32, bad version). pause onChange unconditional: 1 failed | 3 passed."
+    },
+    {
+      "text": "failure-modes, pause rules (R16) seeded sweep: 3000 random hold/release sequences with random initial reasons (seed 20261129) compared with a Set model. running, reasons order and the exact onChange transitions all match. No bug found.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings.sweep.test.ts",
+      "proof_output": "'pause rules seeded sweep (seed 20261128, 3000 sequences)' passed"
+    },
+    {
+      "text": "failure-modes, dev-only ?seed= parsing seeded sweep: 3000 generated query strings (seed 20261130) with percent-encoding, '+', signs, letters, duplicate and look-alike names, and boundaries 4294967295/4294967296. A BigInt oracle confirms debugSeed takes the first seed of 1 to 10 digits, at most 2^32-1. No bug found.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings.sweep.test.ts",
+      "proof_output": "'dev-only seed parameter seeded sweep' passed"
+    },
+    {
+      "text": "failure-modes: each external call has a timeout: not applicable. T03 makes no network calls; the only external API is localStorage, whose failures (missing, throwing on read or write) fall back to defaults and in-memory play (R71), covered by unit tests.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings-store.test.ts",
+      "proof_output": "'keeps playing on the defaults when storage is missing or refuses (R71)' passes; full unit run 208 passed"
+    },
+    {
+      "text": "failure-modes: retries with backoff, dead-letter path: not applicable. There are no queues or retries, and a failed settings write is reported (saveSettings returns false) and the record stays in memory.",
+      "proof_cmd": "grep -n 'storedIsCurrent = saveSettings' src/main.ts",
+      "proof_output": "storedIsCurrent = saveSettings(storage, settings); (a failed write makes the next change use this tab's own record)"
+    },
+    {
+      "text": "failure-modes: partial failure is repairable. A stored record that is torn, oversized, hand-edited or the wrong version loads as defaults per field and never throws (sweep above plus the tampered-record e2e). A failed write leaves the previous record intact.",
+      "proof_cmd": "npm run test:e2e -g 'tampered'",
+      "proof_output": "'ignores a tampered stored record and plays on the defaults' passes on desktop and phone"
+    },
+    {
+      "text": "R16 pause rules: time stops for title, menu, hidden page and the tutorial/hiring/rules reasons. A menu open across hide/show keeps time stopped, and resuming does not count paused time.",
+      "proof_cmd": "npm run test:unit; npm run test:e2e",
+      "proof_output": "pause.test.ts 11 tests pass; e2e 'time stays stopped while the menu is open, even when the page is shown again', 'Esc pauses ... time stops until Resume', 'starts play with one tap, and game time starts only then' (clock reads Day 1 · 09:00 after 1 s on the title) pass on both projects"
+    },
+    {
+      "text": "R2 title screen: one-line pitch, simplified label, personal-project credit, optional company name (shown only as text, maxlength 40) and a one-tap Start, at the preview path and at the launched root, on desktop and phone.",
+      "proof_cmd": "npm run test:e2e -g 'title screen'",
+      "proof_output": "all title screen tests pass on desktop and phone, including the '<img src=x onerror=alert(1)> Ltd' name rendered as text with no img element"
+    },
+    {
+      "text": "R78 / security: the production build carries no debug hooks. The debug module sits behind import.meta.env.MODE === 'development' and is dropped. no-debug.test.ts builds with launch on and off (one entry chunk, no markers) and shows a development build does carry the markers. The rebuilt docs/play bundle has 0 marker matches.",
+      "proof_cmd": "npm run test:unit (tests/build/no-debug.test.ts); grep -c -E \"__floatDebug|float debug hooks|skipDays|get\\(.seed.\\)\" docs/play/assets/*.js",
+      "proof_output": "no-debug tests pass (3); grep count: 0"
+    },
+    {
+      "text": "security: authz on every new entry point: not applicable. The page has no server, API or account (design: Security notes), so the new entry points are UI controls and the storage record only. The trust boundary (stored settings) is validated per field with own keys only, a 1024-character limit and a version check, and nothing read is inserted as markup.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings-store.test.ts tests/app/settings.sweep.test.ts",
+      "proof_output": "prototype-key and tampered-record tests pass; sweep asserts plain-object output with exactly the record's keys for 3000 cases"
+    },
+    {
+      "text": "security: input validated at the boundary, no raw interpolation. All T03 UI uses textContent/createElement, and the CSP audit passes on the built pages.",
+      "proof_cmd": "grep -n -E 'innerHTML|insertAdjacentHTML|outerHTML|eval\\(|new Function' src/ui/*.ts src/app/*.ts src/main.ts; npm run build",
+      "proof_output": "no matches; build: CSP ok play/index.html, CSP ok index.html; e2e 'the CSP blocks inline script, eval and other origins on /play/' passes"
+    },
+    {
+      "text": "security: no secrets in code, config or fixtures; no new dependencies (package.json and lockfile unchanged by T03).",
+      "proof_cmd": "git diff HEAD~1 --stat -- package.json package-lock.json; git diff --stat -- package.json package-lock.json",
+      "proof_output": "no changes to package.json or package-lock.json in T03 or in the hardening"
+    },
+    {
+      "text": "data: migration additive and reversible, backfill and PII. There is no save migration in T03. The new settings record is versioned (v1), and any other version falls back to defaults without being overwritten until the player changes a setting. Nothing to backfill. PII: the company name stays on the device, and the settings record holds no PII.",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings-store.test.ts -t 'another version'",
+      "proof_output": "'gives the defaults for another version' passes (version 2, 0, missing, '1' all give defaults)"
+    },
+    {
+      "text": "performance: no N+1 queries or list endpoints: not applicable (no server). Payload sizes are bounded: the stored record is refused unread over 1024 characters, and the game bundle is 17,219 bytes (6,699 gzipped), far under R3's 1 MB. The FOV slider writes about 100 bytes to localStorage per input event, which is negligible.",
+      "proof_cmd": "ls -la docs/play/assets/*.js; gzip -c docs/play/assets/index-*.js | wc -c",
+      "proof_output": "17219 docs/play/assets/index-DVe2Qa3i.js; 6699"
+    },
+    {
+      "text": "observability: by design the page sends nothing (design: Observability, Option 5B). The proof that the new behaviour runs is the e2e suite that the synthetic check (R82, later task) will reuse. An alert, dashboard and runbook are not applicable to T03; the GitHub Actions synthetic check is owned by R82.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "50 passed"
+    },
+    {
+      "text": "operability: flag and rollback. T03 is on the core path and has no flag by design (R81: the core path has no flag). The game stays at the noindex preview path while launch is off, and rollback is reverting the commit (no server data). Both flag states are built and tested. No config or secrets changes for deploy.",
+      "proof_cmd": "npm run test:e2e -g 'launch flag'",
+      "proof_output": "launch flag off/on site tests pass on desktop and phone (holding page at root, game at /play/ noindex; launched root game with /holding/ kept)"
+    },
+    {
+      "text": "docs: contract docs updated. The changed settings-panel contract (onChange now takes key and value) and the new changeSetting function are documented in their header comments. No changelog exists in the repo yet (gap noted). design.md needs no change (the settings record matches Data changes).",
+      "proof_cmd": "grep -n -A3 'changeSetting<K' src/app/settings-store.ts; sed -n 1,4p src/ui/settings.ts",
+      "proof_output": "doc comment: 'One setting changed on top of the record as stored now, so a change another tab made to a different setting is kept...'; panel header: 'Each change goes to onChange as the one setting changed...'"
+    },
+    {
+      "text": "Final state after hardening: every verify command passes.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint/typecheck clean; build CSP ok; unit: 21 files, 208 tests passed; contracts: no files; e2e: 50 passed (29.3s)"
+    }
+  ],
+  "files_changed": [
+    "src/app/settings-store.ts",
+    "src/ui/settings.ts",
+    "src/main.ts",
+    "tests/app/settings-store.test.ts",
+    "tests/app/settings.sweep.test.ts",
+    "tests/app/title-pause.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-B8csBXas.js",
+    "docs/play/assets/index-DVe2Qa3i.js"
+  ],
+  "notes": "1) The lane checklists were missing from inputs, so the engineering lane's checklists were used; the product lane should get its own or point to these. 2) Browser floor: the pause menu needs HTMLDialogElement.showModal and the code uses Object.hasOwn, both Safari/iOS 15.4+. Older iOS in-app webviews (15.0-15.3, which do have WebGL2) would throw on Pause or Esc with no fallback. The owner should decide whether that floor is acceptable or a fallback is needed. 3) R78 'test hooks': the HUD's data-hud attributes (from T02) are read only by e2e tests, not by CSS. The design says production carries no test hooks and tests use roles and labels, so the owner or a later task should decide whether data-hud counts as a test hook. Not changed, as it is outside T03's touches. 4) An error while the game starts up (for example missing matchMedia) is an unhandled rejection with a blank page until the crash screen (R83) lands. 5) pauseLabel is exported but unused: nothing shows 'Paused: ...' yet, so screen-reader users get no pause announcement beyond the dialog itself. 6) The dev-only ?seed= refuses more than 10 digits, even with leading zeros (00000000042); this is documented by the sweep and affects development builds only. 7) No changelog or release-notes file exists yet. 8) Settings across tabs: a change made while another tab's settings panel is open is reflected in that tab's view at once, but the open panel's controls refresh only when it is reopened. Cosmetic. 9) Work is left uncommitted in the worktree for the build step to commit."
+}

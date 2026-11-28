@@ -1,0 +1,67 @@
+{
+  "task": "T08",
+  "claims": [
+    {
+      "text": "R31: a lost chargeback (accepted, fight lost, or lost by default) is recovered by the waterfall: the merchant's unsettled funds first (unpaid payouts, then what the next batch would pay after the service charge due), then its reserve with the oldest hold first, and only the rest from cash. Exact splits are tested at every boundary (for example £200.00 = £136.64 unsettled + £27.33 reserve + £36.03 cash, and 19,999/1/0), with exact ledger lines.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/recovery.test.ts --reporter=verbose",
+      "proof_output": "✓ the waterfall split (R31, P4) > takes unsettled funds first, then the reserve, and only the rest from cash\n✓ recovering from unpaid payouts, then the next batch, then the reserve, then cash (R31, P4, P5) > splits £200.00 as £136.64 unsettled, £27.33 reserve and £36.03 cash, and shows the split\n✓ ... > recovers a lost fight at the open, and a chargeback lost by default at the cutoff, the same way\nTests  22 passed (22)"
+    },
+    {
+      "text": "R31 'show the split': the disputes panel outcome for every lost chargeback reads '£X lost: £a recovered from <merchant>’s unsettled funds, £b from its reserve, £c from your cash.', the Debited field and panel hint say how a loss will be recovered, a chargebackRecovered event carries the split, and the settlement preview shows 'Chargeback recoveries' netted from the payout.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/recovery.test.ts tests/sim/disputes-panel.test.ts",
+      "proof_output": "Test Files  2 passed (2)\nTests  34 passed (34)"
+    },
+    {
+      "text": "R26: merchants refund genuine, undisputed payments at their hidden refund rate on a day after approval (new param refunds.delayDays, 1 to 5 business days, shown on the notes page). The amount comes out of the merchant's unsettled funds, the network nets it in the next settlement batch, there is no chargeback fee and no chargeback (nothing the ratio counts), and the disputes panel lists refunds with REFUND_VS_CHARGEBACK_TEXT explaining how a refund differs from a chargeback.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/recovery.test.ts --reporter=verbose | grep refunds",
+      "proof_output": "✓ refunds (R26, P11) > schedules a refund only for a genuine, undisputed payment, at its merchant’s rate, on a day after approval\n✓ refunds (R26, P11) > takes the refund from the merchant’s unsettled funds at the open of its day, with no fee and no chargeback\n✓ refunds (R26, P11) > returns it to the cardholder through the next batch: the network nets it and the merchant’s payout is less\n✓ refunds (R26, P11) > pays nothing when refunds come to more than the captures, and carries what the merchant owes into the next batch\n✓ refunds (R26, P11) > settles a refund on its own: the network takes it back from cash, nothing is paid, and no one is paid late\n✓ refunds (R26, P11) > explains how a refund differs from a chargeback, and lists each refund with where its money went"
+    },
+    {
+      "text": "P2, P4 and P5 hold after every step of 150 seeded random games with refunds, accepts, fights, settlement and reserve changes, checked against a book kept from events: captured + covered from cash = payouts and releases + unsettled + reserve held + margin and interchange + refunds + lost chargebacks with fees; cash covers a part only when unsettled funds and reserve are both 0; holds release once, on or after their day, only what recoveries left; refunds never touch chargeback accounts or cash at the time they are made. Every branch is reached.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/recovery.sweep.test.ts --reporter=verbose",
+      "proof_output": "recovery sweep seed 20261208: {\"refunds\":855,\"recoveries\":433,\"fromUnsettled\":4418392,\"fromReserve\":1606794,\"fromCash\":1789065,\"cashOnly\":29,\"releases\":187,\"partial\":9}\n✓ recovery and refunds against an independent book (seed 20261208, 150 games) > keeps P2 and P4 after every step, releases holds by P5, and never charges a fee for a refund"
+    },
+    {
+      "text": "Mutating the new conditions one at a time is noticed by the tests: the waterfall min, the service charge left out of unsettled funds, the captures>0 filter on delays, the payout floor at 0, the loss-before-fee split, refundDay <= day, skipping released holds, and amount > funds.total.",
+      "proof_cmd": "for each mutation: apply, then npx vitest run --project unit tests/sim/recovery.test.ts tests/sim/recovery.sweep.test.ts tests/sim/settlement.test.ts, then restore",
+      "proof_output": "Math.min(total, unsettled + 1) :: Tests 8 failed | 32 passed\nowed - payouts (no mscDue) :: Tests 6 failed | 34 passed\ncaptures >= 0 :: Tests 1 failed | 39 passed\npayout without Math.max(0, …) :: Tests 3 failed | 37 passed\nfromAmount = merchantPart :: Tests 3 failed | 37 passed\nrefundDay < day :: Tests 5 failed | 35 passed\nno releasedDay skip :: Tests 1 failed | 39 passed\namount >= funds.total :: Tests 7 failed | 33 passed"
+    },
+    {
+      "text": "The verify scripts all pass in the worktree: lint, typecheck, build (CSP ok), unit, contracts and e2e.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint: no problems; tsc: no errors; build: CSP ok play/index.html, index.html, notes/index.html; test:unit: Test Files 37 passed (37), Tests 418 passed (418); test:contracts: No test files found, exiting with code 0; test:e2e: 123 passed (1.7m)"
+    }
+  ],
+  "files_changed": [
+    "src/params/params.ts",
+    "src/sim/refunds.ts",
+    "src/sim/reserves.ts",
+    "src/sim/settlement.ts",
+    "src/sim/disputes.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/ui/panels/disputes.ts",
+    "src/ui/panels/settlement.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-BV-P-PMn.js",
+    "docs/play/assets/index-BbHjNdlY.js",
+    "tests/sim/recovery.test.ts",
+    "tests/sim/recovery.sweep.test.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/disputes.test.ts",
+    "tests/sim/disputes-panel.test.ts",
+    "tests/sim/disputes.sweep.test.ts",
+    "tests/sim/payments.test.ts",
+    "tests/sim/payments.sweep.test.ts",
+    "tests/sim/reserves.test.ts",
+    "tests/sim/settlement.test.ts",
+    "tests/sim/settlement.sweep.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Model choices. (1) Cash still pays a chargeback's amount and fee at arrival (R27). A recovery moves no cash: it posts Dr merchant unsettled and/or reserve, Cr chargebackLosses (amount first) then chargebackFees. Afterwards the two loss accounts hold exactly the part cash covered, and the merchant is paid less. (2) Unsettled funds a recovery can draw on are payouts already settled but not yet paid (taken oldest first and recorded as SettledMerchant.recovered, so the payout pays payout − recovered) plus what the next batch would pay: owed − pending payouts − the service charge due on unsettled captures, floored at 0. (3) Reserve use is recorded in reserves.uses rather than on the hold, so ReserveHold keeps its shape. A hold releases only what is left of it, and a hold used up is never released (P5 'unless first used'). (4) A refund posts Dr unsettled, Cr networkSettlement when it is made; the batch's network line is −(gross − refunds) and its cash line is gross − interchange − refunds. The service charge is not given back. If refunds and recoveries exceed captures, the payout is 0 and the amount owed is carried in unsettled funds (MerchantSettlement.carried) into the next batch. Refunds are not taken from the reserve; T09 may want that for failed merchants. (5) A won chargeback is not recovered from the merchant: its fee stays the processor's cost. (6) Refunds use their own seeded generator, so the payment and chargeback streams are unchanged.\n\nP2 as written leaves out chargeback fees. When a lost chargeback is recovered from the merchant, or covered from cash, the fee is money that left for the network, so P2 only balances if the fee is counted with 'amounts returned to its cardholders'. It also only balances if reserve releases count as payouts. Both tests and the sweep use: captured + fromCash = payouts + releases + unsettled + reserve + margin + interchange + refunds + (lost chargeback amount + fee). The spec wording may want tightening.\n\nFiles outside the listed touches. Each was needed because behaviour required by R26/R31 changed what older tests pinned, or because of an existing contract: scripts/build-notes.ts and tests/site/notes*.test.ts (the notes generator refuses a parameter with no note, P12; adds refunds.delayDays and the version bump to 5); src/ui/panels/settlement.ts (the preview shows refund, recovery and carried rows only when they are non-zero, and payouts due show payout − recovered, so the batch arithmetic stays visible); docs/ (rebuilt by npm run build, as earlier implementers committed). Older tests updated: purity (new module), params/core (version 5), settlement (new line fields; its P2 test now includes refunds and recoveries), payments (unsettled and network figures net of refunds and recoveries), payments.sweep (its book counts refundMade and chargebackRecovered), reserves P5 (used-up holds are exempt; releases are what is left), disputes (accept now adds one recovery posting), disputes.sweep (its loss and fee book subtracts recoveries), disputes-panel (outcome text now shows the split). settlement.sweep (the T06 hardener's independent book) is kept to its original scope with refund rates at 0 and an evidence deadline beyond the game, and the new recovery.sweep books refunds and recoveries against settlement instead. Its accept-step split check recomputes the waterfall order from unsettledFunds(before), so the order check is independent but the availability figure comes from the code under test; P2 is the independent check on that. No save module exists yet, so STATE_VERSION stays 1 with the new state fields. Nothing is committed; the runner owns commits."
+}

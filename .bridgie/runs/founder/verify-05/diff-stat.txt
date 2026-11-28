@@ -1,0 +1,24 @@
+ docs/play/assets/index-BHDW12q3.css |   1 +
+ docs/play/assets/index-BmwM8rfc.css |   1 -
+ docs/play/assets/index-BzubhL_e.js  |   1 -
+ docs/play/assets/index-CuF9xwi0.js  |   1 +
+ docs/play/index.html                |   4 +-
+ playwright.config.ts                |  18 +-
+ src/app/debug.ts                    |  46 +++++
+ src/app/pause.ts                    |  66 +++++++
+ src/app/settings-store.ts           | 140 +++++++++++++++
+ src/main.ts                         | 144 ++++++++++++---
+ src/style.css                       |  63 +++++++
+ src/ui/hud.ts                       |   2 +-
+ src/ui/menu.ts                      | 101 +++++++++++
+ src/ui/settings.ts                  | 123 +++++++++++++
+ src/ui/title.ts                     | 107 +++++++++++
+ tests/app/debug.test.ts             |  49 +++++
+ tests/app/hud-locator.ts            |  11 ++
+ tests/app/pause.test.ts             | 101 +++++++++++
+ tests/app/settings-store.test.ts    | 195 ++++++++++++++++++++
+ tests/app/settings.sweep.test.ts    | 245 +++++++++++++++++++++++++
+ tests/app/title-pause.e2e.ts        | 346 ++++++++++++++++++++++++++++++++++++
+ tests/build/no-debug.test.ts        |  68 +++++++
+ tests/sim/desk.e2e.ts               |  11 +-
+ 23 files changed, 1810 insertions(+), 34 deletions(-)

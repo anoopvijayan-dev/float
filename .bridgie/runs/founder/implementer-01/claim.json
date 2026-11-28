@@ -1,0 +1,59 @@
+{
+  "task": "T01",
+  "claims": [
+    {
+      "text": "Every npm script verify runs exists and passes from a clean install: lint, typecheck, build, test:unit, test:contracts (passWithNoTests), test:e2e. package-lock.json is committed.",
+      "proof_cmd": "npm ci --no-audit --no-fund && npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "added 136 packages in 2s | lint exit 0 | typecheck exit 0 | launch off: game at play/  CSP ok  play/index.html | Test Files 3 passed (3) Tests 63 passed (63) | contracts exit 0 | 14 passed (7.5s)"
+    },
+    {
+      "text": "With the launch flag off (the default in src/params/flags.ts) the build writes the game to docs/play/ marked noindex, with the own-origin CSP right after the charset, content-hashed assets, and leaves docs/index.html (the holding page), garage.jpg, og.jpg and .nojekyll untouched (R80).",
+      "proof_cmd": "npm run build && grep -o '<meta http-equiv=\"Content-Security-Policy\"[^>]*>\\|<meta name=\"robots\"[^>]*>' docs/play/index.html && git diff --quiet docs/index.html && echo 'docs/index.html unchanged'",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\ndocs/index.html unchanged"
+    },
+    {
+      "text": "With the launch flag on the build serves the game at the root (indexable), keeps the holding page at docs/holding/ (styles moved to holding.css, CSP added, garage.jpg copied), removes /play/, keeps og.jpg and .nojekyll, and is idempotent; turning the flag back off restores the holding page at the root and the game at /play/ (R80 rollback).",
+      "proof_cmd": "npx vitest run tests/build/build.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 13 passed (13) — includes 'serves the game at the root, indexable, with the CSP (R77)', 'keeps the holding page at /holding/ with its image, a stylesheet and the CSP', 'is safe to run twice: the holding page is not replaced by the game', 'puts the holding page back at the root and the game back at /play/'"
+    },
+    {
+      "text": "Every page the build writes is audited against the CSP policy before the build succeeds: missing/different/late CSP, inline <script>, <style>, style attributes, inline event handlers, javascript: URLs and resources from another origin (including data:) each fail the build; links the player chooses and og metadata URLs are allowed (R77, R74). The CSP string has no unsafe-inline, unsafe-eval, data:, blob:, scheme or wildcard source.",
+      "proof_cmd": "npx vitest run tests/build/audit.test.ts",
+      "proof_output": "Tests 21 passed (21)"
+    },
+    {
+      "text": "In real Chromium (desktop and Pixel 7 profiles), the preview /play/, the launched root and /holding/ load with zero console errors or warnings, zero CSP violations, zero 4xx responses and zero requests to another origin; the CSP blocks an injected inline script, eval in a same-origin script and a fetch to another origin; /play/ is noindex, the launched root is not; no cookies are set; /play/ is 404 after launch.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "14 passed (7.5s)"
+    },
+    {
+      "text": "src/params/flags.ts is the flag file: launch plus exactly one flag per non-core system (onboarding, reconciliationBreaks, preArbitration, officeMove, sound), defaults launch off and all systems on, overridable per build with FLOAT_FLAG_<NAME>=on|off, injected into the bundle via Vite define. Any flag for the core path is refused and fails the build (R81).",
+      "proof_cmd": "npx vitest run tests/build/flags.test.ts; FLOAT_FLAG_PAYMENTS=off npm run build; echo exit $?",
+      "proof_output": "Tests 29 passed (29)\nUnknown flag FLOAT_FLAG_PAYMENTS. Known flags: FLOAT_FLAG_LAUNCH, FLOAT_FLAG_ONBOARDING, FLOAT_FLAG_RECONCILIATION_BREAKS, FLOAT_FLAG_PRE_ARBITRATION, FLOAT_FLAG_OFFICE_MOVE, FLOAT_FLAG_SOUND. The core path has no flag.\nexit 1"
+    }
+  ],
+  "files_changed": [
+    ".gitignore",
+    "eslint.config.js",
+    "index.html",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/build.ts",
+    "scripts/csp.ts",
+    "src/icon.svg",
+    "src/main.ts",
+    "src/params/flags.ts",
+    "src/style.css",
+    "tests/build/audit.test.ts",
+    "tests/build/build.test.ts",
+    "tests/build/flags.test.ts",
+    "tests/build/global-setup.ts",
+    "tests/build/site.e2e.ts",
+    "tests/build/static-server.ts",
+    "tsconfig.json",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ],
+  "notes": "Committed on bridgie-task/founder/T01 as 29f86af. Files outside the touches list, each needed by a listed one: eslint.config.js (the lint script), scripts/csp.ts (CSP and marker shared by vite.config.ts and scripts/build.ts without a circular import), src/style.css and src/icon.svg (an external stylesheet, and an icon so the game page does not 404 on /favicon.ico, which would be a console error under R82). (1) The live holding page at docs/index.html is left byte-identical while launch is off. That means it has inline <style> and no CSP until launch. It has no scripts. Once launched, the copy at /holding/ gets the CSP, with its styles moved to holding.css. Adding the CSP to the live root now would change a page the design says to keep as it is, so the owner should decide whether R77 'every page' covers it before launch. (2) Build output is not committed: docs/play/ is produced by `npm run build`. Publishing the Stage 1 preview needs a later commit or deploy step. (3) The build tells the game from the holding page by `<meta name=\"generator\" content=\"float-game\">` and never empties docs/ as a whole. (4) `npm run build` runs scripts/build.ts with Node's built-in type stripping, so it needs Node >= 22.18 (engines is set). (5) Versions are pinned exactly: TypeScript 6.0.3, because typescript-eslint 8.74 supports <6.1. (6) The R81 behaviour for each system (what 'off' does) belongs to later tasks. T01 provides the flags and passes them into the bundle. The launch flag shows the app reads them: the 'Preview build' line appears only with launch off, and the e2e tests check this."
+}

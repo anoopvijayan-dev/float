@@ -1,0 +1,122 @@
+{
+  "task": "T06",
+  "criteria": [
+    {
+      "id": "R33",
+      "tier": "adversarial",
+      "check": "runSettlement (src/sim/settlement.ts runSettlement/merchantSettlement) batches every unsettled capture, computes per-merchant gross, msc, interchange, margin = msc - interchange, reserve holdback and payout = gross - msc - hold, posts one balanced posting per merchant crediting margin, and sets payoutDay = day+1. payDuePayouts pays each line once at openMinute of the payout day (paidDay guard). Runs are once per day via settlementError (lastRunDay) plus the command-id guard in core.ts. The clock ends the day at the cutoff, so no run can happen after it. Covered by settlement.test.ts, settlement.sweep.test.ts (independent half-up book) and settlement.e2e.ts; all ran and passed. Refunds and recovered chargebacks do not exist yet and are owned by T08 (see minor finding).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R35",
+      "tier": "adversarial",
+      "check": "endSettlementDay (src/sim/settlement.ts), called from core.ts endDay after endPaymentsDay. If lastRunDay != day and captures are waiting, it records a MissedCutoff with each merchant's payout and the total, emits payoutsDelayed (earliestPayoutDay day+2), and applies latePayoutPenalty (params 10) through withSatisfaction, clamped at 0. The captures roll into the next day's batch, so they are paid one business day later. A run in the last ms before the cutoff is not delayed (settlement.test.ts). The settlement panel lists who was delayed and by how much (settlement-panel.test.ts).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R36",
+      "tier": "adversarial",
+      "check": "Rolling: holdbackFor applies bps to the payout and takeHold sets releaseDay = takenDay + rollingHoldDays. Fixed: holds min(20% of payout, target - held) and holdReleaseDay = leftDay + fixedReleaseAfterDays (src/sim/reserves.ts). Starting merchants get reserves.starting by type (merchants.ts). setReserve validates exact keys and ranges and applies from the next batch. Each hold and release emits reserveHeld/reserveReleased with posting ids, and the merchants panel lists holds and releases (src/ui/panels/merchants.ts). Onboarding-time setting waits for the R42 task.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "P5",
+      "tier": "adversarial",
+      "check": "releaseDueHolds skips holds with releasedDay !== null and releases only when due <= day, at the open, so each hold is released once and never before its day. reserves.test.ts covers the last-ms-of-day-9 boundary and repeated opens, and random play over 30 games. settlement.sweep.test.ts (300 games) asserts each release happens exactly on its book day and that reserve accounts reconcile. Both ran in the runner's unit tier (31/31 files passed). The chargeback-recovery exception does not apply yet.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-08/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 166,
+      "criterion": "R33",
+      "claim": "Interchange and scheme fees are never posted to the existing interchangeAndSchemeFees ledger account (design.md:171 lists it). The settlement posting nets them out of cash and margin, so the fee total is held only in batch records, not derived from the ledger as R19 and design ask.",
+      "repro": "Capture £100 for m1, runSettlement, then balance(ledger,'interchangeAndSchemeFees') returns 0, while the batch line shows interchange 90."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 118,
+      "criterion": "R33",
+      "claim": "The net payout leaves out refunds and recovered chargebacks, which R33's own text includes. Those systems do not exist yet; T08 (tasks.json) owns refunds through settlement and must add them to merchantSettlement.",
+      "repro": "Read merchantSettlement: payout = gross - msc - reserveHold, with no refund or recovery term."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/settlement.ts",
+      "line": 79,
+      "criterion": "R35",
+      "claim": "The player is told about a missed cutoff only in the settlement panel's 'Missed cutoffs' section, which is hidden by default. The station row and HUD do not mention the delay, and no event-feed consumer exists yet (R57).",
+      "repro": "Start a game, approve a payment, let the 17:00 cutoff pass without opening Settlement. The desk shows only 'Not run today; 1 capture waiting.' and nothing names the delayed merchant or amount."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/merchants.ts",
+      "line": 70,
+      "criterion": "R36",
+      "claim": "Holds and releases appear only inside the merchants panel when it is opened, and only the latest 6 per merchant, so a release is not shown 'when it happens'. It depends on the later event feed.",
+      "repro": "Let a rolling hold reach its release day with the merchants panel closed. Cash drops, and the only visible trace is the hold text inside the closed panel."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

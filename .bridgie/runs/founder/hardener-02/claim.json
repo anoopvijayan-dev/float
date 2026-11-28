@@ -1,0 +1,64 @@
+{
+  "task": "T01",
+  "claims": [
+    {
+      "text": "R77, the review finding: with launch off (the default), the live root docs/index.html now carries the site CSP and has no inline <style>. Its styles are in docs/holding.css. Every HTML file under docs/ passes the audit.",
+      "proof_cmd": "grep -c Content-Security-Policy docs/index.html; grep -c '<style' docs/index.html; node $RUN/audit-all.ts docs (walks every docs/**/*.html through auditHtml)",
+      "proof_output": "1\n0\ndocs/index.html []\ndocs/play/index.html []"
+    },
+    {
+      "text": "R77 in a real browser: the CSP blocks inline script on the holding page at the root, and blocks inline script, eval and other-origin fetches on /play/. Both desktop and phone show no console errors, no third-party requests and no cookies.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "Running 16 tests using 2 workers ... [desktop]/[phone] the CSP blocks inline script on the holding page at the root ✓; the CSP blocks inline script, eval and other origins on /play/ ✓; the browser sets no cookies ✓ ... 16 passed (8.8s)"
+    },
+    {
+      "text": "R80: the launch flag switches the root. Off: the holding page is at / and the game is at /play/, marked noindex. On: the game is at /, indexable, the holding page is at /holding/ and /play/ returns 404. The build is reproducible: npm run build on the committed docs/ leaves the tree clean.",
+      "proof_cmd": "npm run build && git status --short docs; npm run test:e2e",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n(git status docs: empty)\nlaunch flag on › the root serves the game, indexable ✓; the holding page stays at /holding/ ✓; the preview path is gone after launch ✓"
+    },
+    {
+      "text": "Flag file: there is a launch flag plus exactly one flag per non-core system, and no core-path flag. resolveFlags matches an independent model across a seeded sweep of 3000 environments (seed 20261128).",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  77 passed (77)  (includes flags.test.ts and flags.sweep.test.ts)"
+    },
+    {
+      "text": "Seeded sweep of transformHoldingPage: 2000 generated holding pages (seed 20261128) varying style case and attributes, charset present or missing, an existing CSP, decoy '>' and comment content. Checks: the output passes the audit, the body is unchanged, the CSS equals the extracted blocks, there is exactly one CSP, and the transform is idempotent. The sweep found one defect: a <style media=...> block was flattened into holding.css and lost its media scoping. That case now throws (fail closed), and a test covers it.",
+      "proof_cmd": "node $RUN/transform-sweep.ts (before the fix); npx vitest run tests/build/audit.test.ts",
+      "proof_output": "seed 20261128 pages 2000 { \"INFO media-scoped style flattened\": 349 } (no audit, body, css, csp-count or idempotence failures)\nAfter the fix: 'refuses a media-scoped style block rather than applying it everywhere (sweep seed 20261128)' ✓; 77 unit tests pass"
+    },
+    {
+      "text": "Two writers on shared state: a launch-on build and a launch-off build were run as two real OS processes on one docs/ copy, 8 trials. The lock let one build win or serialised the two. Every trial left a consistent site (root is the game exactly when /play/ is absent) and no lock behind.",
+      "proof_cmd": "for i in 1..8: node $RUN/race.ts $T/docs on & node $RUN/race.ts $T/docs off & wait; check root/play/lock",
+      "proof_output": "trial 1: ok true | fail false Another build is writing | rootIsGame=1 play=n -\ntrial 2: ok true | ok false (serialised) | rootIsGame=1 play=n -\ntrial 3: fail true | ok false | rootIsGame=0 play=y -\n... trials 4-8 likewise consistent, no lock left"
+    },
+    {
+      "text": "Idempotency: a rebuild with launch off leaves index.html and holding.css byte-identical. A second launch-on build does not overwrite /holding/ with the game.",
+      "proof_cmd": "npm run test:unit (build.test.ts)",
+      "proof_output": "leaves an already moved holding page and its stylesheet byte-identical on a rebuild ✓; is safe to run twice: the holding page is not replaced by the game ✓"
+    },
+    {
+      "text": "Rollback path: turning launch back off restores the holding page and its CSS at the root and the game at /play/. Relaunching after a rollback keeps the stylesheet with /holding/. The build refuses, without destroying anything, when no holding page is kept.",
+      "proof_cmd": "npm run test:unit (build.test.ts 'turning the launch flag back off (rollback)')",
+      "proof_output": "puts the holding page back at the root and the game back at /play/ ✓; keeps the stylesheet with /holding/ when launching again after a rollback ✓; refuses when the root is the game and no holding page is kept ✓"
+    },
+    {
+      "text": "Authorisation on new entry points does not apply: the site is static on GitHub Pages and has no server, API or account. The only new entry point is the local build script, run by the repository owner. Migrations do not apply either: there is no stored data yet, and each site move is a single revertible commit.",
+      "proof_cmd": "git diff 6bd65d9 --stat | grep -v '^ docs\\|tests\\|package-lock'",
+      "proof_output": "Only build config, scripts/build.ts, scripts/csp.ts, src/ scaffold and the flags file. No server code."
+    },
+    {
+      "text": "Lint and typecheck pass. ESLint forbids eval, implied eval and new Function.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "exit 0 for both"
+    }
+  ],
+  "files_changed": ["scripts/build.ts", "tests/build/audit.test.ts"],
+  "dispositions": [
+    {
+      "finding": "major: with launch off, the root page has no Content-Security-Policy and uses an inline <style> block (docs/index.html:16; tests/build/build.test.ts:46 locked it byte-identical)",
+      "disposition": "not_reproduced",
+      "evidence": "On the current head (a4f4696 and later), docs/index.html has the CSP meta right after the charset and links holding.css. grep counts: 1 CSP and 0 <style>. auditHtml(docs/index.html) returns []. The e2e test 'the CSP blocks inline script on the holding page at the root' passes on desktop and phone. build.test.ts now asserts that the body is identical to the original and that the CSP is present, not that the page is byte-identical."
+    }
+  ],
+  "notes": "For the owner:\n(1) Design conflict resolved in code, needs your acknowledgement. design.md:61 says the holding page is 'kept as it is'. To meet R77, the build now moves its inline styles to docs/holding.css and adds the CSP. The visible content, the head metadata and the og:image are unchanged, but the bytes of the live root page change on this commit. Update design.md if you accept this.\n(2) The CSP is set by a <meta> tag only, because GitHub Pages cannot set headers. frame-ancestors, report-uri and sandbox are ignored in a meta CSP, so the pages can be framed by other sites. Closing that needs a header-capable host (a new service), so it is out of scope.\n(3) If a build crashes and leaves docs/.build.lock behind, the next build refuses with instructions to delete the lock by hand. The lock is never cleared automatically; this is deliberate, so two writers can never interleave.\n(4) transformHoldingPage now refuses <style media=...> blocks instead of flattening them. The current holding page has none."
+}

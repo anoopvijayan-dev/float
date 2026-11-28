@@ -1,0 +1,97 @@
+{
+  "task": "T06",
+  "claims": [
+    {
+      "text": "Baseline: lint, typecheck, unit (339 tests incl. new sweep), contracts (none yet), build (reproducible: no diff after rebuild) and the settlement e2e on desktop, phone and iPhone WebKit all pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && git status --short && npx playwright test tests/sim/settlement.e2e.ts",
+      "proof_output": "Test Files 31 passed (31), Tests 339 passed (339); contracts: No test files found, exit 0; build: CSP ok play/index.html, index.html, notes/index.html, git status clean; Playwright: 6 passed (15.0s) across desktop, phone, iphone-webkit"
+    },
+    {
+      "text": "Money arithmetic probe (done): new seeded sweep tests/sim/settlement.sweep.test.ts, seed 7041226, 300 games of random play with boundary and huge amounts (1p to 2^40), all reserve choices plus limits, reserve changes, merchants leaving, repeated ids. It checks every batch line, hold, payout, missed-cutoff delay and release against an independent book with its own half-up rounding, and reconciles cash and each reserve account to the penny. It caught 2 of 2 injected mutations (release one day early; fixed target off by 1p).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/settlement.sweep.test.ts --silent=false; then mutate src/sim/reserves.ts (due > day -> due >= day; targetPence - held -> +1), rerun, restore",
+      "proof_output": "settlement sweep seed 7041226: {\"batches\":2444,\"holds\":2861,\"releases\":1032,\"payouts\":3488,\"missed\":2519}; 1 passed. Mutant 1: Tests 1 failed; mutant 2: Tests 1 failed; git diff --stat src empty after restore"
+    },
+    {
+      "text": "Sweep finding (kept as a test, seed 7041226 game 0): a fixed hold taken from a merchant that has already left (captures approved after it left, settled on day 25, left day 13) is released at the next open, not on leftDay+12. This does not break P5 (released once, its window already closed). Whether a departed merchant should have a hold taken at all is a design question; see notes.",
+      "proof_cmd": "temporary console.log in the sweep before the book was corrected",
+      "proof_output": "LATE {\"merchantId\":\"m2\",\"amount\":1963,\"kind\":\"fixed\",\"takenDay\":25,\"released\":false} 25 26 13"
+    },
+    {
+      "text": "Failure modes / external calls with timeouts: not applicable. settlement.ts, reserves.ts and the two panels make no network or storage calls; the core is pure (purity test lists the new modules).",
+      "proof_cmd": "grep -n 'innerHTML|insertAdjacentHTML|localStorage|sessionStorage|fetch(' src/ui/panels/settlement.ts src/ui/panels/merchants.ts src/sim/settlement.ts src/sim/reserves.ts src/ui/desk.ts; vitest tests/sim/purity.test.ts",
+      "proof_output": "grep exit 1 (no matches); purity test passes with files [... 'reserves.ts', 'rng.ts', 'settlement.ts', 'state.ts']"
+    },
+    {
+      "text": "Idempotency (done): every mutation is guarded twice. (1) Command ids: a repeated id is ignored (core, R21). (2) A business key: settlement runs once per day (lastRunDay), each batch pays out once (paidDay), each hold is released once (releasedDay). The UI also keys its command per day for settlement, and per (merchant, change count, choice) for reserves.",
+      "proof_cmd": "npm run test:unit (settlement.test.ts 'refuses a second run the same day', 'applies a repeated id once', 'Paid once only'; reserves.test.ts 'once only'; sweep's repeated-applied-id check); settlement.e2e.ts dblclick on Run settlement",
+      "proof_output": "all pass; e2e: 'A double press ran one batch' -> Batches run listitem count 1"
+    },
+    {
+      "text": "Retries/backoff/dead letter: not applicable. There is no queue or remote call; commands are applied synchronously in memory.",
+      "proof_cmd": "grep of new files above",
+      "proof_output": "no fetch, timers or storage in the new sim or UI code"
+    },
+    {
+      "text": "Partial failure (done): handlers return new state and never mutate their input, so a rejection leaves the exact prior state object. Malformed and hostile payloads were probed.",
+      "proof_cmd": "node scratchpad/probe.ts (setReserve with own __proto__ key, merchantId '__proto__', prototype-inherited reserve, bps > MAX_SAFE_INTEGER, targetPence Infinity; runSettlement with own __proto__ key)",
+      "proof_output": "6/6: state===s true, commandRejected (reasons: 'a rolling reserve takes only a share in basis points', 'no merchant __proto__', 'reserve must be a setting', range messages x2); Object.prototype not polluted"
+    },
+    {
+      "text": "Data/migration additive and reversible (done, no persisted data): GameState gains settlement, reserves and merchant reserve/leftDay/status. No save module or released save exists yet (src/save absent, STATE_VERSION 1 unreleased), so no migration is needed. Params version bumped 2 -> 3 and recorded in state.",
+      "proof_cmd": "ls src/save; grep PARAMS_VERSION src/params/params.ts; tests/sim/core.test.ts paramsVersion",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory; PARAMS_VERSION = 3; core test expects paramsVersion 3 and passes"
+    },
+    {
+      "text": "Backfill: not applicable. There is no server data and no existing players.",
+      "proof_cmd": "design.md Migration section",
+      "proof_output": "'No players or data exist yet, so there is nothing to backfill.'"
+    },
+    {
+      "text": "PII: not applicable / unchanged. The new state holds only fictional merchant names from a fixed list, amounts and ids. The panels render with textContent only.",
+      "proof_cmd": "grep innerHTML in new UI files",
+      "proof_output": "no matches"
+    },
+    {
+      "text": "Security: authz on new entry points (done per the module's model). There are no accounts (design: nothing to authorise). The two new commands, runSettlement and setReserve, go through the same boundary validator as the existing commands: plain object only, exact key sets, safe-integer ranges, id lengths.",
+      "proof_cmd": "reserves.test.ts 'refuses a setting out of range or malformed' (15 cases), 'refuses the command for an unknown, departed or unchanged merchant' (9 cases); settlement.test.ts 'refuses a settlement command with options'; probe.ts",
+      "proof_output": "all pass; probe 6/6 rejected with state unchanged"
+    },
+    {
+      "text": "No secrets; no new dependencies (done).",
+      "proof_cmd": "git diff HEAD~2 --stat -- package.json package-lock.json",
+      "proof_output": "(empty)"
+    },
+    {
+      "text": "Performance: hot path measured (done). The desk calls settlementBacklogText every frame; the panels redraw only when their inputs change. On a 180-day game (2964 postings, 1867 payments, 180 batches): backlog 0.117 ms/frame, settlementModel 0.526 ms, merchantCards 0.143 ms; 181 simulated days took 212 ms. Panel history lists are bounded (HISTORY_SHOWN=5, HOLDS_SHOWN=6).",
+      "proof_cmd": "node scratchpad/perf.ts",
+      "proof_output": "{\"days\":181,\"postings\":2964,\"payments\":1867,\"batches\":180,\"holds\":204,\"simMs\":212,\"backlogPerFrameMs\":\"0.117\",\"settlementModelMs\":\"0.526\",\"merchantCardsMs\":\"0.143\",\"jsonBytes\":1598645,\"settlementBytes\":105410,\"reservesBytes\":37252}"
+    },
+    {
+      "text": "Payload size (gap, for the save task): after 180 days the whole state is 1.6 MB of JSON. Settlement adds 105 KB and reserves 37 KB, mostly batch paymentIds and posting ids. R73's 512 KB limit relies on compaction that does not exist yet.",
+      "proof_cmd": "node scratchpad/perf.ts",
+      "proof_output": "jsonBytes 1598645, settlementBytes 105410, reservesBytes 37252"
+    },
+    {
+      "text": "Observability: the new behaviour is traceable (done). Every step emits an event carrying its ids: settlementRan (batchId), reserveHeld/reserveReleased (holdId, postingId), payoutPaid (batchId, postingId), payoutsDelayed (day, merchants, total), merchantSatisfactionChanged (cause latePayout). The panels show holds, releases, batches and missed cutoffs. An alert is not applicable in the page: by design there is no telemetry, and the synthetic check (R82) belongs to a later task.",
+      "proof_cmd": "settlement.test.ts / reserves.test.ts toContainEqual on each event; settlement-panel.test.ts",
+      "proof_output": "all pass"
+    },
+    {
+      "text": "Operability: flag and rollback (done). Settlement and reserves are on the core path, which has no flag by design (R81). Rollback is a revert of ab82ff1 (and d41c83f). The parent commit holds the previous working build, which passed T05 verify. No config or secrets change in the deploy.",
+      "proof_cmd": "git show HEAD~2:docs/play/index.html | grep -o 'index-[A-Za-z0-9_-]*\\.js'; git cat-file -e HEAD~2:docs/play/assets/index-DINAmBle.js",
+      "proof_output": "index-DINAmBle.js; prev-build-present"
+    },
+    {
+      "text": "Runbook for an alert: not applicable. No alert was added (see observability).",
+      "proof_cmd": "n/a",
+      "proof_output": "n/a"
+    },
+    {
+      "text": "Docs: the contract surface is documented (done). The notes page is generated from params with 8 new rows and version 3, and its test pins every row. The design decisions made in implementation are stated on that page, but design.md was not updated (gap, see notes). There is no changelog file in the repo.",
+      "proof_cmd": "npm run test:unit (tests/site/notes.test.ts); ls CHANGELOG*",
+      "proof_output": "notes tests pass incl. 'Parameter file version 3.'; ls: cannot access 'CHANGELOG*'"
+    }
+  ],
+  "files_changed": ["tests/sim/settlement.sweep.test.ts"],
+  "notes": "Gaps for the owner: (1) Design question: settlement still takes a reserve hold and pays out for a merchant that has left (status 'left'), for captures approved after it left. A fixed hold taken then is released at the next open. R32 says a failed merchant's payouts stop, so the churn/failure task should decide whether departed merchants are settled, held or frozen. The sweep pins today's behaviour, with seed 7041226 game 0, so a change there will show up. (2) Save size: settlement batches keep every paymentId and posting id, which adds about 140 KB at 180 days to a 1.6 MB state. The save/compaction task must fold batches and released holds to meet R73. (3) design.md was not updated with the reserve mechanics chosen in implementation: fixed reserves build from 20% of payouts with no up-front deposit, releases are paid straight from cash at the open, and a change applies from the next batch. These are documented on the notes page only. (4) A hold's terms count toward a later fixed target across kinds: switching from rolling to fixed counts the rolling holds still held toward the fixed target. This matches the ledger but is not stated anywhere. (5) There is no alert or runbook for settlement; it relies on the R82 synthetic check, which a later task builds."
+}

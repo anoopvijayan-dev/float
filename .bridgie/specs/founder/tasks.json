@@ -1,0 +1,1135 @@
+{
+  "bet": "founder",
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Project scaffold: Vite + TypeScript build to docs/play/ (noindex) with launch flag switching root and holding page, CSP on every built page, flag file for launch and every non-core system",
+      "requirements": [
+        "R77",
+        "R80"
+      ],
+      "depends_on": [],
+      "size": "medium",
+      "touches": [
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "scripts/build.ts",
+        "index.html",
+        "src/main.ts",
+        "src/params/flags.ts",
+        ".gitignore",
+        "tests/build/**"
+      ],
+      "status": "passed",
+      "attempts": 2,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T01",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-02/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T10:31:22.580Z"
+      }
+    },
+    {
+      "id": "T02",
+      "title": "Simulation kernel (seeded rng, business-day clock, integer-pence ledger with half-up rounding, command envelope with id dedupe, versioned params) plus fixed-step loop and minimal 2D desk HUD showing day/time, cutoff and ledger-derived cash",
+      "requirements": [
+        "R13",
+        "R18",
+        "R19",
+        "R20",
+        "R21",
+        "P1",
+        "P8"
+      ],
+      "depends_on": [
+        "T01"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/rng.ts",
+        "src/sim/clock.ts",
+        "src/sim/ledger.ts",
+        "src/sim/money.ts",
+        "src/sim/core.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/app/loop.ts",
+        "src/app/dispatch.ts",
+        "src/ui/hud.ts",
+        "src/ui/desk.ts",
+        "src/ui/stations.ts",
+        "src/ui/format.ts",
+        "src/main.ts",
+        "tests/sim/**"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T02",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-03/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T10:50:07.830Z"
+      }
+    },
+    {
+      "id": "T03",
+      "title": "Title screen (one-line pitch, simplified label, personal-project credit, optional company name, start/continue), pause menu, settings record (2D mode, reduced motion, FOV, quality), modal pause rules, dev-only debug hooks stripped from production",
+      "requirements": [
+        "R2",
+        "R16",
+        "R78"
+      ],
+      "depends_on": [
+        "T02"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/title.ts",
+        "src/ui/menu.ts",
+        "src/ui/settings.ts",
+        "src/app/pause.ts",
+        "src/app/debug.ts",
+        "src/app/settings-store.ts",
+        "src/main.ts",
+        "tests/app/**",
+        "tests/build/no-debug.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 2,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T03",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-05/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T11:27:44.072Z"
+      }
+    },
+    {
+      "id": "T04",
+      "title": "Model notes page generator (tables from params plus prose) at /notes/, linked from title and pause menu, and one-time time-compression notice the first time a cutoff, window or deadline is shown",
+      "requirements": [
+        "R15"
+      ],
+      "depends_on": [
+        "T03"
+      ],
+      "size": "medium",
+      "touches": [
+        "site/notes/**",
+        "scripts/build-notes.ts",
+        "scripts/build.ts",
+        "src/ui/title.ts",
+        "src/ui/menu.ts",
+        "src/ui/notice.ts",
+        "tests/site/notes.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T04",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-06/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T11:43:01.259Z"
+      }
+    },
+    {
+      "id": "T05",
+      "title": "Payments: merchant hidden profiles, payment generation with imperfect signals, authorisation queue panel (approve/decline/hold with earn/cost, A/D shortcuts), capture posting, false-decline satisfaction, held-payment abandonment",
+      "requirements": [
+        "R22",
+        "R23",
+        "R24"
+      ],
+      "depends_on": [
+        "T03"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/payments.ts",
+        "src/sim/merchants.ts",
+        "src/sim/names.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/auth.ts",
+        "tests/sim/payments*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T05",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-07/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T12:14:36.838Z"
+      }
+    },
+    {
+      "id": "T06",
+      "title": "Settlement and reserves: daily batch before cutoff, net payouts next business day, processor margin, missed-cutoff payout delay, rolling/fixed reserves with visible holds and releases, reserve change from merchant panel",
+      "requirements": [
+        "R33",
+        "R35",
+        "R36",
+        "P5"
+      ],
+      "depends_on": [
+        "T05"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/settlement.ts",
+        "src/sim/reserves.ts",
+        "src/sim/merchants.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/settlement.ts",
+        "src/ui/panels/merchants.ts",
+        "tests/sim/settlement*.test.ts",
+        "tests/sim/reserves*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T06",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-08/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T12:42:03.213Z"
+      }
+    },
+    {
+      "id": "T07",
+      "title": "Chargebacks: fraud and non-fraud arrival within window, immediate debit of amount and fee, disputes panel with reason/original/approver/deadline, accept or fight with evidence, win chance, lost by default on missed deadline",
+      "requirements": [
+        "R25",
+        "R27",
+        "R28",
+        "R30",
+        "P3"
+      ],
+      "depends_on": [
+        "T06",
+        "T04"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/disputes.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/disputes.ts",
+        "tests/sim/disputes*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T07",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-09/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T13:09:14.936Z"
+      }
+    },
+    {
+      "id": "T08",
+      "title": "Recovery waterfall (unsettled funds, then reserve, then cash, split shown) and merchant refunds through settlement with no fee and refund-vs-chargeback explanation",
+      "requirements": [
+        "R26",
+        "R31",
+        "P2"
+      ],
+      "depends_on": [
+        "T07"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/reserves.ts",
+        "src/sim/disputes.ts",
+        "src/sim/settlement.ts",
+        "src/sim/refunds.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/disputes.ts",
+        "tests/sim/recovery*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T08",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-10/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T13:41:08.272Z"
+      }
+    },
+    {
+      "id": "T09",
+      "title": "Merchant failure and churn: failed merchant stops payments/payouts and keeps drawing chargebacks against reserve then cash; low-satisfaction merchant leaves with reserve released after hold",
+      "requirements": [
+        "R32",
+        "R43",
+        "P4"
+      ],
+      "depends_on": [
+        "T08"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/merchants.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/merchants.ts",
+        "tests/sim/merchants*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 2,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T09",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-12/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T14:27:01.992Z"
+      }
+    },
+    {
+      "id": "T10",
+      "title": "Sponsor bank: collateral sizing and top-up from cash, chargeback ratio per monitoring period with thresholds, period review outcomes with figures, full HUD (reserve, collateral, ratio), run end with event chain and rewind to previous day start",
+      "requirements": [
+        "R17",
+        "R37",
+        "R38",
+        "R39",
+        "R40",
+        "P11"
+      ],
+      "depends_on": [
+        "T09"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/bank.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/hud.ts",
+        "src/ui/gameover.ts",
+        "src/app/rewind.ts",
+        "tests/sim/bank*.test.ts"
+      ],
+      "status": "passed",
+      "attempts": 2,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T10",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-14/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T15:33:28.534Z"
+      }
+    },
+    {
+      "id": "T11",
+      "title": "3D garage (procedural geometry, first-person camera), desktop controls (WASD/arrows, pointer lock, E/click interact, Esc pause), tap/click/list/number-key travel to stations, 2D panels over 3D with panel key routing",
+      "requirements": [
+        "R4",
+        "R5",
+        "R7",
+        "R8"
+      ],
+      "depends_on": [
+        "T05"
+      ],
+      "size": "medium",
+      "touches": [
+        "package.json",
+        "package-lock.json",
+        "src/view3d/scene.ts",
+        "src/view3d/garage.ts",
+        "src/view3d/camera.ts",
+        "src/view3d/stations.ts",
+        "src/view3d/input/keyboard-mouse.ts",
+        "src/view3d/travel.ts",
+        "src/ui/overlay.ts",
+        "tests/e2e/desktop-3d.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T12",
+      "title": "Touch controls: on-screen stick, drag-to-look, tap-to-open, 44px touch targets in portrait and landscape with no rotate prompt",
+      "requirements": [
+        "R6"
+      ],
+      "depends_on": [
+        "T11"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/view3d/input/touch.ts",
+        "src/ui/styles/touch.css",
+        "tests/e2e/touch.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T13",
+      "title": "WebGL2 detection, context-loss handling (rebuild on restore, 2D after 3 s), player-chosen 2D desk mode, same game and save, switch reason shown",
+      "requirements": [
+        "R9"
+      ],
+      "depends_on": [
+        "T11"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/view3d/context.ts",
+        "src/app/mode.ts",
+        "tests/e2e/fallback.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T14",
+      "title": "Quality governor holding median 30 fps (resolution, shadows, effects) with frame-rate-independent game time; reduced motion (cuts, no bob/shake) and adjustable FOV",
+      "requirements": [
+        "R10",
+        "R11"
+      ],
+      "depends_on": [
+        "T13"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/view3d/quality.ts",
+        "src/view3d/camera.ts",
+        "src/view3d/motion.ts",
+        "tests/view3d/**",
+        "tests/e2e/motion.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T15",
+      "title": "Ledger view at a station and in 2D desk mode (postings by account and by payment) and explain module with event feed for money events",
+      "requirements": [
+        "R58"
+      ],
+      "depends_on": [
+        "T10"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/sim/explain.ts",
+        "src/sim/state.ts",
+        "src/ui/feed.ts",
+        "src/ui/panels/ledger.ts",
+        "tests/sim/explain*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T16",
+      "title": "Tutorial: short skippable prompts for review a payment, a chargeback arriving by day 2, and running settlement, with clock paused during prompts",
+      "requirements": [
+        "R61"
+      ],
+      "depends_on": [
+        "T15"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/sim/tutorial.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/tutorial.ts",
+        "tests/sim/tutorial*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T17",
+      "title": "Hiring: unlock after each core job or end of day 3, hiring screen with roles and 2-3 fictional candidates (skill, salary), capacity, payday salaries from cash, staff desk in 3D, founder loan and termination deferral before first hire",
+      "requirements": [
+        "R41",
+        "R45",
+        "P14"
+      ],
+      "depends_on": [
+        "T16",
+        "T11"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/staff/hiring.ts",
+        "src/sim/staff/payroll.ts",
+        "src/sim/bank.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/hiring.ts",
+        "src/view3d/staff.ts",
+        "tests/sim/hiring*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T18",
+      "title": "Rules engine and staff work: structured phone-friendly rules builder (up to 8 ordered rules plus fallback, shown as sentences), first-match evaluation recording rule per decision, your-rule/slip/judgement mistakes, overload slips and missed deadlines, escalations into player queue",
+      "requirements": [
+        "R48",
+        "R49",
+        "R50",
+        "R51",
+        "R54",
+        "P6"
+      ],
+      "depends_on": [
+        "T17"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/staff/rules.ts",
+        "src/sim/staff/work.ts",
+        "src/sim/staff/mistakes.ts",
+        "src/sim/staff/stations/auth.ts",
+        "src/sim/staff/stations/disputes.ts",
+        "src/sim/staff/stations/settlement.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/rules-builder.ts",
+        "src/ui/panels/escalations.ts",
+        "tests/sim/rules*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T19",
+      "title": "Incidents and first-mistake guarantee: trace cost to decision, staff, rule or slip and postings; responses (edit rule, coach, move, take back, hire, let go); guaranteed costly mistake within 2 days of first hire; feed entries for every non-player money movement",
+      "requirements": [
+        "R52",
+        "R53",
+        "R57"
+      ],
+      "depends_on": [
+        "T18",
+        "T15"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/staff/incidents.ts",
+        "src/sim/story.ts",
+        "src/sim/explain.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/incident.ts",
+        "src/ui/feed.ts",
+        "tests/sim/incidents*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T20",
+      "title": "Staff board on the garage wall in 3D and as a 2D panel: backlog, items worked, decisions by rule, money lost by mistake kind, open incidents",
+      "requirements": [
+        "R55"
+      ],
+      "depends_on": [
+        "T19"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/panels/board.ts",
+        "src/view3d/board.ts",
+        "tests/ui/board.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T21",
+      "title": "First-review report after the first review following the first staff mistake (volume, margin, losses by cause, ratio, reserves, collateral, costliest mistake and rule), keep playing, notes link from report; parameter tuning and bot playthroughs for time-to-first-hire",
+      "requirements": [
+        "R46",
+        "R59",
+        "R62",
+        "P12",
+        "P13"
+      ],
+      "depends_on": [
+        "T19",
+        "T04"
+      ],
+      "size": "large",
+      "touches": [
+        "src/ui/report.ts",
+        "src/sim/story.ts",
+        "src/params/**",
+        "tests/bot/**",
+        "tests/site/notes-params.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T22",
+      "title": "Build record page generated from the owner-controlled publish list, plus links (notes, record, LinkedIn) and share-my-result on report and pause menu",
+      "requirements": [
+        "R63",
+        "R64"
+      ],
+      "depends_on": [
+        "T21"
+      ],
+      "size": "medium",
+      "touches": [
+        "site/record/**",
+        "scripts/build-record.ts",
+        "scripts/build.ts",
+        "src/ui/report.ts",
+        "src/ui/menu.ts",
+        "src/ui/share.ts",
+        "tests/site/record.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T23",
+      "title": "Save core: versioned snapshot with checksum, current/backup slots and meta record, autosave on day end, hide and every 60 s, continue offer, backup fallback with notice and unreadable-data save code",
+      "requirements": [
+        "R65",
+        "R68",
+        "P7"
+      ],
+      "depends_on": [
+        "T19"
+      ],
+      "size": "large",
+      "touches": [
+        "src/save/serialise.ts",
+        "src/save/slots.ts",
+        "src/save/storage.ts",
+        "src/save/load.ts",
+        "src/app/autosave.ts",
+        "src/ui/continue.ts",
+        "tests/save/core*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T24",
+      "title": "Save code export/import and validation (format, version, checksum, size limit, schema rejecting unknown and prototype keys), text-only rendering of save content",
+      "requirements": [
+        "R66",
+        "R67",
+        "P10"
+      ],
+      "depends_on": [
+        "T23"
+      ],
+      "size": "large",
+      "touches": [
+        "src/save/code.ts",
+        "src/save/validate.ts",
+        "src/save/schema/**",
+        "src/ui/save-code.ts",
+        "tests/save/code*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T25",
+      "title": "Save versioning: in-memory forward migrations keeping the original until the new save is written; newer-version saves left untouched with new game in a separate slot",
+      "requirements": [
+        "R69",
+        "R70",
+        "P9"
+      ],
+      "depends_on": [
+        "T24"
+      ],
+      "size": "large",
+      "touches": [
+        "src/save/migrate.ts",
+        "src/save/load.ts",
+        "src/save/slots.ts",
+        "tests/save/migrate*.test.ts",
+        "tests/save/fixtures/**"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T26",
+      "title": "Storage unavailable or full (in-memory play, warning, save code) and two-tab coordination via generation counter",
+      "requirements": [
+        "R71",
+        "R72"
+      ],
+      "depends_on": [
+        "T25"
+      ],
+      "size": "large",
+      "touches": [
+        "src/save/storage.ts",
+        "src/save/tabs.ts",
+        "src/ui/save-warning.ts",
+        "tests/save/storage*.test.ts",
+        "tests/e2e/tabs.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T27",
+      "title": "Save compaction: fold payments past their chargeback window into daily per-merchant totals with unchanged balances; 180-day save under 512 KB",
+      "requirements": [
+        "R73",
+        "P15"
+      ],
+      "depends_on": [
+        "T25"
+      ],
+      "size": "large",
+      "touches": [
+        "src/save/compact.ts",
+        "src/save/serialise.ts",
+        "src/sim/ledger.ts",
+        "tests/save/compact*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T28",
+      "title": "Crash recovery screen: reload from last save and copy-only error report (error, build id, browser, seed)",
+      "requirements": [
+        "R83"
+      ],
+      "depends_on": [
+        "T23"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/app/errors.ts",
+        "src/ui/crash.ts",
+        "tests/e2e/crash.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T29",
+      "title": "Merchant onboarding (non-core flag): applications with risk signals, approve with reserve setting or decline, next-day start, pre-approved arrivals when off; work volume growing with merchants and backlog per station; underwriter role and its rule signals",
+      "requirements": [
+        "R42",
+        "R44",
+        "R47"
+      ],
+      "depends_on": [
+        "T18",
+        "T24"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/sim/onboarding.ts",
+        "src/sim/merchants.ts",
+        "src/sim/staff/roles.ts",
+        "src/sim/staff/stations/applications.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/applications.ts",
+        "src/ui/stations.ts",
+        "src/save/schema/**",
+        "tests/sim/onboarding*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T30",
+      "title": "Reconciliation breaks (non-core flag): network report vs ledger, duplicate/missing/mismatch breaks, payout hold until resolved, reconciliation analyst slip on unresolved break",
+      "requirements": [
+        "R34"
+      ],
+      "depends_on": [
+        "T29"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/recon.ts",
+        "src/sim/settlement.ts",
+        "src/sim/staff/stations/settlement.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/settlement.ts",
+        "src/save/schema/**",
+        "tests/sim/recon*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T31",
+      "title": "Pre-arbitration (non-core flag): issuer contest after a won fight, own deadline and larger fee, final accept or fight by player or staff",
+      "requirements": [
+        "R29"
+      ],
+      "depends_on": [
+        "T30"
+      ],
+      "size": "large",
+      "touches": [
+        "src/sim/prearb.ts",
+        "src/sim/disputes.ts",
+        "src/sim/staff/stations/disputes.ts",
+        "src/sim/state.ts",
+        "src/params/**",
+        "src/ui/panels/disputes.ts",
+        "src/save/schema/**",
+        "tests/sim/prearb*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T32",
+      "title": "Office move (non-core flag) at the growth milestone: second 3D space with a desk per staff member showing queue, rules and recent decisions on approach",
+      "requirements": [
+        "R56"
+      ],
+      "depends_on": [
+        "T31",
+        "T20"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/view3d/office.ts",
+        "src/sim/staff/milestone.ts",
+        "src/sim/state.ts",
+        "src/ui/panels/staff-detail.ts",
+        "src/save/schema/**",
+        "tests/e2e/office.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T33",
+      "title": "Sound (non-core flag): muted at start, one-tap unmute control, choice remembered per device, self-hosted audio",
+      "requirements": [
+        "R14"
+      ],
+      "depends_on": [
+        "T10"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/app/sound.ts",
+        "src/ui/sound-control.ts",
+        "src/ui/hud.ts",
+        "public/audio/**",
+        "tests/e2e/sound.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T34",
+      "title": "Flag matrix: bot playthrough end to end with each non-core flag off and all off, older saves loading under each, core path not switchable",
+      "requirements": [
+        "R81"
+      ],
+      "depends_on": [
+        "T32",
+        "T33",
+        "T25"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/app/flags.ts",
+        "tests/bot/flags*.test.ts",
+        "tests/save/flags*.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T35",
+      "title": "Glossary: one-line definitions on tap or hover for payments terms in any panel, without interrupting play",
+      "requirements": [
+        "R60"
+      ],
+      "depends_on": [
+        "T31",
+        "T19"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/glossary.ts",
+        "src/params/glossary.ts",
+        "src/ui/panel-base.ts",
+        "tests/ui/glossary.test.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T36",
+      "title": "Accessibility pass: keyboard-only play on desktop, outcomes never colour-only, WCAG 2.2 AA panel contrast, axe checks in e2e",
+      "requirements": [
+        "R12"
+      ],
+      "depends_on": [
+        "T35",
+        "T22",
+        "T32",
+        "T28"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/styles/**",
+        "tests/e2e/a11y.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T37",
+      "title": "Privacy and content audit: no cookies, analytics or third-party requests on any page; no personal data beyond optional company name; fictional names only and last-four card display",
+      "requirements": [
+        "R74",
+        "R75",
+        "R76"
+      ],
+      "depends_on": [
+        "T22",
+        "T29",
+        "T33"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/sim/names.ts",
+        "tests/e2e/privacy.spec.ts",
+        "tests/content/**"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T38",
+      "title": "Load budgets: title in 3 s, playable garage in 8 s, at most 1 MB compressed to playable on Lighthouse mobile throttling; code splitting as needed",
+      "requirements": [
+        "R3"
+      ],
+      "depends_on": [
+        "T14",
+        "T27",
+        "T36"
+      ],
+      "size": "medium",
+      "touches": [
+        "vite.config.ts",
+        "src/main.ts",
+        "src/view3d/loader.ts",
+        "tests/e2e/budget.spec.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T39",
+      "title": "Launch and operations: deploy workflow, root link-preview metadata with 1200x628 image, synthetic check every 6 h to 2027-01-15 in phone and desktop profiles playing to first hire, failing on console errors, third-party requests, missing assets or budgets",
+      "requirements": [
+        "R1",
+        "R79",
+        "R82"
+      ],
+      "depends_on": [
+        "T38",
+        "T37",
+        "T34"
+      ],
+      "size": "medium",
+      "touches": [
+        ".github/workflows/**",
+        "site/og/**",
+        "index.html",
+        "scripts/build.ts",
+        "tests/synthetic/**"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    }
+  ]
+}

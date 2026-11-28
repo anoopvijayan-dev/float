@@ -1,0 +1,65 @@
+{
+  "task": "T09",
+  "claims": [
+    {
+      "text": "R32: at each open, a trading merchant fails at its hidden failureBps (drawn from its own seeded stream, state.merchantRng). From then on it gets no payments: none are scheduled, and undecided payments still in the queue are withdrawn (declined as merchantStopped, with no satisfaction penalty). Its payouts are withheld in its unsettled funds (payoutWithheld event). Its batches hold no reserve and pay nothing, its refunds stop, and its reserve (rolling and fixed) is kept until failedDay + reserves.failedReleaseAfterDays, then released once.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts --reporter verbose",
+      "proof_output": "✓ fails a merchant whose failure rate is 100% at the next open, and leaves one at 0% trading\n✓ fails merchants at their rate: about half the merchant-days at 50%\n✓ only fails a merchant once it has started trading, and never one that has left\n✓ withdraws its payments still waiting in the queue when it fails or leaves, at no cost to satisfaction\n✓ stops its payments: none scheduled or arriving from the day it fails\n✓ stops its payouts: a batch run before the failure pays the others and withholds its payout in its unsettled funds\n✓ settles its captures after it fails but holds no reserve from them and pays nothing out\n✓ keeps its reserve past the rolling hold period and releases it once, when its last chargeback window has closed\n✓ makes no more refunds once it has failed\n✓ refuses a reserve change for a failed merchant\nTests  25 passed (25)"
+    },
+    {
+      "text": "R32/P4: chargebacks keep arriving on a failed merchant's past payments. They are recovered from its withheld funds first, then its reserve, and only the rest from cash. Exact split checked: £320 from £320 withheld; then £207.04 withheld + £58.56 reserve + £54.40 cash. A batch whose failed-merchant line moves no money (it only nets a recovery) no longer throws a LedgerError.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts --reporter verbose",
+      "proof_output": "✓ keeps raising chargebacks on its past payments and recovers them from its withheld funds, then its reserve, then your cash (P4)\n✓ settles a batch in which a failed merchant has only a recovery from its withheld funds to net\n✓ reports nothing withheld when a merchant fails owing money, as after a refund made since its last payout"
+    },
+    {
+      "text": "R43: a merchant whose satisfaction is below merchants.leaveBelowSatisfaction (30) leaves at the next open. It stays at exactly 30 and leaves at 25 after the 11th false decline. It is still paid what it is owed. A rolling reserve releases at the end of its hold period and a fixed one at leftDay + fixedReleaseAfterDays (not a day earlier). Chargebacks keep arriving on its past payments. Failure is drawn first and wins over churn.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts --reporter verbose",
+      "proof_output": "✓ has a merchant leave at the next open once its satisfaction is below the threshold, and keeps one at the threshold\n✓ counts false declines: the decline that takes it below the threshold makes it leave\n✓ stops its payments but still pays out what it is owed\n✓ releases a fixed reserve once, the set number of business days after it leaves\n✓ releases a rolling reserve at the end of its hold period, as before it left\n✓ keeps raising chargebacks on its past payments after it leaves\n✓ fails rather than leaves a merchant that both fails and is below the threshold"
+    },
+    {
+      "text": "Seeded sweep, 200 games, with failure and churn on: checked after every step against an events-only book. Covers P2 per merchant to the penny, P4, P5 (each hold released once on exactly its day, including failed and departed merchants), no payment, capture, payout or refund after a stop, chargebacks only inside their window, and a balanced ledger. It reaches every branch.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.sweep.test.ts --silent=false",
+      "proof_output": "merchant sweep seed 20261209: {\"withdrawn\":5374,\"failed\":151,\"left\":248,\"lateChargebacks\":201,\"fromWithheld\":1405629,\"fromReserveAfterFailure\":77927,\"fromCashAfterFailure\":102235,\"withheld\":52,\"failedReleases\":61,\"leftReleases\":76}\nTests  1 passed (1)"
+    },
+    {
+      "text": "Merchants panel: Status reads 'Failed on Day N: no more payments or payouts. Its reserve is kept against chargebacks on its past payments until Day M.' or 'Left on Day N: its satisfaction fell below 30.' Failed merchants show 'Payouts withheld', and each hold shows its kept-until day. Satisfaction shows the threshold. No reserve change is offered unless the merchant is trading.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts -t 'merchants panel' --reporter verbose",
+      "proof_output": "✓ says when a merchant failed, what is withheld and when its reserve is released, and offers no reserve change\n✓ says when a merchant left and why, and shows the threshold beside its satisfaction"
+    },
+    {
+      "text": "The two new params (merchants.leaveBelowSatisfaction, reserves.failedReleaseAfterDays) have model notes and appear in the notes table (P12). PARAMS_VERSION is 6. All the npm scripts the verifier runs pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "eslint . (no problems)\ntsc --noEmit (no errors)\nTest Files  40 passed (40)\nTests  445 passed (445)\ncontracts: no test files (passWithNoTests)\nlaunch off: game at play/ · CSP ok play/index.html · CSP ok index.html · CSP ok notes/index.html\n123 passed (1.9m)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/merchants.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/sim/settlement.ts",
+    "src/sim/reserves.ts",
+    "src/sim/refunds.ts",
+    "src/sim/payments.ts",
+    "src/params/params.ts",
+    "src/ui/panels/merchants.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-N_VBvyvj.js",
+    "docs/play/assets/index-BbHjNdlY.js",
+    "tests/sim/merchants.test.ts",
+    "tests/sim/merchants.sweep.test.ts",
+    "tests/sim/steady.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/settlement-panel.test.ts",
+    "tests/sim/disputes.properties.test.ts",
+    "tests/sim/disputes.sweep.test.ts",
+    "tests/sim/payments.sweep.test.ts",
+    "tests/sim/payments.test.ts",
+    "tests/sim/reserves.test.ts",
+    "tests/sim/settlement.sweep.test.ts",
+    "tests/site/notes.test.ts"
+  ],
+  "notes": "Files changed outside the listed touches (all internal to the core, and no shared contract changed): settlement.ts (failed merchants hold no reserve and are paid nothing; payouts due to them are withheld with a payoutWithheld event; SettledMerchant.postingId is now string | null because a failed merchant's line can net only a recovery and move no money, which crashed the ledger before the fix). Also reserves.ts (holdReleaseDay keeps a failed merchant's holds to failedDay + failedReleaseAfterDays; the reserve-change error says 'has failed'). Also refunds.ts (a failed merchant makes no more refunds), payments.ts (a new decline reason 'merchantStopped' and withdrawPayments, because undecided payments stay in the queue across days and could otherwise be approved after a stop), core.ts (startDay runs failure and churn first, then withdraws, then the rest) and scripts/build-notes.ts (notes for the two new params, needed by P12).\n\nDesign choices for the verifier to check. (1) 'Keep its reserve' (R32) and P5's 'released exactly once' conflict if the reserve is held forever. So a failed merchant's reserve is kept until its last chargeback window has closed (12 business days after failure, the same as the fixed-reserve window) and then released once, standing for payment to its administrator. The payouts withheld from a failed merchant are never paid out; they stay in its unsettled funds as the first source of recovery. The notes page says both. (2) Failure is drawn per business day at the open, only for merchants trading by then (firstPaymentDay <= day), from a separate seeded stream (state.merchantRng), so payment generation is untouched. Failure is drawn before churn, and a failing merchant fails rather than leaves. (3) Churn threshold default 30 of 100 (start 80: 11 false declines or 6 missed cutoffs); with no way yet to win satisfaction back, this is a balance value for R46 tuning. (4) GameState gained merchantRng and Merchant gained failedDay; STATE_VERSION stays 1 because no save format or released version exists yet (src/save is not built).\n\nExisting sweeps: seven random-play sweeps (payments, disputes, reserves, settlement) keep books that assume a fixed set of trading merchants. With churn on, random declines made merchants leave and those books broke ('m1 sent 0 on day 4'). They now run on tests/sim/steady.ts params (failure 0, threshold 0), so they test what they tested before. Failure and churn are swept with every invariant those books check (P2, P4, P5, ledger balance, chargeback window) in the new tests/sim/merchants.sweep.test.ts. recovery.sweep and recovery.probe still run on the shipped params with failure and churn on, and pass. Two expected-text updates in settlement-panel.test.ts follow the new panel wording; the params version is 5→6 in two tests."
+}
