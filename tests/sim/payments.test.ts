@@ -57,7 +57,7 @@ const only = (s: GameState) => s.payments.items.find((p) => p.id === 'pay-t')!;
 
 describe('merchants and their hidden profiles (R24)', () => {
   it('starts with the params’ starting merchants, active from day 1 at the starting satisfaction', () => {
-    const { merchants } = createStartingMerchants(createRng(5), P.merchants);
+    const { merchants } = createStartingMerchants(createRng(5), P.merchants, P.reserves);
     expect(merchants.map((m) => [m.id, m.type, m.firstPaymentDay, m.satisfaction, m.status])).toEqual([
       ['m1', 'cafe', 1, 80, 'active'],
       ['m2', 'electronics', 1, 80, 'active'],
@@ -70,7 +70,7 @@ describe('merchants and their hidden profiles (R24)', () => {
       ...P.merchants,
       types: { ...P.merchants.types, cafe: { ...P.merchants.types.cafe, startingCount: 12 }, subscriptions: { ...P.merchants.types.subscriptions, startingCount: 2 } },
     };
-    const { merchants } = createStartingMerchants(createRng(9), many);
+    const { merchants } = createStartingMerchants(createRng(9), many, P.reserves);
     expect(merchants.filter((m) => m.type === 'cafe')).toHaveLength(12);
     expect(merchants.filter((m) => m.type === 'electronics')).toHaveLength(1);
     expect(merchants.filter((m) => m.type === 'subscriptions')).toHaveLength(2);
@@ -89,7 +89,7 @@ describe('merchants and their hidden profiles (R24)', () => {
       const seen = { fraud: new Set<number>(), months: new Set<number>() };
       let rng = createRng(77);
       for (let i = 0; i < 3000; i++) {
-        const made = createMerchant(rng, P.merchants, { id: 'm1', type, firstPaymentDay: 3, takenNames: new Set() });
+        const made = createMerchant(rng, P.merchants, { id: 'm1', type, firstPaymentDay: 3, takenNames: new Set(), reserve: P.reserves.starting[type] });
         rng = made.rng;
         const { profile } = made.merchant;
         for (const [value, range] of [
@@ -116,13 +116,13 @@ describe('merchants and their hidden profiles (R24)', () => {
     const taken = new Set(NAME_PREFIXES.flatMap((p) => NAME_SUFFIXES.cafe.map((s) => `${p} ${s}`)));
     const last = [...taken].pop()!;
     taken.delete(last);
-    expect(createMerchant(createRng(1), P.merchants, { id: 'm9', type: 'cafe', firstPaymentDay: 1, takenNames: taken }).merchant.name).toBe(last);
+    expect(createMerchant(createRng(1), P.merchants, { id: 'm9', type: 'cafe', firstPaymentDay: 1, takenNames: taken, reserve: P.reserves.starting.cafe }).merchant.name).toBe(last);
     taken.add(last);
-    expect(() => createMerchant(createRng(1), P.merchants, { id: 'm9', type: 'cafe', firstPaymentDay: 1, takenNames: taken })).toThrow('no free merchant name left for type cafe');
+    expect(() => createMerchant(createRng(1), P.merchants, { id: 'm9', type: 'cafe', firstPaymentDay: 1, takenNames: taken, reserve: P.reserves.starting.cafe })).toThrow('no free merchant name left for type cafe');
   });
 
   it('keeps satisfaction from 0 to 100', () => {
-    const m = createStartingMerchants(createRng(1), P.merchants).merchants[0];
+    const m = createStartingMerchants(createRng(1), P.merchants, P.reserves).merchants[0];
     expect(withSatisfaction(m, -5).satisfaction).toBe(75);
     expect(withSatisfaction({ ...m, satisfaction: 3 }, -5).satisfaction).toBe(0);
     expect(withSatisfaction({ ...m, satisfaction: 5 }, -5).satisfaction).toBe(0);
@@ -175,7 +175,7 @@ describe('visible signals and the risk score', () => {
 
 describe('payment generation (R24): the truth comes from the hidden profile, the signals hint at it', () => {
   const merchant = (profile: Partial<Merchant['profile']>): Merchant => ({
-    ...createStartingMerchants(createRng(1), P.merchants).merchants[0],
+    ...createStartingMerchants(createRng(1), P.merchants, P.reserves).merchants[0],
     profile: { fraudBps: 5000, disputeBps: 2000, refundBps: 100, failureBps: 10, ...profile },
   });
   const type = P.merchants.types.cafe;

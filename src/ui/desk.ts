@@ -1,11 +1,16 @@
-// The 2D desk: the HUD, the list of stations and their work panels. The authorisation queue opens
-// from its station; the other stations' panels arrive with their systems.
+// The 2D desk: the HUD, the list of stations and their work panels, and the merchants panel. The
+// authorisation queue and settlement open from their stations; the other stations' panels arrive
+// with their systems.
 
 import type { Params } from '../params/params.ts';
+import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
 import { authorisationQueue } from '../sim/payments.ts';
+import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { createHud } from './hud.ts';
-import { createAuthPanel, type AuthPanelOptions } from './panels/auth.ts';
+import { createAuthPanel } from './panels/auth.ts';
+import { createMerchantsPanel } from './panels/merchants.ts';
+import { createSettlementPanel } from './panels/settlement.ts';
 import { STATIONS } from './stations.ts';
 
 export interface Desk {
@@ -13,11 +18,46 @@ export interface Desk {
   update(state: GameState): void;
 }
 
+export interface DeskActions {
+  readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
+  readonly dispatch: (command: Command) => void;
+}
+
 export function backlogText(waiting: number): string {
   return waiting === 0 ? 'Nothing waiting.' : `${waiting} waiting.`;
 }
 
-export function createDesk(doc: Document, params: Params, actions: AuthPanelOptions): Desk {
+/** The settlement station's backlog: whether today's batch has run, and what waits for it. */
+export function settlementBacklogText(state: GameState): string {
+  const waiting = unsettledCaptures(state).length;
+  const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
+  if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
+  return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+}
+
+interface Togglable {
+  readonly element: HTMLElement;
+  readonly open: boolean;
+  setOpen(open: boolean): void;
+}
+
+function toggleButton(doc: Document, name: string, panel: Togglable): HTMLButtonElement {
+  const toggle = doc.createElement('button');
+  toggle.type = 'button';
+  toggle.textContent = 'Open';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', panel.element.id);
+  toggle.setAttribute('aria-label', `Open ${name}`);
+  toggle.addEventListener('click', () => {
+    panel.setOpen(!panel.open);
+    toggle.textContent = panel.open ? 'Close' : 'Open';
+    toggle.setAttribute('aria-label', `${panel.open ? 'Close' : 'Open'} ${name}`);
+    toggle.setAttribute('aria-expanded', String(panel.open));
+  });
+  return toggle;
+}
+
+export function createDesk(doc: Document, params: Params, actions: DeskActions): Desk {
   const element = doc.createElement('section');
   element.className = 'desk';
   element.setAttribute('aria-label', 'Desk');
@@ -27,39 +67,41 @@ export function createDesk(doc: Document, params: Params, actions: AuthPanelOpti
   const list = doc.createElement('ul');
   list.className = 'stations';
   const auth = createAuthPanel(doc, params, actions);
-  const backlog = doc.createElement('span');
+  const settlement = createSettlementPanel(doc, params, actions);
+  const merchants = createMerchantsPanel(doc, params, actions);
+  const panels: Partial<Record<(typeof STATIONS)[number]['id'], Togglable>> = { authorisation: auth, settlement };
+  const backlogs = { authorisation: doc.createElement('span'), settlement: doc.createElement('span') };
   for (const station of STATIONS) {
     const item = doc.createElement('li');
     const name = doc.createElement('strong');
     name.textContent = station.name;
     item.append(name, doc.createTextNode(` · ${station.job} `));
-    if (station.id === 'authorisation') {
-      const toggle = doc.createElement('button');
-      toggle.type = 'button';
-      toggle.textContent = 'Open';
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-controls', auth.element.id);
-      toggle.setAttribute('aria-label', `Open ${station.name}`);
-      toggle.addEventListener('click', () => {
-        auth.setOpen(!auth.open);
-        toggle.textContent = auth.open ? 'Close' : 'Open';
-        toggle.setAttribute('aria-label', `${auth.open ? 'Close' : 'Open'} ${station.name}`);
-        toggle.setAttribute('aria-expanded', String(auth.open));
-      });
-      item.append(backlog, toggle);
+    const panel = panels[station.id];
+    if (panel !== undefined && (station.id === 'authorisation' || station.id === 'settlement')) {
+      item.append(backlogs[station.id], doc.createTextNode(' '), toggleButton(doc, station.name, panel));
     } else {
       item.append(doc.createTextNode('No work yet.'));
     }
     list.append(item);
   }
-  element.append(hud.element, heading, list, auth.element);
+  const books = doc.createElement('li');
+  const booksName = doc.createElement('strong');
+  booksName.textContent = 'Merchants';
+  books.append(booksName, doc.createTextNode(' · Satisfaction, reserves held and reserve settings. '), toggleButton(doc, 'Merchants', merchants));
+  list.append(books);
+  element.append(hud.element, heading, list, auth.element, settlement.element, merchants.element);
+  const set = (el: HTMLElement, text: string) => {
+    if (el.textContent !== text) el.textContent = text;
+  };
   return {
     element,
     update(state) {
       hud.update(state);
-      const text = backlogText(authorisationQueue(state).length);
-      if (backlog.textContent !== text) backlog.textContent = text;
+      set(backlogs.authorisation, backlogText(authorisationQueue(state).length));
+      set(backlogs.settlement, settlementBacklogText(state));
       auth.update(state);
+      settlement.update(state);
+      merchants.update(state);
     },
   };
 }

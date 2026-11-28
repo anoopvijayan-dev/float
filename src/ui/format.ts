@@ -22,3 +22,9 @@ export function formatClockTime(minuteOfDay: number): string {
 export function formatGameTime(day: number, minuteOfDay: number): string {
   return `Day ${day} · ${formatClockTime(minuteOfDay)}`;
 }
+
+/** 1000 basis points → "10.00%"; 5 → "0.05%". Whole-number arithmetic, never a float of the rate. */
+export function formatPercent(bps: number): string {
+  if (!Number.isSafeInteger(bps) || bps < 0) throw new RangeError(`not whole basis points: ${bps}`);
+  return `${Math.floor(bps / 100).toLocaleString('en-GB')}.${String(bps % 100).padStart(2, '0')}%`;
+}

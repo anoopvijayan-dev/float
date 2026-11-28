@@ -60,6 +60,7 @@ function drawParams(rand: Rand): Params {
     money: { currency: 'GBP', startingCashPence: cash },
     payments: PARAMS.payments,
     merchants: PARAMS.merchants,
+    reserves: PARAMS.reserves,
   };
 }
 

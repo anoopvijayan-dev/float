@@ -3,9 +3,11 @@
 // Math.random, and it never changes the state it is given, so the same seed and the same inputs
 // always give the same game (R20) and a repeated command id changes nothing (R21).
 
-import type { Params } from '../params/params.ts';
+import type { Params, ReserveSetting } from '../params/params.ts';
 import { advanceClock, msToCutoff, type ClockEvent } from './clock.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, type PaymentAction, type PaymentEvent } from './payments.ts';
+import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
+import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
 import { createInitialState, type GameState } from './state.ts';
 
 export const MAX_COMMAND_ID_LENGTH = 64;
@@ -16,6 +18,8 @@ export type CommandPayloads = {
   approvePayment: { readonly paymentId: string };
   declinePayment: { readonly paymentId: string };
   holdPayment: { readonly paymentId: string };
+  runSettlement: Readonly<Record<string, never>>;
+  setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -27,6 +31,7 @@ export type Command = {
 export type SimEvent =
   | ClockEvent
   | PaymentEvent
+  | SettlementEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -69,6 +74,20 @@ const handlers: { [T in CommandType]: Handler<T> } = {
   approvePayment: (state, payload, params) => paymentDecision(state, payload, 'approve', params),
   declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
   holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
+  runSettlement(state, payload, params) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('settlement takes no options');
+    const error = settlementError(state);
+    if (error !== null) throw new Rejection(error);
+    return runSettlement(state, params);
+  },
+  setReserve(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('merchant id must be text');
+    const setting = parseReserveSetting(payload.reserve, params.reserves);
+    if (typeof setting === 'string') throw new Rejection(setting);
+    const error = reserveChangeError(state, payload.merchantId, setting);
+    if (error !== null) throw new Rejection(error);
+    return changeReserve(state, payload.merchantId as string, setting, params);
+  },
 };
 
 function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
@@ -104,9 +123,24 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   };
 }
 
+// At a cutoff, the day's held payments are abandoned and an unrun settlement delays its payouts.
+function endDay(state: GameState, day: number, params: Params): StepResult {
+  const payments = endPaymentsDay(state, day, params);
+  const settlement = endSettlementDay(payments.state, day, params);
+  return { state: settlement.state, events: [...payments.events, ...settlement.events] };
+}
+
+// At the open, due payouts and reserve releases are paid, then the day's payments are scheduled.
+function startDay(state: GameState, day: number, params: Params): StepResult {
+  const payouts = payDuePayouts(state, day, params);
+  const releases = releaseDueHolds(payouts.state, day, params);
+  return { state: scheduleDay(releases.state, day, params), events: [...payouts.events, ...releases.events] };
+}
+
 /**
  * Moves game time on by `ms` real milliseconds of play. Payments arrive as their times pass; at each
- * cutoff the day's held payments are abandoned, and the next day's payments are scheduled.
+ * cutoff the day's held payments are abandoned and a missed settlement delays its payouts; at each
+ * open the due payouts and reserve releases are paid and the day's payments are scheduled.
  */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.
@@ -125,7 +159,7 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
     current = { ...current, clock: moved.clock };
     for (const event of moved.events) {
       events.push(event);
-      const result = event.type === 'dayEnded' ? endPaymentsDay(current, event.day, params) : { state: scheduleDay(current, event.day, params), events: [] };
+      const result = event.type === 'dayEnded' ? endDay(current, event.day, params) : startDay(current, event.day, params);
       current = result.state;
       events.push(...result.events);
     }

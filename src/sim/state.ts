@@ -5,7 +5,9 @@ import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
+import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
 import { createRng, type RngState } from './rng.ts';
+import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
 export const STATE_VERSION = 1;
@@ -21,6 +23,10 @@ export interface GameState {
   readonly merchants: readonly Merchant[];
   /** Payments scheduled for today, and every payment that has arrived (R22, R23). */
   readonly payments: PaymentsState;
+  /** Settlement batches and their payouts (R33, R35). */
+  readonly settlement: SettlementState;
+  /** Every reserve hold and release, and every change of a merchant's reserve setting (R36). */
+  readonly reserves: ReservesState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
@@ -32,7 +38,7 @@ export interface GameState {
  * merchants signed up, and day 1's payments scheduled.
  */
 export function createInitialState(seed: number, params: Params): GameState {
-  const started = createStartingMerchants(createRng(seed), params.merchants);
+  const started = createStartingMerchants(createRng(seed), params.merchants, params.reserves);
   const amount = params.money.startingCashPence;
   const { ledger } = post(EMPTY_LEDGER, {
     day: START_CLOCK.day,
@@ -52,6 +58,8 @@ export function createInitialState(seed: number, params: Params): GameState {
     ledger,
     merchants: started.merchants,
     payments: EMPTY_PAYMENTS,
+    settlement: EMPTY_SETTLEMENT,
+    reserves: EMPTY_RESERVES,
     appliedCommandIds: [],
     companyName: '',
   };
