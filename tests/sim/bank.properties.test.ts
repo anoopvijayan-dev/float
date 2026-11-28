@@ -149,7 +149,15 @@ describe(`sponsor bank against an independent book (seed ${SEED}, ${GAMES} games
         expect(ratio).toEqual({ ...period, chargebacks: cb, settled, ratioBps: settled === 0 ? null : halfUp(cb * 10_000, settled), applies: cb >= p.bank.minChargebacks, band: band(cb, settled, p) });
         expect(hudModel(s, p).ratio).toBe(ratioText(ratio));
         expect(trialBalance(s.ledger)).toBe(0n);
-        if (s.bank.runEnd === null) expect(balance(s.ledger, 'cash')).toBeGreaterThanOrEqual(0);
+        if (s.bank.runEnd === null) {
+          expect(balance(s.ledger, 'cash')).toBeGreaterThanOrEqual(0);
+          // Not just at the end of the step: after every posting the step made (R40).
+          let running = 0;
+          for (const posting of s.ledger.postings) {
+            for (const l of posting.lines) if (l.account === 'cash') running += l.amount;
+            if (posting.seq >= before.ledger.nextSeq) expect(running, posting.memo).toBeGreaterThanOrEqual(0);
+          }
+        }
         else {
           expect(tick(s, 1_000, p).state).toBe(s);
           expect(applyCommand(s, { id: `c${c++}`, type: 'runSettlement', payload: {} }, p).state).toBe(s);

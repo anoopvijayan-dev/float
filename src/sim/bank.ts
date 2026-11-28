@@ -365,24 +365,30 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
 
 /**
  * Ends the run when a debit posted since `before` took cash below zero: cash could not cover it.
- * The debit named is the posting that last took cash from zero or more to below zero.
+ * Cash is checked after every posting, not only at the end of the step, so a debit that cash
+ * cannot cover still ends the run when a later posting in the same step (a chargeback won at the
+ * same open, say) brings cash back above zero. The debit named is the first posting since `before`
+ * that took cash from zero or more to below zero.
  */
 export function checkCash(before: GameState, after: GameState): { state: GameState; events: BankEvent[] } {
   if (after.bank.runEnd !== null || after === before) return { state: after, events: [] };
-  if (balance(after.ledger, 'cash') >= 0) return { state: after, events: [] };
+  const firstNew = before.ledger.nextSeq;
   let cash = 0;
-  let debit: UncoveredDebit | null = null;
-  let at = { day: after.clock.day, minute: 0 };
+  // The last posting before `before` to cross below zero, should cash already have been below it.
+  let earlier: { debit: UncoveredDebit; at: { day: number; minute: number } } | null = null;
   for (const posting of after.ledger.postings) {
     let change = 0;
     for (const line of posting.lines) if (line.account === 'cash') change += line.amount;
     if (cash >= 0 && cash + change < 0) {
-      debit = { what: 'posting', memo: posting.memo, amount: -change, cashBefore: cash, postingId: posting.id };
-      at = { day: posting.day, minute: posting.minute };
+      const debit: UncoveredDebit = { what: 'posting', memo: posting.memo, amount: -change, cashBefore: cash, postingId: posting.id };
+      const at = { day: posting.day, minute: posting.minute };
+      if (posting.seq >= firstNew) return endRun(after, 'cashShortfall', at, debit, null);
+      earlier = { debit, at };
     }
     cash += change;
   }
-  return endRun(after, 'cashShortfall', at, debit, null);
+  if (cash < 0 && earlier !== null) return endRun(after, 'cashShortfall', earlier.at, earlier.debit, null);
+  return { state: after, events: [] };
 }
 
 /** The run's end with the chain of events that led there. */

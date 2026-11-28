@@ -184,6 +184,15 @@ describe('collateral top-up from cash at settlement (R37)', () => {
     ]);
   });
 
+  it('takes the top-up once when the same settlement command arrives twice (R21)', () => {
+    const command = { id: 'dup-1', type: 'runSettlement', payload: {} } as Command;
+    const once = applyCommand(start, command, P);
+    const twice = applyCommand(once.state, command, P);
+    expect(twice).toEqual({ state: once.state, events: [{ type: 'commandIgnored', id: 'dup-1', reason: 'already applied' }] });
+    expect(balance(twice.state.ledger, 'collateral')).toBe(50_000);
+    expect(twice.state.bank.assessments).toHaveLength(1);
+  });
+
   it('takes nothing when the collateral held covers the requirement, and records the assessment', () => {
     const first = settle(start).state;
     const day2 = tick(first, DAY_MS, P).state;
@@ -434,6 +443,57 @@ describe('the end of the run when cash cannot cover a debit that has to happen (
     expect(ended.events).toEqual([{ type: 'runEnded', cause: 'cashShortfall', day: 1, minute: 600 }]);
     // Already ended: nothing more happens.
     expect(checkCash(base, ended.state)).toEqual({ state: ended.state, events: [] });
+  });
+
+  it('ends the run on a debit cash cannot cover even when a later posting in the same step brings cash back', () => {
+    const base = setCash(start, 100);
+    const move = (s: GameState, amount: number, memo: string) => ({
+      ...s,
+      ledger: post(s.ledger, { day: 1, minute: 540, memo, lines: [{ account: 'fines', amount: -amount }, { account: 'cash', amount }] }).ledger,
+    });
+    const after = move(move(base, -250, 'Payout to Test Shop for batch-1'), 200, 'Chargeback cb-1 won: amount returned');
+    expect(balance(after.ledger, 'cash')).toBe(50);
+    const ended = checkCash(base, after);
+    expect(ended.state.bank.runEnd).toMatchObject({ cause: 'cashShortfall', day: 1, minute: 540 });
+    expect(ended.state.bank.runEnd?.debit).toEqual({ what: 'posting', memo: 'Payout to Test Shop for batch-1', amount: 250, cashBefore: 100, postingId: after.ledger.postings.at(-2)!.id });
+    // A dip below zero before `before` is not this step's: the step only added a credit.
+    expect(checkCash(after, move(after, 10, 'credit')).events).toEqual([]);
+  });
+
+  it('ends the run in play when the open pays out more than cash before a won fight refills it (seed 5, found by a sweep)', () => {
+    // Every fight wins and a third of payments are fraud, so fights resolve on the same open as payouts.
+    const W: Params = {
+      ...P,
+      disputes: { ...P.disputes, baseWinBps: Object.fromEntries(Object.keys(P.disputes.baseWinBps).map((k) => [k, 10_000])) as Params['disputes']['baseWinBps'] },
+      merchants: { ...P.merchants, types: Object.fromEntries(Object.entries(P.merchants.types).map(([k, t]) => [k, { ...t, fraudBps: { minBps: 3_000, maxBps: 3_000 } }])) as unknown as Params['merchants']['types'] },
+    };
+    let s = createInitialState(5, W);
+    let n = 0;
+    for (;;) {
+      for (let ms = 0; ms < DAY_MS - 1_000; ms += 1_000) {
+        s = tick(s, 1_000, W).state;
+        for (const p of s.payments.items.filter((x) => x.status === 'pending')) s = applyCommand(s, { id: `w${n++}`, type: 'approvePayment', payload: { paymentId: p.id } }, W).state;
+        for (const c of s.disputes.items.filter((x) => x.status === 'open' && x.available.length > 0)) {
+          s = applyCommand(s, { id: `w${n++}`, type: 'fightChargeback', payload: { chargebackId: c.id, evidence: [c.available[0]] } }, W).state;
+        }
+      }
+      s = settle(s, W).state;
+      const next = s.clock.day + 1;
+      const payouts = s.settlement.batches.filter((b) => b.paidDay === null && b.payoutDay <= next).flatMap((b) => b.merchants).reduce((a, m) => a + Math.max(0, m.payout - m.recovered), 0);
+      const wins = s.disputes.items.filter((x) => x.status === 'fighting' && (x.response?.resolveDay ?? Infinity) <= next).length;
+      if (payouts > 0 && wins > 0 && s.disputes.scheduled.every((x) => x.arrivalDay > next)) {
+        expect(next).toBe(5);
+        s = setCash(s, payouts - 1);
+        break;
+      }
+      expect(s.clock.day).toBeLessThan(10);
+    }
+    const out = tick(s, DAY_MS - s.clock.msIntoDay + 1_000, W);
+    expect(out.events.map((e) => e.type)).toContain('chargebackWon');
+    // Cash ends above zero, but the payouts could not be covered when they were paid.
+    expect(balance(out.state.ledger, 'cash')).toBeGreaterThan(0);
+    expect(out.state.bank.runEnd).toMatchObject({ cause: 'cashShortfall', day: 5, minute: 540, debit: { what: 'posting' } });
+    expect(out.state.bank.runEnd?.debit?.memo).toMatch(/^Payout to /);
   });
 
   it('chains the debits and the reviews that were not a pass from the start of the previous business day', () => {
