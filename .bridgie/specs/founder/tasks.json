@@ -141,12 +141,19 @@
         "src/ui/notice.ts",
         "tests/site/notes.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T04",
-      "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-06/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T11:43:01.259Z"
+      }
     },
     {
       "id": "T05",

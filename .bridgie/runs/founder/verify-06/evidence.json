@@ -1,0 +1,85 @@
+{
+  "task": "T04",
+  "criteria": [
+    {
+      "id": "R15",
+      "tier": "adversarial",
+      "check": "Clock defaults 09:00 / 17:00 / 2 real minutes per day and compression factor 10 are in src/params/params.ts:40-47, and src/sim/clock.ts:21 uses them. The model notes page states the compression: scripts/build-notes.ts:139 fills site/notes/index.html:22 from timeCompressionText (src/ui/notice.ts:26-33). The value table comes from the same PARAMS (build-notes.ts:101-109), and the build fails on any parameter that has no note (P12). The one-time notice is src/ui/notice.ts:53-90. It is revealed from src/main.ts:124 when the HUD first shows the settlement cutoff, and the deadlineShown latch stops it showing twice. The runner's behavioural log shows tests/site/notes.e2e.ts ran and passed on desktop, phone and iphone-webkit, including the notes page, the notice appearing, the notice shown once, and the links from the title screen and pause menu. test:unit passed with 24 files, matching the producer's count. No window, deadline, hold or monitoring period exists in the simulation yet, so applying the factor to them is left to later tasks. This task's part, stating the factor, is met.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-06/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-06/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "scripts/build-notes.ts",
+      "line": 52,
+      "criterion": "R15",
+      "claim": "The 'Stands for' text for the business-day length is fixed as 'A working day of eight hours.' It is not derived from openMinute and cutoffMinute. If either parameter changes, the generated page shows a stale claim beside the generated values. The sweep test cannot catch this because it checks only the value cell.",
+      "repro": "Set PARAMS.clock.openMinute to 600 (10:00) and run renderNotes. The row still says 'eight hours' while the table shows 10:00 to 17:00, which is seven hours."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/notice.ts",
+      "line": 77,
+      "criterion": "R15",
+      "claim": "The 'shown once' state is held only in memory, so the notice comes back on every page load. No save or Continue path exists yet, so every load is a new game and this is acceptable for now. Once saves land (the producer flagged this), the state must be persisted with the save, or a continued game will show the 'first time' notice again.",
+      "repro": "Start a game, dismiss the notice, then reload the page and press Start. The notice appears again. This matters once Continue restores the same run."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
