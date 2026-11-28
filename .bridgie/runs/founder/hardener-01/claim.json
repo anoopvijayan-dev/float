@@ -1,0 +1,63 @@
+{
+  "task": "T01",
+  "claims": [
+    {
+      "text": "Done. All six verify scripts exist and pass in the worktree: lint, typecheck, build, test:unit, test:contracts, test:e2e (per the project gotcha).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "exit=0. build: 'launch off: game at play/' / 'CSP ok  play/index.html'. unit: Test Files 5 passed, Tests 72 passed. contracts: no test files, exit 0. e2e: 14 passed (desktop + Pixel 7 phone)."
+    },
+    {
+      "text": "Done (R80, launch off). The game builds to docs/play/ with robots noindex. The root holding page, garage.jpg, og.jpg and .nojekyll are left byte-for-byte unchanged.",
+      "proof_cmd": "npx vitest run --project unit tests/build/build.test.ts ; npm run test:e2e",
+      "proof_output": "build.test.ts 16 passed, including 'builds the game to /play/, marked noindex' and 'leaves the holding page and its images at the root untouched'. e2e: 'the root still serves the holding page unchanged' and 'the game is at /play/, noindex, and loads cleanly' pass on both desktop and phone."
+    },
+    {
+      "text": "Done (R80, launch on, with rollback). The root serves the game and is indexable. The holding page is kept at /holding/ with its CSS and image. /play/ is removed. Building with launch off again puts the holding page back at the root and the game back at /play/. Running the build twice is safe.",
+      "proof_cmd": "npx vitest run --project unit tests/build/build.test.ts ; npm run test:e2e",
+      "proof_output": "Passing: 'serves the game at the root, indexable', 'keeps the holding page at /holding/', 'is safe to run twice', 'turning the launch flag back off (rollback) puts the holding page back'. e2e: '/on/' game with no robots meta, '/on/holding/' styled with its image under the CSP, '/on/play/' returns 404."
+    },
+    {
+      "text": "Done (R77, built pages). Every page the build writes has the site CSP: self-only script, style, img, font and connect sources, no unsafe-inline and no eval. Chromium enforces it on /play/: an injected inline script does not run, eval from a same-origin script is blocked, and fetch to another origin is blocked. The page sets no cookies.",
+      "proof_cmd": "npm run test:e2e -- -g 'CSP blocks|no cookies'",
+      "proof_output": "'the CSP blocks inline script, eval and other origins on /play/' passes on desktop and phone: inlineRan=false, eval blocked, fetchBlocked=true, and CSP violations reported for script-src and connect-src. 'the browser sets no cookies' passes: context.cookies() is []."
+    },
+    {
+      "text": "Fixed after a probe. The page audit, which is the build's gate for R77 and R74, passed pages that break the policy. Chromium ignores a CSP meta placed in <body>: in a probe page, an inline script after it set document.title='inline-ran'. The audit also missed third-party URLs in srcset, poster, object data, base href, meta refresh, '\\\\host' and tab-split spellings, and any tag with '>' inside a quoted attribute. The fix: the tag parser now respects quotes, the CSP must come before <body>, srcset is parsed per the HTML spec, more fetching attributes are covered, and origin and javascript: checks resolve the URL with the WHATWG URL parser. A sweep with seed 20261128 over 2000 generated pages, labelled by the generator, is kept as a test.",
+      "proof_cmd": "npx vitest run --project unit tests/build/audit.sweep.test.ts   (same sweep with the HEAD version of scripts/build.ts swapped in, counting mismatches)",
+      "proof_output": "HEAD auditor: MISMATCHES 1100 OF 2000. Fixed auditor: 0 of 2000, over more than 500 labelled third-party URLs. The sweep plus 4 regression cases pass. The 14 earlier audit.test.ts cases still pass unchanged."
+    },
+    {
+      "text": "Done (flag file, R80/R81). src/params/flags.ts has launch plus exactly one flag per non-core system (onboarding, reconciliationBreaks, preArbitration, officeMove, sound). It has no core-path flag, and an attempt to set one (e.g. FLOAT_FLAG_SETTLEMENT) is refused. A sweep with seed 20261128 over 3000 random environments matches a hand-written model. The environments mix known, unknown, core, lowercase and __PROTO__ keys with valid, padded, cased and invalid values.",
+      "proof_cmd": "npx vitest run --project unit tests/build/flags.test.ts tests/build/flags.sweep.test.ts",
+      "proof_output": "Test Files 2 passed, Tests 30 passed. The sweep exercises each outcome (resolved, unknown flag, bad value) more than 150 times, with no mismatch."
+    },
+    {
+      "text": "Fixed after a probe (two writers on docs/). I ran two real node processes calling buildSite on one docs/ copy, one with launch on and one with launch off. Both reported 'ok', and the site ended inconsistent: the root served the game while the noindex /play/ preview stayed (6 of 6 trials). buildSite now holds an exclusive lock (docs/.build.lock, opened with O_EXCL and released in finally). The loser fails with a clear message and the build exits 1. The lock file is gitignored.",
+      "proof_cmd": "24 trials: two concurrent node processes running buildSite on the same docs copy, in every pairing (on/on, off/off, on/off, off/on), then the root, /play/ and /holding/ pages are inspected. Plus npx vitest run --project unit tests/build/build.test.ts -t 'two builds'",
+      "proof_output": "Before the lock: '[1 on off] ok on / ok off :: index.html=game | play/index.html=game | holding/index.html=holding'. After the lock, in all 24 trials one process reports 'ok' and the other 'ERR Another build is writing ...'. The site matches the winner (e.g. '[2 on off] ok on / ERR off :: index.html=game | holding/index.html=holding'), no asset is missing and no lock is left behind. The 3 new tests pass: one writer only, a held lock is refused, and the lock is released after a failed build."
+    },
+    {
+      "text": "Done (rollback path). Launch can be reverted with git revert of the launch commit, or by rebuilding with the launch flag off, which restores the holding page at the root. A rollback with the kept holding page missing is refused rather than guessed.",
+      "proof_cmd": "npx vitest run --project unit tests/build/build.test.ts -t 'rollback|refuses'",
+      "proof_output": "Passing: 'puts the holding page back at the root and the game back at /play/', 'refuses when the root is the game and no holding page is kept' (for both launch on and launch off)."
+    },
+    {
+      "text": "Not applicable: idempotency for money, migrations, authz. This task changes no money or data path, no stored data and no entry point. It is a static build, with no server and no saves yet. Idempotency of the build itself is covered: a second launch-on build keeps the same holding page and leaves one JS bundle.",
+      "proof_cmd": "npx vitest run --project unit tests/build/build.test.ts -t 'safe to run twice'",
+      "proof_output": "passed"
+    },
+    {
+      "text": "Gap (R77, holding page at the root before launch). While the launch flag is off, docs/index.html is the original holding page. It has no CSP meta and uses inline <style>, so R77 ('a content security policy on every page') does not hold at the root until launch. The design says to keep the holding page as it is, and a test asserts it is byte-identical, so this needs an owner decision (see notes).",
+      "proof_cmd": "grep -c Content-Security-Policy docs/index.html",
+      "proof_output": "0"
+    }
+  ],
+  "files_changed": [
+    "scripts/build.ts",
+    "tests/build/build.test.ts",
+    "tests/build/audit.sweep.test.ts",
+    "tests/build/flags.sweep.test.ts",
+    ".gitignore"
+  ],
+  "notes": "Owner decisions needed: (1) R77 vs the design's 'holding page kept as it is'. Before launch, the live root holding page has no CSP and uses inline styles. Option A: apply transformHoldingPage in place at the root on every launch-off build. This externalises the CSS, adds the CSP and changes the live page's bytes. Option B: accept the gap until launch (the page has no script). (2) Built output in docs/play/ is not committed by T01, and I removed my local build output. Deploying the preview (stage 1) needs someone to commit docs/play/ or a deploy workflow (T39). (3) The build audits after writing into docs/, so a failed audit leaves the bad output in the working tree, and only the exit code stops it being committed. Building into a staging folder and swapping it in needs design and is not done. (4) If a build crashes (kill -9), it leaves docs/.build.lock behind. The next build refuses and its message says to delete the lock. Stale-lock detection by pid was not added. (5) After launch, the root game page has no link-preview metadata yet. That is R79 and belongs to T39. (6) Lowercase or mistyped env names such as float_flag_launch are silently ignored, because only names with the FLOAT_FLAG_ prefix are checked. My changes are uncommitted in the worktree."
+}
