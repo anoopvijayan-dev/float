@@ -1,0 +1,55 @@
+{
+  "task": "T15",
+  "claims": [
+    {
+      "text": "R58 'at a station': the ledger is now a fifth station in the shared STATIONS list (id 'ledger', name 'Ledger'), with its own desk and screen in the 3D garage by the roller door (desk x 0.4..2.0, z 2.1..2.9; screen (1.2, 1.1, 2.6); stand (1.2, 1.2) facing +z), number key 5 (top row and number pad), and E or a click when it is in view. Opening it from the station list moves the player to its desk (R7). The unit tests check the exact placement, that only the ledger is in view from its stand, that spawn is still clear, and the key map 1-5 with 6 unmapped.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  60 passed (60)\n      Tests  694 passed (694)"
+    },
+    {
+      "text": "In a real browser (desktop, Chromium with WebGL2 on SwiftShader): pressing 5 opens the Ledger region with 'Postings by account', and the prompt reads 'Ledger is open'. Closing it leaves the player at the ledger's desk with 'Ledger: press E or click to open it.', and E opens it there. From the authorisation queue, the list's 'Open Ledger' takes the player back to the ledger's desk. The existing ledger and feed e2e (explain.e2e.ts) still passes on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npm run test:e2e (log: /home/user/float/.bridgie/runs/founder/implementer-26/e2e-2.log)",
+      "proof_output": "✓ [desktop] › tests/e2e/desktop-3d.spec.ts:219:1 › the ledger is a station in the garage: key 5, E at its desk, or the list open the ledger (R58)\n✓ [desktop|phone|iphone-webkit] › tests/sim/explain.e2e.ts:6:1 › the ledger lists postings by account and follows a payment through settlement\n  39 skipped\n  174 passed (6.2m)"
+    },
+    {
+      "text": "Reserve hold and release feed entries now say who ran the settlement that caused them (R57), read from the batch record's `by`. A mutation of the fallback holder is caught by a test.",
+      "proof_cmd": "npx vitest run tests/sim/explain-views.test.ts",
+      "proof_output": "Tests  17 passed (17)  (with ?? 'player' mutated to ?? 'x': Tests  1 failed | 16 passed (17))"
+    },
+    {
+      "text": "All verify scripts pass in the worktree.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts && npm run build",
+      "proof_output": "exit 0 for each (logs static.log, contracts.log, build.log in the run directory); contracts: No test files found, exiting with code 0"
+    }
+  ],
+  "files_changed": [
+    "src/ui/stations.ts",
+    "src/ui/desk.ts",
+    "src/ui/feed.ts",
+    "src/ui/overlay.ts",
+    "src/view3d/stations.ts",
+    "src/view3d/input/keyboard-mouse.ts",
+    "tests/e2e/desktop-3d.spec.ts",
+    "tests/e2e/motion.spec.ts",
+    "tests/sim/explain-views.test.ts",
+    "tests/sim/hud.test.ts",
+    "tests/view3d/overlay.test.ts",
+    "tests/view3d/touch.test.ts",
+    "tests/view3d/view3d.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CLv70K8V.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/ui/stations.ts:9 R58: R58 requires the ledger view 'at a station', but there is no ledger station: STATIONS has four ids and none is the ledger. The ledger is a row in the station list only.",
+      "disposition": "reproduced",
+      "evidence": "I added { id: 'ledger', name: 'Ledger', job: 'Every posting, by account and by payment.' } to STATIONS and a ledger placement (desk, screen, stand) to PLACEMENTS, so garage.ts builds a desk and monitor labelled '5 Ledger'. The ledger is now picked like any other station: number key 5, E or a click/tap when in view, or the list (which moves the player there). desk.ts now treats the ledger as a station panel, with no backlog, in place of the separate 'book' row. The accessible names are unchanged ('Open Ledger', region 'Ledger'). Proof: tests/view3d/view3d.test.ts 'puts the ledger station at its own desk...' and 'picks a station with number keys 1 to 5', tests/sim/hud.test.ts 'lists the four job stations and the ledger station', and the desktop e2e tests/e2e/desktop-3d.spec.ts:219."
+    },
+    {
+      "finding": "minor src/ui/feed.ts:78: Reserve hold and release feed entries do not say who ran the settlement that caused them (R57).",
+      "disposition": "reproduced",
+      "evidence": "I added ranBy(state, batchId) in feed.ts, which names the batch's `by` holder ('you'). The hold now reads 'Settlement batch-1, which you ran, held £11.71 ...'. The release now reads '... payout in batch-1 on Day 1 (a settlement you ran), reached ...'. Exact strings are checked in tests/sim/explain-views.test.ts, along with a new test that the fallback still names the player when the batch record is missing."
+    }
+  ],
+  "notes": "Product call, made in code: the ledger becomes a real station in the garage, not just a list row. The job stations are still the four the design maps to roles, but STATIONS now has five entries. T17 (hiring) and later tasks should not assume every STATIONS entry has a staff role or a backlog. The ledger has neither: desk.ts gives it no backlog and the R86 Stations-control total will have nothing to add for it. The 3D prompt now says 'press 1 to 5'. In the first full e2e run, 'shows a stick that walks' failed on iphone-webkit in both orientations. Those runs took about 18 s against about 8 s normally, and the failure was on the back-wall strafe from the queue to Disputes, which is nowhere near the new desk by the roller door. The same test passed 6/6 run alone (--repeat-each=3, touch-repeat.log), and a second full run passed 174/174 (e2e-2.log). I read it as timing under load, not a regression, but it may flake again under verify. A phone-profile e2e that taps the ledger's desk in 3D was not added; tapping uses the same raycast over garage.stations, which now includes the ledger group. docs/play holds the rebuilt preview from `npm run build`, as in earlier tasks. Committed in the worktree as 4ad4f9d."
+}
