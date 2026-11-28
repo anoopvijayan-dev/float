@@ -79,6 +79,11 @@ export function authQueueModel(state: GameState, params: Params): AuthRow[] {
   return authorisationQueue(state).map((p) => authRow(state, p, params));
 }
 
+/** Whether the queue's rows may differ from the ones drawn from `drawn`: only payments and merchants feed them. */
+export function queueInputsChanged(drawn: Pick<GameState, 'payments' | 'merchants'> | null, state: GameState): boolean {
+  return drawn === null || drawn.payments !== state.payments || drawn.merchants !== state.merchants;
+}
+
 type DecisionType = 'approvePayment' | 'declinePayment' | 'holdPayment';
 
 export const SHORTCUTS: Readonly<Record<string, DecisionType>> = { a: 'approvePayment', d: 'declinePayment', h: 'holdPayment' };
@@ -123,6 +128,9 @@ export function createAuthPanel(doc: Document, params: Params, options: AuthPane
   let order: string[] = [];
   let selected: string | null = null;
   let open = false;
+  // The rows depend only on the payments and the merchants; a tick that moves the clock alone keeps
+  // both, so the queue is rebuilt only when a payment arrives or is decided, not on every frame.
+  let drawnFrom: Pick<GameState, 'payments' | 'merchants'> | null = null;
 
   const send = (type: DecisionType, paymentId: string) => {
     const key = `${type}:${paymentId}`;
@@ -210,6 +218,8 @@ export function createAuthPanel(doc: Document, params: Params, options: AuthPane
       element.hidden = !value;
     },
     update(state) {
+      if (!queueInputsChanged(drawnFrom, state)) return;
+      drawnFrom = { payments: state.payments, merchants: state.merchants };
       const rows = authQueueModel(state, params);
       const ids = rows.map((r) => r.paymentId);
       const active = doc.activeElement;

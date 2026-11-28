@@ -290,9 +290,13 @@ export function decisionOutlook(payment: Payment, merchant: Merchant, params: Pa
 
 export type PaymentAction = 'approve' | 'decline' | 'hold';
 
+/** Payment ids are `pay-` and a sequence number; a longer id is refused before it is echoed back. */
+export const MAX_PAYMENT_ID_LENGTH = 32;
+
 /** Why `action` cannot be taken on this payment now, or null when it can. */
 export function decisionError(state: GameState, paymentId: unknown, action: PaymentAction): string | null {
   if (typeof paymentId !== 'string') return 'payment id must be text';
+  if (paymentId.length === 0 || paymentId.length > MAX_PAYMENT_ID_LENGTH) return `payment id must be 1 to ${MAX_PAYMENT_ID_LENGTH} characters`;
   const payment = state.payments.items.find((p) => p.id === paymentId);
   if (payment === undefined) return `no payment ${paymentId} in the queue`;
   if (payment.status !== 'pending' && payment.status !== 'held') return `payment ${paymentId} is already decided`;
