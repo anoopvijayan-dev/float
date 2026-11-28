@@ -2,7 +2,7 @@
 id: founder
 title: "Fintech founder: first-person payments tycoon"
 lane: product
-risk: ux
+risk: security
 owner: anoop
 status: signed
 confidence: opinion
@@ -160,3 +160,8 @@ Every answer and decision, dated.
 ## Idea
 
 A first-person browser game where you start a payments company in a garage, do every job yourself (approve payments, fight chargebacks, run settlement), then hire staff who run the rules you set, and survive their mistakes
+
+## Risk log
+
+- 2026-11-28 risk ux → data: requirement R16 is tagged risk: data
+- 2026-11-28 risk data → security: requirement R67 is tagged risk: security
