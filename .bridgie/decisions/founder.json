@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 32,
+  "next_id": 33,
   "decisions": [
     {
       "id": "D1",
@@ -913,6 +913,24 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D32",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Amend the approved design for 'founder'?",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "request changes",
+      "free_text": "Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T19:59:45.654Z",
+      "effect": "changes requested: Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.; re-run bridgie shape founder",
+      "created_at": "2026-11-28T19:59:45.642Z"
     }
   ]
 }
