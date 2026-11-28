@@ -4,12 +4,15 @@
 // own animation frames, which advance in real time and never touch game time (R10): the shell
 // starts and stops it with the pause rules. Picking a station (clicking it, the list, a number key,
 // or E on the station in view) moves the player there and opens its work panel, closing any other.
+// A lost WebGL context that comes back within 3 s gets a new renderer and a garage built afresh,
+// with the player where they stood; one that does not tells the shell to go to the 2D desk (R9).
 
 import { PerspectiveCamera, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
 import { createOverlay, type Overlay } from '../ui/overlay.ts';
 import { STATIONS } from '../ui/stations.ts';
 import { EYE_HEIGHT, WALK_SPEED, look, walk, type Pose } from './camera.ts';
-import { buildGarage } from './garage.ts';
+import { watchContext, webgl2Context } from './context.ts';
+import { buildGarage, type Garage } from './garage.ts';
 import { KeyboardMouse } from './input/keyboard-mouse.ts';
 import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
 import { GARAGE, PLACEMENTS, SPAWN, placement, stationInView, type StationId } from './stations.ts';
@@ -34,6 +37,8 @@ export interface View3dOptions {
   readonly onEscape: () => void;
   /** A touch device: the stick, drag-to-look and tap-to-open, beside the keys and mouse (R6). */
   readonly touch: boolean;
+  /** The WebGL context was lost and not restored within 3 s: the view is no use any more (R9). */
+  readonly onContextGaveUp: () => void;
 }
 
 export interface View3d {
@@ -46,15 +51,8 @@ export interface View3d {
   pick(id: StationId): void;
   /** Draws the current view now, running or not. */
   draw(): void;
-}
-
-/** A WebGL2 context for the canvas, or null where the browser has none (R4, R9). */
-export function webgl2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
-  try {
-    return canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-  } catch {
-    return null;
-  }
+  /** Stops drawing and taking input for good, and takes the canvas and overlay off the page. */
+  dispose(): void;
 }
 
 const nameOf = (id: StationId) => STATIONS.find((s) => s.id === id)?.name ?? id;
@@ -76,7 +74,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     return null;
   }
   const win = doc.defaultView;
-  const garage = buildGarage(doc);
+  let garage: Garage = buildGarage(doc);
   const camera = new PerspectiveCamera(options.fov, 1, 0.05, 30);
   camera.rotation.order = 'YXZ';
   // Shaders are compiled now, while the title screen is up, not in the first frames of play.
@@ -94,6 +92,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   // the field of view. A player standing still costs no drawing at all.
   let drawn: Pose | null = null;
   let dirty = true;
+  // While the context is lost nothing can be drawn; walking and panels carry on.
+  let lost = false;
 
   const resize = () => {
     const w = Math.max(1, win?.innerWidth ?? 1);
@@ -117,7 +117,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   };
 
   const raycaster = new Raycaster();
-  const stationObjects = [...garage.stations.values()];
+  let stationObjects = [...garage.stations.values()];
   const stationOf = (object: Object3D | null): StationId | null => {
     for (let o = object; o !== null; o = o.parent) {
       const id = o.userData.station as StationId | undefined;
@@ -176,6 +176,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   if (touch !== null) overlay.element.append(touch.element);
 
   const draw = () => {
+    if (lost) return;
     resize();
     camera.position.set(pose.x, EYE_HEIGHT, pose.z);
     camera.rotation.set(pose.pitch, pose.yaw, 0);
@@ -185,6 +186,30 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   };
   renderer.compile(garage.scene, camera);
   draw();
+
+  // Every GPU resource went with the lost context, so a restored one gets everything new: the
+  // renderer, and the garage's geometry, materials and textures. The pose is kept.
+  const rebuild = () => {
+    const restored = webgl2Context(canvas);
+    if (restored === null) return;
+    renderer.dispose();
+    renderer = new WebGLRenderer({ canvas, context: restored, antialias: true });
+    garage = buildGarage(doc);
+    stationObjects = [...garage.stations.values()];
+    width = 0;
+    height = 0;
+    lost = false;
+    dirty = true;
+    renderer.compile(garage.scene, camera);
+    draw();
+  };
+  const contextWatch = watchContext(canvas, {
+    onLost: () => {
+      lost = true;
+    },
+    onRestored: rebuild,
+    onGaveUp: () => options.onContextGaveUp(),
+  });
 
   const frame = (now: number) => {
     handle = null;
@@ -211,7 +236,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     handle = win?.requestAnimationFrame(frame) ?? null;
   };
 
-  return {
+  const view: View3d = {
     canvas,
     overlay: overlay.element,
     setRunning(value) {
@@ -236,5 +261,15 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     },
     pick,
     draw,
+    dispose() {
+      view.setRunning(false);
+      contextWatch.dispose();
+      input.dispose();
+      touch?.dispose();
+      renderer.dispose();
+      canvas.remove();
+      overlay.element.remove();
+    },
   };
+  return view;
 }
