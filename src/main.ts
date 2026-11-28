@@ -24,6 +24,8 @@ import { createPauseMenu } from './ui/menu.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
+import { shakeFor } from './view3d/motion.ts';
+import { describeQuality } from './view3d/quality.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
 
 // Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
@@ -92,7 +94,12 @@ async function boot(app: HTMLElement): Promise<void> {
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
   const gameOver = createGameOver(document, runEnd);
-  store.subscribe((state) => gameOver.update(state, runEnd.rewindDay()));
+  store.subscribe((state, events) => {
+    gameOver.update(state, runEnd.rewindDay());
+    // Money going wrong shakes the 3D view, unless reduced motion is on (R11).
+    const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
+    if (strength > 0) view?.shake(strength);
+  });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
   const switchNotice = createSwitchNotice(document);
@@ -125,6 +132,8 @@ async function boot(app: HTMLElement): Promise<void> {
       settings,
       devicePrefersReducedMotion: motionQuery.matches,
       remembered: loaded.available,
+      // What the governor has the 3D view drawing now, when there is one (R10).
+      renderQuality: view === null ? null : describeQuality(view.renderQuality),
       onChange(key, value) {
         settings = changeSetting(storage, storedIsCurrent, settings, key, value);
         storedIsCurrent = saveSettings(storage, settings);
@@ -153,6 +162,7 @@ async function boot(app: HTMLElement): Promise<void> {
       view = createView3d(document, {
         panels: desk,
         fov: settings.fov,
+        quality: settings.quality,
         reducedMotion: () => effectiveReducedMotion(settings, motionQuery.matches),
         touch,
         onEscape: () =>
@@ -182,6 +192,7 @@ async function boot(app: HTMLElement): Promise<void> {
     view.canvas.hidden = !on;
     overlaySlot.hidden = !on;
     view.setFov(settings.fov);
+    view.setQuality(settings.quality);
     view.setRunning(on && pause.running);
   };
 
