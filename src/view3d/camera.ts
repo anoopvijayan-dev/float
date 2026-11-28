@@ -79,13 +79,17 @@ export function resolveCollision(x: number, z: number, bounds: Bounds): { x: num
     const minZ = b.minZ - r;
     const maxZ = b.maxZ + r;
     if (px <= minX || px >= maxX || pz <= minZ || pz >= maxZ) continue;
-    // Inside: push out through the nearest side.
+    // Inside: push out through the nearest side that leads back into the room. A desk against a
+    // wall leaves a gap narrower than the body behind it, and pushing into that gap would only be
+    // clamped back into the desk.
+    const inRoom = (v: number, lo: number, hi: number) => v >= lo + r && v <= hi - r;
     const pushes = [
       { d: px - minX, x: minX, z: pz },
       { d: maxX - px, x: maxX, z: pz },
       { d: pz - minZ, x: px, z: minZ },
       { d: maxZ - pz, x: px, z: maxZ },
-    ];
+    ].filter((p) => inRoom(p.x, room.minX, room.maxX) && inRoom(p.z, room.minZ, room.maxZ));
+    if (pushes.length === 0) continue;
     const best = pushes.reduce((a, b2) => (b2.d < a.d ? b2 : a));
     px = best.x;
     pz = best.z;
