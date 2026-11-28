@@ -287,6 +287,11 @@ test.describe('two tabs share one settings record', () => {
     // Tab B sees tab A's change without reloading.
     await expect(b.locator('html')).toHaveAttribute('data-view', '2d');
     await b.getByRole('slider', { name: /Field of view/ }).fill('90');
+    // WebKit hands one page's localStorage write to another page a moment later under load, so tab A
+    // must see B's change before it makes its own, as a person switching tabs would.
+    await expect
+      .poll(async () => JSON.parse((await a.evaluate(() => localStorage.getItem('float.founder.settings'))) ?? 'null')?.fov)
+      .toBe(90);
     await a.getByLabel('Render quality').selectOption('high');
     // Polled: under load the select's change event can land a moment after selectOption returns.
     await expect
