@@ -151,6 +151,7 @@ Every answer and decision, dated.
 - 2026-11-27 outcome metric → Launch post reach and work enquiries; baseline median impressions of my last 10 LinkedIn posts (pulled before posting); 0 work enquiries from posts; target 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game; read by 2027-01-15: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 kill criterion added: Launch post below my usual reach (1x median impressions) after 7 days: Owner chose to decide by launching: this is a low-risk portfolio piece and the launch post is the real test; interviews about feed clicks would not measure the goal (by anoop through claude-code (relayed))
 - 2026-11-27 D16 (sign): sign → bet signed [anoop through claude-code (relayed)]
+- 2026-11-28 D26 (question): First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended) → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 
