@@ -269,14 +269,14 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
   },
   'reserves.fixedReleaseAfterDays': {
     name: 'Fixed reserve release after the merchant leaves',
-    show: (v) => `${count(whole(v, 'reserves.fixedReleaseAfterDays'), 'business day')} after it leaves`,
-    standsFor: 'Keeping a departed merchant’s reserve until its last chargeback window has closed.',
+    show: (v) => `${count(whole(v, 'reserves.fixedReleaseAfterDays'), 'business day')} after it leaves, and later while a chargeback on it is unresolved`,
+    standsFor: 'Keeping a departed merchant’s reserve until its last chargeback window has closed and its open chargebacks are settled.',
     simplified: 'One window for every merchant, compressed like every window.',
   },
   'reserves.failedReleaseAfterDays': {
     name: 'Reserve release after a merchant fails',
-    show: (v) => `${count(whole(v, 'reserves.failedReleaseAfterDays'), 'business day')} after it fails, rolling or fixed`,
-    standsFor: 'Keeping a failed merchant’s reserve, and the payouts it was not paid, against chargebacks until its last window has closed, then paying what is left to its administrator.',
+    show: (v) => `${count(whole(v, 'reserves.failedReleaseAfterDays'), 'business day')} after it fails, rolling or fixed, and later while a chargeback on it is unresolved`,
+    standsFor: 'Keeping a failed merchant’s reserve, and the payouts it was not paid, against chargebacks until its last window has closed and its open chargebacks are settled, then paying what is left to its administrator.',
     simplified: 'Failure is a single event at the merchant’s hidden daily rate, with no warning signs, no insolvency process and no collections; the payouts withheld are never paid.',
   },
   'reserves.maxRollingBps': {

@@ -6,7 +6,8 @@
 // - P4: a recovery takes from your cash only once the merchant's unsettled funds and reserve are both gone;
 // - P2 for every merchant, to the penny;
 // - P5: each hold is released once, never before its day, a failed merchant's not before its last
-//   chargeback window has closed and a departed one's fixed reserve not before its window after it left.
+//   chargeback window has closed and a departed one's fixed reserve not before its window after it left,
+//   and either only at the first open after that with none of its chargebacks still unresolved.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type Params } from '../../src/params/params.ts';
 import { applyCommand, tick, type Command } from '../../src/sim/core.ts';
@@ -52,7 +53,7 @@ describe(`merchant failure and churn against an independent book (seed ${SEED}, 
   it('stops a failed merchant’s payments, payouts and refunds, keeps its reserve, and keeps P2, P4 and P5', () => {
     const r = rand(SEED);
     const failures: string[] = [];
-    const stats = { withdrawn: 0, failed: 0, left: 0, lateChargebacks: 0, fromWithheld: 0, fromReserveAfterFailure: 0, fromCashAfterFailure: 0, withheld: 0, failedReleases: 0, leftReleases: 0 };
+    const stats = { withdrawn: 0, failed: 0, left: 0, lateChargebacks: 0, fromWithheld: 0, fromReserveAfterFailure: 0, fromCashAfterFailure: 0, withheld: 0, failedReleases: 0, leftReleases: 0, waitedReleases: 0 };
     for (let g = 0; g < GAMES && failures.length < 5; g++) {
       const seed = int(r, 0, 2 ** 32 - 1);
       const fail = (what: string) => failures.push(`seed ${seed}: ${what}`);
@@ -60,6 +61,15 @@ describe(`merchant failure and churn against an independent book (seed ${SEED}, 
       const book = new Map<string, Book>(s.merchants.map((m) => [m.id, { captured: 0, paidOut: 0, refunded: 0, returned: 0, fromCash: 0 }]));
       const stopped = new Map<string, { kind: 'failed' | 'left'; day: number }>();
       const released = new Map<string, number>();
+      // Chargebacks unresolved, by id, to their merchant; and each merchant's opens at which one was.
+      const openCb = new Map<string, string>();
+      const blocked = new Map<string, Set<number>>();
+      // A hold that waits for chargebacks goes at the first open from `from` with none unresolved.
+      const firstClear = (merchantId: string, from: number) => {
+        let d = from;
+        while (blocked.get(merchantId)?.has(d) === true) d++;
+        return d;
+      };
       let c = 0;
       const days = int(r, 8, 26);
       while (s.clock.day <= days && failures.length < 5) {
@@ -82,6 +92,9 @@ describe(`merchant failure and churn against an independent book (seed ${SEED}, 
         s = out.state;
         const cashParts: string[] = [];
         for (const e of out.events) {
+          if (e.type === 'dayStarted') for (const m of openCb.values()) blocked.set(m, (blocked.get(m) ?? new Set()).add(e.day));
+          if (e.type === 'chargebackArrived') openCb.set(e.chargebackId, e.merchantId);
+          if (e.type === 'chargebackAccepted' || e.type === 'chargebackWon' || e.type === 'chargebackLost' || e.type === 'chargebackLostByDefault') openCb.delete(e.chargebackId);
           if (e.type === 'merchantFailed' || e.type === 'merchantLeft') {
             if (stopped.has(e.merchantId)) fail(`${e.merchantId} stopped twice`);
             stopped.set(e.merchantId, { kind: e.type === 'merchantFailed' ? 'failed' : 'left', day: e.day });
@@ -133,9 +146,13 @@ describe(`merchant failure and churn against an independent book (seed ${SEED}, 
             const day = s.clock.day;
             if (stop?.kind === 'failed') {
               stats.failedReleases++;
-              if (day !== stop.day + P.reserves.failedReleaseAfterDays) fail(`${e.holdId} of failed ${e.merchantId} released on day ${day}, failed on ${stop.day}`);
+              const at = firstClear(e.merchantId, stop.day + P.reserves.failedReleaseAfterDays);
+              if (at > stop.day + P.reserves.failedReleaseAfterDays) stats.waitedReleases++;
+              if (day !== at) fail(`${e.holdId} of failed ${e.merchantId} released on day ${day}, failed on ${stop.day}, due ${at}`);
             } else if (hold.kind === 'fixed') {
-              if (stop === undefined || day !== stop.day + P.reserves.fixedReleaseAfterDays) fail(`fixed ${e.holdId} released on day ${day}`);
+              const at = stop === undefined ? null : firstClear(e.merchantId, Math.max(stop.day + P.reserves.fixedReleaseAfterDays, hold.takenDay + 1));
+              if (at !== null && stop !== undefined && at > Math.max(stop.day + P.reserves.fixedReleaseAfterDays, hold.takenDay + 1)) stats.waitedReleases++;
+              if (day !== at) fail(`fixed ${e.holdId} released on day ${day}, due ${at}`);
               stats.leftReleases++;
             } else if (day !== hold.releaseDay) fail(`rolling ${e.holdId} released on day ${day}, due ${hold.releaseDay}`);
           }

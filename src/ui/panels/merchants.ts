@@ -9,7 +9,7 @@ import type { Params, ReserveSetting } from '../../params/params.ts';
 import type { Command, CommandPayloads } from '../../sim/core.ts';
 import { merchantType, SATISFACTION_MAX, type Merchant } from '../../sim/merchants.ts';
 import { balance, merchantAccount } from '../../sim/ledger.ts';
-import { holdReleaseDay, reserveChangeCount, reserveHeld, sameSetting } from '../../sim/reserves.ts';
+import { holdReleaseDay, holdWaitsForChargebacks, reserveChangeCount, reserveHeld, sameSetting } from '../../sim/reserves.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatMoney, formatPercent } from '../format.ts';
 
@@ -48,19 +48,27 @@ export interface MerchantCard {
   readonly canChange: boolean;
 }
 
-function holdText(merchant: Merchant, params: Params, hold: GameState['reserves']['holds'][number]): string {
+function holdText(state: GameState, merchant: Merchant, params: Params, hold: GameState['reserves']['holds'][number]): string {
   const taken = `${formatMoney(hold.amount)} held on Day ${hold.takenDay} (${hold.batchId})`;
   if (hold.releasedDay !== null) return `${taken}: released to the merchant on Day ${hold.releasedDay}.`;
   const due = holdReleaseDay(hold, merchant, params.reserves);
-  if (merchant.failedDay !== null) return `${taken}: kept against chargebacks, released on Day ${due}.`;
-  if (due !== null) return `${taken}: to be released on Day ${due}.`;
+  const waits = holdWaitsForChargebacks(hold, merchant) && openChargebacks(state, merchant.id) > 0 ? ' or, if later, once its open chargebacks are resolved' : '';
+  if (merchant.failedDay !== null) return `${taken}: kept against chargebacks, released on Day ${due}${waits}.`;
+  if (due !== null) return `${taken}: to be released on Day ${due}${waits}.`;
   return `${taken}: kept until the merchant leaves, then ${count(params.reserves.fixedReleaseAfterDays, 'business day')}.`;
 }
 
-function statusText(merchant: Merchant, params: Params): string {
+/** The merchant's chargebacks still open or being fought. */
+function openChargebacks(state: GameState, merchantId: string): number {
+  return state.disputes.items.filter((c) => c.merchantId === merchantId && (c.status === 'open' || c.status === 'fighting')).length;
+}
+
+function statusText(state: GameState, merchant: Merchant, params: Params): string {
   if (merchant.failedDay !== null) {
     const release = merchant.failedDay + params.reserves.failedReleaseAfterDays;
-    return `Failed on Day ${merchant.failedDay}: no more payments or payouts. Its reserve is kept against chargebacks on its past payments until Day ${release}.`;
+    const open = openChargebacks(state, merchant.id);
+    const wait = open === 0 ? '' : `, and after that until its ${count(open, 'open chargeback')} ${open === 1 ? 'is' : 'are'} resolved`;
+    return `Failed on Day ${merchant.failedDay}: no more payments or payouts. Its reserve is kept against chargebacks on its past payments until Day ${release}${wait}.`;
   }
   if (merchant.leftDay !== null) return `Left on Day ${merchant.leftDay}: its satisfaction fell below ${params.merchants.leaveBelowSatisfaction}.`;
   return 'Taking payments';
@@ -76,7 +84,7 @@ export function merchantCards(state: GameState, params: Params): MerchantCard[] 
       title: merchant.name,
       fields: [
         { label: 'Type', value: `${type.name}, ${type.riskCategory} risk` },
-        { label: 'Status', value: statusText(merchant, params) },
+        { label: 'Status', value: statusText(state, merchant, params) },
         { label: 'Satisfaction', value: `${merchant.satisfaction} of ${SATISFACTION_MAX} (leaves below ${params.merchants.leaveBelowSatisfaction})` },
         { label: 'Reserve', value: reserveSettingText(merchant.reserve, params) },
         { label: 'Reserve held', value: formatMoney(reserveHeld(state.ledger, merchant.id)) },
@@ -87,7 +95,7 @@ export function merchantCards(state: GameState, params: Params): MerchantCard[] 
       holds: holds
         .slice(-HOLDS_SHOWN)
         .reverse()
-        .map((h) => holdText(merchant, params, h)),
+        .map((h) => holdText(state, merchant, params, h)),
       choices: params.reserves.choices.map((c) => ({ label: reserveChoiceLabel(c), current: sameSetting(c, merchant.reserve) })),
       changes,
       canChange: merchant.status === 'active',

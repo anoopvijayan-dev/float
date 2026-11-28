@@ -51,6 +51,9 @@ function play(params: Params, label: string, games: number, failures: string[], 
     const applied: Command[] = [];
     const stoppedOn = new Map<string, number>();
     const failedIds = new Set<string>();
+    // Chargebacks unresolved, by id, to their merchant; and each merchant's opens at which one was.
+    const openCb = new Map<string, string>();
+    const blocked = new Map<string, Set<number>>();
     let c = 0;
     const lastDay = int(r, 15, 40);
     while (s.clock.day <= lastDay && failures.length < 5) {
@@ -84,6 +87,9 @@ function play(params: Params, label: string, games: number, failures: string[], 
       let lastSeq = before.ledger.nextSeq - 1;
       for (const e of out.events) {
         if ('postingId' in e && typeof e.postingId === 'string') lastSeq = Number(e.postingId.slice(1));
+        if (e.type === 'dayStarted') for (const m of openCb.values()) blocked.set(m, (blocked.get(m) ?? new Set()).add(e.day));
+        if (e.type === 'chargebackArrived') openCb.set(e.chargebackId, e.merchantId);
+        if (e.type === 'chargebackAccepted' || e.type === 'chargebackWon' || e.type === 'chargebackLost' || e.type === 'chargebackLostByDefault') openCb.delete(e.chargebackId);
         if (e.type === 'merchantFailed' || e.type === 'merchantLeft') {
           stats[e.type]++;
           if (stoppedOn.has(e.merchantId)) fail(`${e.merchantId} stopped twice`);
@@ -116,7 +122,11 @@ function play(params: Params, label: string, games: number, failures: string[], 
           if (m.failedDay !== null) {
             stats.failedReleases++;
             const day = s.ledger.postings.find((p) => p.id === e.postingId)!.day;
-            if (day !== m.failedDay + params.reserves.failedReleaseAfterDays) fail(`${e.holdId} of failed ${m.id} released on day ${day}`);
+            // Its last window's day, or the first open after it with none of its chargebacks unresolved (R32).
+            let due = m.failedDay + params.reserves.failedReleaseAfterDays;
+            while (blocked.get(m.id)?.has(due) === true) due++;
+            if (due > m.failedDay + params.reserves.failedReleaseAfterDays) stats.waitedReleases++;
+            if (day !== due) fail(`${e.holdId} of failed ${m.id} released on day ${day}, due ${due}`);
           }
         }
       }
@@ -137,7 +147,7 @@ function play(params: Params, label: string, games: number, failures: string[], 
 describe(`merchant failure and churn probe (seed ${SEED})`, () => {
   it('keeps P1, P4 at the posting, P5, P7 and P8 under shipped and stressed params, with multi-day ticks', () => {
     const failures: string[] = [];
-    const stats: Record<string, number> = { merchantFailed: 0, merchantLeft: 0, recoveries: 0, cashRecoveries: 0, cashAfterFailure: 0, failedReleases: 0, dupes: 0, replays: 0 };
+    const stats: Record<string, number> = { merchantFailed: 0, merchantLeft: 0, recoveries: 0, cashRecoveries: 0, cashAfterFailure: 0, failedReleases: 0, waitedReleases: 0, dupes: 0, replays: 0 };
     play(PARAMS, 'shipped', 150, failures, stats);
     const shipped = { ...stats };
     play(STRESSED, 'stressed', 250, failures, stats);

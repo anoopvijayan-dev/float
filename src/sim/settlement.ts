@@ -367,11 +367,13 @@ export function payDuePayouts(state: GameState, day: number, params: Params): { 
 /**
  * At the cutoff of business day `day`: if settlement has not run that day, the captures waiting for
  * it slip to the next day's batch, so each merchant with one is paid a business day later and loses
- * satisfaction for it (R35).
+ * satisfaction for it (R35). A failed merchant, whose payouts are withheld, is not delayed.
  */
 export function endSettlementDay(state: GameState, day: number, params: Params): { state: GameState; events: SettlementEvent[] } {
   if (state.settlement.lastRunDay === day) return { state, events: [] };
-  const lines = settlementPreview(state, params).filter((l) => l.captures > 0);
+  // A failed merchant is paid nothing, so no payout of its is delayed.
+  const failed = new Set(state.merchants.filter((m) => m.status === 'failed').map((m) => m.id));
+  const lines = settlementPreview(state, params).filter((l) => l.captures > 0 && !failed.has(l.merchantId));
   if (lines.length === 0) return { state, events: [] };
   const events: SettlementEvent[] = [];
   const delays = lines.map((l) => ({ merchantId: l.merchantId, payout: l.payout }));
