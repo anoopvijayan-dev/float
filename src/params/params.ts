@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 1;
+export const PARAMS_VERSION = 2;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -22,10 +22,98 @@ export interface MoneyParams {
   readonly startingCashPence: number;
 }
 
+/** How often a visible signal shows its risky value, for genuine and for fraudulent payments. */
+export interface SignalLikelihood {
+  readonly genuineBps: number;
+  readonly fraudBps: number;
+}
+
+/** A hidden rate drawn once per merchant, uniformly from `minBps` to `maxBps`. */
+export interface RateRange {
+  readonly minBps: number;
+  readonly maxBps: number;
+}
+
+/** Points the risk score adds for each risky signal, its noise, and what it sees beyond the signals. */
+export interface RiskScoreParams {
+  readonly crossBorder: number;
+  readonly notAuthenticated: number;
+  readonly attempted: number;
+  readonly newCard: number;
+  readonly highVelocity: number;
+  readonly largeAmount: number;
+  /** Points added to a fraudulent payment's score: the scorer sees more than the panel shows. */
+  readonly fraudUplift: number;
+  /** The score moves by a whole number from −noise to +noise, so it is never certain. */
+  readonly noise: number;
+}
+
+export interface PaymentParams {
+  /** Interchange and scheme fees paid out of every capture (blended), in basis points. */
+  readonly interchangeAndSchemeBps: number;
+  /** The fee a chargeback costs on top of the disputed amount, in pence. */
+  readonly chargebackFeePence: number;
+  /** Share of cards issued in the merchant's home country (GB). */
+  readonly domesticCardBps: number;
+  /** Card country differs from IP country. */
+  readonly crossBorder: SignalLikelihood;
+  /** 3-D Secure authenticated the cardholder. */
+  readonly threeDsAuthenticated: SignalLikelihood;
+  /** 3-D Secure was attempted but not completed; the rest are not authenticated. */
+  readonly threeDsAttempted: SignalLikelihood;
+  /** The card was first seen fewer than `newCardDays` days ago. */
+  readonly newCard: SignalLikelihood;
+  readonly newCardDays: number;
+  readonly maxCardAgeDays: number;
+  /** The card made `highVelocityFrom` or more payments in the last 24 hours. */
+  readonly highVelocity: SignalLikelihood;
+  readonly highVelocityFrom: number;
+  readonly maxVelocity: number;
+  /** The amount is at least `largeAmountMultipleBps` of the merchant's average ticket. */
+  readonly largeAmount: SignalLikelihood;
+  readonly largeAmountMultipleBps: number;
+  readonly riskScore: RiskScoreParams;
+}
+
+export const MERCHANT_TYPE_IDS = ['cafe', 'electronics', 'subscriptions'] as const;
+
+export type MerchantTypeId = (typeof MERCHANT_TYPE_IDS)[number];
+
+export interface MerchantTypeParams {
+  readonly name: string;
+  readonly riskCategory: 'low' | 'medium' | 'high';
+  /** The merchant service charge: what the merchant pays you on each capture. */
+  readonly mscBps: number;
+  readonly averageTicketPence: number;
+  /** The average number of payments a merchant of this type sends each business day. */
+  readonly paymentsPerDay: number;
+  /** How many merchants of this type the game starts with. */
+  readonly startingCount: number;
+  /** Hidden: the chance a payment is fraudulent. */
+  readonly fraudBps: RateRange;
+  /** Hidden: the chance a genuine payment is later disputed by its cardholder. */
+  readonly disputeBps: RateRange;
+  /** Hidden: the chance a genuine payment is later refunded. */
+  readonly refundBps: RateRange;
+  /** Hidden: the chance the merchant fails on any business day. */
+  readonly failureBps: RateRange;
+}
+
+export interface MerchantParams {
+  readonly monthsTrading: { readonly min: number; readonly max: number };
+  /** Satisfaction runs from 0 to 100; each merchant starts here. */
+  readonly satisfactionStart: number;
+  /** Satisfaction points a merchant loses for each genuine payment declined (a false decline). */
+  readonly falseDeclinePenalty: number;
+  readonly types: { readonly [T in MerchantTypeId]: MerchantTypeParams };
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
   readonly money: MoneyParams;
+  readonly payments: PaymentParams;
+  readonly merchants: MerchantParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -47,5 +135,66 @@ export const PARAMS: Params = deepFreeze({
   money: {
     currency: 'GBP',
     startingCashPence: 500_000,
+  },
+  payments: {
+    interchangeAndSchemeBps: 90,
+    chargebackFeePence: 2_000,
+    domesticCardBps: 8_500,
+    // No signal is ever certain: every likelihood is above 0 and below 100% for both truths (R24).
+    crossBorder: { genuineBps: 800, fraudBps: 4_500 },
+    threeDsAuthenticated: { genuineBps: 6_000, fraudBps: 1_500 },
+    threeDsAttempted: { genuineBps: 2_500, fraudBps: 2_500 },
+    newCard: { genuineBps: 1_500, fraudBps: 5_500 },
+    newCardDays: 30,
+    maxCardAgeDays: 3_650,
+    highVelocity: { genuineBps: 600, fraudBps: 4_000 },
+    highVelocityFrom: 4,
+    maxVelocity: 12,
+    largeAmount: { genuineBps: 700, fraudBps: 4_500 },
+    largeAmountMultipleBps: 20_000,
+    riskScore: { crossBorder: 20, notAuthenticated: 25, attempted: 10, newCard: 15, highVelocity: 15, largeAmount: 10, fraudUplift: 15, noise: 15 },
+  },
+  merchants: {
+    monthsTrading: { min: 3, max: 60 },
+    satisfactionStart: 80,
+    falseDeclinePenalty: 5,
+    types: {
+      cafe: {
+        name: 'Café',
+        riskCategory: 'low',
+        mscBps: 150,
+        averageTicketPence: 650,
+        paymentsPerDay: 6,
+        startingCount: 1,
+        fraudBps: { minBps: 50, maxBps: 200 },
+        disputeBps: { minBps: 10, maxBps: 40 },
+        refundBps: { minBps: 50, maxBps: 150 },
+        failureBps: { minBps: 5, maxBps: 20 },
+      },
+      electronics: {
+        name: 'Online electronics shop',
+        riskCategory: 'high',
+        mscBps: 240,
+        averageTicketPence: 18_000,
+        paymentsPerDay: 4,
+        startingCount: 1,
+        fraudBps: { minBps: 400, maxBps: 1_200 },
+        disputeBps: { minBps: 50, maxBps: 150 },
+        refundBps: { minBps: 200, maxBps: 500 },
+        failureBps: { minBps: 10, maxBps: 40 },
+      },
+      subscriptions: {
+        name: 'Subscription box',
+        riskCategory: 'medium',
+        mscBps: 200,
+        averageTicketPence: 3_500,
+        paymentsPerDay: 4,
+        startingCount: 0,
+        fraudBps: { minBps: 150, maxBps: 400 },
+        disputeBps: { minBps: 100, maxBps: 300 },
+        refundBps: { minBps: 100, maxBps: 300 },
+        failureBps: { minBps: 10, maxBps: 30 },
+      },
+    },
   },
 });

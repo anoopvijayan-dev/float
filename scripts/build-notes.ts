@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Flags } from '../src/params/flags.ts';
-import type { Params } from '../src/params/params.ts';
+import { MERCHANT_TYPE_IDS, type MerchantTypeId, type Params } from '../src/params/params.ts';
 import { formatClockTime, formatMoney } from '../src/ui/format.ts';
 import { formatCompression, formatRealDuration, timeCompressionText } from '../src/ui/notice.ts';
 import { CSP } from './csp.ts';
@@ -32,7 +32,66 @@ function whole(value: unknown, path: string): number {
   return value as number;
 }
 
-/** One note per simulation parameter, in the order the page lists them. */
+/** 90 → "0.90%". Whole-number arithmetic, so no rate is shown through a float. */
+export function formatBps(value: unknown, path: string): string {
+  const bps = whole(value, path);
+  return `${Math.floor(bps / 100).toLocaleString('en-GB')}.${String(bps % 100).padStart(2, '0')}%`;
+}
+
+function field(value: unknown, key: string, path: string): unknown {
+  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) throw new Error(`Parameter ${path}.${key} is missing`);
+  return (value as Record<string, unknown>)[key];
+}
+
+const likelihood = (path: string) => (v: unknown) =>
+  `genuine ${formatBps(field(v, 'genuineBps', path), `${path}.genuineBps`)}, fraud ${formatBps(field(v, 'fraudBps', path), `${path}.fraudBps`)}`;
+
+const rateRange = (v: unknown, path: string) => `${formatBps(field(v, 'minBps', path), `${path}.minBps`)} to ${formatBps(field(v, 'maxBps', path), `${path}.maxBps`)}`;
+
+const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
+
+const RISK_POINTS: readonly [string, string][] = [
+  ['crossBorder', 'card and IP countries differ'],
+  ['notAuthenticated', 'not authenticated'],
+  ['attempted', '3-D Secure attempted only'],
+  ['newCard', 'new card'],
+  ['highVelocity', 'high velocity'],
+  ['largeAmount', 'large amount'],
+  ['fraudUplift', 'fraud the panel cannot see'],
+];
+
+function riskScoreShown(v: unknown): string {
+  const parts = RISK_POINTS.map(([key, label]) => `${label} +${whole(field(v, key, 'payments.riskScore'), `payments.riskScore.${key}`)}`);
+  return `${parts.join(', ')}; noise ±${whole(field(v, 'noise', 'payments.riskScore'), 'payments.riskScore.noise')}; from 0 to 99`;
+}
+
+function merchantTypeNote(type: MerchantTypeId): ParamNote {
+  const path = `merchants.types.${type}`;
+  return {
+    name: `Merchant type: ${type}`,
+    show: (v) => {
+      const at = (key: string) => field(v, key, path);
+      return [
+        `${String(at('name'))}, ${String(at('riskCategory'))} risk`,
+        `merchant service charge ${formatBps(at('mscBps'), `${path}.mscBps`)}`,
+        `average ticket ${formatMoney(whole(at('averageTicketPence'), `${path}.averageTicketPence`))}`,
+        `${count(whole(at('paymentsPerDay'), `${path}.paymentsPerDay`), 'payment')} a business day on average`,
+        `${count(whole(at('startingCount'), `${path}.startingCount`), 'merchant')} at the start`,
+        `hidden fraud rate ${rateRange(at('fraudBps'), `${path}.fraudBps`)}`,
+        `dispute rate ${rateRange(at('disputeBps'), `${path}.disputeBps`)}`,
+        `refund rate ${rateRange(at('refundBps'), `${path}.refundBps`)}`,
+        `failure rate ${rateRange(at('failureBps'), `${path}.failureBps`)} a business day`,
+      ].join('; ');
+    },
+    standsFor: 'A merchant segment with its pricing and a typical underwriting risk profile; each merchant draws its own hidden rates from these ranges.',
+    simplified: 'Three types; rates are per payment (failure per business day) and fixed for the merchant’s life.',
+  };
+}
+
+/**
+ * One note per simulation parameter, in the order the page lists them. A note on a group (such as a
+ * merchant type) covers every value inside it and shows them together.
+ */
 const NOTES: Readonly<Record<string, ParamNote>> = {
   'clock.openMinute': {
     name: 'Business day opens',
@@ -74,6 +133,115 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'The founder’s own money put in at the start.',
     simplified: 'No outside funding; a founder loan covers shortfalls before the first hire.',
   },
+  'payments.interchangeAndSchemeBps': {
+    name: 'Interchange and scheme fees',
+    show: (v) => `${formatBps(v, 'payments.interchangeAndSchemeBps')} of each capture`,
+    standsFor: 'What the card issuer and the card network take from every card payment.',
+    simplified: 'One blended rate for every card: no card-type, region or consumer-versus-commercial tables.',
+  },
+  'payments.chargebackFeePence': {
+    name: 'Chargeback fee',
+    show: (v) => formatMoney(whole(v, 'payments.chargebackFeePence')),
+    standsFor: 'The fee charged on each chargeback on top of the disputed amount.',
+    simplified: 'One fee for every reason category.',
+  },
+  'payments.domesticCardBps': {
+    name: 'Cards issued in the UK',
+    show: (v) => formatBps(v, 'payments.domesticCardBps'),
+    standsFor: 'The share of a UK merchant’s customers paying with a UK-issued card.',
+    simplified: 'One home country; the issuing country carries no different price.',
+  },
+  'payments.crossBorder': {
+    name: 'Signal: card country differs from IP country',
+    show: likelihood('payments.crossBorder'),
+    standsFor: 'A mismatch between where the card was issued and where the shopper connects from, a common fraud sign.',
+    simplified: 'Travellers and VPNs are folded into the genuine rate. Every signal is drawn independently given the truth.',
+  },
+  'payments.threeDsAuthenticated': {
+    name: 'Signal: 3-D Secure authenticated',
+    show: likelihood('payments.threeDsAuthenticated'),
+    standsFor: 'The cardholder passed the issuer’s authentication, which shifts fraud liability away from the merchant side.',
+    simplified: 'No exemptions, frictionless flows or challenge outcomes.',
+  },
+  'payments.threeDsAttempted': {
+    name: 'Signal: 3-D Secure attempted only',
+    show: likelihood('payments.threeDsAttempted'),
+    standsFor: 'Authentication was tried but not completed; the remaining payments were not authenticated at all.',
+    simplified: 'Three results only.',
+  },
+  'payments.newCard': {
+    name: 'Signal: new card',
+    show: likelihood('payments.newCard'),
+    standsFor: 'A card the processor has not seen before, as stolen cards are often used soon after they are taken.',
+    simplified: 'Card age is drawn, not tracked across payments.',
+  },
+  'payments.newCardDays': {
+    name: 'A card is new for',
+    show: (v) => count(whole(v, 'payments.newCardDays'), 'day'),
+    standsFor: 'A typical look-back window for first-seen card checks.',
+    simplified: 'One fixed cut-off.',
+  },
+  'payments.maxCardAgeDays': {
+    name: 'Oldest card age shown',
+    show: (v) => count(whole(v, 'payments.maxCardAgeDays'), 'day'),
+    standsFor: 'Roughly the life of a card before it is reissued.',
+    simplified: 'Older cards are drawn evenly over the range.',
+  },
+  'payments.highVelocity': {
+    name: 'Signal: high card velocity',
+    show: likelihood('payments.highVelocity'),
+    standsFor: 'Many payments on one card in a short time, typical of card testing and fraud runs.',
+    simplified: 'A single 24-hour count, drawn rather than counted from other payments.',
+  },
+  'payments.highVelocityFrom': {
+    name: 'Velocity counts as high from',
+    show: (v) => `${count(whole(v, 'payments.highVelocityFrom'), 'payment')} in 24 hours`,
+    standsFor: 'A velocity rule threshold.',
+    simplified: 'One threshold for every merchant type.',
+  },
+  'payments.maxVelocity': {
+    name: 'Highest velocity shown',
+    show: (v) => `${count(whole(v, 'payments.maxVelocity'), 'payment')} in 24 hours`,
+    standsFor: 'The busiest card runs the game shows.',
+    simplified: 'A cap for display.',
+  },
+  'payments.largeAmount': {
+    name: 'Signal: large amount',
+    show: likelihood('payments.largeAmount'),
+    standsFor: 'Fraudsters push for high-value goods, so an unusually large basket is a risk sign.',
+    simplified: 'Measured against the merchant type’s average ticket only.',
+  },
+  'payments.largeAmountMultipleBps': {
+    name: 'An amount is large from',
+    show: (v) => `${formatBps(v, 'payments.largeAmountMultipleBps')} of the average ticket`,
+    standsFor: 'An amount-anomaly rule threshold.',
+    simplified: 'One multiple for every merchant type.',
+  },
+  'payments.riskScore': {
+    name: 'Risk score points',
+    show: riskScoreShown,
+    standsFor: 'A fraud model’s score: it weighs the signals and sees a little more than the reviewer does.',
+    simplified: 'A sum of points with noise, not a trained model; it is often wrong, like any single signal.',
+  },
+  'merchants.monthsTrading': {
+    name: 'Merchants’ months trading',
+    show: (v) => `${count(whole(field(v, 'min', 'merchants.monthsTrading'), 'merchants.monthsTrading.min'), 'month')} to ${count(whole(field(v, 'max', 'merchants.monthsTrading'), 'merchants.monthsTrading.max'), 'month')}`,
+    standsFor: 'How long the business has traded, which underwriters weigh.',
+    simplified: 'Shown at review; it does not yet change the hidden profile.',
+  },
+  'merchants.satisfactionStart': {
+    name: 'Merchant satisfaction at the start',
+    show: (v) => `${whole(v, 'merchants.satisfactionStart')} out of 100`,
+    standsFor: 'How happy a merchant is with your service.',
+    simplified: 'One score from 0 to 100.',
+  },
+  'merchants.falseDeclinePenalty': {
+    name: 'Satisfaction lost per false decline',
+    show: (v) => count(whole(v, 'merchants.falseDeclinePenalty'), 'point'),
+    standsFor: 'A genuine customer turned away costs the merchant a sale and goodwill.',
+    simplified: 'A fixed cost whatever the amount; held payments abandoned at the end of the day count the same.',
+  },
+  ...Object.fromEntries(MERCHANT_TYPE_IDS.map((type) => [`merchants.types.${type}`, merchantTypeNote(type)])),
 };
 
 export interface ParamRow {
@@ -82,6 +250,12 @@ export interface ParamRow {
   readonly value: string;
   readonly standsFor: string;
   readonly simplified: string;
+}
+
+/** The note that covers `path`: its own, or the nearest group's above it. */
+function noteFor(path: string): string | undefined {
+  for (let at = path; at !== ''; at = at.includes('.') ? at.slice(0, at.lastIndexOf('.')) : '') if (Object.hasOwn(NOTES, at)) return at;
+  return undefined;
 }
 
 /** Dotted paths of every leaf value in the parameter file, except its version. */
@@ -99,8 +273,12 @@ function valueAt(params: Params, path: string): unknown {
 
 /** The parameter table's rows. Throws when a parameter has no note or a note has no parameter. */
 export function paramRows(params: Params): ParamRow[] {
-  const paths = new Set(leafPaths(params));
-  for (const path of paths) if (!(path in NOTES)) throw new Error(`No model note for parameter ${path}`);
+  const paths = new Set<string>();
+  for (const leaf of leafPaths(params)) {
+    const note = noteFor(leaf);
+    if (note === undefined) throw new Error(`No model note for parameter ${leaf}`);
+    paths.add(note);
+  }
   return Object.entries(NOTES).map(([path, note]) => {
     if (!paths.has(path)) throw new Error(`Parameter ${path} has a model note but is not in the parameter file`);
     return { path, name: note.name, value: note.show(valueAt(params, path)), standsFor: note.standsFor, simplified: note.simplified };

@@ -29,7 +29,8 @@ describe('dispatch (R21)', () => {
     store.advance(250);
     expect(calls).toBe(1);
     expect(store.state.clock.msIntoDay).toBe(250);
-    expect(store.advance(119_750)).toEqual([
+    // Payments arrive during the day too (tests/sim/payments.test.ts); here only the day change matters.
+    expect(store.advance(119_750).filter((e) => e.type === 'dayEnded' || e.type === 'dayStarted')).toEqual([
       { type: 'dayEnded', day: 1 },
       { type: 'dayStarted', day: 2 },
     ]);

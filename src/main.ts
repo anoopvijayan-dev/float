@@ -61,7 +61,7 @@ async function boot(app: HTMLElement): Promise<void> {
   const store = createStore(createInitialState(seed, PARAMS), PARAMS);
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
-  const desk = createDesk(document, PARAMS);
+  const desk = createDesk(document, PARAMS, { command, dispatch: (c) => void store.dispatch(c) });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
 

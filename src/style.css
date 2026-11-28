@@ -95,3 +95,20 @@ a { color: var(--amber); }
 .notice h2 { margin: 0 0 8px; font-size: 18px; }
 .notice p { margin: 0; color: var(--text); }
 .notice .actions { align-items: center; margin-top: 12px; }
+
+/* Station panels (R8): body text at least 16 CSS px on a phone. */
+.stations li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.panel { margin-top: 16px; font-size: 16px; }
+.panel h2 { font-size: 22px; margin: 0 0 8px; }
+.queue { list-style: none; margin: 0; padding: 0; }
+.payment article { margin: 0 0 12px; padding: 12px; border: 1px solid #3a4655; border-radius: 8px; background: #11151b; }
+.payment[aria-current="true"] article { border: 3px solid var(--amber); }
+.payment h3 { display: inline; margin: 0 8px 0 0; font-size: 18px; }
+.payment .selected { color: var(--amber); font-weight: 600; }
+.payment .status { margin: 6px 0 0; color: var(--text); }
+.payment .status:empty { display: none; }
+.payment dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
+.payment dt { color: var(--muted); }
+.payment dd { margin: 0; overflow-wrap: anywhere; }
+.payment .outlook { margin: 4px 0; color: var(--text); }
+.payment .actions { margin-top: 8px; }

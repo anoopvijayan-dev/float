@@ -80,6 +80,37 @@ describe('parameter table (P12)', () => {
       'Time compression of windows, deadlines, holds and monitoring': '1 game day = 10 real days',
       Currency: 'GBP (pounds sterling)',
       'Founder’s starting cash': '£5,000.00',
+      'Interchange and scheme fees': '0.90% of each capture',
+      'Chargeback fee': '£20.00',
+      'Cards issued in the UK': '85.00%',
+      'Signal: card country differs from IP country': 'genuine 8.00%, fraud 45.00%',
+      'Signal: 3-D Secure authenticated': 'genuine 60.00%, fraud 15.00%',
+      'Signal: 3-D Secure attempted only': 'genuine 25.00%, fraud 25.00%',
+      'Signal: new card': 'genuine 15.00%, fraud 55.00%',
+      'A card is new for': '30 days',
+      'Oldest card age shown': '3,650 days',
+      'Signal: high card velocity': 'genuine 6.00%, fraud 40.00%',
+      'Velocity counts as high from': '4 payments in 24 hours',
+      'Highest velocity shown': '12 payments in 24 hours',
+      'Signal: large amount': 'genuine 7.00%, fraud 45.00%',
+      'An amount is large from': '200.00% of the average ticket',
+      'Risk score points':
+        'card and IP countries differ +20, not authenticated +25, 3-D Secure attempted only +10, new card +15, high velocity +15, ' +
+        'large amount +10, fraud the panel cannot see +15; noise ±15; from 0 to 99',
+      'Merchants’ months trading': '3 months to 60 months',
+      'Merchant satisfaction at the start': '80 out of 100',
+      'Satisfaction lost per false decline': '5 points',
+      'Merchant type: cafe':
+        'Café, low risk; merchant service charge 1.50%; average ticket £6.50; 6 payments a business day on average; 1 merchant at the start; ' +
+        'hidden fraud rate 0.50% to 2.00%; dispute rate 0.10% to 0.40%; refund rate 0.50% to 1.50%; failure rate 0.05% to 0.20% a business day',
+      'Merchant type: electronics':
+        'Online electronics shop, high risk; merchant service charge 2.40%; average ticket £180.00; 4 payments a business day on average; ' +
+        '1 merchant at the start; hidden fraud rate 4.00% to 12.00%; dispute rate 0.50% to 1.50%; refund rate 2.00% to 5.00%; ' +
+        'failure rate 0.10% to 0.40% a business day',
+      'Merchant type: subscriptions':
+        'Subscription box, medium risk; merchant service charge 2.00%; average ticket £35.00; 4 payments a business day on average; ' +
+        '0 merchants at the start; hidden fraud rate 1.50% to 4.00%; dispute rate 1.00% to 3.00%; refund rate 1.00% to 3.00%; ' +
+        'failure rate 0.10% to 0.30% a business day',
     });
   });
 
@@ -113,6 +144,27 @@ describe('parameter table (P12)', () => {
       'clock.compressionDaysPerGameDay',
       'money.currency',
       'money.startingCashPence',
+      'payments.interchangeAndSchemeBps',
+      'payments.chargebackFeePence',
+      'payments.domesticCardBps',
+      'payments.crossBorder',
+      'payments.threeDsAuthenticated',
+      'payments.threeDsAttempted',
+      'payments.newCard',
+      'payments.newCardDays',
+      'payments.maxCardAgeDays',
+      'payments.highVelocity',
+      'payments.highVelocityFrom',
+      'payments.maxVelocity',
+      'payments.largeAmount',
+      'payments.largeAmountMultipleBps',
+      'payments.riskScore',
+      'merchants.monthsTrading',
+      'merchants.satisfactionStart',
+      'merchants.falseDeclinePenalty',
+      'merchants.types.cafe',
+      'merchants.types.electronics',
+      'merchants.types.subscriptions',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -125,13 +177,24 @@ describe('parameter table (P12)', () => {
     expect(() => paramRows(extra)).toThrow('No model note for parameter bank.warningBps');
   });
 
+  it('covers every value inside a group with the group’s one note, and refuses a group missing a value', () => {
+    const extra = structuredClone(PARAMS) as unknown as { merchants: { types: { cafe: Record<string, unknown> } } };
+    extra.merchants.types.cafe.mscBps = 175;
+    expect(paramRows(extra as unknown as Params).find((r) => r.path === 'merchants.types.cafe')?.value).toContain('merchant service charge 1.75%');
+    delete extra.merchants.types.cafe.mscBps;
+    expect(() => paramRows(extra as unknown as Params)).toThrow('Parameter merchants.types.cafe.mscBps is missing');
+    const odd = structuredClone(PARAMS) as unknown as { payments: { crossBorder: Record<string, unknown> } };
+    odd.payments.crossBorder.fraudBps = 12.5;
+    expect(() => paramRows(odd as unknown as Params)).toThrow('Parameter payments.crossBorder.fraudBps must be a whole number');
+  });
+
   it('refuses a noted parameter missing from the file', () => {
     const missing = withParams((p) => delete p.money.startingCashPence);
     expect(() => paramRows(missing)).toThrow('Parameter money.startingCashPence has a model note but is not in the parameter file');
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 1.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 2.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });
