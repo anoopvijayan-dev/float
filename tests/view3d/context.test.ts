@@ -181,3 +181,69 @@ describe('WebGL2 detection', () => {
     expect(webgl2Context(canvasWith(() => ({ isContextLost: () => true })))).toBeNull();
   });
 });
+
+// Seeded sweep: random sequences of losses, restores and clock ticks, checked against a simple
+// independent model of the rule (give up exactly 3 s after the first unanswered loss, once; a
+// restore while waiting rebuilds; after giving up nothing happens).
+describe('context loss, seeded sweep against a reference model', () => {
+  const SEED = 0x7131;
+  const RUNS = 2000;
+  function mulberry32(seed: number) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it(`matches the model on ${RUNS} sequences (seed ${SEED})`, () => {
+    const rand = mulberry32(SEED);
+    const ticks = [0, 1, CONTEXT_RESTORE_GRACE_MS - 1, CONTEXT_RESTORE_GRACE_MS, CONTEXT_RESTORE_GRACE_MS + 1, 1000, 2999, 5000];
+    for (let run = 0; run < RUNS; run++) {
+      const { lose, restore, clock, calls, watch } = setup();
+      const expected: string[] = [];
+      let model: 'ok' | 'lost' | 'gaveUp' = 'ok';
+      let now = 0;
+      let deadline = 0;
+      const steps = 1 + Math.floor(rand() * 12);
+      const trace: string[] = [];
+      for (let s = 0; s < steps; s++) {
+        const r = rand();
+        if (r < 0.35) {
+          trace.push('lose');
+          const e = lose();
+          if (model === 'gaveUp') expect(e.defaultPrevented).toBe(false);
+          else expect(e.defaultPrevented).toBe(true);
+          if (model === 'ok') {
+            model = 'lost';
+            deadline = now + CONTEXT_RESTORE_GRACE_MS;
+            expected.push('lost');
+          }
+        } else if (r < 0.6) {
+          trace.push('restore');
+          restore();
+          if (model === 'lost') {
+            model = 'ok';
+            expected.push('restored');
+          }
+        } else {
+          const ms = ticks[Math.floor(rand() * ticks.length)];
+          trace.push(`tick ${ms}`);
+          clock.tick(ms);
+          now += ms;
+          if (model === 'lost' && now >= deadline) {
+            model = 'gaveUp';
+            expected.push('gaveUp');
+          }
+        }
+        expect(calls, `seed ${SEED} run ${run}: ${trace.join(', ')}`).toEqual(expected);
+        expect(watch.state, `seed ${SEED} run ${run}: ${trace.join(', ')}`).toBe(model);
+      }
+      expect(calls.filter((c) => c === 'gaveUp').length).toBeLessThanOrEqual(1);
+      expect(clock.pending()).toBe(model === 'lost' ? 1 : 0);
+    }
+  });
+});

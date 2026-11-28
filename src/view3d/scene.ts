@@ -190,10 +190,17 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   // Every GPU resource went with the lost context, so a restored one gets everything new: the
   // renderer, and the garage's geometry, materials and textures. The pose is kept.
   const rebuild = () => {
+    // Lost again before this ran: the browser reports that loss next, and it gets its own 3 s.
     const restored = webgl2Context(canvas);
     if (restored === null) return;
     renderer.dispose();
-    renderer = new WebGLRenderer({ canvas, context: restored, antialias: true });
+    try {
+      renderer = new WebGLRenderer({ canvas, context: restored, antialias: true });
+    } catch {
+      // A context back but unusable: the 2D desk, as if it had never come back.
+      options.onContextGaveUp();
+      return;
+    }
     garage = buildGarage(doc);
     stationObjects = [...garage.stations.values()];
     width = 0;
