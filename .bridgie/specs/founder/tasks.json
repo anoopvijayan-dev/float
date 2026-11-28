@@ -548,12 +548,12 @@
         "src/ui/tutorial.ts",
         "tests/sim/tutorial*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "failed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T16",
       "evidence": null,
-      "escalation": null
+      "escalation": "attempt 1 of 3 failed: implementer run failed (see .bridgie/runs/founder)"
     },
     {
       "id": "T17",
