@@ -1,0 +1,138 @@
+{
+  "task": "T02",
+  "criteria": [
+    {
+      "id": "R13",
+      "tier": "adversarial",
+      "check": "src/ui/format.ts:6-24 formats from whole pence via string slicing (no float pounds), en-GB thousands commas, U+2212 minus; formatGameTime gives 'Day 6 · 16:52' 24h. src/ui/hud.ts:16-24 uses them; tests/sim/format.test.ts and hud.test.ts in runner unit tier (16 files/167 tests = 5 build + 11 sim files), desk.e2e.ts ran on desktop and phone in behavioural:7 showing 'Day 1 · 09:0x' and '£5,000.00'.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R18",
+      "tier": "adversarial",
+      "check": "src/sim/money.ts:13-53: isPence = safe integer; mulDivHalfUp works in BigInt, half rounded away from zero (>= on 2*remainder, money.ts:37), applyBps in bps over 10,000; sumPence overflow refuses (a float sum past 2^53-1 rounds to >= 2^53 so the safe check catches it). Ledger lines validated whole pence, non-zero (ledger.ts:81-96); currency fixed 'GBP' on ledger and every posting (ledger.ts:100-105). money.test.ts covers 0.5p boundary and negatives; ran in unit tier.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R19",
+      "tier": "adversarial",
+      "check": "post() validates balance (BigInt sum == 0) before building a new ledger (ledger.ts:96-114); starting cash enters via a balanced posting (state.ts:28-37); HUD cash = balance(ledger,'cash') computed each draw (hud.ts:23), no side total. ledger.test.ts P1 property and hud.test.ts 'derives cash from the ledger postings' ran.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R20",
+      "tier": "adversarial",
+      "check": "rng.ts sfc32 (matches the reference algorithm) seeded via splitmix32, state is plain data in GameState.rng (state.ts:14); core is pure (purity.test.ts forbids Math.random/Date/crypto/DOM in src/sim); seed taken in shell only (main.ts:21). core.test.ts replays 400 random inputs for 3 seeds identically, including a JSON round trip mid-run.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R21",
+      "tier": "adversarial",
+      "check": "applyCommand (core.ts:67-91) returns the identical state and a commandIgnored event when id is in appliedCommandIds, checked before type/payload; refused commands are not recorded. dispatch.test.ts double-send changes the game once; core.test.ts covers a far-later repeat after other commands and time.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "P1",
+      "tier": "adversarial",
+      "check": "ledger.test.ts P1: 8 seeds x 300 random postings (1 in 5 off by a penny) checks trialBalance == 0n and every balance equals an independent sum after each; core.test.ts P1 checks trialBalance and HUD cash == sum of cash postings after every input over 3 seeds. Cash is the only balance shown so far. BigInt summing covered near MAX_SAFE_INTEGER.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "P8",
+      "tier": "adversarial",
+      "check": "core.test.ts 'P8 ... every command doubled' seeds 3-6, 300 inputs each, including repeats of old ids: replay(doubled) toEqual replay(once). No command handler yet rejects depending on state, so a non-adjacent double cannot apply differently.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-03/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/app/dispatch.ts",
+      "line": 41,
+      "criterion": "R21",
+      "claim": "createCommandFactory restarts its counter at 1 for the same session string (tests/sim/dispatch.test.ts:45 asserts this) and nothing makes the session string unique. Once appliedCommandIds is saved and reloaded (R65/P7), a new page session reusing a session string makes ids that collide with applied ones, so genuine new commands are silently ignored as duplicates.",
+      "repro": "state = applyCommand(createInitialState(1,PARAMS), createCommandFactory('s1')('setCompanyName',{name:'A'}), PARAMS).state; then createStore(state,PARAMS).dispatch(createCommandFactory('s1')('setCompanyName',{name:'B'})) returns [{type:'commandIgnored',id:'s1-1'}] and the name stays 'A'.",
+      "disposition": null
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/core.ts",
+      "line": 75,
+      "criterion": "R21",
+      "claim": "appliedCommandIds is an array that grows without limit, searched with includes() and copied on every command (core.ts:75, 89): quadratic time, and ids that go into the save. Producer measurements, not re-run by the runner: 30,000 commands took 6.2 s and the ids came to 289 KB of JSON, against R73's 512 KB save budget. The producer's notes raise it, but no owner has accepted it as a known limitation.",
+      "repro": "Apply 30,000 setCompanyName commands with fresh ids through applyCommand and time it; JSON.stringify(state.appliedCommandIds).length is about 289,000.",
+      "disposition": null
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/ledger.ts",
+      "line": 81,
+      "criterion": "R19",
+      "claim": "validatePosting checks the lines and memo but not day or minute, so a posting stamped with a non-integer, NaN or negative day or minute is accepted into the one ledger. Later work that lists postings by day or payment (R58) would inherit bad timestamps.",
+      "repro": "post(EMPTY_LEDGER, {day: Number.NaN, minute: 1.5, memo: 'x', lines: [{account:'cash',amount:1},{account:'margin',amount:-1}]}) succeeds and stores day NaN.",
+      "disposition": null
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
