@@ -319,12 +319,19 @@
         "src/ui/panels/merchants.ts",
         "tests/sim/merchants*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T09",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-11/evidence.json",
-      "escalation": "attempt 1 of 3 fail: R32 fail (Failure draw at open from its own stream (src/sim/merchants.ts:159-187), undecided payments withdrawn (src/sim/payments.ts withdrawPayments; src/sim/core.ts:167-169), no new payments (scheduleDay skips non-active), payouts withheld (src/sim/settlement.ts payDuePayouts failed branch; merchantSettlement failed => reserveHold 0, payout 0), refunds stopped (src/sim/refunds.ts:124), chargebacks still arrive and recover via R31 waterfall. Reserve kept only until failedDay + failedReleaseAfterDays (src/sim/reserves.ts:144, params.ts:288 = 12). That day comes before chargebacks that arrived within the window are resolved, so the reserve is released while chargebacks against it are still open (see finding).); major: A failed merchant's whole reserve is released on failedDay + failedReleaseAfterDays (12), the same length as the chargeback window. Chargebacks that arrive up to that day are still open: there is an evidence period of 3 days and fights take 2 to 4 days. So the reserve goes back to the merchant (posting reserve -> cash) while its chargebacks are unresolved, and when they are lost the reserve part falls on the player's cash. R32 says to keep the reserve and recover chargebacks on past payments from it before cash. releaseDueHolds also runs before resolveFights and endDisputesDay, which makes this worse at the open on the release day. at src/sim/reserves.ts:144; reviewer verdict fail"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-12/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T14:27:01.992Z"
+      }
     },
     {
       "id": "T10",
