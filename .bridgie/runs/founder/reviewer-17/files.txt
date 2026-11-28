@@ -1,0 +1,14 @@
+docs/play/assets/index-C9UdxkUl.css
+docs/play/assets/index-CVeM2wpD.css
+docs/play/assets/index-CjS8e0qu.js
+docs/play/index.html
+src/app/mode.ts
+src/main.ts
+src/style.css
+src/ui/notice.ts
+src/view3d/context.ts
+src/view3d/scene.ts
+tests/app/mode.test.ts
+tests/e2e/fallback.spec.ts
+tests/site/notice.test.ts
+tests/view3d/context.test.ts
