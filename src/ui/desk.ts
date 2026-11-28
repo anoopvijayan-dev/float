@@ -19,12 +19,23 @@ import { STATIONS } from './stations.ts';
 export interface Desk {
   readonly element: HTMLElement;
   update(state: GameState): void;
+  /** Opens a station's work panel and closes the others; false if the station has no panel yet. */
+  openStation(id: StationId): boolean;
+  closePanels(): void;
+  /** Whether the station has a work panel yet. */
+  hasPanel(id: StationId): boolean;
+  /** The name of the panel open now, or null. */
+  openPanel(): string | null;
 }
 
 export interface DeskActions {
   readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
   readonly dispatch: (command: Command) => void;
+  /** A station's panel was opened from the list, so the 3D view can move the player there (R7). */
+  readonly onStationOpen?: (id: StationId) => void;
 }
+
+type StationId = (typeof STATIONS)[number]['id'];
 
 export function backlogText(waiting: number): string {
   return waiting === 0 ? 'Nothing waiting.' : `${waiting} waiting.`;
@@ -52,20 +63,30 @@ interface Togglable {
   setOpen(open: boolean): void;
 }
 
-function toggleButton(doc: Document, name: string, panel: Togglable): HTMLButtonElement {
-  const toggle = doc.createElement('button');
-  toggle.type = 'button';
-  toggle.textContent = 'Open';
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.setAttribute('aria-controls', panel.element.id);
-  toggle.setAttribute('aria-label', `Open ${name}`);
-  toggle.addEventListener('click', () => {
-    panel.setOpen(!panel.open);
-    toggle.textContent = panel.open ? 'Close' : 'Open';
-    toggle.setAttribute('aria-label', `${panel.open ? 'Close' : 'Open'} ${name}`);
-    toggle.setAttribute('aria-expanded', String(panel.open));
+interface Toggle {
+  readonly button: HTMLButtonElement;
+  readonly name: string;
+  readonly panel: Togglable;
+  /** Opens or closes the panel and says so on the button. */
+  set(open: boolean): void;
+}
+
+function toggleButton(doc: Document, name: string, panel: Togglable, onOpen?: () => void): Toggle {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-controls', panel.element.id);
+  const set = (open: boolean) => {
+    panel.setOpen(open);
+    button.textContent = open ? 'Close' : 'Open';
+    button.setAttribute('aria-label', `${open ? 'Close' : 'Open'} ${name}`);
+    button.setAttribute('aria-expanded', String(open));
+  };
+  set(false);
+  button.addEventListener('click', () => {
+    set(!panel.open);
+    if (panel.open) onOpen?.();
   });
-  return toggle;
+  return { button, name, panel, set };
 }
 
 export function createDesk(doc: Document, params: Params, actions: DeskActions): Desk {
@@ -83,6 +104,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const merchants = createMerchantsPanel(doc, params, actions);
   const panels: Partial<Record<(typeof STATIONS)[number]['id'], Togglable>> = { authorisation: auth, disputes, settlement };
   const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
+  const toggles = new Map<StationId | 'merchants', Toggle>();
   for (const station of STATIONS) {
     const item = doc.createElement('li');
     const name = doc.createElement('strong');
@@ -90,7 +112,9 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     item.append(name, doc.createTextNode(` · ${station.job} `));
     const panel = panels[station.id];
     if (panel !== undefined && station.id !== 'applications') {
-      item.append(backlogs[station.id], doc.createTextNode(' '), toggleButton(doc, station.name, panel));
+      const toggle = toggleButton(doc, station.name, panel, () => actions.onStationOpen?.(station.id));
+      toggles.set(station.id, toggle);
+      item.append(backlogs[station.id], doc.createTextNode(' '), toggle.button);
     } else {
       item.append(doc.createTextNode('No work yet.'));
     }
@@ -99,7 +123,9 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const books = doc.createElement('li');
   const booksName = doc.createElement('strong');
   booksName.textContent = 'Merchants';
-  books.append(booksName, doc.createTextNode(' · Satisfaction, reserves held and reserve settings. '), toggleButton(doc, 'Merchants', merchants));
+  const booksToggle = toggleButton(doc, 'Merchants', merchants);
+  toggles.set('merchants', booksToggle);
+  books.append(booksName, doc.createTextNode(' · Satisfaction, reserves held and reserve settings. '), booksToggle.button);
   list.append(books);
   element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element);
   const set = (el: HTMLElement, text: string) => {
@@ -116,6 +142,28 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       disputes.update(state);
       settlement.update(state);
       merchants.update(state);
+    },
+    openStation(id) {
+      const target = toggles.get(id);
+      if (target === undefined) return false;
+      for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
+      if (!target.panel.open) {
+        target.set(true);
+        // Keyboard focus follows the player to the panel (R12); its shortcuts work either way.
+        target.panel.element.tabIndex = -1;
+        target.panel.element.focus({ preventScroll: true });
+      }
+      return true;
+    },
+    hasPanel(id) {
+      return toggles.has(id);
+    },
+    closePanels() {
+      for (const toggle of toggles.values()) if (toggle.panel.open) toggle.set(false);
+    },
+    openPanel() {
+      for (const toggle of toggles.values()) if (toggle.panel.open) return toggle.name;
+      return null;
     },
   };
 }
