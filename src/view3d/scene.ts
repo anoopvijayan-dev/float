@@ -6,15 +6,20 @@
 // or E on the station in view) moves the player there and opens its work panel, closing any other.
 // A lost WebGL context that comes back within 3 s gets a new renderer and a garage built afresh,
 // with the player where they stood; one that does not tells the shell to go to the 2D desk (R9).
+// The quality governor lowers resolution, shadows and effects to hold the frame rate (R10); walking
+// bobs the eye and money going wrong shakes it, neither with reduced motion (R11).
 
-import { PerspectiveCamera, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
+import { ACESFilmicToneMapping, Fog, Mesh, NoToneMapping, PerspectiveCamera, PointLight, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
+import type { Quality } from '../app/settings-store.ts';
 import { createOverlay, type Overlay } from '../ui/overlay.ts';
 import { STATIONS } from '../ui/stations.ts';
-import { EYE_HEIGHT, WALK_SPEED, look, walk, type Pose } from './camera.ts';
+import { WALK_SPEED, eye, look, walk, type Pose } from './camera.ts';
 import { watchContext, webgl2Context } from './context.ts';
 import { buildGarage, type Garage } from './garage.ts';
 import { KeyboardMouse } from './input/keyboard-mouse.ts';
 import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
+import { CameraMotion, NO_OFFSET, type ViewOffset } from './motion.ts';
+import { QualityGovernor, pixelRatio, type RenderQuality } from './quality.ts';
 import { GARAGE, PLACEMENTS, SPAWN, placement, stationInView, type StationId } from './stations.ts';
 import { Travel } from './travel.ts';
 
@@ -31,7 +36,9 @@ export interface PanelHost {
 export interface View3dOptions {
   readonly panels: PanelHost;
   readonly fov: number;
-  /** Cuts instead of glides (R11). */
+  /** The render quality setting; automatic lets the governor choose (R10). */
+  readonly quality: Quality;
+  /** Cuts instead of glides, and no head bob or shake (R11). */
   readonly reducedMotion: () => boolean;
   /** Esc ended pointer lock before the page saw the key: pause as Esc would. */
   readonly onEscape: () => void;
@@ -47,6 +54,11 @@ export interface View3d {
   /** Draws and takes input only while running: in play and not paused. */
   setRunning(running: boolean): void;
   setFov(fov: number): void;
+  setQuality(quality: Quality): void;
+  /** What the view draws now: the fixed setting's rung, or the one the governor chose. */
+  readonly renderQuality: RenderQuality;
+  /** Shakes the view, 1 for a full shake; nothing with reduced motion (R11). */
+  shake(strength: number): void;
   /** Moves the player to a station and opens its panel (R7). */
   pick(id: StationId): void;
   /** Draws the current view now, running or not. */
@@ -59,6 +71,23 @@ const nameOf = (id: StationId) => STATIONS.find((s) => s.id === id)?.name ?? id;
 
 /** The longest frame walking counts, so a stalled tab does not leap the player across the room. */
 const MAX_FRAME_MS = 100;
+/** The scene's distance haze, one of the effects the governor turns off first. */
+const FOG = { color: 0x0b0d10, near: 4, far: 14 } as const;
+/** The ceiling light's shadow map, per cube face. */
+const SHADOW_MAP_SIZE = 512;
+
+/** Lets every mesh cast and take shadows; whether any are drawn is the quality rung's call. */
+function prepareShadows(garage: Garage): void {
+  garage.scene.traverse((o) => {
+    if (o instanceof Mesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    } else if (o instanceof PointLight) {
+      o.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+      o.shadow.bias = -0.002;
+    }
+  });
+}
 
 export function createView3d(doc: Document, options: View3dOptions): View3d | null {
   const canvas = doc.createElement('canvas');
@@ -75,6 +104,12 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   }
   const win = doc.defaultView;
   let garage: Garage = buildGarage(doc);
+  prepareShadows(garage);
+  const governor = new QualityGovernor(options.quality);
+  const motion = new CameraMotion();
+  // The view starts stopped, until the game runs it.
+  motion.setRunning(false);
+  const fog = new Fog(FOG.color, FOG.near, FOG.far);
   const camera = new PerspectiveCamera(options.fov, 1, 0.05, 30);
   camera.rotation.order = 'YXZ';
   // Shaders are compiled now, while the title screen is up, not in the first frames of play.
@@ -91,7 +126,10 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   // The garage holds still, so a frame is drawn only when the view changed: the pose, the size or
   // the field of view. A player standing still costs no drawing at all.
   let drawn: Pose | null = null;
+  let drawnOffset: ViewOffset | null = null;
   let dirty = true;
+  // The last frame drew, so the time to this one is what drawing costs: the governor's sample.
+  let drewLast = false;
   // While the context is lost nothing can be drawn; walking and panels carry on.
   let lost = false;
 
@@ -102,11 +140,32 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     dirty = true;
     width = w;
     height = h;
-    renderer.setPixelRatio(Math.min(win?.devicePixelRatio ?? 1, 2));
+    renderer.setPixelRatio(pixelRatio(win?.devicePixelRatio ?? 1, governor.quality));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
+
+  /** Puts the current rung on the renderer and the scene; materials rebuild for the change. */
+  const applyQuality = () => {
+    const q = governor.quality;
+    renderer.shadowMap.enabled = q.shadows;
+    // Nothing in the garage moves, so the light's shadow map (six passes, one per cube face) is drawn
+    // once per change of rung or garage, not every frame.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.toneMapping = q.effects ? ACESFilmicToneMapping : NoToneMapping;
+    garage.scene.fog = q.effects ? fog : null;
+    garage.scene.traverse((o) => {
+      if (o instanceof PointLight) o.castShadow = q.shadows;
+      if (o instanceof Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+    });
+    // The pixel ratio may have changed: size the canvas again on the next draw.
+    width = 0;
+    height = 0;
+    dirty = true;
+  };
+  applyQuality();
 
   const pick = (id: StationId) => {
     travel = new Travel(pose, placement(id).stand, options.reducedMotion());
@@ -178,10 +237,13 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   const draw = () => {
     if (lost) return;
     resize();
-    camera.position.set(pose.x, EYE_HEIGHT, pose.z);
-    camera.rotation.set(pose.pitch, pose.yaw, 0);
+    // Reduced motion may have come on since the motion last moved on: never draw an offset then.
+    const e = eye(pose, options.reducedMotion() ? NO_OFFSET : motion.offset);
+    camera.position.set(e.x, e.y, e.z);
+    camera.rotation.set(e.pitch, e.yaw, e.roll);
     renderer.render(garage.scene, camera);
     drawn = pose;
+    drawnOffset = motion.offset;
     dirty = false;
   };
   renderer.compile(garage.scene, camera);
@@ -202,11 +264,10 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       return;
     }
     garage = buildGarage(doc);
+    prepareShadows(garage);
     stationObjects = [...garage.stations.values()];
-    width = 0;
-    height = 0;
+    applyQuality();
     lost = false;
-    dirty = true;
     renderer.compile(garage.scene, camera);
     draw();
   };
@@ -221,9 +282,12 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   const frame = (now: number) => {
     handle = null;
     if (!running) return;
-    const ms = last === null ? 0 : Math.min(MAX_FRAME_MS, now - last);
+    const gap = last === null ? null : now - last;
+    const ms = gap === null ? 0 : Math.min(MAX_FRAME_MS, gap);
     last = now;
+    if (gap !== null && drewLast && governor.sample(gap)) applyQuality();
     resize();
+    const before = pose;
     if (travel !== null) {
       travel.advance(ms);
       pose = travel.pose;
@@ -235,11 +299,15 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       const byKeys = keys.forward !== 0 || keys.strafe !== 0 || stick === undefined;
       pose = byKeys ? walk(pose, keys, ms, GARAGE) : walk(pose, stick.move, ms, GARAGE, WALK_SPEED * stick.speed);
     }
+    // Bob follows the distance walked, not glides to a station.
+    const walked = travel === null && pose !== before ? Math.hypot(pose.x - before.x, pose.z - before.z) : 0;
+    motion.update(ms, walked, options.reducedMotion());
     touch?.sync();
     const open = panels.openPanel();
     const inView = open === null ? stationInView(pose, PLACEMENTS) : null;
     overlay.update({ locked: input.locked, inView: inView === null ? null : nameOf(inView), hasWork: inView !== null && panels.hasPanel(inView), panel: open, touch: touch !== null });
-    if (dirty || pose !== drawn) draw();
+    drewLast = dirty || pose !== drawn || motion.offset !== drawnOffset;
+    if (drewLast) draw();
     handle = win?.requestAnimationFrame(frame) ?? null;
   };
 
@@ -249,8 +317,10 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     setRunning(value) {
       if (value === running) return;
       running = value;
+      motion.setRunning(running);
       if (running) {
         last = null;
+        drewLast = false;
         handle = win?.requestAnimationFrame(frame) ?? null;
       } else {
         if (handle !== null) win?.cancelAnimationFrame(handle);
@@ -265,6 +335,15 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       camera.fov = fov;
       camera.updateProjectionMatrix();
       dirty = true;
+    },
+    setQuality(quality) {
+      if (governor.setSetting(quality)) applyQuality();
+    },
+    get renderQuality() {
+      return governor.quality;
+    },
+    shake(strength) {
+      motion.shake(strength, options.reducedMotion());
     },
     pick,
     draw,
