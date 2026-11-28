@@ -7,7 +7,7 @@ import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/c
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import type { Merchant } from '../../src/sim/merchants.ts';
 import type { Payment } from '../../src/sim/payments.ts';
-import { reserveHeld } from '../../src/sim/reserves.ts';
+import { holdRemaining, reserveHeld } from '../../src/sim/reserves.ts';
 import { merchantSettlement, settlementPreview, unsettledCaptures } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
@@ -238,7 +238,7 @@ describe('settlement batch (R33)', () => {
     const preview = settlementPreview(s, P);
     expect(preview.map((l) => l.merchantId)).toEqual(['m1', 'm2']);
     const ran = apply(s, run()).state.settlement.batches[0].merchants;
-    const strip = (l: (typeof ran)[number]) => Object.fromEntries(Object.entries(l).filter(([k]) => !['postingId', 'holdId', 'payoutPostingId'].includes(k)));
+    const strip = (l: (typeof ran)[number]) => Object.fromEntries(Object.entries(l).filter(([k]) => !['postingId', 'holdId', 'payoutPostingId', 'recovered'].includes(k)));
     expect(ran.map(strip)).toEqual(preview);
   });
 
@@ -253,6 +253,9 @@ describe('settlement batch (R33)', () => {
       msc: 480,
       interchange: 180,
       margin: 300,
+      refunds: 0,
+      recoveries: 0,
+      carried: 0,
       reserveHold: 300,
       payout: 19_220,
     });
@@ -389,13 +392,18 @@ describe('random play (P1, P2)', () => {
       let marginTotal = 0;
       for (const m of s.merchants) {
         const lines = s.settlement.batches.flatMap((b) => b.merchants.filter((l) => l.merchantId === m.id).map((l) => ({ ...l, paid: b.paidDay !== null })));
-        const payouts = lines.filter((l) => l.paid).reduce((sum, l) => sum + l.payout, 0);
-        const released = s.reserves.holds.filter((h) => h.merchantId === m.id && h.releasedDay !== null).reduce((sum, h) => sum + h.amount, 0);
+        const payouts = lines.filter((l) => l.paid).reduce((sum, l) => sum + l.payout - l.recovered, 0);
+        const released = s.reserves.holds.filter((h) => h.merchantId === m.id && h.releasedDay !== null).reduce((sum, h) => sum + holdRemaining(s.reserves, h), 0);
         const margin = lines.reduce((sum, l) => sum + l.margin, 0);
         const interchange = lines.reduce((sum, l) => sum + l.interchange, 0);
+        const refunded = s.refunds.items.filter((x) => x.merchantId === m.id).reduce((sum, x) => sum + x.amount, 0);
+        const lost = s.disputes.items.filter((c) => c.merchantId === m.id && c.recovery !== null);
+        const recovered = lost.reduce((sum, c) => sum + c.amount + c.fee, 0);
+        const fromCash = lost.reduce((sum, c) => sum + c.recovery!.fromCash, 0);
         marginTotal += margin;
-        // P2: captured = paid out (payouts and released reserve) + unsettled + reserve held + margin + interchange.
-        expect(captured.get(m.id) ?? 0).toBe(payouts + released - unsettled(s, m.id) + reserveHeld(s.ledger, m.id) + margin + interchange);
+        // P2: captured + covered from cash = paid out (payouts and released reserve) + unsettled + reserve held + margin
+        // + interchange + returned to cardholders (refunds, and lost chargebacks with their fees).
+        expect((captured.get(m.id) ?? 0) + fromCash).toBe(payouts + released - unsettled(s, m.id) + reserveHeld(s.ledger, m.id) + margin + interchange + refunded + recovered);
       }
       expect(0 - balance(s.ledger, 'margin')).toBe(marginTotal);
     }

@@ -363,6 +363,12 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'Compelling evidence: what answers the reason the cardholder gave. A 3-D Secure authenticated payment shifts fraud liability to the issuer, so the fraud chargeback is won with that result.',
     simplified: 'Points added up to a cap, no exemptions or challenge flows, and no reading of the documents themselves.',
   },
+  'refunds.delayDays': {
+    name: 'When a merchant refunds a payment',
+    show: (v) => dayRange(v, 'refunds.delayDays', 'after approval, at the merchant’s refund rate; it goes back to the cardholder in the next settlement batch'),
+    standsFor: 'A merchant giving a customer their money back by choice. The refund comes out of the merchant’s funds through settlement, with no chargeback fee, and is not counted in the chargeback ratio.',
+    simplified: 'Only whole refunds of genuine payments no one disputes; the merchant service charge is not given back.',
+  },
 };
 
 function dayRange(v: unknown, path: string, after: string): string {

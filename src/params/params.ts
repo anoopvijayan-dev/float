@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 4;
+export const PARAMS_VERSION = 5;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -178,6 +178,11 @@ export interface DisputeParams {
   readonly answerBps: { readonly [R in ChargebackReason]: { readonly [E in EvidenceKind]: number } };
 }
 
+export interface RefundParams {
+  /** Business days from approval to the refund, for a genuine payment its merchant refunds (never the day of approval). */
+  readonly delayDays: DayRange;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -186,6 +191,7 @@ export interface Params {
   readonly merchants: MerchantParams;
   readonly reserves: ReserveParams;
   readonly disputes: DisputeParams;
+  readonly refunds: RefundParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -309,5 +315,8 @@ export const PARAMS: Params = deepFreeze({
       duplicate: { threeDsResult: 0, proofOfDelivery: 0, productDescription: 0, transactionRecords: 6_500, refundRecords: 1_500, cardholderCorrespondence: 500 },
       creditNotProcessed: { threeDsResult: 0, proofOfDelivery: 0, productDescription: 1_500, transactionRecords: 0, refundRecords: 5_000, cardholderCorrespondence: 1_500 },
     },
+  },
+  refunds: {
+    delayDays: { min: 1, max: 5 },
   },
 });

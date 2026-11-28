@@ -48,6 +48,10 @@ export function settlementModel(state: GameState, params: Params): SettlementMod
       { label: 'Merchant service charge', value: formatMoney(line.msc) },
       { label: 'Interchange and scheme fees', value: formatMoney(line.interchange) },
       { label: 'Your margin', value: formatMoney(line.margin) },
+      // Shown only when there are any, so a plain batch reads as before (R26, R31).
+      ...(line.refunds > 0 ? [{ label: 'Refunds back to cardholders (no fee)', value: formatMoney(line.refunds) }] : []),
+      ...(line.recoveries > 0 ? [{ label: 'Chargeback recoveries', value: formatMoney(line.recoveries) }] : []),
+      ...(line.carried < 0 ? [{ label: 'Owed from an earlier batch', value: formatMoney(-line.carried) }] : []),
       { label: 'Reserve hold', value: formatMoney(line.reserveHold) },
       { label: 'Net payout', value: formatMoney(line.payout) },
     ],
@@ -62,8 +66,8 @@ export function settlementModel(state: GameState, params: Params): SettlementMod
     .filter((b) => b.paidDay === null)
     .flatMap((b) =>
       b.merchants
-        .filter((l) => l.payout > 0)
-        .map((l) => `${formatGameTime(b.payoutDay, params.clock.openMinute)}: ${formatMoney(l.payout)} to ${findMerchant(state, l.merchantId).name} (${b.id})`),
+        .filter((l) => l.payout - l.recovered > 0)
+        .map((l) => `${formatGameTime(b.payoutDay, params.clock.openMinute)}: ${formatMoney(l.payout - l.recovered)} to ${findMerchant(state, l.merchantId).name} (${b.id})`),
     );
   const batches = state.settlement.batches
     .slice(-HISTORY_SHOWN)

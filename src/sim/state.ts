@@ -6,6 +6,7 @@ import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
+import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
 import { createRng, type RngState } from './rng.ts';
 import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
@@ -30,6 +31,8 @@ export interface GameState {
   readonly reserves: ReservesState;
   /** Chargebacks to come, and every chargeback that has arrived with its response and outcome (R25–R30). */
   readonly disputes: DisputesState;
+  /** Refunds to come, and every refund the merchants have made (R26). */
+  readonly refunds: RefundsState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
@@ -64,6 +67,7 @@ export function createInitialState(seed: number, params: Params): GameState {
     settlement: EMPTY_SETTLEMENT,
     reserves: EMPTY_RESERVES,
     disputes: createDisputes(seed),
+    refunds: createRefunds(seed),
     appliedCommandIds: [],
     companyName: '',
   };

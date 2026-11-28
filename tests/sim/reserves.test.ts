@@ -7,7 +7,7 @@ import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/c
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import { createStartingMerchants, type Merchant } from '../../src/sim/merchants.ts';
 import type { Payment } from '../../src/sim/payments.ts';
-import { holdbackFor, holdReleaseDay, parseReserveSetting, reserveChangeCount, reserveHeld, takeHold, type ReserveHold } from '../../src/sim/reserves.ts';
+import { holdbackFor, holdReleaseDay, holdRemaining, parseReserveSetting, reserveChangeCount, reserveHeld, takeHold, type ReserveHold } from '../../src/sim/reserves.ts';
 import { createRng } from '../../src/sim/rng.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
@@ -363,7 +363,11 @@ describe('random play (P5)', () => {
         holds++;
         const due = holdReleaseDay(hold, byId.get(hold.merchantId)!, R);
         const seen = releasedAt.get(hold.id) ?? [];
-        if (due !== null && due <= s.clock.day) {
+        if (holdRemaining(s.reserves, hold) === 0) {
+          // Used up recovering chargebacks before its day: there is nothing left to release (P5).
+          expect(seen).toEqual([]);
+          expect(hold.releasedDay).toBeNull();
+        } else if (due !== null && due <= s.clock.day) {
           // Due by now: released exactly once, on its day (every open passes in play).
           expect(seen).toEqual([due]);
           expect(hold.releasedDay).toBe(due);
@@ -375,7 +379,7 @@ describe('random play (P5)', () => {
         }
       }
       for (const merchant of s.merchants) {
-        const stillHeld = s.reserves.holds.filter((h) => h.merchantId === merchant.id && h.releasedDay === null).reduce((sum, h) => sum + h.amount, 0);
+        const stillHeld = s.reserves.holds.filter((h) => h.merchantId === merchant.id && h.releasedDay === null).reduce((sum, h) => sum + holdRemaining(s.reserves, h), 0);
         expect(held(s, merchant.id)).toBe(stillHeld);
         expect(balance(s.ledger, merchantAccount(merchant.id, 'reserve'))).toBeLessThanOrEqual(0);
       }
