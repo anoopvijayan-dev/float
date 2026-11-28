@@ -1,0 +1,50 @@
+{
+  "task": "T03",
+  "claims": [
+    {
+      "text": "Settings record (2D desk mode, reduced motion, FOV 50-100 whole degrees, quality auto/low/medium/high, sound muted by default) in its own key float.founder.settings; untrusted stored data is checked field by field with a 1024-char limit, prototype keys ignored; missing or refusing storage falls back to defaults; reduced motion is on if the player or the device asks (R11, R67, R71).",
+      "proof_cmd": "npx vitest run --project unit tests/app/settings-store.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  15 passed (15)"
+    },
+    {
+      "text": "Pause rules: game time runs only while no reason is held (title, menu, hidden, tutorial, hiring, rules); a menu closing over a tutorial prompt leaves time stopped; repeat holds need one release; onChange fires only when running flips (R16).",
+      "proof_cmd": "npx vitest run --project unit tests/app/pause.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  11 passed (11)"
+    },
+    {
+      "text": "Dev-only debug hooks (?seed= override, time skip, state view under window.__floatDebug) are absent from every production build with launch on and off: one entry chunk, no debug markers. A development-mode build of the same source does carry them, so the check can catch a leak (R78).",
+      "proof_cmd": "npx vitest run --project unit tests/app/debug.test.ts tests/build/no-debug.test.ts && grep -c '__floatDebug\\|skipDays' docs/play/assets/*.js",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  8 passed (8)\n0"
+    },
+    {
+      "text": "Title screen shows the one-line pitch, the simplified label, the personal-project credit and an optional company name (max 40, shown as text only), and starts with one tap or Enter. Esc or the Pause button opens a modal pause menu (Resume, Settings) that stops game time, including after the page is shown again. Settings persist across a reload, tampered records fall back to defaults, the device's reduced-motion preference is honoured, and every control is at least 44x44 px on desktop and on phone in portrait and landscape (R2, R6, R11, R16). Verified the pause e2e tests fail (3 failed) when the menu's pause hold is removed.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "44 passed (25.7s)"
+    },
+    {
+      "text": "lint, typecheck, unit, contracts and build all pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "LINT_OK; typecheck clean; Test Files  20 passed (20) Tests  201 passed (201); contracts: no tests (passWithNoTests); launch off: game at play/  CSP ok  play/index.html  CSP ok  index.html"
+    }
+  ],
+  "files_changed": [
+    "src/app/settings-store.ts",
+    "src/app/pause.ts",
+    "src/app/debug.ts",
+    "src/ui/title.ts",
+    "src/ui/menu.ts",
+    "src/ui/settings.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/app/settings-store.test.ts",
+    "tests/app/pause.test.ts",
+    "tests/app/debug.test.ts",
+    "tests/app/title-pause.e2e.ts",
+    "tests/build/no-debug.test.ts",
+    "tests/sim/desk.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-B8csBXas.js",
+    "docs/play/assets/index-C7EKPHBx.css"
+  ],
+  "notes": "Outside the touches list: (1) tests/sim/desk.e2e.ts gains one 'click Start' line per test, because the desk now sits behind the title screen. (2) src/style.css holds the title, menu and settings styles. (3) docs/play/ is rebuilt output from npm run build, as T02 committed it. Debug stripping: main.ts gates the dynamic import on import.meta.env.MODE === 'development', not import.meta.env.DEV. DEV follows NODE_ENV, and under Vitest (NODE_ENV=test) a production buildSite emitted a debug chunk. no-debug.test.ts caught that. The maker credit is the generic 'A personal project by its maker. No employer or vendor is behind it.' (CREDIT in src/ui/title.ts) because the spec gives no name; the owner may want their name there. Continue is wired but canContinue is false until saving lands (R65). The 2D-mode and quality settings are stored and applied as data-view and data-motion attributes on <html>; the 3D view that will read them is a later task. Nothing was committed; the runner owns commits."
+}
