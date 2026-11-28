@@ -1,0 +1,94 @@
+{
+  "task": "T02",
+  "claims": [
+    {
+      "text": "R18: amounts are whole pence; rates in bps; mulDivHalfUp/applyBps work in BigInt and round half-up (half away from zero) once; fractions, zero/negative denominators and unsafe results are refused; exact at 900,719,925,474,099p x 100 bps where floats lose pence.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/money.test.ts",
+      "proof_output": "Tests  7 passed (7)"
+    },
+    {
+      "text": "R19/P1 (ledger): every posting must balance to the penny, have >=2 non-zero whole-pence lines on known accounts and a memo; balances are summed from postings only; a property test over 8 seeds x 300 random postings (1 in 5 off by a penny and refused) checks trialBalance is 0 and every balance equals an independently kept sum after each posting.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/ledger.test.ts",
+      "proof_output": "Tests  14 passed (14)"
+    },
+    {
+      "text": "R20: seeded sfc32 generator (splitmix32 seeding) held as plain data in GameState; golden values pinned for seeds 0, 1, 2^32-1; unbiased nextBelow with redraw, nextIntBetween, chanceBps boundaries exact.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/rng.test.ts",
+      "proof_output": "Tests  10 passed (10)"
+    },
+    {
+      "text": "Business-day clock: day 1 opens 09:00, one game minute per 250 ms (2 real minutes per 09:00-17:00 day from params); reaching the cutoff exactly ends the day and opens the next at 09:00; many small steps equal one big step.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/clock.test.ts",
+      "proof_output": "Tests  6 passed (6)"
+    },
+    {
+      "text": "R21/P8/R20/P1 at the core boundary: commands {id,type,payload}; a repeated applied id returns the identical state with a commandIgnored event; refused commands change nothing and are not recorded; prototype-named types refused; replays with the same seed and inputs are identical (also across a JSON round-trip mid-run); every command doubled gives the same state as once; ledger sums to zero and HUD cash equals the cash postings after every event.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/core.test.ts",
+      "proof_output": "Tests  21 passed (21)"
+    },
+    {
+      "text": "Fixed-step loop: 50 ms steps from an accumulator, frames capped at 1000 ms, negative time ignored, no time counted on the first frame or while stopped; 10 s of frames at 10-1000 ms frame lengths all give exactly 10 s of steps.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/loop.test.ts",
+      "proof_output": "Tests  9 passed (9)"
+    },
+    {
+      "text": "Dispatch: a control that sends its one command twice changes the game once; listeners are told only when something happened; ids are <session>-<n>.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/dispatch.test.ts",
+      "proof_output": "Tests  3 passed (3)"
+    },
+    {
+      "text": "R13: money shown as £1,240.00 (minus sign U+2212 for negatives) from whole pence, time as 'Day 6 · 16:52'; HUD model shows day/time, 'Settlement cutoff 17:00 (in 8h 00m)' countdown and cash derived from the ledger.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/format.test.ts tests/sim/hud.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  6 passed (6)"
+    },
+    {
+      "text": "Versioned params (PARAMS_VERSION 1, deep-frozen) hold the clock and money defaults; state records paramsVersion; src/sim uses no Math.random, Date, performance, DOM, storage, crypto or timers and imports no app/ui code.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/params.test.ts tests/sim/purity.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  10 passed (10)"
+    },
+    {
+      "text": "In a real browser (desktop and phone profiles) the built /play/ page shows the Status region with 'Day 1 · 09:0x', '17:00 (in 7h/8h ..m)', '£5,000.00', the clock advances, and stops while the page is hidden.",
+      "proof_cmd": "npx playwright test tests/sim/desk.e2e.ts",
+      "proof_output": "4 passed (6.4s)"
+    },
+    {
+      "text": "All verify scripts pass, including T01's existing e2e suite.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint/typecheck clean; build: CSP ok play/index.html, CSP ok index.html; test:unit Test Files 16 passed (16), Tests 163 passed (163); test:contracts no test files (passWithNoTests); test:e2e 20 passed (13.8s)"
+    },
+    {
+      "text": "Mutation spot-check: 27 single mutations (>= to >, +1, sign drops, bound changes, dedupe removed) across money, clock, ledger, core, rng, loop, format, hud and state were each killed by tests/sim.",
+      "proof_cmd": "python3 <scratchpad>/mut.py (applies each mutation, runs npx vitest run --project unit tests/sim, restores the file)",
+      "proof_output": "27 lines 'killed', 0 'SURVIVED'"
+    }
+  ],
+  "files_changed": [
+    "src/params/params.ts",
+    "src/sim/rng.ts",
+    "src/sim/money.ts",
+    "src/sim/clock.ts",
+    "src/sim/ledger.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/app/loop.ts",
+    "src/app/dispatch.ts",
+    "src/ui/format.ts",
+    "src/ui/hud.ts",
+    "src/ui/stations.ts",
+    "src/ui/desk.ts",
+    "src/main.ts",
+    "tests/sim/rng.test.ts",
+    "tests/sim/money.test.ts",
+    "tests/sim/clock.test.ts",
+    "tests/sim/ledger.test.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/loop.test.ts",
+    "tests/sim/dispatch.test.ts",
+    "tests/sim/format.test.ts",
+    "tests/sim/hud.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/desk.e2e.ts"
+  ],
+  "notes": "Uncommitted in the worktree. (1) `npm run build` rewrites the committed docs/play/ output; that is outside this task's touches, so I restored docs/play to HEAD after running it. The committed preview is therefore stale until the runner or a later task rebuilds it. (2) Half-up is defined as half away from zero (−1.5p → −2p), so a negative amount mirrors its positive one; it is documented in money.ts. (3) The ledger has a 'founderCapital' equity account that the design's account list doesn't have: the starting cash (params.money.startingCashPence = £5,000.00, a placeholder for balance tuning) has to come from somewhere for the posting to balance. It is separate from founderLoan (R41). (4) The only player command so far is setCompanyName (trimmed, at most 40 characters, no control characters), so dedupe has a real command to work on. Later systems add theirs to the handler map in core.ts. Refused commands don't record their id, so a corrected command can reuse it. (5) appliedCommandIds is an unbounded array; save compaction (R73) should cap or fold it. (6) UI tests live under tests/sim/ (pure hudModel/format tests plus desk.e2e.ts) because tests/ui isn't in touches. There is no jsdom, so the DOM HUD is proven by the Playwright test. (7) src/style.css isn't in touches, so the desk is unstyled semantic HTML (dl/ul) under the existing styles. (8) main.ts stops the loop while document.hidden, which is a small part of R16. Pausing for menus and prompts comes later."
+}
