@@ -13,6 +13,8 @@ import { createViteConfig } from '../../vite.config.ts';
 
 // Strings only the debug module holds: its global, its console line and its URL parameter.
 const MARKERS = [DEBUG_GLOBAL, 'float debug hooks', 'skipDays', "get('seed')", 'get("seed")'];
+// Attributes only tests would read: the UI test contract drives the game by roles and labels.
+const TEST_HOOKS = ['data-hud', 'dataset.hud', 'data-testid', 'dataset.testid'];
 
 let tmp: string;
 
@@ -25,7 +27,7 @@ const markersIn = (dir: string) => {
   const found: string[] = [];
   for (const file of filesUnder(dir)) {
     const text = readFileSync(file, 'utf8');
-    for (const marker of MARKERS) if (text.includes(marker)) found.push(`${file.slice(dir.length + 1)}: ${marker}`);
+    for (const marker of [...MARKERS, ...TEST_HOOKS]) if (text.includes(marker)) found.push(`${file.slice(dir.length + 1)}: ${marker}`);
   }
   return found;
 };

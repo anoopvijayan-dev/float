@@ -21,6 +21,9 @@ p { margin: 0 0 14px; color: var(--muted); }
 .credit { font-size: 15px; }
 .hint { font-size: 15px; margin: 4px 0 0; }
 .title-form { margin-top: 24px; }
+/* Said in words, not by colour alone (R12); #ff9b8f on the background is well over 4.5:1. */
+.problem { color: #ff9b8f; margin: 8px 0 0; }
+.problem:empty { display: none; }
 label { display: block; color: var(--text); }
 input[type="text"], select {
   display: block;
@@ -61,6 +64,9 @@ dialog.menu {
   border: 1px solid #3a4655;
   border-radius: 12px;
 }
+/* WebKit before 15.4 treats <dialog> as an unknown element: hide it when closed and centre it when open. */
+dialog.menu:not([open]) { display: none; }
+dialog.menu[role="dialog"][open] { display: block; position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 10; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.7); }
 dialog.menu::backdrop { background: rgb(0 0 0 / 0.7); }
 dialog.menu h2 { margin: 0 0 12px; font-size: 22px; }
 .settings .field { margin-bottom: 18px; }

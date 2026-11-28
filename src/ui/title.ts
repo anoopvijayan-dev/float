@@ -14,8 +14,11 @@ export interface TitleOptions {
   /** A saved game can be continued. */
   readonly canContinue: boolean;
   readonly preview: boolean;
-  /** Starts a new game; the name is trimmed and may be empty. */
-  readonly onStart: (companyName: string) => void;
+  /**
+   * Starts a new game; the name is trimmed and may be empty. Returns why the name was refused, and
+   * then the title screen stays, says why, and lets the player change it and start again.
+   */
+  readonly onStart: (companyName: string) => string | null;
   readonly onContinue: () => void;
 }
 
@@ -60,7 +63,20 @@ export function createTitle(doc: Document, options: TitleOptions): TitleScreen {
     started = true;
     run();
   };
-  const start = once(() => options.onStart(input.value.trim()));
+  const problem = text(doc, 'p', '', 'problem');
+  problem.id = 'company-name-problem';
+  problem.setAttribute('role', 'alert');
+  const start = () => {
+    if (started) return;
+    started = true;
+    const refused = options.onStart(input.value.trim());
+    if (refused === null) return;
+    started = false;
+    problem.textContent = refused;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', problem.id);
+    input.focus();
+  };
   if (options.canContinue) {
     const resume = text(doc, 'button', 'Continue', 'primary');
     resume.type = 'button';
@@ -77,7 +93,7 @@ export function createTitle(doc: Document, options: TitleOptions): TitleScreen {
     event.preventDefault();
     start();
   });
-  form.append(label, input, hint, actions);
+  form.append(label, input, hint, problem, actions);
 
   element.append(
     heading,

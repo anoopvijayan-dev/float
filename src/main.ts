@@ -105,20 +105,26 @@ async function boot(app: HTMLElement): Promise<void> {
   bar.className = 'bar';
   bar.append(company, pauseButton);
 
-  const play = (companyName: string) => {
-    if (companyName !== '') store.dispatch(command('setCompanyName', { name: companyName }));
+  // Returns why the name was refused, and then play does not start.
+  const play = (companyName: string): string | null => {
+    if (companyName !== '') {
+      const refused = store.dispatch(command('setCompanyName', { name: companyName })).find((e) => e.type === 'commandRejected');
+      if (refused !== undefined) return `Choose another company name: the ${refused.reason}.`;
+    }
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
     app.replaceChildren(bar, desk.element, menu.element);
-    // Esc pauses (R5); while the menu is open the browser's own Esc closes it.
+    // Esc pauses (R5); while the menu is open the browser's own Esc closes it, and where the
+    // browser has no modal dialog the menu's close does.
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !menu.open) {
-        event.preventDefault();
-        menu.show();
-      }
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      if (menu.open) menu.close();
+      else menu.show();
     });
     pause.release('title');
+    return null;
   };
 
   app.replaceChildren(
@@ -126,7 +132,7 @@ async function boot(app: HTMLElement): Promise<void> {
       canContinue: false,
       preview: !flags.launch,
       onStart: play,
-      onContinue: () => play(''),
+      onContinue: () => void play(''),
     }).element,
   );
 }

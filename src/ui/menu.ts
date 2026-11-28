@@ -1,6 +1,9 @@
 // The pause menu: a modal dialog with Resume and Settings. Game time stops while it is open (R16):
 // the shell holds the 'menu' pause reason from `onOpen` until `onClose`. Esc closes it, as the
 // browser does for any modal dialog, and the page behind it cannot be used while it is open.
+// WebKit before 15.4 has no showModal: there the menu is shown by its open attribute and the shell
+// closes it on Esc. Either way the pause is held only once the menu is on screen, so a menu that
+// fails to open can never leave game time stopped.
 
 import { createSettingsPanel, type SettingsPanelOptions } from './settings.ts';
 
@@ -40,7 +43,7 @@ export function createPauseMenu(doc: Document, options: PauseMenuOptions): Pause
     heading.textContent = 'Paused';
     const actions = doc.createElement('div');
     actions.className = 'actions';
-    const resume = button(doc, 'Resume', () => element.close(), 'primary');
+    const resume = button(doc, 'Resume', close, 'primary');
     actions.append(resume, button(doc, 'Settings', showSettings));
     body.replaceChildren(actions);
     resume.focus();
@@ -53,21 +56,46 @@ export function createPauseMenu(doc: Document, options: PauseMenuOptions): Pause
     heading.focus();
   };
 
-  element.addEventListener('close', () => options.onClose());
+  const native = typeof element.showModal === 'function' && typeof element.close === 'function';
+  if (!native) {
+    // Where <dialog> is not a real dialog, say what it is.
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-modal', 'true');
+  }
+  const isOpen = () => element.hasAttribute('open');
+  let holding = false;
+  const closed = () => {
+    if (!holding) return;
+    holding = false;
+    options.onClose();
+  };
+  // A close event can arrive after the menu was opened again; it only counts while it is shut.
+  element.addEventListener('close', () => {
+    if (!isOpen()) closed();
+  });
+
+  function close(): void {
+    if (!isOpen()) return;
+    if (native) element.close();
+    else {
+      element.removeAttribute('open');
+      closed();
+    }
+  }
 
   return {
     element,
     get open() {
-      return element.open;
+      return isOpen();
     },
     show() {
-      if (element.open) return;
+      if (isOpen()) return;
+      if (native) element.showModal();
+      else element.setAttribute('open', '');
+      holding = true;
       options.onOpen();
-      element.showModal();
       showMenu();
     },
-    close() {
-      if (element.open) element.close();
-    },
+    close,
   };
 }

@@ -1,6 +1,7 @@
 // The title screen (R2), the pause menu and its rules (R16), the settings record and touch
 // targets (R6), driven through accessible roles and labels as the UI test contract says.
 import { expect, test, type Page } from '@playwright/test';
+import { hudValue } from './hud-locator.ts';
 
 const PREVIEW = '/off/play/';
 const LAUNCHED = '/on/';
@@ -14,7 +15,8 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-const clock = (page: Page) => page.locator('[data-hud="time"]');
+// The HUD is read through its terms, as the UI test contract says, never by a test-only attribute.
+const clock = (page: Page) => hudValue(page, 'Time');
 
 async function start(page: Page, name = '') {
   if (name !== '') await page.getByLabel('Company name (optional)').fill(name);
@@ -73,6 +75,28 @@ test.describe('title screen (R2)', () => {
     await expect(page.locator('.company img')).toHaveCount(0);
   });
 
+  // Verify finding: a refused name was dropped in silence and the once guard stopped a retry.
+  test('says why a company name is refused, keeps the title screen, and lets the player fix it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(PREVIEW);
+    await page.waitForTimeout(500);
+    const input = page.getByLabel('Company name (optional)');
+    await input.fill('Acme\tPay');
+    await expect(input).toHaveValue('Acme\tPay');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Choose another company name: the name must not contain control characters.');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toBeFocused();
+    // Still on the title screen, with game time not started.
+    await expect(page.getByRole('region', { name: 'Status' })).toHaveCount(0);
+    await input.fill('Acme Pay');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('.company')).toHaveText('Acme Pay');
+    await expect(clock(page)).toHaveText('Day 1 · 09:00');
+    await expectRunning(page);
+    expect(errors).toEqual([]);
+  });
+
   test('starts with Enter in the name field, keyboard only (R12)', async ({ page }) => {
     await page.goto(PREVIEW);
     await page.getByLabel('Company name (optional)').fill('Garage Pay');
@@ -129,6 +153,42 @@ test.describe('pause menu (R16)', () => {
     await expectFrozen(page);
     await setHidden(false);
     await expectRunning(page);
+  });
+});
+
+// Verify finding: on WebKit before 15.4 <dialog> has no showModal, and the menu once held the
+// 'menu' reason before showModal threw, so time stopped for good with nothing on screen.
+test.describe('pause menu without a native modal dialog (R16)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+      delete proto.showModal;
+      delete proto.close;
+    });
+  });
+
+  test('pauses, resumes and runs again, and is never stuck', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(PREVIEW);
+    await start(page);
+    await expectRunning(page);
+    for (const open of [() => page.keyboard.press('Escape'), () => page.getByRole('button', { name: 'Pause' }).click()]) {
+      await open();
+      const menu = page.getByRole('dialog', { name: 'Paused' });
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
+      await expectFrozen(page, 800);
+      await menu.getByRole('button', { name: 'Resume' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectRunning(page);
+    }
+    // Esc closes it too.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expectRunning(page);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -254,7 +314,9 @@ test('a double tap on Start starts one game', async ({ page }) => {
 });
 
 test('every control on the title screen, menu and settings is at least 44 × 44 CSS px (R6)', async ({ page }, info) => {
-  for (const viewport of info.project.name === 'phone' ? [{ width: 412, height: 839 }, { width: 839, height: 412 }] : [null]) {
+  // Phones in portrait and landscape (Pixel 7 and iPhone 13 sizes); desktop as it is.
+  const vp = info.project.use.viewport;
+  for (const viewport of info.project.use.isMobile && vp ? [vp, { width: vp.height, height: vp.width }] : [null]) {
     if (viewport !== null) await page.setViewportSize(viewport);
     await page.goto(PREVIEW);
     const targets = [page.getByRole('button', { name: 'Start' }), page.getByLabel('Company name (optional)')];
