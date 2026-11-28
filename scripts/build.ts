@@ -1,5 +1,6 @@
 // Builds the site into docs/ (served by GitHub Pages) according to the launch flag (R80):
-// - launch off: the game goes to docs/play/ (noindex) and the holding page stays at the root;
+// - launch off: the game goes to docs/play/ (noindex) and the holding page stays at the root,
+//   its inline styles moved to docs/holding.css so it too is served under the CSP;
 // - launch on: the game takes the root and the holding page is kept at docs/holding/.
 // Every page the build writes carries the CSP and is audited before the build succeeds (R77).
 // The build never empties docs/ as a whole: og.jpg, garage.jpg and .nojekyll stay.
@@ -179,20 +180,32 @@ function localFiles(html: string): string[] {
   return fetchedUrls(parseTags(html)).filter((u) => !/^([a-z][a-z\d+.-]*:|\/|#)/i.test(u) && !u.includes('..'));
 }
 
+/** Puts the holding page in pageDir under the CSP, with its styles in holding.css beside it. */
+function writeHoldingPage(source: string, pageDir: string): void {
+  const { html, css } = transformHoldingPage(source);
+  writeFileSync(join(pageDir, 'index.html'), html);
+  if (css !== '') writeFileSync(join(pageDir, HOLDING_CSS), css);
+}
+
 function keepHoldingPage(docsDir: string): void {
   const source = readFileSync(join(docsDir, 'index.html'), 'utf8');
-  const { html, css } = transformHoldingPage(source);
   const dir = join(docsDir, HOLDING_DIR);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), html);
-  if (css !== '') writeFileSync(join(dir, HOLDING_CSS), css);
-  for (const file of localFiles(html)) {
+  // Copy the files the page fetches (holding.css included, once the root page has been moved under
+  // the CSP), then write the page; a stylesheet taken from inline styles replaces any copy.
+  for (const file of localFiles(transformHoldingPage(source).html)) {
     const from = join(docsDir, file);
-    if (file !== HOLDING_CSS && existsSync(from)) {
+    if (existsSync(from)) {
       mkdirSync(dirname(join(dir, file)), { recursive: true });
       copyFileSync(from, join(dir, file));
     }
   }
+  writeHoldingPage(source, dir);
+}
+
+/** Local files a page links that are not on disk, so a page never ships with a missing asset. */
+function missingLocalFiles(page: string): string[] {
+  return localFiles(readFileSync(page, 'utf8')).filter((file) => !existsSync(join(dirname(page), file)));
 }
 
 function restoreHoldingPage(docsDir: string): void {
@@ -263,19 +276,21 @@ async function buildLocked({ docsDir, flags, logLevel }: BuildOptions): Promise<
       restoreHoldingPage(docsDir);
       rmSync(join(docsDir, ASSETS_DIR), { recursive: true, force: true });
     }
+    // Every page the site serves carries the CSP (R77), the holding page at the root included.
+    writeHoldingPage(readFileSync(rootPage, 'utf8'), docsDir);
     gameDir = join(docsDir, PREVIEW_DIR);
     await viteBuild(createViteConfig({ flags, outDir: gameDir, logLevel }));
-    audits.push([join(gameDir, 'index.html'), true]);
-    if (rootIsGame) audits.push([rootPage, false]);
+    audits.push([join(gameDir, 'index.html'), true], [rootPage, false]);
   }
 
   const nojekyll = join(docsDir, '.nojekyll');
   if (!existsSync(nojekyll)) writeFileSync(nojekyll, '');
 
   const failures = audits.flatMap(([page, isGame]) =>
-    auditHtml(readFileSync(page, 'utf8'), { noindex: isGame ? !flags.launch : false }).map(
-      (problem) => `${relative(docsDir, page)}: ${problem}`,
-    ),
+    [
+      ...auditHtml(readFileSync(page, 'utf8'), { noindex: isGame ? !flags.launch : false }),
+      ...missingLocalFiles(page).map((file) => `missing local file ${file}`),
+    ].map((problem) => `${relative(docsDir, page)}: ${problem}`),
   );
   if (failures.length > 0) throw new Error(`Built pages break the site policy:\n  ${failures.join('\n  ')}`);
   return { gameDir, pages: audits.map(([page]) => page) };

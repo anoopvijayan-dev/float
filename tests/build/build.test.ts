@@ -2,11 +2,13 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { auditHtml, buildSite } from '../../scripts/build.ts';
+import { CSP, auditHtml, buildSite } from '../../scripts/build.ts';
 import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
 
 const REAL_DOCS = resolve(import.meta.dirname, '../../docs');
-const HOLDING_ORIGINAL = readFileSync(join(REAL_DOCS, 'index.html'), 'utf8');
+// The holding page as it was before the build first moved it under the CSP (commit 4192ac3).
+const HOLDING_ORIGINAL = readFileSync(resolve(import.meta.dirname, 'fixtures/holding-original.html'), 'utf8');
+const ORIGINAL_CSS = /<style>([\s\S]*?)<\/style>/.exec(HOLDING_ORIGINAL)![1];
 const HOLDING_HEADLINE = 'Start a payments company in a garage.';
 const GAME_MARKER = '<meta name="generator" content="float-game">';
 
@@ -18,6 +20,9 @@ let docs: string;
 beforeEach(() => {
   docs = join(mkdtempSync(join(tmpdir(), 'float-build-')), 'docs');
   cpSync(REAL_DOCS, docs, { recursive: true });
+  // Start from the original page, so every test also covers the first build after it.
+  writeFileSync(join(docs, 'index.html'), HOLDING_ORIGINAL);
+  rmSync(join(docs, 'holding.css'), { force: true });
 });
 
 afterEach(() => {
@@ -25,6 +30,9 @@ afterEach(() => {
 });
 
 const read = (...p: string[]) => readFileSync(join(docs, ...p), 'utf8');
+const bodyOf = (html: string) => html.slice(html.indexOf('<body>'));
+const headTags = (html: string) =>
+  [...html.slice(0, html.indexOf('</head>')).matchAll(/<(meta|title)[^>]*>(?:[^<]*<\/title>)?/g)].map((m) => m[0]);
 const scriptSrcs = (html: string) => [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
 
 describe('buildSite with the launch flag off (R80)', () => {
@@ -40,19 +48,50 @@ describe('buildSite with the launch flag off (R80)', () => {
     expect(existsSync(join(docs, 'play', srcs[0]))).toBe(true);
   });
 
-  it('leaves the holding page and its images at the root untouched', async () => {
+  it('keeps the holding page at the root with the same content, its styles moved to holding.css under the CSP (R77)', async () => {
     const before = ['garage.jpg', 'og.jpg'].map((f) => readFileSync(join(docs, f)));
     await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
-    expect(read('index.html')).toBe(HOLDING_ORIGINAL);
+    const root = read('index.html');
+    expect(auditHtml(root, { noindex: false })).toEqual([]);
+    expect(bodyOf(root)).toBe(bodyOf(HOLDING_ORIGINAL));
+    expect(headTags(root)).toEqual([
+      '<meta charset="utf-8">',
+      `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
+      ...headTags(HOLDING_ORIGINAL).slice(1),
+    ]);
+    expect(root).toContain('<link rel="stylesheet" href="holding.css">');
+    expect(read('holding.css')).toBe(`${ORIGINAL_CSS}\n`);
     expect(['garage.jpg', 'og.jpg'].map((f) => readFileSync(join(docs, f)))).toEqual(before);
     expect(existsSync(join(docs, '.nojekyll'))).toBe(true);
     expect(existsSync(join(docs, 'holding'))).toBe(false);
     expect(existsSync(join(docs, 'assets'))).toBe(false);
   });
 
+  it('leaves an already moved holding page and its stylesheet byte-identical on a rebuild', async () => {
+    await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
+    const [page, css] = [read('index.html'), read('holding.css')];
+    await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
+    expect(read('index.html')).toBe(page);
+    expect(read('holding.css')).toBe(css);
+  });
+
+  it('matches the holding page committed in docs/, so the live root already has the CSP', async () => {
+    await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
+    expect(read('index.html')).toBe(readFileSync(join(REAL_DOCS, 'index.html'), 'utf8'));
+    expect(read('holding.css')).toBe(readFileSync(join(REAL_DOCS, 'holding.css'), 'utf8'));
+  });
+
   it('lists every built page and every one passes the audit', async () => {
     const result = await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
-    expect(result.pages).toEqual([join(docs, 'play', 'index.html')]);
+    expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html')]);
+  });
+
+  it('fails when a page links a local file that does not exist', async () => {
+    await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
+    rmSync(join(docs, 'holding.css'));
+    await expect(buildSite({ docsDir: docs, flags: off, logLevel: 'silent' })).rejects.toThrow(
+      'index.html: missing local file holding.css',
+    );
   });
 
   it('replaces stale preview assets on a rebuild', async () => {
@@ -134,6 +173,17 @@ describe('turning the launch flag back off (rollback)', () => {
     expect(existsSync(join(docs, 'assets'))).toBe(false);
     expect(auditHtml(read('play', 'index.html'), { noindex: true })).toEqual([]);
     expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html')]);
+  });
+
+  it('keeps the stylesheet with /holding/ when launching again after a rollback', async () => {
+    await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
+    await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
+    rmSync(join(docs, 'holding'), { recursive: true });
+    await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
+    const holding = read('holding', 'index.html');
+    expect(holding).toContain('<link rel="stylesheet" href="holding.css">');
+    expect(read('holding', 'holding.css')).toBe(`${ORIGINAL_CSS}\n`);
+    expect(auditHtml(holding)).toEqual([]);
   });
 
   it('refuses when the root is the game and no holding page is kept', async () => {

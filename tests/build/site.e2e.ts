@@ -8,7 +8,7 @@ const HOLDING_HEADLINE = 'Start a payments company in a garage.';
 async function open(page: Page, path: string) {
   const problems: string[] = [];
   page.on('console', (m) => {
-    // The untouched holding page has no icon, so the browser asks for /favicon.ico at the host root.
+    // The holding page has no icon, so the browser asks for /favicon.ico at the host root.
     if (m.location().url.endsWith('/favicon.ico')) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`console ${m.type()}: ${m.text()}`);
   });
@@ -36,9 +36,11 @@ async function robots(page: Page) {
 }
 
 test.describe('launch flag off', () => {
-  test('the root still serves the holding page unchanged', async ({ page }) => {
+  test('the root still serves the holding page, styled, under the CSP', async ({ page }) => {
     const problems = await open(page, '/off/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HOLDING_HEADLINE);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 13, 16)');
+    expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(1);
     await expect(page.locator('img').first()).toHaveJSProperty('complete', true);
     expect(await page.locator('img').first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     expect(problems).toEqual([]);
@@ -82,6 +84,19 @@ test.describe('launch flag off', () => {
     await open(page, '/off/play/');
     await open(page, '/off/');
     expect(await context.cookies()).toEqual([]);
+  });
+
+  test('the CSP blocks inline script on the holding page at the root', async ({ page }) => {
+    const problems = await open(page, '/off/');
+    const inlineRan = await page.evaluate(() => {
+      const s = document.createElement('script');
+      s.textContent = 'window.__inlineRan = true';
+      document.head.append(s);
+      return (window as { __inlineRan?: boolean }).__inlineRan === true;
+    });
+    expect(inlineRan).toBe(false);
+    // The violation event is reported after the blocked script, so wait for it.
+    await expect.poll(() => problems.some((p) => p.includes('CSP violation: script-src'))).toBe(true);
   });
 });
 
