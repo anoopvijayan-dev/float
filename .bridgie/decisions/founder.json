@@ -899,13 +899,20 @@
         "keep the signed rules"
       ],
       "allow_free_text": false,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "accept the change",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-28T10:06:14.956Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T10:06:47.796Z",
+      "effect": "the bet is now held to the current policy",
+      "created_at": "2026-11-28T10:06:14.956Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     }
   ]
 }

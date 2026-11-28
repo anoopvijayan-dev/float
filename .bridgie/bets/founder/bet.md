@@ -19,9 +19,14 @@ sign_track: launch
 signed_at: "2026-11-27T23:01:22.168Z"
 signed_by: anoop
 governance:
-  at: "2026-11-27T23:01:22.168Z"
+  at: "2026-11-28T10:06:47.791Z"
   rules:
-    tiers: [adversarial]
+    tiers:
+      - mechanical
+      - specified
+      - contracts
+      - adversarial
+      - behavioural
     approvers: 1
     cross_family: false
     auto_accept: false
@@ -34,10 +39,11 @@ governance:
       small: { harden: false, skip_tiers: [behavioural, dual_run] }
       medium: { harden: null, skip_tiers: [] }
       large: { harden: true, skip_tiers: [] }
-    commands: null
+    commands: 5e893e4ecf6a
     sandbox: auto
     sandbox_network: [api.nuget.org, files.pythonhosted.org, pypi.org, registry.npmjs.org]
     drift_check: true
+  accepted_by: anoop
 ---
 
 # Fintech founder: first-person payments tycoon
@@ -156,6 +162,7 @@ Every answer and decision, dated.
 - 2026-11-28 D28 (question): No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended) → recorded [anoop through claude-code (relayed)]
 - 2026-11-28 D29 (question): Bet, decision log, requirements, design, test results and acceptance, leaving out D14, D21 and any LinkedIn analytics numbers (recommended) → recorded [anoop through claude-code (relayed)]
 - 2026-11-28 D30 (approve_design): approve → design approved [anoop through claude-code (relayed)]
+- 2026-11-28 D31 (governance): accept the change → the bet is now held to the current policy [anoop through claude-code (relayed)]
 
 ## Idea
 
