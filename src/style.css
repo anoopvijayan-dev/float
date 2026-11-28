@@ -16,3 +16,66 @@ main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
 h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
 p { margin: 0 0 14px; color: var(--muted); }
 .label { color: var(--amber); }
+
+/* Title screen, pause menu and settings. Every touch target is at least 44 × 44 CSS px (R6). */
+.credit { font-size: 15px; }
+.hint { font-size: 15px; margin: 4px 0 0; }
+.title-form { margin-top: 24px; }
+/* Said in words, not by colour alone (R12); #ff9b8f on the background is well over 4.5:1. */
+.problem { color: #ff9b8f; margin: 8px 0 0; }
+.problem:empty { display: none; }
+label { display: block; color: var(--text); }
+input[type="text"], select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text);
+  background: #151a21;
+  border: 1px solid #3a4655;
+  border-radius: 8px;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 20px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: #1d2430;
+  border: 1px solid #3a4655;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button.primary { color: #111; background: var(--amber); border-color: var(--amber); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.company { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+dialog.menu {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px 16px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid #3a4655;
+  border-radius: 12px;
+}
+/* WebKit before 15.4 treats <dialog> as an unknown element: hide it when closed and centre it when open. */
+dialog.menu:not([open]) { display: none; }
+dialog.menu[role="dialog"][open] { display: block; position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 10; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.7); }
+dialog.menu::backdrop { background: rgb(0 0 0 / 0.7); }
+dialog.menu h2 { margin: 0 0 12px; font-size: 22px; }
+.settings .field { margin-bottom: 18px; }
+.settings label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.settings input[type="checkbox"] { width: 24px; height: 24px; margin: 0; accent-color: var(--amber); }
+.settings input[type="range"] { display: block; width: 100%; min-height: 44px; accent-color: var(--amber); }
+output { color: var(--amber); }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}

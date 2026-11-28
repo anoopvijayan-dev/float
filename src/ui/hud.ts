@@ -41,10 +41,10 @@ export function createHud(doc: Document, params: Params): Hud {
   const list = doc.createElement('dl');
   const values = new Map<keyof HudModel, HTMLElement>();
   for (const row of ROWS) {
+    // Each value follows its term; that pairing is also how the tests find it.
     const dt = doc.createElement('dt');
     dt.textContent = row.label;
     const dd = doc.createElement('dd');
-    dd.dataset.hud = row.key;
     values.set(row.key, dd);
     list.append(dt, dd);
   }
