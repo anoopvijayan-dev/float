@@ -1,0 +1,12 @@
+ .../{index-CjS8e0qu.js => index-DIh713br.js}       |  66 ++---
+ docs/play/index.html                               |   2 +-
+ src/main.ts                                        |  13 +-
+ src/ui/settings.ts                                 |   5 +-
+ src/view3d/camera.ts                               |  24 +-
+ src/view3d/motion.ts                               | 101 +++++++
+ src/view3d/quality.ts                              | 129 +++++++++
+ src/view3d/scene.ts                                |  98 ++++++-
+ tests/e2e/motion.spec.ts                           | 291 +++++++++++++++++++++
+ tests/view3d/motion.test.ts                        | 210 +++++++++++++++
+ tests/view3d/quality.test.ts                       | 241 +++++++++++++++++
+ 11 files changed, 1132 insertions(+), 48 deletions(-)

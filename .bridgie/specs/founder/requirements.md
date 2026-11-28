@@ -2,7 +2,7 @@
 
 The living spec is empty, so every requirement here is new: no Changes lines and no Removed section. No real money moves anywhere. Every amount is simulated, so ledger correctness is tagged data, not money. Values called defaults live in the game's parameter file and are shown on the model notes page (R59); tests read them from there.
 
-Groups: R1–R14 delivery, 3D and controls · R15–R21 clock and money model · R22–R43 the payments systems · R44–R56 hiring, rules and staff mistakes · R57–R64 teaching and the reader's next step · R65–R73 saving · R74–R78 privacy and security · R79–R83 hosting, flags and operations · P1–P15 properties.
+Groups: R1–R14 delivery, 3D and controls · R15–R21 clock and money model · R22–R43 the payments systems · R44–R56 hiring, rules and staff mistakes · R57–R64 teaching and the reader's next step · R65–R73 saving · R74–R78 privacy and security · R79–R83 hosting, flags and operations · R84–R88 the phone layout · P1–P16 properties.
 
 ## R1 · ubiquitous · risk: ux
 THE SYSTEM SHALL be a free browser game served as static files from the project's GitHub Pages site, playable with no sign-up, no install, no payment and nothing to buy.
@@ -64,7 +64,7 @@ WHILE the game is paused, its page is hidden, or a menu, a tutorial prompt, the 
 THE SYSTEM SHALL stop game time, and no game time SHALL pass while the game is closed.
 
 ## R17 · ubiquitous · risk: ux
-THE SYSTEM SHALL always show during play the day and time, the next cutoff or deadline, cash, total reserve held, collateral required against collateral held, and this period's chargeback ratio against the sponsor bank's thresholds.
+THE SYSTEM SHALL show during play, at most one tap or click away, the day and time, the next cutoff or deadline, cash, total reserve held, collateral required against collateral held, and this period's chargeback ratio against the sponsor bank's thresholds. In the full layout all of them SHALL show at once. In the compact layout (R84), the slim status bar SHALL always show the day and time, cash and the settlement cutoff, and the rest SHALL show when the player expands it.
 
 ## R18 · ubiquitous · risk: data
 THE SYSTEM SHALL hold every amount as a whole number of pence with currency GBP, express rates in basis points, round each computed fee or percentage half-up to the penny once per posting, and never use floating-point numbers for amounts.
@@ -173,7 +173,7 @@ WHEN the player has reviewed a payment, responded to a chargeback and run a sett
 THE SYSTEM SHALL unlock hiring and prompt the first hire.
 
 ## R46 · ubiquitous · risk: ux
-THE SYSTEM SHALL let a cold player who follows the on-screen prompts make their first hire within 8 minutes of opening the link (median across the cold play test, no player over 12), and reach the first-review report within 25 minutes. These targets are proposed until the owner confirms them.
+THE SYSTEM SHALL let a cold player who follows the on-screen prompts make their first hire within 8 minutes of opening the link (median across the cold play test, no player over 12), and reach the first-review report within 25 minutes. The owner confirmed these targets on 2026-11-28 (D26).
 
 ## R47 · event · risk: ux
 WHEN the player hires
@@ -244,8 +244,8 @@ THE SYSTEM SHALL put on the first-review report and the pause menu:
 - links to the model notes, the build record and the maker's LinkedIn profile;
 - a “share my result” action that copies a short text result with the game's link, or opens the device's share sheet. The text SHALL contain nothing personal beyond the company name the player typed.
 
-## R64 · ubiquitous · risk: ux
-THE SYSTEM SHALL publish a readable build record on the same site. The record is generated at build time from the Bridgie files on a publish list the owner controls (by default the bet, decision log, requirements, design, test results and acceptance), and leaves out anything not on the list.
+## R64 · ubiquitous · risk: security
+THE SYSTEM SHALL publish a readable build record on the same site. The record is generated at build time from the Bridgie files on a publish list the owner controls (by default the bet, decision log, requirements, design, test results and acceptance), and leaves out anything not on the list. Within the files it publishes, it SHALL leave out the questions about and answers to the owner's employer policy (D14, D21) and any LinkedIn analytics figures (D29), and the build SHALL fail rather than publish a record that still contains one of them.
 
 ## R65 · event · risk: data
 WHEN a business day ends, the page becomes hidden, or 60 s of play have passed since the last save
@@ -313,11 +313,31 @@ THE SYSTEM SHALL let each non-core system (merchant onboarding, reconciliation b
 
 ## R82 · event · risk: infra
 WHEN the site is deployed, and every 6 hours from launch day to the read date (2027-01-15)
-THE SYSTEM SHALL run an automated check against the live URL in a phone and a desktop browser profile. The check loads the game and plays the scripted path to the first hire. It fails, and notifies the owner, on any console error, third-party request, missing asset or missed load budget.
+THE SYSTEM SHALL run an automated check against the live URL in a phone and a desktop browser profile. The check loads the game and plays the scripted path to the first hire. It fails, and notifies the owner, on any console error, third-party request, missing asset or missed load budget, and, in the phone profile, when anything but the crosshair is drawn over the clear area of the 3D view (R85).
 
 ## R83 · conditional · risk: ux
 IF an unhandled error stops the game
 THEN THE SYSTEM SHALL show a recovery screen that reloads from the last save and offers a “copy error report” button. The report holds only the error, build id, browser name and version, and seed, and nothing is sent anywhere.
+
+## R84 · state · risk: ux
+WHILE the viewport is less than 800 CSS px wide or less than 500 CSS px tall (the compact layout), in the 3D view and in the 2D desk mode
+THE SYSTEM SHALL show the status as one slim bar along the top edge, below the device's safe area and at most 56 CSS px tall, holding the day and time, cash and the settlement cutoff. On a viewport 360 CSS px wide the three SHALL show in full without clipping, for any day up to 999 and any cash balance of up to eight digits of pounds, positive or negative. Tapping or clicking the bar outside its pause control SHALL expand the full status (R17) over what lies beneath, and a second tap or click on the bar, or one outside the full status, SHALL collapse it and do nothing else. The bar SHALL stay in view while a panel is open. The status SHALL start collapsed whenever a game is started or continued, and whether it is expanded SHALL NOT be saved.
+
+## R85 · state · risk: ux
+WHILE the 3D view is shown in the compact layout and nothing the player opened (R86) is showing
+THE SYSTEM SHALL keep the world visible and usable. Nothing but the crosshair SHALL be drawn over the clear area, which is the centred rectangle half the viewport's width and half its height. Outside it, only the slim bar, the control that opens the station list, one notice slot and, on a touch device, the on-screen stick SHALL be drawn over the view. A drag in the clear area on a touch device SHALL look around (R6), as SHALL a click there that captures the pointer on desktop (R5), and the stick SHALL be uncovered and respond to touch.
+
+## R86 · state · risk: ux
+WHILE the 3D view is shown in the compact layout
+THE SYSTEM SHALL cover the clear area only with what the player opened: the station list, the full status, a station panel, the event feed, the ledger, the staff board, the hiring screen or the rules builder. Each SHALL open only on the player's tap, click or key, and SHALL close with one tap or click. The control that opens the station list SHALL be in reach whenever nothing is open, and SHALL show the total of the backlogs the list shows. Content the game raises itself (a notice, an event feed entry, a sponsor bank review or collateral top-up, a tutorial prompt, the hiring prompt or an incident) SHALL appear in the notice slot, outside the clear area and off the stick, one item at a time with a count of the others, and SHALL open in full on tap. Only the screens that replace play (the title screen, the pause menu and settings, the end of a run, the first-review report and the crash recovery screen) MAY cover the view without the player opening them.
+
+## R87 · state · risk: ux
+WHILE the full status is collapsed in the compact layout and a figure it hides is in a warning state (an evidence deadline falls before the end of the current business day, collateral held is below collateral required, or the chargeback ratio is at or above the early-warning threshold while the thresholds apply)
+THE SYSTEM SHALL mark the slim bar with a warning that has a text label (the figure's name, or how many figures when more than one), does not rely on colour alone (R12), and does not make the bar taller.
+
+## R88 · event · risk: ux
+WHEN the viewport changes size or orientation during play (a rotation, a window resize, or the browser's toolbars or on-screen keyboard showing or hiding)
+THE SYSTEM SHALL switch between the compact and full layouts at the limits R84 sets, without pausing or changing the game, and SHALL keep the open panel open with its scroll position and keyboard focus.
 
 ## P1 · property
 For any seed and any sequence of player commands, the postings in the ledger SHALL sum to zero after every event, and every balance shown SHALL equal the sum of its account's postings.
@@ -378,3 +398,7 @@ Validates: R41
 ## P15 · property
 For any save, compacting it SHALL leave every ledger balance and every open chargeback window unchanged.
 Validates: R73
+
+## P16 · property
+For any viewport from 360 to 799 CSS px wide and 560 to 1,200 tall, or from 640 to 1,000 wide and 280 to 499 tall, and any point in a seeded run, the slim bar SHALL be at most 56 CSS px tall below the safe area with its three values unclipped, and every control the compact layout draws over the view SHALL be at least 44 × 44 CSS px. In the 3D view, with nothing the player opened showing and any number of game-raised items waiting, no element but the crosshair SHALL be drawn over the clear area, only the elements R85 names SHALL be drawn over the rest of the view, and on a touch device the stick SHALL be the topmost element at its centre. After any rotation or resize, the panel that was open SHALL still be open, with the same focus.
+Validates: R6, R17, R84, R85, R86, R88

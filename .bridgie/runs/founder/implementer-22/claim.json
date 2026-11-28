@@ -1,0 +1,50 @@
+{
+  "task": "T14",
+  "claims": [
+    {
+      "text": "Quality governor (src/view3d/quality.ts): five rungs, lowest first [0.5 res, 0.75 res, full res no shadows, +shadows, +effects]. Automatic starts at the top and judges the median of the last 30 drawn frames, after 3 settling frames, ignoring gaps over 1 s. It steps down one rung, effects first, then shadows, then resolution, when the median is above 28 ms (about 36 fps), so it lowers quality before the median falls under 30 fps. It never steps back up. Fixed low/medium/high hold rungs 0/2/4. Unit tests check the boundaries at exact values (28 ms holds, 28.01 drops on the 33rd sample, a 1000 ms gap counts, 1001 does not, the sliding window, median parity) and the pixel ratio (device DPR capped at 2, times the scale).",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/quality.test.ts tests/view3d/motion.test.ts tests/sim/loop.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  52 passed (52)"
+    },
+    {
+      "text": "Game time advances at the same rate whatever the frame rate. The clock runs on the existing fixed-step loop (src/app/loop.ts) and never reads the governor (unit test 'gives the same game time at any frame rate'). In the browser, a 1600x900 @2x software-rendered view starts too slow for the top rung. While walking, automatic lowers the canvas resolution, the HUD clock stays within 2 game minutes (+5%) of real elapsed time at 2 real minutes per business day, and the settings panel then reads 'Now drawing at 75%/50% resolution, no shadows, no effects.'",
+      "proof_cmd": "npx vitest run --project unit tests/sim/loop.test.ts -t \"same game time at any frame rate\" && npx playwright test tests/e2e/motion.spec.ts --project desktop -g \"too slow\"",
+      "proof_output": "Tests  1 passed | 9 skipped (10)\n✓  6 [desktop] › tests/e2e/motion.spec.ts:255:3 › on a device too slow for full quality (R10) › automatic lowers the quality while walking, and game time keeps its rate (50.2s)"
+    },
+    {
+      "text": "Render quality setting: low draws the canvas at exactly 0.5 x CSS size x DPR, and high at full size. The settings panel says what the view is drawing now.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project desktop -g \"render quality setting\"",
+      "proof_output": "✓  5 [desktop] › tests/e2e/motion.spec.ts:224:1 › the render quality setting sets the resolution, and the settings say what is drawn (R10) (1.8s)"
+    },
+    {
+      "text": "Reduced motion, from the device (prefers-reduced-motion) or from the setting: travel to a station is a cut (at most 2 distinct canvas views, against more than 4 for the glide), and there is no head bob. When walking stops with full motion, the bobbing eye comes level: exactly 2 views, then still. With reduced motion: at most 1 view. Camera shake is set off by chargebackArrived 0.4, chargebackLostByDefault 0.6 and runEnded 1, and dies at 1.5 per second. With reduced motion, neither bob nor shake is ever applied: the offset is exactly NO_OFFSET, and the scene draws eye(pose, NO_OFFSET) whenever reducedMotion() is true. The bob follows distance walked, not time, so it does not depend on the frame rate.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project desktop -g \"R7, R11\" --repeat-each 5",
+      "proof_output": "15 passed (33.8s)"
+    },
+    {
+      "text": "Field of view is adjustable in settings (50 to 100 degrees). The view widens and narrows, returning to 75 gives the identical view, and the choice survives a reload.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project desktop -g \"field of view\"",
+      "proof_output": "✓  4 [desktop] › tests/e2e/motion.spec.ts:186:1 › the field of view setting widens and narrows the 3D view, and is kept (R11) (4.1s)"
+    },
+    {
+      "text": "All verify scripts pass: lint, typecheck, unit, contracts, build (CSP ok), and the full e2e suite in all projects.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "Test Files  56 passed (56)\n      Tests  640 passed (640)\n  CSP ok  play/index.html\n  35 skipped\n  169 passed (5.8m)"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/quality.ts",
+    "src/view3d/motion.ts",
+    "src/view3d/camera.ts",
+    "src/view3d/scene.ts",
+    "src/main.ts",
+    "src/ui/settings.ts",
+    "tests/view3d/quality.test.ts",
+    "tests/view3d/motion.test.ts",
+    "tests/e2e/motion.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DIh713br.js",
+    "docs/play/assets/index-CjS8e0qu.js (deleted, replaced by the rebuilt bundle)"
+  ],
+  "notes": "This attempt resumed the interrupted attempt's uncommitted work and finished it. (1) Outside the listed touches: src/view3d/scene.ts (it applies the rung to the renderer and the eye offset to the camera), src/main.ts (it passes the quality setting to the view, and sim events to shake), src/ui/settings.ts (the 'Now drawing at ...' hint) and the rebuilt docs/play bundle. None changes a shared contract. (2) The previous attempt's 200 ms head-bob fade made tests/e2e/touch.spec.ts:239 fail on iphone-webkit: that test expects the view to hold still the moment the stick is let go. I did not edit that test. Instead the bob now ends, eye level, in the frame the player stops, and the e2e uses that single levelling frame (2 views with full motion, at most 1 with reduced) as the in-browser signal that the bob is on or off. (3) The top rung's point-light shadow map is now drawn once per change of rung or garage (shadowMap.autoUpdate = false), not every frame, because nothing in the garage moves. When the staff avatars (T17) move, they will need needsUpdate set, or autoUpdate turned back on. (4) A pre-existing flake, not caused by T14: touch.spec.ts:234 (iphone-webkit portrait, walking left back to the queue) occasionally misses the prompt under 2-worker load. The unmodified T13 base reproduced it 1 time in 54 runs, and T14 showed a similar rate. The last full run passed. (5) The governor's sample is the real gap between drawn frames, so a player standing still (nothing drawn) is never judged. Real-phone 30 fps on the reference profile is not measured here; SwiftShader stands in for a slow device."
+}

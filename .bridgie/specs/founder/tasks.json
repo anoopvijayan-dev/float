@@ -486,12 +486,12 @@
         "tests/view3d/**",
         "tests/e2e/motion.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T14",
       "evidence": null,
-      "escalation": null
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted | the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T15",
@@ -1144,6 +1144,107 @@
         "index.html",
         "scripts/build.ts",
         "tests/synthetic/**"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T40",
+      "title": "Layout unit and slim status bar: choose compact (<800 wide or <500 tall) or full layout from the viewport in 3D and 2D desk; slim bar below the safe area, at most 56 px, with pause, Time, Cash and Settlement cutoff unclipped at 360 px for day 999 and eight-digit ± cash; tap expands the full status over the view, a second tap or one outside collapses it and does nothing else; starts collapsed and is not saved; stays fixed above panels and in 2D scroll; labelled, non-colour warning mark for hidden figures (deadline today, collateral short, ratio at early warning); company name moves to the pause menu; phone-profile e2e tests expand the status before reading hidden figures",
+      "requirements": [
+        "R84",
+        "R87"
+      ],
+      "depends_on": [
+        "T10",
+        "T13"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/hud.ts",
+        "src/ui/menu.ts",
+        "src/ui/desk.ts",
+        "src/ui/format.ts",
+        "src/main.ts",
+        "src/style.css",
+        "src/ui/styles/**",
+        "tests/ui/layout*.test.ts",
+        "tests/ui/slim-bar*",
+        "tests/app/hud-locator.ts",
+        "tests/app/title-pause.e2e.ts",
+        "tests/sim/bank.e2e.ts",
+        "tests/sim/desk.e2e.ts",
+        "tests/site/notes.e2e.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T41",
+      "title": "Clear area, bottom strip, notice slot and sheets in the 3D compact layout: nothing but the crosshair over the centred half-viewport rectangle; bottom strip placed against the visual viewport and safe-area insets, with the Stations control (showing the total backlog), the notice slot and the uncovered, responsive stick; station list, full status and station panels open only on player input as sheets below the slim bar, each with one-tap Close, and picking a station travels there and swaps the list for its panel; game-raised content (walking prompt, bank note, time-compression notice, and later prompts, incidents and reviews) queued one item at a time with a count, in kind-then-newest order, opening in full on tap, as a live status region; drag in the clear area looks and a desktop click there captures the pointer; phone-profile 3D e2e tests open Stations first",
+      "requirements": [
+        "R85",
+        "R86"
+      ],
+      "depends_on": [
+        "T40",
+        "T12"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/notice.ts",
+        "src/ui/overlay.ts",
+        "src/ui/stations.ts",
+        "src/ui/hud.ts",
+        "src/ui/panels/**",
+        "src/view3d/input/**",
+        "src/view3d/travel.ts",
+        "src/style.css",
+        "src/ui/styles/**",
+        "tests/ui/notice-slot*",
+        "tests/ui/sheets*",
+        "tests/e2e/touch.spec.ts",
+        "tests/e2e/desktop-3d.spec.ts",
+        "tests/e2e/fallback.spec.ts",
+        "tests/sim/payments.e2e.ts",
+        "tests/sim/disputes.e2e.ts",
+        "tests/sim/settlement.e2e.ts"
+      ],
+      "status": "todo",
+      "attempts": 0,
+      "max_attempts": 3,
+      "branch": null,
+      "evidence": null,
+      "escalation": null
+    },
+    {
+      "id": "T42",
+      "title": "Viewport changes and the P16 sweep: switch compact and full layouts on rotation, resize, toolbar or on-screen keyboard changes (visualViewport) without pausing or changing game state, keeping the open panel open with its scroll position and focus; seeded viewport sweep in the phone and WebKit iPhone projects over the P16 size ranges, in four states (nothing open, status expanded, panel open, several game-raised items waiting), hit-testing points in the clear area, checking the slim bar height and unclipped values, 44 px targets and the stick topmost at its centre; iPhone portrait and landscape screenshots saved as verify evidence",
+      "requirements": [
+        "R88",
+        "P16"
+      ],
+      "depends_on": [
+        "T41"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/panels/**",
+        "tests/ui/viewport*.test.ts",
+        "tests/e2e/layout-sweep.spec.ts",
+        "tests/e2e/rotation.spec.ts",
+        "playwright.config.ts"
       ],
       "status": "todo",
       "attempts": 0,

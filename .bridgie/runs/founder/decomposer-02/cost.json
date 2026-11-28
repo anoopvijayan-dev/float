@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "decomposer",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-28T20:25:38Z",
+      "duration_s": 53,
+      "attempt": 2,
+      "exit_code": 0,
+      "tokens_in": 4,
+      "tokens_out": 5152,
+      "tokens_cache_read": 113089,
+      "tokens_cache_write": 57264,
+      "tokens_total": 175509,
+      "usd": 0.5837858
+    }
+  ]
+}

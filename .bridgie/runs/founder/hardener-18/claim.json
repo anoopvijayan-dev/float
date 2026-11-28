@@ -1,0 +1,49 @@
+{
+  "task": "T14",
+  "claims": [
+    {
+      "text": "R10 quality governor: the automatic setting matches an independent model frame by frame over 2,000 generated sequences (seed 20261128), including boundary frame times (0, -1, 27.9999, 28, 28.0001, 1000, 1000.0001, NaN, Infinity) and setting changes mid-run; quality only ever steps down and the step-down path was hit more than 100 times.",
+      "proof_cmd": "npx vitest run tests/view3d/governance.sweep.test.ts",
+      "proof_output": "Test Files  1 passed (1); Tests  5 passed (5)"
+    },
+    {
+      "text": "R10 game time is frame-rate independent: over 2,000 seeded runs (seed 20261128+4) of up to 60 s split into frames of 4 to 500 ms, FixedStepLoop ran exactly floor(total/50) steps. src/app/loop.ts imports nothing, so render quality cannot reach game time.",
+      "proof_cmd": "npx vitest run tests/view3d/governance.sweep.test.ts tests/sim/loop.test.ts; grep -n import src/app/loop.ts",
+      "proof_output": "all passed; grep printed no import lines"
+    },
+    {
+      "text": "R10 end to end: on a slow profile (1600x900 at DPR 2, SwiftShader) the automatic setting lowers the canvas resolution while walking, the HUD clock keeps its 2 real minutes per business day (within 2 game minutes) and the settings panel reports the lowered rung; the fixed settings set the resolution.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "6 passed (58.7s)"
+    },
+    {
+      "text": "R11 reduced motion: in 2,000 seeded runs (seed 20261128+2) of walking and shaking with reduced motion on, the camera offset is exactly zero every frame. In the browser, both the device preference and the settings toggle turn the glide into a cut with no head bob.",
+      "proof_cmd": "npx vitest run tests/view3d/governance.sweep.test.ts; npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "5 passed; 6 passed, including 'cuts when the device asks for reduced motion' and 'cuts when the player turns reduced motion on in settings'"
+    },
+    {
+      "text": "R11 head bob and shake with full motion: the bob depends on distance walked, not on how it is split into frames (2,000 seeded walks, seed 20261128+1); bob and shake stay inside their limits and the view is still once both stop (2,000 runs, seed 20261128+3).",
+      "proof_cmd": "npx vitest run tests/view3d/governance.sweep.test.ts tests/view3d/motion.test.ts",
+      "proof_output": "all passed"
+    },
+    {
+      "text": "R11 field of view: the slider widens and narrows the 3D view, returns to the same image at 75 degrees, and is kept across a reload.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "passed: 'the field of view setting widens and narrows the 3D view, and is kept (R11)'"
+    },
+    {
+      "text": "No regressions: typecheck, lint and the full unit suite pass with the new sweep file.",
+      "proof_cmd": "npm run -s typecheck && npm run -s lint && npm run -s test:unit",
+      "proof_output": "typecheck and lint printed no errors; Test Files 57 passed (57), Tests 645 passed (645)"
+    },
+    {
+      "text": "Not applicable: idempotency, migrations, authorisation and new entry points. T14 touches no money or data path, adds no storage key or save field (quality, fov and reducedMotion were already in the settings record), and adds no input that crosses a trust boundary. Rollback is reverting the T14 commits; no data needs repair.",
+      "proof_cmd": "git diff --stat HEAD~1 -- src/sim src/save",
+      "proof_output": "no changes under src/sim or src/save"
+    }
+  ],
+  "files_changed": [
+    "tests/view3d/governance.sweep.test.ts"
+  ],
+  "notes": "Gaps for the owner: (1) The 30 fps median is only proven on SwiftShader emulation; the reference phone needs a real-device check (cold play test or D32 repeat). (2) I did not run motion.spec.ts in the phone or iPhone projects; it skips mobile because it drives the keyboard, so reduced motion has no touch-specific e2e. (3) The automatic governor never steps back up on the same page (anti-flicker by design); the owner should confirm that trade-off. (4) Shake on chargebackArrived, chargebackLostByDefault and runEnded is unit-tested only; no e2e triggers a shake."
+}
