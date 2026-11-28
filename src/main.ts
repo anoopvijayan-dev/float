@@ -2,6 +2,7 @@ import './style.css';
 import './ui/styles/touch.css';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
+import { displayMode, type Fallback } from './app/mode.ts';
 import { PauseController } from './app/pause.ts';
 import { createRunEnd } from './app/rewind.ts';
 import {
@@ -20,15 +21,16 @@ import { createInitialState } from './sim/state.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createPauseMenu } from './ui/menu.ts';
-import { createTimeNotice } from './ui/notice.ts';
+import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
 
 // Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
-// station panels over it, or the 2D desk alone where there is no WebGL2 or 2D desk mode is on. Game
-// time comes from the fixed-step loop and stops with the pause rules. Later tasks add saving and
-// continuing, and saying why the game fell back to 2D.
+// station panels over it, or the 2D desk alone where there is no WebGL2, the WebGL context was lost
+// and not restored within 3 s, or 2D desk mode is on; the desk says why when the player did not
+// choose it (R9). Either way it is the same store, so the same game. Game time comes from the
+// fixed-step loop and stops with the pause rules. Later tasks add saving and continuing.
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -75,7 +77,10 @@ async function boot(app: HTMLElement): Promise<void> {
   let view: View3d | null = null;
   let viewTried = false;
   let playing = false;
-  const sceneOn = () => view !== null && playing && !settings.desk2d;
+  // What has made 3D unavailable on this page, if anything; it never clears (R9).
+  let fallback: Fallback | null = null;
+  const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  const sceneOn = () => view !== null && playing && mode().scene === '3d';
   const desk = createDesk(document, PARAMS, {
     command,
     dispatch: (c) => void store.dispatch(c),
@@ -90,6 +95,7 @@ async function boot(app: HTMLElement): Promise<void> {
   store.subscribe((state) => gameOver.update(state, runEnd.rewindDay()));
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
+  const switchNotice = createSwitchNotice(document);
 
   // Defined below; the pause rules and settings call it once the view exists.
   let syncView = () => {};
@@ -153,14 +159,24 @@ async function boot(app: HTMLElement): Promise<void> {
           window.setTimeout(() => {
             if (!menu.open) menu.show();
           }, 100),
+        // Lost and not back in 3 s: the 2D desk takes over the same game for the rest of the page.
+        onContextGaveUp: () => {
+          fallback = 'context-lost';
+          view?.dispose();
+          view = null;
+          syncView();
+        },
       });
       if (view !== null) {
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
+      } else {
+        fallback = 'no-webgl2';
       }
     }
     const on = sceneOn();
     document.documentElement.dataset.scene = on ? '3d' : 'none';
+    switchNotice.update(mode().reason);
     if (view === null) return;
     if (on && view.canvas.hidden) view.draw();
     view.canvas.hidden = !on;
@@ -189,7 +205,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

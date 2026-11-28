@@ -88,3 +88,48 @@ export function createTimeNotice(doc: Document, params: Params, options: TimeNot
     },
   };
 }
+
+export const SWITCH_HEADING = 'Playing at the 2D desk';
+
+export interface SwitchNotice {
+  readonly element: HTMLElement;
+  /**
+   * The reason the game is on the 2D desk without the player choosing it, or null. A new reason
+   * shows the notice, even after an earlier one was dismissed; null hides it (R9).
+   */
+  update(reason: string | null): void;
+}
+
+export function createSwitchNotice(doc: Document): SwitchNotice {
+  const element = doc.createElement('aside');
+  // Styled as the time notice, under a class of its own.
+  element.className = 'switch-notice';
+  element.hidden = true;
+  // A polite status, as the time notice: announced when it appears, never taking focus from play.
+  element.setAttribute('role', 'status');
+  element.setAttribute('aria-labelledby', 'switch-notice-heading');
+  const heading = doc.createElement('h2');
+  heading.id = 'switch-notice-heading';
+  heading.textContent = SWITCH_HEADING;
+  const body = doc.createElement('p');
+  const dismiss = doc.createElement('button');
+  dismiss.type = 'button';
+  dismiss.textContent = 'Got it';
+  dismiss.addEventListener('click', () => {
+    element.hidden = true;
+  });
+  const actions = doc.createElement('div');
+  actions.className = 'actions';
+  actions.append(dismiss);
+  element.append(heading, body, actions);
+  let shown: string | null = null;
+  return {
+    element,
+    update(reason) {
+      if (reason === shown) return;
+      shown = reason;
+      body.textContent = reason ?? '';
+      element.hidden = reason === null;
+    },
+  };
+}
