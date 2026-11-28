@@ -3,11 +3,15 @@
 // player accepts it, or fights it with evidence chosen from what the merchant can supply, and sees the
 // win chance the chosen evidence gives before fighting. Fights waiting for a result, and every
 // outcome (won, lost, accepted, or lost by default with who held it), are listed in words (R12).
+// Every lost chargeback shows how it was recovered: from the merchant's unsettled funds, its
+// reserve and your cash (R31). Refunds the merchants made are listed with how a refund differs from
+// a chargeback (R26).
 
 import { type EvidenceKind, type Params } from '../../params/params.ts';
 import type { Command, CommandPayloads } from '../../sim/core.ts';
 import { disputesQueue, EVIDENCE_LABELS, inSentence, REASON_LABELS, winChanceBps, type Chargeback, type Holder } from '../../sim/disputes.ts';
 import { findMerchant } from '../../sim/payments.ts';
+import { REFUND_VS_CHARGEBACK_TEXT } from '../../sim/refunds.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatGameTime, formatMoney, formatPercent } from '../format.ts';
 
@@ -36,6 +40,13 @@ export interface DisputeRow {
   readonly evidence: readonly DisputeEvidence[];
   /** Said when the merchant can supply nothing: the chargeback can only be accepted. */
   readonly noEvidence: string;
+}
+
+export interface RefundsModel {
+  /** How a refund differs from a chargeback (R26). */
+  readonly explanation: string;
+  /** The latest refunds, newest first. */
+  readonly items: readonly string[];
 }
 
 export interface DisputesModel {
@@ -71,7 +82,9 @@ export function disputeRow(state: GameState, chargeback: Chargeback, params: Par
       { label: 'Approved by', value: capitalise(holderText(approved.by)) },
       {
         label: 'Debited',
-        value: `${formatMoney(chargeback.amount + chargeback.fee)} from cash on ${formatGameTime(chargeback.arrivedDay, params.clock.openMinute)}: the ${formatMoney(chargeback.amount)} disputed and a ${formatMoney(chargeback.fee)} fee. A win returns the amount, not the fee.`,
+        value:
+          `${formatMoney(chargeback.amount + chargeback.fee)} from cash on ${formatGameTime(chargeback.arrivedDay, params.clock.openMinute)}: the ${formatMoney(chargeback.amount)} disputed and a ${formatMoney(chargeback.fee)} fee. A win returns the amount, not the fee. ` +
+          `If it is lost, both are recovered from ${merchant.name}’s unsettled funds first, then its reserve, and only the rest from your cash.`,
       },
       { label: 'Evidence deadline', value: deadlineText(chargeback, state.clock.day, params) },
       { label: 'Held by', value: capitalise(holderText(chargeback.heldBy)) },
@@ -85,6 +98,13 @@ export function disputeRow(state: GameState, chargeback: Chargeback, params: Par
   };
 }
 
+/** "£23.00 lost: £20.00 recovered from Shop’s unsettled funds, £3.00 from its reserve, £0.00 from your cash." (R31) */
+export function recoveryText(c: Chargeback, merchant: string): string {
+  const r = c.recovery;
+  if (r === null) return `${formatMoney(c.amount + c.fee)} lost.`;
+  return `${formatMoney(r.total)} lost: ${formatMoney(r.fromUnsettled)} recovered from ${merchant}’s unsettled funds, ${formatMoney(r.fromReserve)} from its reserve, ${formatMoney(r.fromCash)} from your cash.`;
+}
+
 function outcomeText(state: GameState, c: Chargeback): string {
   const merchant = findMerchant(state, c.merchantId).name;
   const head = `${c.id}, ${formatMoney(c.amount)} at ${merchant} (${REASON_LABELS[c.reason]})`;
@@ -95,11 +115,11 @@ function outcomeText(state: GameState, c: Chargeback): string {
     case 'won':
       return `${head}: won on ${at}. ${formatMoney(c.amount)} returned; the ${formatMoney(c.fee)} fee is not.`;
     case 'lost':
-      return `${head}: fight lost on ${at}. ${formatMoney(c.amount + c.fee)} lost.`;
+      return `${head}: fight lost on ${at}. ${recoveryText(c, merchant)}`;
     case 'accepted':
-      return `${head}: accepted by ${holderText(o.heldBy)} on ${at}. ${formatMoney(c.amount + c.fee)} lost.`;
+      return `${head}: accepted by ${holderText(o.heldBy)} on ${at}. ${recoveryText(c, merchant)}`;
     case 'lostByDefault':
-      return `${head}: ${o.text}, held by ${holderText(o.heldBy)}, at ${at}. ${formatMoney(c.amount + c.fee)} lost.`;
+      return `${head}: ${o.text}, held by ${holderText(o.heldBy)}, at ${at}. ${recoveryText(c, merchant)}`;
   }
 }
 
@@ -123,9 +143,22 @@ export function disputesModel(state: GameState, params: Params): DisputesModel {
   return { open: disputesQueue(state).map((c) => disputeRow(state, c, params)), fighting, resolved };
 }
 
+/** The refunds the merchants made, newest first, with how a refund differs from a chargeback (R26). */
+export function refundsModel(state: GameState): RefundsModel {
+  const items = state.refunds.items
+    .slice(-DISPUTE_HISTORY_SHOWN)
+    .reverse()
+    .map((r) => {
+      const merchant = findMerchant(state, r.merchantId).name;
+      const back = r.batchId === null ? 'it goes back to the cardholder in the next settlement batch' : `it went back to the cardholder in ${r.batchId}`;
+      return `${r.id}: ${formatMoney(r.amount)} of ${r.paymentId} refunded by ${merchant} on ${formatGameTime(r.day, r.minute)}; ${back}. No chargeback fee, and not counted in the chargeback ratio.`;
+    });
+  return { explanation: REFUND_VS_CHARGEBACK_TEXT, items };
+}
+
 /** Whether the panel may differ from the one drawn from `drawn`. */
-export function disputesInputsChanged(drawn: Pick<GameState, 'disputes' | 'merchants' | 'clock'> | null, state: GameState): boolean {
-  return drawn === null || drawn.disputes !== state.disputes || drawn.merchants !== state.merchants || drawn.clock.day !== state.clock.day;
+export function disputesInputsChanged(drawn: Pick<GameState, 'disputes' | 'merchants' | 'clock' | 'refunds'> | null, state: GameState): boolean {
+  return drawn === null || drawn.disputes !== state.disputes || drawn.refunds !== state.refunds || drawn.merchants !== state.merchants || drawn.clock.day !== state.clock.day;
 }
 
 type ResponseType = 'acceptChargeback' | 'fightChargeback';
@@ -177,11 +210,17 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
   heading.textContent = 'Disputes';
   const hint = doc.createElement('p');
   hint.className = 'hint';
-  hint.textContent = 'A chargeback’s amount and fee leave your cash the moment it arrives. Accept it, or fight it with evidence before its deadline.';
+  hint.textContent =
+    'A chargeback’s amount and fee leave your cash the moment it arrives. Accept it, or fight it with evidence before its deadline. A lost one is recovered from the merchant’s unsettled funds, then its reserve, and only then your cash.';
   const queue = section(doc, 'Chargebacks to answer');
   const fighting = section(doc, 'Fights waiting for a result');
   const resolved = section(doc, 'Outcomes');
-  element.append(heading, hint, queue.element, fighting.element, resolved.element);
+  const refunds = section(doc, 'Refunds');
+  const refundsNote = doc.createElement('p');
+  refundsNote.className = 'hint';
+  const refundsList = doc.createElement('div');
+  refunds.body.append(refundsNote, refundsList);
+  element.append(heading, hint, queue.element, fighting.element, resolved.element, refunds.element);
 
   // A response makes its command once, when first pressed, so a double press carries one id (R21).
   const commands = new Map<string, Command>();
@@ -287,6 +326,9 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
       else queue.body.replaceChildren(...model.open.map((row) => draw(row, byId.get(row.chargebackId) as Chargeback)));
       fighting.body.replaceChildren(list(doc, model.fighting, 'No fights waiting.'));
       resolved.body.replaceChildren(list(doc, model.resolved, 'No outcomes yet.'));
+      const refunded = refundsModel(state);
+      refundsNote.textContent = refunded.explanation;
+      refundsList.replaceChildren(list(doc, refunded.items, 'No refunds yet.'));
     },
   };
 }

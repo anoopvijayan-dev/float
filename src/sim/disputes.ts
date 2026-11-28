@@ -11,6 +11,10 @@
 // by how well the evidence answers the reason, and a win returns the amount but never the fee. A
 // chargeback still open at its deadline's cutoff is lost by default, recorded against who held it.
 //
+// A chargeback that is lost (accepted, a fight lost, or lost by default) is recovered at once by
+// the waterfall (R31): its amount and fee come from the merchant's unsettled funds first, then from
+// its reserve, and only the rest stays out of your cash. The split is recorded on the chargeback.
+//
 // Chargebacks draw from their own seeded generator, held in the state (R20), so the payments stream
 // is the same whether or not chargebacks are drawn from it.
 
@@ -27,10 +31,12 @@ import {
   type Params,
 } from '../params/params.ts';
 import { minuteOfDay } from './clock.ts';
-import { post } from './ledger.ts';
+import { merchantAccount, post, type PostingLine } from './ledger.ts';
 import { BPS_PER_WHOLE, type Pence } from './money.ts';
 import type { Payment } from './payments.ts';
+import { recoveryWaterfall, reserveHeld, useReserve } from './reserves.ts';
 import { chanceBps, createRng, nextBelow, nextIntBetween, type RngState } from './rng.ts';
+import { takeFromUnsettled, unsettledFunds } from './settlement.ts';
 import type { GameState } from './state.ts';
 
 /** Who holds a chargeback: the one whose job it is to respond. Staff arrive with hiring. */
@@ -95,6 +101,25 @@ export interface ChargebackOutcome {
   readonly returnPostingId: string | null;
 }
 
+/** How a lost chargeback's amount and fee were recovered (R31). */
+export interface ChargebackRecovery {
+  /** The amount and the fee. */
+  readonly total: Pence;
+  readonly fromUnsettled: Pence;
+  readonly fromReserve: Pence;
+  /** What the merchant's funds could not cover, and so stays out of your cash. */
+  readonly fromCash: Pence;
+  /** Of `fromUnsettled`: taken from payouts not yet paid, and netted from the merchant's next batch. */
+  readonly fromPayouts: Pence;
+  readonly fromNextBatch: Pence;
+  /** The batch that netted `fromNextBatch`, or null until it runs. */
+  readonly batchId: string | null;
+  readonly day: number;
+  readonly minute: number;
+  /** The posting that took the merchant's part, or null when the merchant had nothing to give. */
+  readonly postingId: string | null;
+}
+
 export interface Chargeback {
   readonly id: string;
   readonly paymentId: string;
@@ -115,6 +140,8 @@ export interface Chargeback {
   readonly status: ChargebackStatus;
   readonly response: ChargebackResponse | null;
   readonly outcome: ChargebackOutcome | null;
+  /** Set when the chargeback is lost: how its amount and fee were recovered. */
+  readonly recovery: ChargebackRecovery | null;
 }
 
 export interface DisputesState {
@@ -142,7 +169,17 @@ export type DisputeEvent =
   | { readonly type: 'chargebackFought'; readonly chargebackId: string; readonly by: Holder; readonly evidence: readonly EvidenceKind[]; readonly winBps: number; readonly resolveDay: number }
   | { readonly type: 'chargebackWon'; readonly chargebackId: string; readonly amountReturned: Pence; readonly postingId: string }
   | { readonly type: 'chargebackLost'; readonly chargebackId: string }
-  | { readonly type: 'chargebackLostByDefault'; readonly chargebackId: string; readonly heldBy: Holder; readonly deadlineDay: number };
+  | { readonly type: 'chargebackLostByDefault'; readonly chargebackId: string; readonly heldBy: Holder; readonly deadlineDay: number }
+  | {
+      readonly type: 'chargebackRecovered';
+      readonly chargebackId: string;
+      readonly merchantId: string;
+      readonly total: Pence;
+      readonly fromUnsettled: Pence;
+      readonly fromReserve: Pence;
+      readonly fromCash: Pence;
+      readonly postingId: string | null;
+    };
 
 /** Disputes draw from a generator of their own, seeded from the game's seed. */
 export function createDisputes(seed: number): DisputesState {
@@ -295,6 +332,7 @@ export function arriveChargebacks(state: GameState, day: number, params: Params)
       status: 'open',
       response: null,
       outcome: null,
+      recovery: null,
     };
     items.push(chargeback);
     events.push({ type: 'chargebackArrived', chargebackId: id, paymentId: payment.id, merchantId: payment.merchantId, reason: s.reason, amount, fee, deadlineDay: chargeback.deadlineDay, postingId: made.posting.id });
@@ -343,6 +381,46 @@ function replace(state: GameState, chargeback: Chargeback): GameState {
   return { ...state, disputes: { ...state.disputes, items: state.disputes.items.map((c) => (c.id === chargeback.id ? chargeback : c)) } };
 }
 
+/**
+ * Recovers a lost chargeback's amount and fee by the waterfall (R31): the merchant's unsettled funds
+ * first, then its reserve, and only the rest from your cash. Cash paid the whole at arrival, so the
+ * merchant's part is moved off the loss and fee accounts, and the cash part stays there.
+ */
+export function recoverChargeback(state: GameState, chargebackId: string, at: { readonly day: number; readonly minute: number }, params: Params, events: DisputeEvent[]): GameState {
+  const chargeback = state.disputes.items.find((c) => c.id === chargebackId);
+  if (chargeback === undefined) throw new RangeError(`no chargeback ${chargebackId}`);
+  if (chargeback.recovery !== null) throw new RangeError(`chargeback ${chargebackId} is already recovered`);
+  if (chargeback.status !== 'accepted' && chargeback.status !== 'lost' && chargeback.status !== 'lostByDefault') throw new RangeError(`chargeback ${chargebackId} is not lost`);
+  const merchantId = chargeback.merchantId;
+  const total = chargeback.amount + chargeback.fee;
+  const funds = unsettledFunds(state, merchantId, params);
+  const split = recoveryWaterfall(total, funds.total, Math.max(0, reserveHeld(state.ledger, merchantId)));
+  const taken = takeFromUnsettled(state, merchantId, split.fromUnsettled, params);
+  let next = useReserve(taken.state, merchantId, split.fromReserve, chargebackId, at.day);
+  const merchantPart = split.fromUnsettled + split.fromReserve;
+  let postingId: string | null = null;
+  if (merchantPart > 0) {
+    const fromAmount = Math.min(chargeback.amount, merchantPart);
+    const lines: PostingLine[] = [
+      { account: merchantAccount(merchantId, 'unsettled'), amount: split.fromUnsettled },
+      { account: merchantAccount(merchantId, 'reserve'), amount: split.fromReserve },
+      { account: 'chargebackLosses', amount: -fromAmount },
+      { account: 'chargebackFees', amount: -(merchantPart - fromAmount) },
+    ];
+    const made = post(next.ledger, {
+      ...at,
+      memo: `Recovery of ${chargebackId} from ${merchantName(state, merchantId)}: unsettled funds, then reserve`,
+      lines: lines.filter((l) => l.amount !== 0),
+    });
+    next = { ...next, ledger: made.ledger };
+    postingId = made.posting.id;
+  }
+  const recovery: ChargebackRecovery = { total, ...split, fromPayouts: taken.fromPayouts, fromNextBatch: taken.fromNextBatch, batchId: null, ...at, postingId };
+  const current = next.disputes.items.find((c) => c.id === chargebackId) as Chargeback;
+  events.push({ type: 'chargebackRecovered', chargebackId, merchantId, total, ...split, postingId });
+  return replace(next, { ...current, recovery });
+}
+
 /** Accepts a chargeback: the amount and fee already debited stay lost. Check `responseError` first. */
 export function acceptChargeback(state: GameState, chargebackId: string, params: Params): { state: GameState; events: DisputeEvent[] } {
   const error = responseError(state, chargebackId);
@@ -356,7 +434,8 @@ export function acceptChargeback(state: GameState, chargebackId: string, params:
     response: { action: 'accept', by, ...at, evidence: [], winBps: 0, resolveDay: null },
     outcome: { result: 'accepted', ...at, text: 'accepted', heldBy: by, returnPostingId: null },
   };
-  return { state: replace(state, accepted), events: [{ type: 'chargebackAccepted', chargebackId, by }] };
+  const events: DisputeEvent[] = [{ type: 'chargebackAccepted', chargebackId, by }];
+  return { state: recoverChargeback(replace(state, accepted), chargebackId, at, params, events), events };
 }
 
 /** Fights a chargeback with evidence from what the merchant can supply. Check `responseError` and `parseEvidence` first. */
@@ -389,6 +468,7 @@ export function resolveFights(state: GameState, day: number, params: Params): { 
   let { ledger } = state;
   let { rng } = state.disputes;
   const resolved = new Map<string, Chargeback>();
+  const lost: string[] = [];
   for (const c of due) {
     const draw = chanceBps(rng, (c.response as ChargebackResponse).winBps);
     rng = draw.rng;
@@ -408,22 +488,28 @@ export function resolveFights(state: GameState, day: number, params: Params): { 
     } else {
       resolved.set(c.id, { ...c, status: 'lost', outcome: { result: 'lost', day, minute, text: 'lost', heldBy: c.heldBy, returnPostingId: null } });
       events.push({ type: 'chargebackLost', chargebackId: c.id });
+      lost.push(c.id);
     }
   }
   const items = state.disputes.items.map((c) => resolved.get(c.id) ?? c);
-  return { state: { ...state, ledger, disputes: { ...state.disputes, rng, items } }, events };
+  let next: GameState = { ...state, ledger, disputes: { ...state.disputes, rng, items } };
+  for (const id of lost) next = recoverChargeback(next, id, { day, minute }, params, events);
+  return { state: next, events };
 }
 
 /** At the cutoff of business day `day`, every chargeback still open at its deadline is lost by default (R30). */
 export function endDisputesDay(state: GameState, day: number, params: Params): { state: GameState; events: DisputeEvent[] } {
   const events: DisputeEvent[] = [];
-  let changed = false;
+  const minute = params.clock.cutoffMinute;
+  const lost: string[] = [];
   const items = state.disputes.items.map((c) => {
     if (c.status !== 'open' || c.deadlineDay > day) return c;
-    changed = true;
+    lost.push(c.id);
     events.push({ type: 'chargebackLostByDefault', chargebackId: c.id, heldBy: c.heldBy, deadlineDay: c.deadlineDay });
-    return { ...c, status: 'lostByDefault' as const, outcome: { result: 'lostByDefault' as const, day, minute: params.clock.cutoffMinute, text: LOST_BY_DEFAULT_TEXT, heldBy: c.heldBy, returnPostingId: null } };
+    return { ...c, status: 'lostByDefault' as const, outcome: { result: 'lostByDefault' as const, day, minute, text: LOST_BY_DEFAULT_TEXT, heldBy: c.heldBy, returnPostingId: null } };
   });
-  if (!changed) return { state, events };
-  return { state: { ...state, disputes: { ...state.disputes, items } }, events };
+  if (lost.length === 0) return { state, events };
+  let next: GameState = { ...state, disputes: { ...state.disputes, items } };
+  for (const id of lost) next = recoverChargeback(next, id, { day, minute }, params, events);
+  return { state: next, events };
 }

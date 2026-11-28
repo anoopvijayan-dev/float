@@ -6,6 +6,7 @@
 import type { EvidenceKind, Params, ReserveSetting } from '../params/params.ts';
 import { advanceClock, msToCutoff, type ClockEvent } from './clock.ts';
 import { acceptChargeback, arriveChargebacks, endDisputesDay, fightChargeback, parseEvidence, resolveFights, responseError, scheduleChargeback, type Chargeback, type DisputeEvent } from './disputes.ts';
+import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
@@ -36,6 +37,7 @@ export type SimEvent =
   | PaymentEvent
   | SettlementEvent
   | DisputeEvent
+  | RefundEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -76,11 +78,11 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     return { state: { ...state, companyName: name }, events: [{ type: 'companyNamed', name }] };
   },
   approvePayment(state, payload, params) {
-    // A capture settles the payment's chargeback fate from its hidden truth (R25).
+    // A capture settles the payment's chargeback and refund fates from its hidden truth (R25, R26).
     const result = paymentDecision(state, payload, 'approve', params);
     const captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
     if (captured === undefined) throw new RangeError(`no payment ${payload.paymentId}`);
-    return { state: scheduleChargeback(result.state, captured, params), events: result.events };
+    return { state: scheduleRefund(scheduleChargeback(result.state, captured, params), captured, params), events: result.events };
   },
   declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
   holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
@@ -157,16 +159,17 @@ function endDay(state: GameState, day: number, params: Params): StepResult {
   return { state: disputes.state, events: [...payments.events, ...settlement.events, ...disputes.events] };
 }
 
-// At the open, due payouts and reserve releases are paid, fights due resolve, chargebacks due
-// arrive, then the day's payments are scheduled.
+// At the open, due payouts and reserve releases are paid, merchants make the refunds due, fights
+// due resolve, chargebacks due arrive, then the day's payments are scheduled.
 function startDay(state: GameState, day: number, params: Params): StepResult {
   const payouts = payDuePayouts(state, day, params);
   const releases = releaseDueHolds(payouts.state, day, params);
-  const fights = resolveFights(releases.state, day, params);
+  const refunds = makeDueRefunds(releases.state, day, params);
+  const fights = resolveFights(refunds.state, day, params);
   const chargebacks = arriveChargebacks(fights.state, day, params);
   return {
     state: scheduleDay(chargebacks.state, day, params),
-    events: [...payouts.events, ...releases.events, ...fights.events, ...chargebacks.events],
+    events: [...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
   };
 }
 
@@ -174,7 +177,7 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
  * Moves game time on by `ms` real milliseconds of play. Payments arrive as their times pass; at each
  * cutoff the day's held payments are abandoned, a missed settlement delays its payouts and
  * unanswered chargebacks at their deadline are lost by default; at each open the due payouts and
- * reserve releases are paid, fights resolve, chargebacks arrive and the day's payments are scheduled.
+ * reserve releases are paid, refunds are made, fights resolve, chargebacks arrive and the day's payments are scheduled.
  */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.

@@ -121,6 +121,7 @@ describe('parameter table (P12)', () => {
       'Starting merchants’ reserves': 'cafe: fixed £250.00; electronics: rolling 10.00%; subscriptions: rolling 5.00%',
       'Chargeback window': '12 business days after approval',
       'When a fraud chargeback arrives': '1 to 6 business days after approval',
+      'When a merchant refunds a payment': '1 to 5 business days after approval, at the merchant’s refund rate; it goes back to the cardholder in the next settlement batch',
       'When a non-fraud chargeback arrives': '2 to 12 business days after approval',
       'Non-fraud chargeback reasons': 'Goods not received 4 in 10; Not as described 3 in 10; Duplicate processing 1 in 10; Credit not processed 2 in 10',
       'Evidence deadline': 'the cutoff 3 business days after the chargeback arrives',
@@ -210,6 +211,7 @@ describe('parameter table (P12)', () => {
       'disputes.supplyBps',
       'disputes.baseWinBps',
       'disputes.answerBps',
+      'refunds.delayDays',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -239,7 +241,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 4.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 5.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

@@ -89,6 +89,14 @@ describe(`chargebacks against the rules of P3 (seed ${SEED}, ${GAMES} games of $
             if (e.deadlineDay !== s.clock.day - 1) fail(`${e.chargebackId} lost by default before day ${s.clock.day}, deadline ${e.deadlineDay}`);
             stats.lostByDefault++;
           }
+          // A lost chargeback's merchant part comes off the loss first, then the fee (R31); the cash part stays.
+          if (e.type === 'chargebackRecovered') {
+            const cb = s.disputes.items.find((x) => x.id === e.chargebackId)!;
+            const merchantPart = e.fromUnsettled + e.fromReserve;
+            if (e.total !== cb.amount + cb.fee || merchantPart + e.fromCash !== e.total) fail(`${e.chargebackId} recovery split ${JSON.stringify(e)}`);
+            losses -= Math.min(cb.amount, merchantPart);
+            fees -= merchantPart - Math.min(cb.amount, merchantPart);
+          }
           if (e.type === 'chargebackAccepted') stats.accepted++;
           if (e.type === 'chargebackFought') stats.fought++;
         }

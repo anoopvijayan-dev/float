@@ -578,10 +578,14 @@ describe('payments under random play', () => {
       expect(state.clock.day).toBeGreaterThan(2);
       const captured = state.payments.items.filter((p) => p.status === 'captured');
       expect(captured.length).toBeGreaterThan(5);
-      expect(balance(state.ledger, 'networkSettlement')).toBe(captured.reduce((s, p) => s + p.signals.amount, 0));
+      // Refunds are netted by the network at the next settlement; none runs here (R26).
+      const refunded = (id?: string) => state.refunds.items.filter((r) => id === undefined || r.merchantId === id).reduce((s, r) => s + r.amount, 0);
+      expect(balance(state.ledger, 'networkSettlement')).toBe(captured.reduce((s, p) => s + p.signals.amount, 0) - refunded());
       for (const m of state.merchants) {
         const own = captured.filter((p) => p.merchantId === m.id).reduce((s, p) => s + p.signals.amount, 0);
-        expect(balance(state.ledger, merchantAccount(m.id, 'unsettled'))).toBe(-own);
+        // Lost chargebacks are recovered from the merchant's unsettled funds first (R31).
+        const recovered = state.disputes.items.filter((c) => c.merchantId === m.id).reduce((s, c) => s + (c.recovery?.fromUnsettled ?? 0), 0);
+        expect(balance(state.ledger, merchantAccount(m.id, 'unsettled'))).toBe(-own + refunded(m.id) + recovered);
       }
       for (const p of state.payments.items) {
         expect(p.status === 'captured').toBe(p.capturePostingId !== null);

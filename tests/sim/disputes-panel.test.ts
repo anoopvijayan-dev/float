@@ -66,7 +66,7 @@ describe('disputes panel (R27, R28, R30)', () => {
       { label: 'Reason', value: 'Fraud: the cardholder says they did not make it' },
       { label: 'Original payment', value: `pay-d1: £180.00 at ${shop}, card •••• 4242, approved Day 1 · 11:00` },
       { label: 'Approved by', value: 'You' },
-      { label: 'Debited', value: '£200.00 from cash on Day 2 · 09:00: the £180.00 disputed and a £20.00 fee. A win returns the amount, not the fee.' },
+      { label: 'Debited', value: `£200.00 from cash on Day 2 · 09:00: the £180.00 disputed and a £20.00 fee. A win returns the amount, not the fee. If it is lost, both are recovered from ${shop}’s unsettled funds first, then its reserve, and only the rest from your cash.` },
       { label: 'Evidence deadline', value: 'Day 5 · 17:00 (in 3 business days). Unanswered by then, it is lost by default.' },
       { label: 'Held by', value: 'You' },
     ]);
@@ -134,9 +134,9 @@ describe('disputes panel (R27, R28, R30)', () => {
     for (let i = 0; i < 4; i++) s = toNextOpen(s, lose);
     const shop = s.merchants[1].name;
     expect(disputesModel(s, lose).resolved).toEqual([
-      `cb-3, £3.00 at ${shop} (Fraud: the cardholder says they did not make it): lost by default: deadline missed, held by you, at Day 5 · 17:00. £23.00 lost.`,
-      `cb-2, £2.00 at ${shop} (Fraud: the cardholder says they did not make it): accepted by you on Day 2 · 09:00. £22.00 lost.`,
-      `cb-1, £1.00 at ${shop} (Fraud: the cardholder says they did not make it): fight lost on Day 4 · 09:00. £21.00 lost.`,
+      `cb-3, £3.00 at ${shop} (Fraud: the cardholder says they did not make it): lost by default: deadline missed, held by you, at Day 5 · 17:00. £23.00 lost: £0.00 recovered from ${shop}’s unsettled funds, £0.00 from its reserve, £23.00 from your cash.`,
+      `cb-2, £2.00 at ${shop} (Fraud: the cardholder says they did not make it): accepted by you on Day 2 · 09:00. £22.00 lost: £5.86 recovered from ${shop}’s unsettled funds, £0.00 from its reserve, £16.14 from your cash.`,
+      `cb-1, £1.00 at ${shop} (Fraud: the cardholder says they did not make it): fight lost on Day 4 · 09:00. £21.00 lost: £0.00 recovered from ${shop}’s unsettled funds, £0.00 from its reserve, £21.00 from your cash.`,
     ]);
   });
 

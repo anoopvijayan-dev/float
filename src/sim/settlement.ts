@@ -11,13 +11,21 @@
 //
 // Each merchant's batch line is one posting for its captures and fees, one for its reserve hold, and
 // one for its payout, so every fee is rounded half-up to the penny once, on the batch total.
+//
+// Refunds (R26) and chargeback recoveries (R31) have already left the merchant's unsettled funds
+// when they happen; the batch nets them from the payout, and the network nets the refunds from what
+// it pays. A recovery made after a batch has run and before its payout is paid comes out of that
+// payout. A merchant whose refunds and recoveries come to more than its captures is paid nothing,
+// and what it owes stays in its unsettled funds for the next batch.
 
 import type { Params } from '../params/params.ts';
 import { minuteOfDay } from './clock.ts';
-import { merchantAccount, post, type PostingLine } from './ledger.ts';
+import { balance, merchantAccount, post, type PostingLine } from './ledger.ts';
 import { merchantType, withSatisfaction, type Merchant } from './merchants.ts';
 import { applyBps, type Pence } from './money.ts';
+import type { Chargeback } from './disputes.ts';
 import type { Payment } from './payments.ts';
+import { pendingRefunds } from './refunds.ts';
 import { holdbackFor, reserveHeld, takeHold, type ReserveEvent } from './reserves.ts';
 import type { GameState } from './state.ts';
 
@@ -33,13 +41,21 @@ export interface MerchantSettlement {
   readonly interchange: Pence;
   /** Yours: `msc` minus `interchange`. */
   readonly margin: Pence;
+  /** Refunds the merchant made since the last batch, returned to cardholders through this one. */
+  readonly refunds: Pence;
+  /** Chargeback recoveries taken from the merchant's unsettled funds since the last batch. */
+  readonly recoveries: Pence;
+  /** What the merchant's unsettled funds held before this batch's captures, refunds and recoveries: below 0 when it owed. */
+  readonly carried: Pence;
   /** What the merchant's reserve holds from this batch. */
   readonly reserveHold: Pence;
-  /** `gross` minus `msc` and `reserveHold`: paid to the merchant on the payout day. */
+  /** `carried` plus `gross`, minus `refunds`, `recoveries`, `msc` and `reserveHold`, and never below 0: paid on the payout day. */
   readonly payout: Pence;
 }
 
 export interface SettledMerchant extends MerchantSettlement {
+  /** Taken from `payout` to recover chargebacks after the batch ran and before the payout was paid (R31). */
+  readonly recovered: Pence;
   readonly postingId: string;
   readonly holdId: string | null;
   readonly payoutPostingId: string | null;
@@ -114,24 +130,113 @@ export function unsettledCaptures(state: GameState): Payment[] {
   return captured.sort((a, b) => seq(a) - seq(b));
 }
 
+/** What a batch nets from a merchant's payout besides its fees and reserve hold. */
+export interface BatchDeductions {
+  readonly refunds: Pence;
+  readonly recoveries: Pence;
+  readonly carried: Pence;
+}
+
+const NO_DEDUCTIONS: BatchDeductions = { refunds: 0, recoveries: 0, carried: 0 };
+
 /** One merchant's batch line for these captures, given the reserve it already holds. */
-export function merchantSettlement(merchant: Merchant, captures: readonly Payment[], held: Pence, params: Params): MerchantSettlement {
+export function merchantSettlement(merchant: Merchant, captures: readonly Payment[], held: Pence, params: Params, deductions: BatchDeductions = NO_DEDUCTIONS): MerchantSettlement {
   const gross = captures.reduce((sum, p) => sum + p.signals.amount, 0);
   const msc = applyBps(gross, merchantType(params.merchants, merchant.type).mscBps);
   const interchange = applyBps(gross, params.payments.interchangeAndSchemeBps);
-  const beforeReserve = gross - msc;
+  const { refunds, recoveries, carried } = deductions;
+  const beforeReserve = carried + gross - refunds - recoveries - msc;
   const reserveHold = holdbackFor(merchant.reserve, beforeReserve, held, params.reserves);
-  return { merchantId: merchant.id, captures: captures.length, gross, msc, interchange, margin: msc - interchange, reserveHold, payout: beforeReserve - reserveHold };
+  return {
+    merchantId: merchant.id,
+    captures: captures.length,
+    gross,
+    msc,
+    interchange,
+    margin: msc - interchange,
+    refunds,
+    recoveries,
+    carried,
+    reserveHold,
+    payout: Math.max(0, beforeReserve - reserveHold),
+  };
 }
 
-/** What a run now would settle: one line per merchant with captures, in merchant order. */
+/** What is owed to the merchant from batches that have run and are not yet paid, oldest first. */
+export function pendingPayouts(state: GameState, merchantId: string): { readonly batchId: string; readonly amount: Pence }[] {
+  const pending: { batchId: string; amount: Pence }[] = [];
+  for (const batch of state.settlement.batches) {
+    if (batch.paidDay !== null) continue;
+    for (const line of batch.merchants) {
+      if (line.merchantId === merchantId && line.payout - line.recovered > 0) pending.push({ batchId: batch.id, amount: line.payout - line.recovered });
+    }
+  }
+  return pending;
+}
+
+/** Chargeback recoveries taken from the merchant's unsettled funds that the next batch nets. */
+export function pendingRecoveries(state: GameState, merchantId: string): Chargeback[] {
+  return state.disputes.items.filter((c) => c.merchantId === merchantId && c.recovery !== null && c.recovery.fromNextBatch > 0 && c.recovery.batchId === null);
+}
+
+/**
+ * The merchant's unsettled funds a chargeback can be recovered from (R31): its payouts not yet paid,
+ * and what the next batch would pay it before its reserve hold. Never below 0.
+ */
+export function unsettledFunds(state: GameState, merchantId: string, params: Params): { readonly payouts: Pence; readonly nextBatch: Pence; readonly total: Pence } {
+  const merchant = state.merchants.find((m) => m.id === merchantId);
+  if (merchant === undefined) throw new RangeError(`no merchant ${merchantId}`);
+  const owed = 0 - balance(state.ledger, merchantAccount(merchantId, 'unsettled'));
+  const payouts = pendingPayouts(state, merchantId).reduce((sum, p) => sum + p.amount, 0);
+  const gross = unsettledCaptures(state)
+    .filter((p) => p.merchantId === merchantId)
+    .reduce((sum, p) => sum + p.signals.amount, 0);
+  const mscDue = applyBps(gross, merchantType(params.merchants, merchant.type).mscBps);
+  const nextBatch = Math.max(0, owed - payouts - mscDue);
+  return { payouts, nextBatch, total: payouts + nextBatch };
+}
+
+/**
+ * Takes `amount` of the merchant's unsettled funds for a recovery: from its unpaid payouts oldest
+ * first, then from what the next batch would pay. Only records where it came from; the caller posts
+ * the money. Throws if the funds do not cover it.
+ */
+export function takeFromUnsettled(state: GameState, merchantId: string, amount: Pence, params: Params): { state: GameState; fromPayouts: Pence; fromNextBatch: Pence } {
+  const funds = unsettledFunds(state, merchantId, params);
+  if (!(amount >= 0) || amount > funds.total) throw new RangeError(`${merchantId}'s unsettled funds cannot cover ${amount}`);
+  let left = Math.min(amount, funds.payouts);
+  const fromPayouts = left;
+  if (left === 0) return { state, fromPayouts: 0, fromNextBatch: amount };
+  const batches = state.settlement.batches.map((batch) => {
+    if (batch.paidDay !== null || left === 0) return batch;
+    let changed = false;
+    const merchants = batch.merchants.map((line) => {
+      if (line.merchantId !== merchantId || left === 0) return line;
+      const take = Math.min(left, line.payout - line.recovered);
+      if (take <= 0) return line;
+      left -= take;
+      changed = true;
+      return { ...line, recovered: line.recovered + take };
+    });
+    return changed ? { ...batch, merchants } : batch;
+  });
+  return { state: { ...state, settlement: { ...state.settlement, batches } }, fromPayouts, fromNextBatch: amount - fromPayouts };
+}
+
+/** What a run now would settle: one line per merchant with captures, refunds or recoveries waiting, in merchant order. */
 export function settlementPreview(state: GameState, params: Params): MerchantSettlement[] {
   const captures = unsettledCaptures(state);
   const lines: MerchantSettlement[] = [];
   for (const merchant of state.merchants) {
     const own = captures.filter((p) => p.merchantId === merchant.id);
-    if (own.length === 0) continue;
-    lines.push(merchantSettlement(merchant, own, reserveHeld(state.ledger, merchant.id), params));
+    const refunds = pendingRefunds(state, merchant.id).reduce((sum, r) => sum + r.amount, 0);
+    const recoveries = pendingRecoveries(state, merchant.id).reduce((sum, c) => sum + (c.recovery?.fromNextBatch ?? 0), 0);
+    if (own.length === 0 && refunds === 0 && recoveries === 0) continue;
+    const gross = own.reduce((sum, p) => sum + p.signals.amount, 0);
+    const owed = 0 - balance(state.ledger, merchantAccount(merchant.id, 'unsettled'));
+    const payouts = pendingPayouts(state, merchant.id).reduce((sum, p) => sum + p.amount, 0);
+    const carried = owed - payouts - gross + refunds + recoveries;
+    lines.push(merchantSettlement(merchant, own, reserveHeld(state.ledger, merchant.id), params, { refunds, recoveries, carried }));
   }
   return lines;
 }
@@ -164,10 +269,11 @@ export function runSettlement(state: GameState, params: Params): { state: GameSt
     const made = post(next.ledger, {
       day,
       minute,
-      memo: `Settlement ${batchId}: ${merchant.name}, ${line.captures} capture${line.captures === 1 ? '' : 's'}`,
+      memo: `Settlement ${batchId}: ${merchant.name}, ${line.captures} capture${line.captures === 1 ? '' : 's'}${line.refunds > 0 ? `, ${formatCount(pendingRefunds(next, merchant.id).length, 'refund')} netted` : ''}`,
       lines: nonZero([
-        { account: 'networkSettlement', amount: -line.gross },
-        { account: 'cash', amount: line.gross - line.interchange },
+        // The network nets the merchant's refunds from what it pays for its captures.
+        { account: 'networkSettlement', amount: line.refunds - line.gross },
+        { account: 'cash', amount: line.gross - line.interchange - line.refunds },
         { account: unsettled, amount: line.msc },
         { account: 'margin', amount: -line.margin },
       ]),
@@ -178,8 +284,9 @@ export function runSettlement(state: GameState, params: Params): { state: GameSt
       next = takeHold(next, merchant, line.reserveHold, { batchId, day, minute }, params, reserveEvents);
       holdId = next.reserves.holds[next.reserves.holds.length - 1].id;
     }
-    settled.push({ ...line, postingId: made.posting.id, holdId, payoutPostingId: null });
+    settled.push({ ...line, recovered: 0, postingId: made.posting.id, holdId, payoutPostingId: null });
   }
+  next = markBatched(next, new Set(lines.map((l) => l.merchantId)), batchId);
   const batch: SettlementBatch = { id: batchId, day, minute, by: 'player', paymentIds: captures.map((p) => p.id), merchants: settled, payoutDay: day + 1, paidDay: null };
   events.push({
     type: 'settlementRan',
@@ -195,7 +302,18 @@ export function runSettlement(state: GameState, params: Params): { state: GameSt
   return { state: next, events };
 }
 
-/** At the open of business day `day`, pays every batch's merchants whose payout day has come. */
+const formatCount = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+// The refunds and recoveries a batch netted are marked with it, so the next batch does not net them again.
+function markBatched(state: GameState, merchantIds: ReadonlySet<string>, batchId: string): GameState {
+  const refunds = state.refunds.items.map((r) => (r.batchId === null && merchantIds.has(r.merchantId) ? { ...r, batchId } : r));
+  const items = state.disputes.items.map((c) =>
+    c.recovery !== null && c.recovery.fromNextBatch > 0 && c.recovery.batchId === null && merchantIds.has(c.merchantId) ? { ...c, recovery: { ...c.recovery, batchId } } : c,
+  );
+  return { ...state, refunds: { ...state.refunds, items: refunds }, disputes: { ...state.disputes, items } };
+}
+
+/** At the open of business day `day`, pays every batch's merchants whose payout day has come, less what was recovered from it. */
 export function payDuePayouts(state: GameState, day: number, params: Params): { state: GameState; events: SettlementEvent[] } {
   const events: SettlementEvent[] = [];
   let ledger = state.ledger;
@@ -204,19 +322,20 @@ export function payDuePayouts(state: GameState, day: number, params: Params): { 
     if (batch.paidDay !== null || batch.payoutDay > day) return batch;
     changed = true;
     const merchants = batch.merchants.map((line) => {
-      if (line.payout <= 0) return line;
+      const amount = line.payout - line.recovered;
+      if (amount <= 0) return line;
       const merchant = state.merchants.find((m) => m.id === line.merchantId) as Merchant;
       const made = post(ledger, {
         day,
         minute: params.clock.openMinute,
-        memo: `Payout to ${merchant.name} for ${batch.id}`,
+        memo: `Payout to ${merchant.name} for ${batch.id}${line.recovered > 0 ? ', less chargeback recoveries' : ''}`,
         lines: [
-          { account: merchantAccount(merchant.id, 'unsettled'), amount: line.payout },
-          { account: 'cash', amount: -line.payout },
+          { account: merchantAccount(merchant.id, 'unsettled'), amount },
+          { account: 'cash', amount: -amount },
         ],
       });
       ledger = made.ledger;
-      events.push({ type: 'payoutPaid', batchId: batch.id, merchantId: merchant.id, amount: line.payout, postingId: made.posting.id });
+      events.push({ type: 'payoutPaid', batchId: batch.id, merchantId: merchant.id, amount, postingId: made.posting.id });
       return { ...line, payoutPostingId: made.posting.id };
     });
     return { ...batch, merchants, paidDay: day };
@@ -232,7 +351,7 @@ export function payDuePayouts(state: GameState, day: number, params: Params): { 
  */
 export function endSettlementDay(state: GameState, day: number, params: Params): { state: GameState; events: SettlementEvent[] } {
   if (state.settlement.lastRunDay === day) return { state, events: [] };
-  const lines = settlementPreview(state, params);
+  const lines = settlementPreview(state, params).filter((l) => l.captures > 0);
   if (lines.length === 0) return { state, events: [] };
   const events: SettlementEvent[] = [];
   const delays = lines.map((l) => ({ merchantId: l.merchantId, payout: l.payout }));

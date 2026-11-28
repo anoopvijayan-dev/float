@@ -320,7 +320,7 @@ describe('responding to a chargeback (R28)', () => {
     return toOpen(approved(game(), t, p).state, 3, p);
   }
 
-  it('accepts it: the amount and fee stay lost, and the outcome is recorded', () => {
+  it('accepts it: the amount and fee are lost, recovered from the merchant, and the outcome is recorded', () => {
     let s = tick(arrived(), 30_000, FIXED).state;
     const postings = s.ledger.postings.length;
     const out = apply(s, { type: 'acceptChargeback', payload: { chargebackId: 'cb-1' } });
@@ -330,7 +330,9 @@ describe('responding to a chargeback (R28)', () => {
     expect(c.status).toBe('accepted');
     expect(c.response).toEqual({ action: 'accept', by: 'player', day: 3, minute: 660, evidence: [], winBps: 0, resolveDay: null });
     expect(c.outcome).toEqual({ result: 'accepted', day: 3, minute: 660, text: 'accepted', heldBy: 'player', returnPostingId: null });
-    expect(s.ledger.postings).toHaveLength(postings);
+    // The only new posting is the recovery from the merchant (R31; tests/sim/recovery.test.ts).
+    expect(s.ledger.postings).toHaveLength(postings + 1);
+    expect(s.ledger.postings.at(-1)!.id).toBe(c.recovery!.postingId);
     expect(disputesQueue(s)).toEqual([]);
     s = toOpen(s, 20);
     expect(balance(s.ledger, 'cash')).toBe(START - 18_000 - FEE);

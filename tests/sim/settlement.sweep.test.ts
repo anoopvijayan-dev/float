@@ -9,7 +9,11 @@ import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts'
 import type { Payment } from '../../src/sim/payments.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+// This book covers settlement and reserves alone: merchants never refund and no chargeback reaches
+// its deadline inside a game, so nothing is recovered from a merchant. Refunds and the recovery
+// waterfall are booked against settlement in tests/sim/recovery.sweep.test.ts.
+const NO_REFUNDS = Object.fromEntries(Object.entries(PARAMS.merchants.types).map(([k, t]) => [k, { ...t, refundBps: { minBps: 0, maxBps: 0 } }])) as unknown as typeof PARAMS.merchants.types;
+const P = { ...PARAMS, merchants: { ...PARAMS.merchants, types: NO_REFUNDS }, disputes: { ...PARAMS.disputes, evidenceDays: 1_000 } };
 const R = P.reserves;
 const SEED = 7_041_226;
 const GAMES = 300;

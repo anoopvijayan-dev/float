@@ -5,6 +5,10 @@
 // the merchant has left and its window has closed. Every hold is its own record, released exactly
 // once, never before its day. A change of setting applies from the next batch; money already held
 // keeps the terms it was held under.
+//
+// The recovery waterfall (R31, P4) splits what a lost chargeback costs: the merchant's unsettled
+// funds first, then its reserve, and only the rest from your cash. Reserve used for a recovery is
+// taken from its holds oldest first, and a hold releases only what is left of it.
 
 import type { Params, ReserveParams, ReserveSetting } from '../params/params.ts';
 import { minuteOfDay } from './clock.ts';
@@ -36,15 +40,26 @@ export interface ReserveChange {
   readonly to: ReserveSetting;
 }
 
+/** Part of a hold used to recover a chargeback before the hold was released (P5). */
+export interface ReserveUse {
+  readonly holdId: string;
+  readonly merchantId: string;
+  readonly chargebackId: string;
+  readonly amount: Pence;
+  readonly day: number;
+}
+
 export interface ReservesState {
   /** Every hold ever taken, oldest first. */
   readonly holds: readonly ReserveHold[];
+  /** Every use of a hold to recover a chargeback, oldest first. */
+  readonly uses: readonly ReserveUse[];
   /** Every change of a merchant's reserve setting, oldest first. */
   readonly changes: readonly ReserveChange[];
   readonly nextHoldSeq: number;
 }
 
-export const EMPTY_RESERVES: ReservesState = Object.freeze({ holds: Object.freeze([]), changes: Object.freeze([]), nextHoldSeq: 1 });
+export const EMPTY_RESERVES: ReservesState = Object.freeze({ holds: Object.freeze([]), uses: Object.freeze([]), changes: Object.freeze([]), nextHoldSeq: 1 });
 
 export type ReserveEvent =
   | {
@@ -63,6 +78,51 @@ export type ReserveEvent =
 export function reserveHeld(ledger: LedgerState, merchantId: string): Pence {
   // 0 − balance, not −balance, so an empty reserve is 0 and never −0.
   return 0 - balance(ledger, merchantAccount(merchantId, 'reserve'));
+}
+
+/** How a recovery of `total` is split: unsettled funds first, then the reserve, and only the rest from cash (R31). */
+export interface RecoverySplit {
+  readonly fromUnsettled: Pence;
+  readonly fromReserve: Pence;
+  readonly fromCash: Pence;
+}
+
+export function recoveryWaterfall(total: Pence, unsettled: Pence, reserve: Pence): RecoverySplit {
+  for (const [what, n] of [['total', total], ['unsettled', unsettled], ['reserve', reserve]] as const) {
+    if (!Number.isSafeInteger(n) || n < 0) throw new RangeError(`${what} must be a whole number of pence, 0 or more (got ${n})`);
+  }
+  const fromUnsettled = Math.min(total, unsettled);
+  const fromReserve = Math.min(total - fromUnsettled, reserve);
+  return { fromUnsettled, fromReserve, fromCash: total - fromUnsettled - fromReserve };
+}
+
+/** What is left of a hold after the uses made of it. */
+export function holdRemaining(reserves: ReservesState, hold: ReserveHold): Pence {
+  let used = 0;
+  for (const use of reserves.uses) if (use.holdId === hold.id) used += use.amount;
+  return hold.amount - used;
+}
+
+/**
+ * Uses `amount` of the merchant's reserve to recover chargeback `chargebackId`, from its unreleased
+ * holds oldest first. Only records the uses: the caller posts the money. Throws if the holds do not
+ * cover it.
+ */
+export function useReserve(state: GameState, merchantId: string, amount: Pence, chargebackId: string, day: number): GameState {
+  if (amount === 0) return state;
+  if (!(amount > 0)) throw new RangeError(`a reserve use must be above zero (got ${amount})`);
+  let left = amount;
+  const uses: ReserveUse[] = [];
+  for (const hold of state.reserves.holds) {
+    if (left === 0) break;
+    if (hold.merchantId !== merchantId || hold.releasedDay !== null) continue;
+    const take = Math.min(left, holdRemaining(state.reserves, hold));
+    if (take <= 0) continue;
+    uses.push({ holdId: hold.id, merchantId, chargebackId, amount: take, day });
+    left -= take;
+  }
+  if (left > 0) throw new RangeError(`the reserve held from ${merchantId} cannot cover ${amount}`);
+  return { ...state, reserves: { ...state.reserves, uses: [...state.reserves.uses, ...uses] } };
 }
 
 /**
@@ -117,7 +177,7 @@ export function takeHold(
   return { ...state, ledger, reserves: { ...state.reserves, holds: [...state.reserves.holds, hold], nextHoldSeq: state.reserves.nextHoldSeq + 1 } };
 }
 
-/** At the open of business day `day`, pays every hold whose release day has come back to its merchant. */
+/** At the open of business day `day`, pays what is left of every hold whose release day has come back to its merchant. */
 export function releaseDueHolds(state: GameState, day: number, params: Params): { state: GameState; events: ReserveEvent[] } {
   const events: ReserveEvent[] = [];
   const byId = new Map(state.merchants.map((m) => [m.id, m]));
@@ -129,18 +189,21 @@ export function releaseDueHolds(state: GameState, day: number, params: Params): 
     if (merchant === undefined) throw new RangeError(`hold ${hold.id} is for unknown merchant ${hold.merchantId}`);
     const due = holdReleaseDay(hold, merchant, params.reserves);
     if (due === null || due > day) return hold;
+    // A hold used up by recoveries has nothing left to release, so it is never released (P5).
+    const amount = holdRemaining(state.reserves, hold);
+    if (amount === 0) return hold;
     const made = post(ledger, {
       day,
       minute: params.clock.openMinute,
       memo: `Reserve release to ${merchant.name}: hold ${hold.id} from day ${hold.takenDay}`,
       lines: [
-        { account: merchantAccount(merchant.id, 'reserve'), amount: hold.amount },
-        { account: 'cash', amount: -hold.amount },
+        { account: merchantAccount(merchant.id, 'reserve'), amount },
+        { account: 'cash', amount: -amount },
       ],
     });
     ledger = made.ledger;
     changed = true;
-    events.push({ type: 'reserveReleased', holdId: hold.id, merchantId: merchant.id, amount: hold.amount, postingId: made.posting.id });
+    events.push({ type: 'reserveReleased', holdId: hold.id, merchantId: merchant.id, amount, postingId: made.posting.id });
     return { ...hold, releasedDay: day, releasePostingId: made.posting.id };
   });
   if (!changed) return { state, events };

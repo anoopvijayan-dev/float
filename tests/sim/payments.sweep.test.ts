@@ -121,6 +121,10 @@ describe(`random play against an independent book (seed ${SEED}, 200 runs)`, () 
       const fail = (what: string) => failures.push(`seed ${seed}: ${what}`);
       // The model: captured pence per merchant, satisfaction per merchant, every id seen.
       const captured = new Map<string, number>();
+      // Refunds (R26) and recoveries from unsettled funds (R31) leave a merchant's unsettled funds too.
+      const refunded = new Map<string, number>();
+      const recovered = new Map<string, number>();
+      let refunds = 0;
       const satisfaction = new Map(s.merchants.map((m) => [m.id, m.satisfaction]));
       const truth = new Map<string, boolean>();
       // Nothing here runs settlement, so at every cutoff each merchant with a capture is paid a day
@@ -134,6 +138,11 @@ describe(`random play against an independent book (seed ${SEED}, 200 runs)`, () 
             late = [];
           }
           if (e.type === 'paymentCaptured') captured.set(e.merchantId, (captured.get(e.merchantId) ?? 0) + e.amount);
+          if (e.type === 'refundMade') {
+            refunded.set(e.merchantId, (refunded.get(e.merchantId) ?? 0) + e.amount);
+            refunds++;
+          }
+          if (e.type === 'chargebackRecovered') recovered.set(e.merchantId, (recovered.get(e.merchantId) ?? 0) + e.fromUnsettled);
           if (e.type === 'paymentDeclined' && truth.get(e.paymentId) === false) {
             satisfaction.set(e.merchantId, Math.max(0, satisfaction.get(e.merchantId)! - P.merchants.falseDeclinePenalty));
           }
@@ -167,14 +176,16 @@ describe(`random play against an independent book (seed ${SEED}, 200 runs)`, () 
       }
       if (trialBalance(s.ledger) !== 0n) fail('ledger does not balance');
       const total = [...captured.values()].reduce((a, b) => a + b, 0);
-      if (balance(s.ledger, 'networkSettlement') !== total) fail('network settlement differs from the captures');
+      const refundTotal = [...refunded.values()].reduce((a, b) => a + b, 0);
+      if (balance(s.ledger, 'networkSettlement') !== total - refundTotal) fail('network settlement differs from the captures less the refunds');
       for (const m of s.merchants) {
-        if (balance(s.ledger, merchantAccount(m.id, 'unsettled')) !== -(captured.get(m.id) ?? 0)) fail(`${m.id} unsettled`);
+        const owed = (captured.get(m.id) ?? 0) - (refunded.get(m.id) ?? 0) - (recovered.get(m.id) ?? 0);
+        if (balance(s.ledger, merchantAccount(m.id, 'unsettled')) !== -owed) fail(`${m.id} unsettled`);
         if (m.satisfaction !== satisfaction.get(m.id)) fail(`${m.id} satisfaction ${m.satisfaction} != ${satisfaction.get(m.id)}`);
       }
       // Each payment captured at most once: one posting per captured payment, none for the rest.
       const postingIds = s.payments.items.flatMap((p) => (p.capturePostingId === null ? [] : [p.capturePostingId]));
-      if (new Set(postingIds).size !== postingIds.length || postingIds.length !== s.ledger.postings.filter((p) => p.lines.some((l) => l.account === 'networkSettlement')).length) fail('capture postings');
+      if (new Set(postingIds).size !== postingIds.length || postingIds.length + refunds !== s.ledger.postings.filter((p) => p.lines.some((l) => l.account === 'networkSettlement')).length) fail('capture postings');
       // Generation: ids run in order without gaps, every day's count per merchant is in range, scores in range.
       const all = [...s.payments.items, ...s.payments.scheduled];
       all.forEach((p, i) => p.id !== `pay-${i + 1}` && fail(`id ${p.id} at ${i}`));
