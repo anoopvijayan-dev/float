@@ -945,13 +945,20 @@
         "None: the end of a run and the first-review report also start as a notice the player taps to open"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-28T20:12:30.965Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.595Z",
+      "effect": "recorded",
+      "created_at": "2026-11-28T20:12:30.965Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D34",
