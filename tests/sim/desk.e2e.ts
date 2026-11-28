@@ -9,6 +9,7 @@ test('the desk HUD shows day and time, cutoff and cash, and the clock runs', asy
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.goto('/off/play/');
+  await page.getByRole('button', { name: 'Start' }).click();
   const status = page.getByRole('region', { name: 'Status' });
   await expect(status).toBeVisible();
   const time = status.locator('[data-hud="time"]');
@@ -24,6 +25,7 @@ test('the desk HUD shows day and time, cutoff and cash, and the clock runs', asy
 
 test('no game time passes while the page is hidden', async ({ page }) => {
   await page.goto('/off/play/');
+  await page.getByRole('button', { name: 'Start' }).click();
   const time = page.locator('[data-hud="time"]');
   await expect(time).toHaveText(/^Day 1 · 09:0[1-9]$/, { timeout: 5000 });
   await page.evaluate(() => {

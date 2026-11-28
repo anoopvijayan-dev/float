@@ -1,35 +1,55 @@
 import './style.css';
-import { createStore } from './app/dispatch.ts';
+import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
+import { PauseController } from './app/pause.ts';
+import { effectiveReducedMotion, loadSettings, saveSettings, type KeyValueStorage, type Settings } from './app/settings-store.ts';
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
 import { createDesk } from './ui/desk.ts';
+import { createPauseMenu } from './ui/menu.ts';
+import { createTitle } from './ui/title.ts';
 
-// Entry point: the title lines, then the 2D desk with the HUD, driven by the fixed-step loop.
-// Later tasks add the title screen flow, saving and the 3D view.
-function line(tag: 'h1' | 'p', text: string, className?: string): HTMLElement {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  if (className !== undefined) el.className = className;
-  return el;
+// Entry point: the title screen, then the 2D desk with the HUD, driven by the fixed-step loop and
+// stopped by the pause rules. Later tasks add saving and continuing, and the 3D view.
+
+function browserStorage(): KeyValueStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    // Some in-app browsers throw on merely reading localStorage.
+    return null;
+  }
 }
 
-const app = document.getElementById('app');
-if (app !== null) {
-  // The seed comes from the browser here, in the shell; the core only ever uses the seeded generator.
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const store = createStore(createInitialState(seed, PARAMS), PARAMS);
-  const desk = createDesk(document, PARAMS);
-  desk.update(store.state);
+function randomWord(): string {
+  return crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+}
 
-  app.replaceChildren(
-    line('h1', 'Fintech founder'),
-    line('p', 'Start a payments company in a garage, then hire staff who run your rules.'),
-    line('p', "Simplified: not any real processor's, card network's or bank's rules", 'label'),
-    ...(flags.launch ? [] : [line('p', 'Preview build. Not launched yet.')]),
-    desk.element,
-  );
+async function boot(app: HTMLElement): Promise<void> {
+  const storage = browserStorage();
+  const loaded = loadSettings(storage);
+  let settings: Settings = loaded.settings;
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const applySettings = () => {
+    const root = document.documentElement;
+    root.dataset.motion = effectiveReducedMotion(settings, motionQuery.matches) ? 'reduced' : 'full';
+    root.dataset.view = settings.desk2d ? '2d' : '3d';
+  };
+  applySettings();
+  motionQuery.addEventListener('change', applySettings);
+
+  // The seed comes from the browser here, in the shell; the core only ever uses the seeded generator.
+  let seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  // Development mode only: a production build drops this branch and the debug module with it (R78).
+  // MODE, not DEV: DEV follows NODE_ENV, which a test runner may set while it runs a production build.
+  const debug = import.meta.env.MODE === 'development' ? await import('./app/debug.ts') : null;
+  if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
+
+  const store = createStore(createInitialState(seed, PARAMS), PARAMS);
+  if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
+  const command = createCommandFactory(randomWord());
+  const desk = createDesk(document, PARAMS);
 
   const loop = new FixedStepLoop({
     stepMs: DEFAULT_STEP_MS,
@@ -38,8 +58,61 @@ if (app !== null) {
     onFrame: () => desk.update(store.state),
     scheduler: { request: (cb) => requestAnimationFrame(cb), cancel: (h) => cancelAnimationFrame(h) },
   });
-  // No game time passes while the page is hidden.
-  const followVisibility = () => (document.hidden ? loop.stop() : loop.start());
-  document.addEventListener('visibilitychange', followVisibility);
-  followVisibility();
+  // Game time runs only while nothing holds it: the title screen, a menu or a hidden page (R16).
+  const pause = new PauseController((running) => (running ? loop.start() : loop.stop()), document.hidden ? ['title', 'hidden'] : ['title']);
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
+
+  const menu = createPauseMenu(document, {
+    onOpen: () => pause.hold('menu'),
+    onClose: () => pause.release('menu'),
+    settings: () => ({
+      settings,
+      devicePrefersReducedMotion: motionQuery.matches,
+      remembered: loaded.available,
+      onChange(next) {
+        settings = next;
+        saveSettings(storage, settings);
+        applySettings();
+      },
+    }),
+  });
+
+  const company = document.createElement('p');
+  company.className = 'company';
+  const pauseButton = document.createElement('button');
+  pauseButton.type = 'button';
+  pauseButton.className = 'pause';
+  pauseButton.textContent = 'Pause';
+  pauseButton.addEventListener('click', () => menu.show());
+  const bar = document.createElement('header');
+  bar.className = 'bar';
+  bar.append(company, pauseButton);
+
+  const play = (companyName: string) => {
+    if (companyName !== '') store.dispatch(command('setCompanyName', { name: companyName }));
+    // Shown as text only, never as markup.
+    company.textContent = store.state.companyName;
+    desk.update(store.state);
+    app.replaceChildren(bar, desk.element, menu.element);
+    // Esc pauses (R5); while the menu is open the browser's own Esc closes it.
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.open) {
+        event.preventDefault();
+        menu.show();
+      }
+    });
+    pause.release('title');
+  };
+
+  app.replaceChildren(
+    createTitle(document, {
+      canContinue: false,
+      preview: !flags.launch,
+      onStart: play,
+      onContinue: () => play(''),
+    }).element,
+  );
 }
+
+const app = document.getElementById('app');
+if (app !== null) void boot(app);
