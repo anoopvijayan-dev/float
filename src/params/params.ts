@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 2;
+export const PARAMS_VERSION = 3;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -105,7 +105,32 @@ export interface MerchantParams {
   readonly satisfactionStart: number;
   /** Satisfaction points a merchant loses for each genuine payment declined (a false decline). */
   readonly falseDeclinePenalty: number;
+  /** Satisfaction points a merchant loses when its payout slips a business day for a missed cutoff (R35). */
+  readonly latePayoutPenalty: number;
   readonly types: { readonly [T in MerchantTypeId]: MerchantTypeParams };
+}
+
+/**
+ * How a merchant's reserve is held (R36). Rolling: `bps` of each payout is held for the hold period
+ * and then released. Fixed: a share of each payout is held until the reserve reaches `targetPence`,
+ * and it is released once the merchant has left and its window has closed.
+ */
+export type ReserveSetting = { readonly kind: 'rolling'; readonly bps: number } | { readonly kind: 'fixed'; readonly targetPence: number };
+
+export interface ReserveParams {
+  /** Business days a rolling hold is kept before it is released. */
+  readonly rollingHoldDays: number;
+  /** The share of each payout a fixed reserve holds until it reaches its target. */
+  readonly fixedHoldBps: number;
+  /** Business days after a merchant leaves before its fixed reserve is released: its chargeback window. */
+  readonly fixedReleaseAfterDays: number;
+  /** The largest rolling share, and the largest fixed target, a reserve can be set to. */
+  readonly maxRollingBps: number;
+  readonly maxFixedTargetPence: number;
+  /** The settings the merchant panel offers. */
+  readonly choices: readonly ReserveSetting[];
+  /** The reserve each starting merchant is signed up with, by type. */
+  readonly starting: { readonly [T in MerchantTypeId]: ReserveSetting };
 }
 
 export interface Params {
@@ -114,6 +139,7 @@ export interface Params {
   readonly money: MoneyParams;
   readonly payments: PaymentParams;
   readonly merchants: MerchantParams;
+  readonly reserves: ReserveParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -158,6 +184,7 @@ export const PARAMS: Params = deepFreeze({
     monthsTrading: { min: 3, max: 60 },
     satisfactionStart: 80,
     falseDeclinePenalty: 5,
+    latePayoutPenalty: 10,
     types: {
       cafe: {
         name: 'Café',
@@ -195,6 +222,27 @@ export const PARAMS: Params = deepFreeze({
         refundBps: { minBps: 100, maxBps: 300 },
         failureBps: { minBps: 10, maxBps: 30 },
       },
+    },
+  },
+  reserves: {
+    rollingHoldDays: 9,
+    fixedHoldBps: 2_000,
+    fixedReleaseAfterDays: 12,
+    maxRollingBps: 5_000,
+    maxFixedTargetPence: 2_000_000,
+    choices: [
+      { kind: 'rolling', bps: 0 },
+      { kind: 'rolling', bps: 500 },
+      { kind: 'rolling', bps: 1_000 },
+      { kind: 'rolling', bps: 2_000 },
+      { kind: 'fixed', targetPence: 25_000 },
+      { kind: 'fixed', targetPence: 100_000 },
+      { kind: 'fixed', targetPence: 500_000 },
+    ],
+    starting: {
+      cafe: { kind: 'fixed', targetPence: 25_000 },
+      electronics: { kind: 'rolling', bps: 1_000 },
+      subscriptions: { kind: 'rolling', bps: 500 },
     },
   },
 });

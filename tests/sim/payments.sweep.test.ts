@@ -123,8 +123,16 @@ describe(`random play against an independent book (seed ${SEED}, 200 runs)`, () 
       const captured = new Map<string, number>();
       const satisfaction = new Map(s.merchants.map((m) => [m.id, m.satisfaction]));
       const truth = new Map<string, boolean>();
+      // Nothing here runs settlement, so at every cutoff each merchant with a capture is paid a day
+      // later (R35); its penalty lands after the day's abandoned holds, before the next day opens.
+      let late: string[] = [];
       const apply = (events: readonly SimEvent[]) => {
         for (const e of events) {
+          if (e.type === 'dayEnded') late = [...captured.keys()];
+          if (e.type === 'dayStarted') {
+            for (const id of late) satisfaction.set(id, Math.max(0, satisfaction.get(id)! - P.merchants.latePayoutPenalty));
+            late = [];
+          }
           if (e.type === 'paymentCaptured') captured.set(e.merchantId, (captured.get(e.merchantId) ?? 0) + e.amount);
           if (e.type === 'paymentDeclined' && truth.get(e.paymentId) === false) {
             satisfaction.set(e.merchantId, Math.max(0, satisfaction.get(e.merchantId)! - P.merchants.falseDeclinePenalty));

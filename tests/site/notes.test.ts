@@ -100,6 +100,7 @@ describe('parameter table (P12)', () => {
       'Merchants’ months trading': '3 months to 60 months',
       'Merchant satisfaction at the start': '80 out of 100',
       'Satisfaction lost per false decline': '5 points',
+      'Satisfaction lost for a late payout': '10 points',
       'Merchant type: cafe':
         'Café, low risk; merchant service charge 1.50%; average ticket £6.50; 6 payments a business day on average; 1 merchant at the start; ' +
         'hidden fraud rate 0.50% to 2.00%; dispute rate 0.10% to 0.40%; refund rate 0.50% to 1.50%; failure rate 0.05% to 0.20% a business day',
@@ -111,6 +112,13 @@ describe('parameter table (P12)', () => {
         'Subscription box, medium risk; merchant service charge 2.00%; average ticket £35.00; 4 payments a business day on average; ' +
         '0 merchants at the start; hidden fraud rate 1.50% to 4.00%; dispute rate 1.00% to 3.00%; refund rate 1.00% to 3.00%; ' +
         'failure rate 0.10% to 0.30% a business day',
+      'Rolling reserve hold period': '9 business days',
+      'Share of each payout a fixed reserve holds': '20.00% of each payout, until the target is held',
+      'Fixed reserve release after the merchant leaves': '12 business days after it leaves',
+      'Largest rolling reserve': '50.00% of each payout',
+      'Largest fixed reserve': '£20,000.00',
+      'Reserve settings you can choose': 'rolling 0.00%; rolling 5.00%; rolling 10.00%; rolling 20.00%; fixed £250.00; fixed £1,000.00; fixed £5,000.00',
+      'Starting merchants’ reserves': 'cafe: fixed £250.00; electronics: rolling 10.00%; subscriptions: rolling 5.00%',
     });
   });
 
@@ -162,9 +170,17 @@ describe('parameter table (P12)', () => {
       'merchants.monthsTrading',
       'merchants.satisfactionStart',
       'merchants.falseDeclinePenalty',
+      'merchants.latePayoutPenalty',
       'merchants.types.cafe',
       'merchants.types.electronics',
       'merchants.types.subscriptions',
+      'reserves.rollingHoldDays',
+      'reserves.fixedHoldBps',
+      'reserves.fixedReleaseAfterDays',
+      'reserves.maxRollingBps',
+      'reserves.maxFixedTargetPence',
+      'reserves.choices',
+      'reserves.starting',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -194,7 +210,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 2.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 3.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

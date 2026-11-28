@@ -2,8 +2,9 @@
 // category, months trading) and a hidden profile of rates drawn once from its type's ranges: the
 // chance a payment is fraud, that a genuine one is disputed or refunded, and that the merchant fails.
 // Payments draw their truth from the profile; the player only ever sees signals that hint at it.
+// Each merchant is signed up with a reserve setting (R36), which the player can change later.
 
-import { MERCHANT_TYPE_IDS, type MerchantParams, type MerchantTypeId, type MerchantTypeParams, type RateRange } from '../params/params.ts';
+import { MERCHANT_TYPE_IDS, type MerchantParams, type MerchantTypeId, type MerchantTypeParams, type RateRange, type ReserveParams, type ReserveSetting } from '../params/params.ts';
 import { merchantName } from './names.ts';
 import { nextIntBetween, type RngState } from './rng.ts';
 
@@ -25,7 +26,12 @@ export interface Merchant {
   readonly firstPaymentDay: number;
   /** From 0 to SATISFACTION_MAX. */
   readonly satisfaction: number;
-  readonly status: 'active';
+  /** `left`: it no longer takes payments; its reserve stays until its release (R36, R43). */
+  readonly status: 'active' | 'left';
+  /** The business day it left, or null while it is active. */
+  readonly leftDay: number | null;
+  /** How its reserve is held from each payout from the next settlement batch on (R36). */
+  readonly reserve: ReserveSetting;
   /** Hidden from the player: never shown in a panel. */
   readonly profile: MerchantProfile;
 }
@@ -42,7 +48,13 @@ function drawRate(rng: RngState, range: RateRange): { value: number; rng: RngSta
 export function createMerchant(
   rng: RngState,
   params: MerchantParams,
-  input: { readonly id: string; readonly type: MerchantTypeId; readonly firstPaymentDay: number; readonly takenNames: ReadonlySet<string> },
+  input: {
+    readonly id: string;
+    readonly type: MerchantTypeId;
+    readonly firstPaymentDay: number;
+    readonly takenNames: ReadonlySet<string>;
+    readonly reserve: ReserveSetting;
+  },
 ): { merchant: Merchant; rng: RngState } {
   const t = merchantType(params, input.type);
   let r = rng;
@@ -67,20 +79,25 @@ export function createMerchant(
       firstPaymentDay: input.firstPaymentDay,
       satisfaction: params.satisfactionStart,
       status: 'active',
+      leftDay: null,
+      reserve: input.reserve,
       profile: { fraudBps: fraud.value, disputeBps: dispute.value, refundBps: refund.value, failureBps: failure.value },
     },
     rng: r,
   };
 }
 
-/** The merchants a new game starts with: `startingCount` of each type, sending payments from day 1. */
-export function createStartingMerchants(rng: RngState, params: MerchantParams): { merchants: Merchant[]; rng: RngState } {
+/**
+ * The merchants a new game starts with: `startingCount` of each type, sending payments from day 1,
+ * each with its type's starting reserve.
+ */
+export function createStartingMerchants(rng: RngState, params: MerchantParams, reserves: ReserveParams): { merchants: Merchant[]; rng: RngState } {
   const merchants: Merchant[] = [];
   const taken = new Set<string>();
   let r = rng;
   for (const type of MERCHANT_TYPE_IDS) {
     for (let i = 0; i < params.types[type].startingCount; i++) {
-      const made = createMerchant(r, params, { id: `m${merchants.length + 1}`, type, firstPaymentDay: 1, takenNames: taken });
+      const made = createMerchant(r, params, { id: `m${merchants.length + 1}`, type, firstPaymentDay: 1, takenNames: taken, reserve: reserves.starting[type] });
       r = made.rng;
       taken.add(made.merchant.name);
       merchants.push(made.merchant);

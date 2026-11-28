@@ -241,8 +241,66 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'A genuine customer turned away costs the merchant a sale and goodwill.',
     simplified: 'A fixed cost whatever the amount; held payments abandoned at the end of the day count the same.',
   },
+  'merchants.latePayoutPenalty': {
+    name: 'Satisfaction lost for a late payout',
+    show: (v) => count(whole(v, 'merchants.latePayoutPenalty'), 'point'),
+    standsFor: 'A merchant paid a day late because the settlement batch missed its cutoff has its own bills to pay.',
+    simplified: 'A fixed cost per missed cutoff, whatever the amount delayed.',
+  },
   ...Object.fromEntries(MERCHANT_TYPE_IDS.map((type) => [`merchants.types.${type}`, merchantTypeNote(type)])),
+  'reserves.rollingHoldDays': {
+    name: 'Rolling reserve hold period',
+    show: (v) => count(whole(v, 'reserves.rollingHoldDays'), 'business day'),
+    standsFor: 'A rolling reserve kept for about 90 days, the time most chargebacks take to arrive.',
+    simplified: 'One hold period for every rolling reserve, compressed like every window.',
+  },
+  'reserves.fixedHoldBps': {
+    name: 'Share of each payout a fixed reserve holds',
+    show: (v) => `${formatBps(v, 'reserves.fixedHoldBps')} of each payout, until the target is held`,
+    standsFor: 'Building a fixed (capped) reserve up from payouts rather than asking for it up front.',
+    simplified: 'One share for every fixed reserve; no up-front deposit.',
+  },
+  'reserves.fixedReleaseAfterDays': {
+    name: 'Fixed reserve release after the merchant leaves',
+    show: (v) => `${count(whole(v, 'reserves.fixedReleaseAfterDays'), 'business day')} after it leaves`,
+    standsFor: 'Keeping a departed merchant’s reserve until its last chargeback window has closed.',
+    simplified: 'One window for every merchant, compressed like every window.',
+  },
+  'reserves.maxRollingBps': {
+    name: 'Largest rolling reserve',
+    show: (v) => `${formatBps(v, 'reserves.maxRollingBps')} of each payout`,
+    standsFor: 'The most a processor can withhold before a merchant would walk away.',
+    simplified: 'A hard cap rather than a negotiation.',
+  },
+  'reserves.maxFixedTargetPence': {
+    name: 'Largest fixed reserve',
+    show: (v) => formatMoney(whole(v, 'reserves.maxFixedTargetPence')),
+    standsFor: 'A cap on the reserve agreed in the merchant contract.',
+    simplified: 'One cap for every merchant type.',
+  },
+  'reserves.choices': {
+    name: 'Reserve settings you can choose',
+    show: (v) => {
+      if (!Array.isArray(v)) throw new Error('Parameter reserves.choices must be a list');
+      return v.map((c, i) => reserveShown(c, `reserves.choices.${i}`)).join('; ');
+    },
+    standsFor: 'The reserve terms a risk team sets at onboarding and reviews later.',
+    simplified: 'A short menu of settings; no combined rolling-and-fixed reserves.',
+  },
+  'reserves.starting': {
+    name: 'Starting merchants’ reserves',
+    show: (v) => MERCHANT_TYPE_IDS.map((type) => `${type}: ${reserveShown(field(v, type, 'reserves.starting'), `reserves.starting.${type}`)}`).join('; '),
+    standsFor: 'Reserves set by risk: a small fixed one for a low-risk café, a rolling one for riskier online sellers.',
+    simplified: 'Set once per merchant type for the merchants you start with.',
+  },
 };
+
+function reserveShown(v: unknown, path: string): string {
+  const kind = field(v, 'kind', path);
+  if (kind === 'rolling') return `rolling ${formatBps(field(v, 'bps', path), `${path}.bps`)}`;
+  if (kind === 'fixed') return `fixed ${formatMoney(whole(field(v, 'targetPence', path), `${path}.targetPence`))}`;
+  throw new Error(`Parameter ${path}.kind must be rolling or fixed (got ${String(kind)})`);
+}
 
 export interface ParamRow {
   readonly path: string;
