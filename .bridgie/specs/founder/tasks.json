@@ -214,12 +214,19 @@
         "tests/sim/settlement*.test.ts",
         "tests/sim/reserves*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T06",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-08/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T12:42:03.213Z"
+      }
     },
     {
       "id": "T07",
