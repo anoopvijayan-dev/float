@@ -2,7 +2,9 @@
 // Reduced motion, from the device or from settings, turns the glide to a station into a cut; the
 // field of view setting changes the view; the render quality setting sets the canvas resolution,
 // and on a device too slow for full quality the automatic setting lowers it while game time keeps
-// its rate. Read the way a player reads it: the canvas, its size, the settings panel and the HUD
+// its rate. On the reference phone profile (Lighthouse mobile: 412 × 823 at 1.75, 4x CPU slowdown)
+// the median frame rate over a minute of walking is measured and held at 30 fps or more. Read the
+// way a player reads it: the canvas, its size, the settings panel and the HUD
 // clock, with no test hooks in the page (R78).
 import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -287,5 +289,89 @@ test.describe('on a device too slow for full quality (R10)', () => {
     const panel = await openSettings(page);
     await expect(panel).toContainText(/Now drawing at (75|50)% resolution, no shadows, no effects\./);
     expect(errors).toEqual([]);
+  });
+});
+
+// Lighthouse's mobile profile: a 412 × 823 screen at 1.75 device pixels per CSS pixel, touch, and
+// the CPU slowed four times (R3, R10).
+const REFERENCE_PHONE = { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true };
+const CPU_SLOWDOWN = 4;
+
+/**
+ * Notes, from outside the page, the animation-frame time of every frame in which the 3D view was
+ * drawn: each WebGL draw call is tagged with the frame it ran in. Test code only, installed through
+ * Playwright before the page loads; the page has no hook for it.
+ */
+function recordDrawnFrames() {
+  const w = window as unknown as { __drawn: number[]; __frameAt: number };
+  w.__drawn = [];
+  w.__frameAt = Number.NaN;
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) => raf((t) => {
+    w.__frameAt = t;
+    cb(t);
+  });
+  for (const name of ['drawElements', 'drawArrays'] as const) {
+    const original = WebGL2RenderingContext.prototype[name] as (...a: unknown[]) => void;
+    (WebGL2RenderingContext.prototype as unknown as Record<string, unknown>)[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      const at = w.__frameAt;
+      if (w.__drawn[w.__drawn.length - 1] !== at) w.__drawn.push(at);
+      return original.apply(this, args);
+    };
+  }
+}
+
+test.describe('on the reference phone (R10)', () => {
+  // A software renderer with the CPU slowed four times: slower than the reference phone's GPU, so a
+  // median held here is held there. Every animation frame while walking is a drawn frame.
+  test('holds the median frame rate at or above 30 fps over a minute of walking, from the first frame', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext(REFERENCE_PHONE);
+    await context.addInitScript(recordDrawnFrames);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
+    const errors = watchErrors(page);
+    await page.goto(PREVIEW);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(view(page)).toBeVisible();
+    const top = await canvasSize(page);
+    expect(top.dpr).toBe(1.75);
+
+    // A keyboard on a touch device walks too; a minute of walking to and fro, drawing every frame.
+    const from = await page.evaluate(() => (window as unknown as { __drawn: number[] }).__drawn.length);
+    const end = Date.now() + 60_000;
+    for (let i = 0; Date.now() < end; i++) {
+      const key = i % 2 === 0 ? 'w' : 's';
+      await page.keyboard.down(key);
+      await page.waitForTimeout(1500);
+      await page.keyboard.up(key);
+    }
+    const drawn = await page.evaluate((n) => (window as unknown as { __drawn: number[] }).__drawn.slice(n), from);
+
+    // The frame rate each second: frames drawn in it. The median second is the median frame rate.
+    const first = drawn[0];
+    const seconds = Math.floor((drawn[drawn.length - 1] - first) / 1000);
+    const perSecond = Array.from({ length: seconds }, () => 0);
+    for (const t of drawn) {
+      const s = Math.floor((t - first) / 1000);
+      if (s < seconds) perSecond[s]++;
+    }
+    const medianOf = (v: number[]) => {
+      const s = [...v].sort((a, b) => a - b);
+      return s.length % 2 === 1 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+    };
+    const medianFps = medianOf(perSecond);
+    const laterFps = medianOf(perSecond.slice(seconds >> 1));
+    const after = await canvasSize(page);
+    // The figures go into the run's log: the verify evidence for R10.
+    console.log(`reference phone: ${seconds} s walked, median ${medianFps} fps (second half ${laterFps}); per second ${perSecond.join(' ')}; canvas ${top.width}x${top.height} -> ${after.width}x${after.height}`);
+    expect(seconds).toBeGreaterThanOrEqual(55);
+    expect(medianFps).toBeGreaterThanOrEqual(30);
+    // Tries at the rung above (R10's passing-slowdown recovery) cost a second or two; the second half
+    // of the minute still holds a median of 30 or more.
+    expect(laterFps).toBeGreaterThanOrEqual(30);
+    expect(errors).toEqual([]);
+    await context.close();
   });
 });

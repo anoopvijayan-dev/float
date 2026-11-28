@@ -191,6 +191,40 @@ describe('camera shake', () => {
   });
 });
 
+describe('while the 3D view is not running (paused, or the 2D desk)', () => {
+  it('stopping drops the bob and any shake under way, so the view is level when it is next drawn', () => {
+    const m = new CameraMotion();
+    m.shake(1);
+    m.update(50, 0.2, false);
+    expect(m.moving).toBe(true);
+    expect(m.offset).not.toEqual(NO_OFFSET);
+    m.setRunning(false);
+    still(m);
+    expect(m.trauma).toBe(0);
+    expect(m.moving).toBe(false);
+  });
+
+  it('ignores shakes for events that happen while it is stopped, and takes them again once running', () => {
+    const m = new CameraMotion();
+    m.setRunning(false);
+    m.shake(0.4);
+    m.shake(1);
+    expect(m.trauma).toBe(0);
+    m.setRunning(true);
+    // Running again: the stale event did not queue, so the first frame is level.
+    m.update(16, 0, false);
+    still(m);
+    m.shake(0.4);
+    expect(m.trauma).toBe(0.4);
+  });
+
+  it('starts running', () => {
+    const m = new CameraMotion();
+    m.shake(0.6);
+    expect(m.trauma).toBe(0.6);
+  });
+});
+
 describe('the eye', () => {
   const pose: Pose = { x: 1, z: -2, yaw: 0.5, pitch: 0.2 };
 

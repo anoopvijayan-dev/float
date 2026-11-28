@@ -107,6 +107,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   prepareShadows(garage);
   const governor = new QualityGovernor(options.quality);
   const motion = new CameraMotion();
+  // The view starts stopped, until the game runs it.
+  motion.setRunning(false);
   const fog = new Fog(FOG.color, FOG.near, FOG.far);
   const camera = new PerspectiveCamera(options.fov, 1, 0.05, 30);
   camera.rotation.order = 'YXZ';
@@ -315,6 +317,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     setRunning(value) {
       if (value === running) return;
       running = value;
+      motion.setRunning(running);
       if (running) {
         last = null;
         drewLast = false;

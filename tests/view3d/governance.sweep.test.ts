@@ -1,5 +1,5 @@
 // Hardener sweeps for T14 (R10, R11), seed 20261128. Each compares the code under test with a small
-// independent model, over generated inputs: frame times at the boundaries (0, 28, 28.0001, 1000,
+// independent model, over generated inputs: frame times at the boundaries (0, 20, 28, 28.0001, 56, 1000,
 // 1001, NaN, Infinity, negatives), long runs, setting changes in the middle, and the same walk split
 // into different frames.
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-const BOUNDARY = [0, -1, 27.9999, 28, 28.0001, 33.4, 16.7, 1000, 1000.0001, Number.NaN, Number.POSITIVE_INFINITY, 1];
+const BOUNDARY = [0, -1, 19.9999, 20, 20.0001, 27.9999, 28, 28.0001, 56, 56.0001, 33.4, 16.7, 1000, 1000.0001, Number.NaN, Number.POSITIVE_INFINITY, 1];
 
 /** Independent model of the governor, written from R10 and the module's stated rules. */
 class ModelGovernor {
@@ -30,17 +30,26 @@ class ModelGovernor {
   level: number;
   window: number[] = [];
   skip = 3;
+  quick = 0;
+  wait = 10_000;
+  lastWasClimb = false;
   constructor(s: Quality) {
     this.setting = s;
     this.level = s === 'auto' ? 4 : s === 'low' ? 0 : s === 'medium' ? 2 : 4;
+  }
+  private fresh() {
+    this.window = [];
+    this.skip = 3;
+    this.quick = 0;
   }
   set(s: Quality): boolean {
     if (s === this.setting) return false;
     const before = this.level;
     this.setting = s;
     this.level = s === 'auto' ? 4 : s === 'low' ? 0 : s === 'medium' ? 2 : 4;
-    this.window = [];
-    this.skip = 3;
+    this.wait = 10_000;
+    this.lastWasClimb = false;
+    this.fresh();
     return before !== this.level;
   }
   sample(ms: number): boolean {
@@ -51,31 +60,59 @@ class ModelGovernor {
       return false;
     }
     this.window = [...this.window, ms].slice(-30);
-    if (this.window.length < 30 || this.level === 0) return false;
+    if (this.window.length < 30) return false;
     const s = [...this.window].sort((a, b) => a - b);
     const med = (s[14] + s[15]) / 2;
-    if (med <= 28) return false;
-    this.level--;
-    this.window = [];
-    this.skip = 3;
+    if (med > 28) {
+      this.quick = 0;
+      if (this.level === 0) return false;
+      this.level = med > 56 ? Math.max(0, this.level - 2) : this.level - 1;
+      if (this.lastWasClimb) this.wait = this.wait * 2;
+      this.lastWasClimb = false;
+      this.fresh();
+      return true;
+    }
+    if (med > 20 || this.level === 4) {
+      this.quick = 0;
+      return false;
+    }
+    this.quick += ms;
+    if (this.quick < this.wait) return false;
+    this.level++;
+    this.lastWasClimb = true;
+    this.fresh();
     return true;
   }
 }
 
 describe(`quality governor seeded sweep (seed ${SEED}, ${CASES} sequences)`, () => {
-  it('matches an independent model frame by frame, and only ever steps down under auto', () => {
+  it('matches an independent model frame by frame, stepping down and back up under auto only', () => {
     const rand = mulberry32(SEED);
     const settings: Quality[] = ['auto', 'low', 'medium', 'high'];
     let drops = 0;
+    let climbs = 0;
+    // Most sequences are short; one in ten is long (up to 6,000 frames, on auto, with spells of a
+    // couple of thousand frames) so the governor climbs back and fails climbs as well.
     for (let c = 0; c < CASES; c++) {
-      const start = settings[Math.floor(rand() * 4)];
+      const long = c % 10 === 0;
+      const start = long ? 'auto' : settings[Math.floor(rand() * 4)];
       const g = new QualityGovernor(start);
       const m = new ModelGovernor(start);
-      const base = 5 + rand() * 60;
-      const n = Math.floor(rand() * 400);
+      // The device's frame time changes now and then: a slow spell, then a quick one.
+      // Long sequences start slow and then take turns, quick and slow; short ones are anything.
+      let quick = false;
+      const spell = () => {
+        if (!long) return 5 + rand() * 60;
+        const ms = quick ? 4 + rand() * 12 : 30 + rand() * 40;
+        quick = !quick;
+        return ms;
+      };
+      let base = spell();
+      const n = Math.floor(rand() * (long ? 6000 : 400));
       for (let i = 0; i < n; i++) {
         const r = rand();
-        if (r < 0.01) {
+        if (r < (long ? 0.001 : 0.002)) base = spell();
+        if (r < (long ? 0.0005 : 0.003)) {
           const s = settings[Math.floor(rand() * 4)];
           expect(g.setSetting(s)).toBe(m.set(s));
         } else {
@@ -83,15 +120,20 @@ describe(`quality governor seeded sweep (seed ${SEED}, ${CASES} sequences)`, () 
           const before = g.level;
           const changed = g.sample(ms);
           expect(changed).toBe(m.sample(ms));
-          if (changed) drops++;
-          expect(g.level).toBeLessThanOrEqual(before);
+          if (changed && g.level < before) drops++;
+          if (changed && g.level > before) {
+            climbs++;
+            expect(g.level).toBe(before + 1);
+            expect(g.setting).toBe('auto');
+          }
         }
         expect(g.level).toBe(m.level);
         expect(g.quality).toBe(LEVELS[g.level]);
       }
     }
-    // The sweep reached the stepping-down path, not only the holding one.
+    // The sweep reached both the stepping-down and the climbing paths, not only the holding one.
     expect(drops).toBeGreaterThan(100);
+    expect(climbs).toBeGreaterThan(20);
   });
 });
 

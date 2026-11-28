@@ -1,9 +1,12 @@
 // The quality governor (R10): the render-quality ladder, the fixed settings, and how the automatic
-// setting reads the median frame time of drawn frames and steps down one rung at a time, resolution
-// last, before the median falls under 30 fps. Game time is the fixed-step loop's (tests/sim/loop.test.ts)
+// setting reads the median frame time of drawn frames and steps down, resolution last, before the
+// median falls under 30 fps (two rungs when far too slow), then climbs back after a passing slowdown
+// with a wait that doubles at each failed climb. Game time is the fixed-step loop's (tests/sim/loop.test.ts)
 // and never reads the governor.
 import { describe, expect, it } from 'vitest';
 import {
+  CLIMB_AFTER_MS,
+  FAST_FRAME_MS,
   FIXED_LEVEL,
   IGNORE_ABOVE_MS,
   LEVELS,
@@ -11,6 +14,7 @@ import {
   QualityGovernor,
   SETTLE_FRAMES,
   SLOW_FRAME_MS,
+  VERY_SLOW_FRAME_MS,
   WINDOW,
   describeQuality,
   median,
@@ -46,6 +50,10 @@ describe('the quality ladder', () => {
     expect([WINDOW, SETTLE_FRAMES, SLOW_FRAME_MS, IGNORE_ABOVE_MS]).toEqual([30, 3, 28, 1000]);
     // Lowered before the median reaches 30 fps (33.3 ms), not at it.
     expect(SLOW_FRAME_MS).toBeLessThan(1000 / 30);
+  });
+
+  it('drops two rungs at once over 56 ms (under 18 fps), and climbs after 10 s of frames at 20 ms (50 fps) or quicker', () => {
+    expect([VERY_SLOW_FRAME_MS, FAST_FRAME_MS, CLIMB_AFTER_MS]).toEqual([56, 20, 10_000]);
   });
 });
 
@@ -187,31 +195,161 @@ describe('the automatic setting', () => {
     expect(feed(g, Number.POSITIVE_INFINITY, JUDGE * 3)).toBe(0);
     expect(g.level).toBe(4);
     expect(feed(g, IGNORE_ABOVE_MS, JUDGE)).toBe(1);
+    expect(g.level).toBe(2);
+  });
+
+  it('drops one rung for a median of 56 ms, and two for one just over it', () => {
+    const g = new QualityGovernor('auto');
+    expect(feed(g, VERY_SLOW_FRAME_MS, JUDGE)).toBe(1);
     expect(g.level).toBe(3);
+    const h = new QualityGovernor('auto');
+    expect(feed(h, VERY_SLOW_FRAME_MS + 0.01, JUDGE)).toBe(1);
+    expect(h.level).toBe(2);
+  });
+
+  it('drops only to the bottom when two rungs would go past it', () => {
+    const g = new QualityGovernor('auto');
+    feed(g, 30, JUDGE * 3);
+    expect(g.level).toBe(1);
+    expect(feed(g, 200, JUDGE)).toBe(1);
+    expect(g.level).toBe(0);
   });
 
   it('walks down to the bottom rung on a slow device and stays there', () => {
     const g = new QualityGovernor('auto');
-    expect(feed(g, 80, JUDGE * 4)).toBe(4);
+    expect(feed(g, 80, JUDGE * 4)).toBe(2);
     expect(g.level).toBe(0);
     expect(feed(g, 80, JUDGE * 4)).toBe(0);
     expect(g.level).toBe(0);
     expect(g.quality).toEqual({ resolutionScale: 0.5, shadows: false, effects: false });
   });
 
-  it('never steps back up on this page, so it cannot flicker between two rungs', () => {
+  it('never climbs above the top', () => {
     const g = new QualityGovernor('auto');
-    feed(g, 80, JUDGE);
+    expect(feed(g, 1, JUDGE + CLIMB_AFTER_MS * 3)).toBe(0);
+    expect(g.level).toBe(4);
+  });
+});
+
+describe('climbing back after a passing slowdown', () => {
+  /** A governor one rung down from the top, just changed, after a burst of slow frames. */
+  const lowered = () => {
+    const g = new QualityGovernor('auto');
+    feed(g, 30, JUDGE);
     expect(g.level).toBe(3);
-    expect(feed(g, 1, JUDGE * 20)).toBe(0);
+    return g;
+  };
+
+  it('climbs one rung once 10 s of judged frames have had a median of 20 ms or quicker', () => {
+    const g = lowered();
+    // 10 ms frames: the settle frames and the first window's first 29 are not counted, then the
+    // window is full and each 10 ms frame counts: 1,000 of them make 10 s.
+    expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 999)).toBe(0);
     expect(g.level).toBe(3);
+    expect(g.sample(10)).toBe(true);
+    expect(g.level).toBe(4);
+  });
+
+  it('counts 20 ms as quick enough, and 20.01 ms as not', () => {
+    const g = lowered();
+    expect(feed(g, FAST_FRAME_MS, SETTLE_FRAMES + WINDOW - 1 + 499)).toBe(0);
+    expect(g.sample(FAST_FRAME_MS)).toBe(true);
+    expect(g.level).toBe(4);
+    const h = lowered();
+    expect(feed(h, FAST_FRAME_MS + 0.01, JUDGE + 2000)).toBe(0);
+    expect(h.level).toBe(3);
+  });
+
+  it('starts the 10 s again whenever a window is not quick', () => {
+    const g = lowered();
+    feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 900);
+    // 16 frames of 25 ms: the median goes over 20 ms but stays under 28, so no drop and no climb.
+    expect(feed(g, 25, 16)).toBe(0);
+    expect(g.level).toBe(3);
+    // Until fewer than half the window is slow (14 more frames) nothing counts, then 10 s afresh.
+    expect(feed(g, 10, 14 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+    expect(g.level).toBe(4);
+  });
+
+  it('starts the 10 s again after a slow window at the bottom rung too', () => {
+    const g = new QualityGovernor('auto');
+    feed(g, 200, JUDGE * 2);
+    expect(g.level).toBe(0);
+    feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 900);
+    expect(feed(g, 30, 16)).toBe(0);
+    expect(g.level).toBe(0);
+    expect(feed(g, 10, 14 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+    expect(g.level).toBe(1);
+  });
+
+  it('waits twice as long each time a climb proves too slow, so it cannot flicker between two rungs', () => {
+    const g = lowered();
+    const climb = (waitMs: number) => {
+      // Quick at the rung below: climbs after exactly `waitMs` of judged 10 ms frames, not before.
+      expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + waitMs / 10 - 1)).toBe(0);
+      expect(g.sample(10)).toBe(true);
+      expect(g.level).toBe(4);
+      // Slow at the top again: back down.
+      expect(feed(g, 30, JUDGE)).toBe(1);
+      expect(g.level).toBe(3);
+    };
+    climb(CLIMB_AFTER_MS);
+    climb(CLIMB_AFTER_MS * 2);
+    climb(CLIMB_AFTER_MS * 4);
+    climb(CLIMB_AFTER_MS * 8);
+  });
+
+  it('does not lengthen the wait for a drop that did not follow a climb', () => {
+    const g = new QualityGovernor('auto');
+    feed(g, 30, JUDGE * 2);
+    expect(g.level).toBe(2);
+    expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+    expect(g.level).toBe(3);
+    // The next rung up is a fresh 10 s of its own frames, not the time counted below.
+    expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+    expect(g.level).toBe(4);
+  });
+
+  it('does not hold a climb made before a change of setting against the rung after it', () => {
+    const g = lowered();
+    feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 1000);
+    expect(g.level).toBe(4);
+    g.setSetting('low');
+    g.setSetting('auto');
+    expect(feed(g, 30, JUDGE)).toBe(1);
+    expect(g.level).toBe(3);
+    expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+  });
+
+  it('starts the wait at 10 s again after a change of setting', () => {
+    const g = lowered();
+    feed(g, 10, JUDGE + 1000);
+    feed(g, 30, JUDGE);
+    expect(g.level).toBe(3);
+    g.setSetting('low');
+    g.setSetting('auto');
+    feed(g, 30, JUDGE);
+    expect(g.level).toBe(3);
+    expect(feed(g, 10, SETTLE_FRAMES + WINDOW - 1 + 999)).toBe(0);
+    expect(g.sample(10)).toBe(true);
+  });
+
+  it('does not climb from a fixed setting', () => {
+    const g = new QualityGovernor('low');
+    expect(feed(g, 1, JUDGE + 5000)).toBe(0);
+    expect(g.level).toBe(0);
   });
 });
 
 describe('changing the setting', () => {
   it('moves to the fixed level, and back to automatic starts again from the top', () => {
     const g = new QualityGovernor('auto');
-    feed(g, 80, JUDGE * 2);
+    feed(g, 30, JUDGE * 2);
     expect(g.level).toBe(2);
     expect(g.setSetting('low')).toBe(true);
     expect(g.level).toBe(0);

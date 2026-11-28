@@ -50,6 +50,7 @@ export class CameraMotion {
   private shaking = 0;
   private time = 0;
   private current: ViewOffset = NO_OFFSET;
+  private running = true;
 
   /** How much shake is left, 0 to 1. */
   get trauma(): number {
@@ -65,9 +66,21 @@ export class CameraMotion {
     return this.phase > 0 || this.shaking > 0;
   }
 
-  /** Sets off a shake, added to any under way, up to a full one. None with reduced motion. */
+  /**
+   * Whether the 3D view is running. Stopped (paused, or the 2D desk), the eye is level and an event
+   * then sets off no shake, so the view never plays out a shake long after what caused it.
+   */
+  setRunning(running: boolean): void {
+    this.running = running;
+    if (running) return;
+    this.phase = 0;
+    this.shaking = 0;
+    this.current = NO_OFFSET;
+  }
+
+  /** Sets off a shake, added to any under way, up to a full one. None with reduced motion or stopped. */
   shake(strength: number, reduced = false): void {
-    if (reduced || !(strength > 0)) return;
+    if (!this.running || reduced || !(strength > 0)) return;
     this.shaking = Math.min(1, this.shaking + strength);
   }
 
