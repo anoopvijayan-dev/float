@@ -8,9 +8,10 @@
 import { PerspectiveCamera, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
 import { createOverlay, type Overlay } from '../ui/overlay.ts';
 import { STATIONS } from '../ui/stations.ts';
-import { EYE_HEIGHT, look, walk, type Pose } from './camera.ts';
+import { EYE_HEIGHT, WALK_SPEED, look, walk, type Pose } from './camera.ts';
 import { buildGarage } from './garage.ts';
 import { KeyboardMouse } from './input/keyboard-mouse.ts';
+import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
 import { GARAGE, PLACEMENTS, SPAWN, placement, stationInView, type StationId } from './stations.ts';
 import { Travel } from './travel.ts';
 
@@ -31,6 +32,8 @@ export interface View3dOptions {
   readonly reducedMotion: () => boolean;
   /** Esc ended pointer lock before the page saw the key: pause as Esc would. */
   readonly onEscape: () => void;
+  /** A touch device: the stick, drag-to-look and tap-to-open, beside the keys and mouse (R6). */
+  readonly touch: boolean;
 }
 
 export interface View3d {
@@ -109,6 +112,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     travel = new Travel(pose, placement(id).stand, options.reducedMotion());
     input.releasePointer();
     input.clear();
+    touch?.clear();
     if (!panels.openStation(id)) panels.closePanels();
   };
 
@@ -120,6 +124,16 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       if (id !== undefined) return id;
     }
     return null;
+  };
+
+  /** The station drawn at these client coordinates, or null. */
+  const stationAt = (x: number, y: number): StationId | null => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const ndc = new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hit = raycaster.intersectObjects(stationObjects, true)[0];
+    return hit === undefined ? null : stationOf(hit.object);
   };
 
   const input: KeyboardMouse = new KeyboardMouse(doc, canvas, {
@@ -134,12 +148,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     },
     pick,
     clickAt: (x, y) => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return false;
-      const ndc = new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      const hit = raycaster.intersectObjects(stationObjects, true)[0];
-      const id = hit === undefined ? null : stationOf(hit.object);
+      const id = stationAt(x, y);
       if (id === null) return false;
       pick(id);
       return true;
@@ -148,6 +157,23 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     unexpectedUnlock: () => options.onEscape(),
     lockChanged: () => undefined,
   });
+
+  // A tap on a station goes there and opens it; a tap away from any station closes an open panel.
+  const touch = options.touch
+    ? new TouchControls(doc, canvas, {
+        active: () => running,
+        panelOpen: () => panels.openPanel() !== null,
+        look: (dx, dy) => {
+          if (travel === null) pose = look(pose, dx, dy, TOUCH_LOOK_SENSITIVITY);
+        },
+        tap: (x, y) => {
+          const id = stationAt(x, y);
+          if (id !== null) pick(id);
+          else panels.closePanels();
+        },
+      })
+    : null;
+  if (touch !== null) overlay.element.append(touch.element);
 
   const draw = () => {
     resize();
@@ -171,11 +197,16 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       pose = travel.pose;
       if (travel.done) travel = null;
     } else {
-      pose = walk(pose, input.move, ms, GARAGE);
+      // Keys first, where a touch device has a keyboard too; otherwise the stick at its speed.
+      const keys = input.move;
+      const stick = touch?.walking;
+      const byKeys = keys.forward !== 0 || keys.strafe !== 0 || stick === undefined;
+      pose = byKeys ? walk(pose, keys, ms, GARAGE) : walk(pose, stick.move, ms, GARAGE, WALK_SPEED * stick.speed);
     }
+    touch?.sync();
     const open = panels.openPanel();
     const inView = open === null ? stationInView(pose, PLACEMENTS) : null;
-    overlay.update({ locked: input.locked, inView: inView === null ? null : nameOf(inView), hasWork: inView !== null && panels.hasPanel(inView), panel: open });
+    overlay.update({ locked: input.locked, inView: inView === null ? null : nameOf(inView), hasWork: inView !== null && panels.hasPanel(inView), panel: open, touch: touch !== null });
     if (dirty || pose !== drawn) draw();
     handle = win?.requestAnimationFrame(frame) ?? null;
   };
@@ -194,6 +225,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
         handle = null;
         input.releasePointer();
         input.clear();
+        touch?.sync();
       }
     },
     setFov(fov) {

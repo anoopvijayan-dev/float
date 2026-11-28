@@ -168,6 +168,9 @@ export class KeyboardMouse {
 
   private click(e: MouseEvent): void {
     if (!this.hooks.active() || e.button !== 0) return;
+    // A tap's click: the touch controls have already handled it as a tap (R6).
+    const pointerType = (e as Partial<PointerEvent>).pointerType;
+    if (pointerType === 'touch' || pointerType === 'pen') return;
     if (this.locked) {
       this.hooks.interact();
       return;

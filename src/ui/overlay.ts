@@ -1,7 +1,8 @@
-// What is drawn over the 3D view (R5, R7, R8): a crosshair at the centre and one line, read out as
-// a status, that says what the player can do from where they are: capture the pointer, walk, open
-// the station in view, or, with a panel open, that keys are now that panel's shortcuts. The station
-// panels themselves are the same DOM panels the 2D desk uses, shown over the view.
+// What is drawn over the 3D view (R5, R6, R7, R8): a crosshair at the centre and one line, read out
+// as a status, that says what the player can do from where they are: capture the pointer, walk, open
+// the station in view, or, with a panel open, that keys are now that panel's shortcuts. On a touch
+// device it names the stick, dragging and tapping instead. The station panels themselves are the
+// same DOM panels the 2D desk uses, shown over the view.
 
 export interface OverlayState {
   /** The pointer is captured, so the mouse looks around. */
@@ -12,9 +13,16 @@ export interface OverlayState {
   readonly hasWork: boolean;
   /** The panel open over the view, by name. */
   readonly panel: string | null;
+  /** A touch device: the stick, dragging and tapping, not keys and the mouse (R6). */
+  readonly touch?: boolean;
 }
 
 export function promptText(s: OverlayState): string {
+  if (s.touch === true) {
+    if (s.panel !== null) return `${s.panel} is open. Close it, or tap the view, to walk again.`;
+    if (s.inView !== null) return s.hasWork ? `${s.inView}: tap it to open it.` : `${s.inView}: no work here yet.`;
+    return 'Drag to look around and walk with the stick, or tap a station to go to it.';
+  }
   if (s.panel !== null) return `${s.panel} is open: keys are its shortcuts. Close it, or click the view, to walk again.`;
   if (s.inView !== null) return s.hasWork ? `${s.inView}: press E or click to open it.` : `${s.inView}: no work here yet.`;
   if (s.locked) return 'Walk with WASD or the arrow keys and look with the mouse. Esc pauses.';
