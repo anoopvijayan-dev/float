@@ -21,9 +21,12 @@ import { createGameOver } from './ui/gameover.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
+import { createView3d, type View3d } from './view3d/scene.ts';
 
-// Entry point: the title screen, then the 2D desk with the HUD, driven by the fixed-step loop and
-// stopped by the pause rules. Later tasks add saving and continuing, and the 3D view.
+// Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
+// station panels over it, or the 2D desk alone where there is no WebGL2 or 2D desk mode is on. Game
+// time comes from the fixed-step loop and stops with the pause rules. Later tasks add saving and
+// continuing, and saying why the game fell back to 2D.
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -63,7 +66,19 @@ async function boot(app: HTMLElement): Promise<void> {
   const store = createStore(createInitialState(seed, PARAMS), PARAMS);
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
-  const desk = createDesk(document, PARAMS, { command, dispatch: (c) => void store.dispatch(c) });
+  // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
+  let view: View3d | null = null;
+  let viewTried = false;
+  let playing = false;
+  const sceneOn = () => view !== null && playing && !settings.desk2d;
+  const desk = createDesk(document, PARAMS, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    // A station opened from the list: in 3D the player goes there too (R7).
+    onStationOpen: (id) => {
+      if (sceneOn()) view?.pick(id);
+    },
+  });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
   const gameOver = createGameOver(document, runEnd);
@@ -71,6 +86,8 @@ async function boot(app: HTMLElement): Promise<void> {
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
 
+  // Defined below; the pause rules and settings call it once the view exists.
+  let syncView = () => {};
   const loop = new FixedStepLoop({
     stepMs: DEFAULT_STEP_MS,
     maxFrameMs: DEFAULT_MAX_FRAME_MS,
@@ -79,7 +96,14 @@ async function boot(app: HTMLElement): Promise<void> {
     scheduler: { request: (cb) => requestAnimationFrame(cb), cancel: (h) => cancelAnimationFrame(h) },
   });
   // Game time runs only while nothing holds it: the title screen, a menu or a hidden page (R16).
-  const pause = new PauseController((running) => (running ? loop.start() : loop.stop()), document.hidden ? ['title', 'hidden'] : ['title']);
+  const pause = new PauseController(
+    (running) => {
+      if (running) loop.start();
+      else loop.stop();
+      syncView();
+    },
+    document.hidden ? ['title', 'hidden'] : ['title'],
+  );
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
 
   const menu = createPauseMenu(document, {
@@ -94,6 +118,7 @@ async function boot(app: HTMLElement): Promise<void> {
         settings = changeSetting(storage, storedIsCurrent, settings, key, value);
         storedIsCurrent = saveSettings(storage, settings);
         applySettings();
+        syncView();
       },
     }),
   });
@@ -102,7 +127,41 @@ async function boot(app: HTMLElement): Promise<void> {
     if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
     settings = parseSettings(event.newValue);
     applySettings();
+    syncView();
   });
+
+  // The 3D view is made while the title screen is up, so setting up WebGL and its shaders never
+  // eats into game time. It is shown and takes input only in play with 2D desk mode off, and draws
+  // only while game time runs (R4, R16). Esc that the browser used to end pointer lock pauses all the same
+  // (R5); if the page saw the key too, the menu is already open and this does nothing.
+  const overlaySlot = document.createElement('div');
+  overlaySlot.className = 'overlay-slot';
+  syncView = () => {
+    if (!viewTried && !settings.desk2d) {
+      viewTried = true;
+      view = createView3d(document, {
+        panels: desk,
+        fov: settings.fov,
+        reducedMotion: () => effectiveReducedMotion(settings, motionQuery.matches),
+        onEscape: () =>
+          window.setTimeout(() => {
+            if (!menu.open) menu.show();
+          }, 100),
+      });
+      if (view !== null) {
+        document.body.prepend(view.canvas);
+        overlaySlot.append(view.overlay);
+      }
+    }
+    const on = sceneOn();
+    document.documentElement.dataset.scene = on ? '3d' : 'none';
+    if (view === null) return;
+    if (on && view.canvas.hidden) view.draw();
+    view.canvas.hidden = !on;
+    overlaySlot.hidden = !on;
+    view.setFov(settings.fov);
+    view.setRunning(on && pause.running);
+  };
 
   const company = document.createElement('p');
   company.className = 'company';
@@ -124,7 +183,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, notice.element, gameOver.element, desk.element, menu.element);
+    app.replaceChildren(bar, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();
@@ -136,7 +195,12 @@ async function boot(app: HTMLElement): Promise<void> {
       if (menu.open) menu.close();
       else menu.show();
     });
-    pause.release('title');
+    playing = true;
+    syncView();
+    // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
+    // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
+    if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
+    else pause.release('title');
     return null;
   };
 
@@ -149,6 +213,8 @@ async function boot(app: HTMLElement): Promise<void> {
       onContinue: () => void play(''),
     }).element,
   );
+  // After the title screen is drawn, so the 3D set-up never delays it (R3).
+  window.setTimeout(() => syncView(), 0);
 }
 
 const app = document.getElementById('app');

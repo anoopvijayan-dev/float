@@ -23,7 +23,8 @@ const iphone = hasWebKit
 
 export default defineConfig({
   testDir: 'tests',
-  testMatch: '**/*.e2e.ts',
+  // tests/e2e/ holds the end-to-end specs named by task; the rest sit beside the units they cover.
+  testMatch: ['**/*.e2e.ts', 'e2e/**/*.spec.ts'],
   globalSetup: './tests/build/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
