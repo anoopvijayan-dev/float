@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 31,
+  "next_id": 32,
   "decisions": [
     {
       "id": "D1",
@@ -888,6 +888,24 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D31",
+      "type": "governance",
+      "raised_by": null,
+      "context": "Policy changed after \"Fintech founder: first-person payments tycoon\" was signed, and this bet would now be held to less: the verify commands in policy.yaml changed. Accept the change for this bet, or keep the rules it was signed under (then put policy.yaml back).",
+      "options": [
+        "accept the change",
+        "keep the signed rules"
+      ],
+      "allow_free_text": false,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-28T10:06:14.956Z"
     }
   ]
 }
