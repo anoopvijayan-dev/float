@@ -153,6 +153,7 @@ Every answer and decision, dated.
 - 2026-11-27 D16 (sign): sign → bet signed [anoop through claude-code (relayed)]
 - 2026-11-28 D26 (question): First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended) → recorded [anoop through claude-code (relayed)]
 - 2026-11-28 D27 (question): Protect the core: switch off onboarding, reconciliation breaks, pre-arbitration and the office move by flag, and ship them after launch if at all (recommended) → recorded [anoop through claude-code (relayed)]
+- 2026-11-28 D28 (question): No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended) → recorded [anoop through claude-code (relayed)]
 
 ## Idea
 

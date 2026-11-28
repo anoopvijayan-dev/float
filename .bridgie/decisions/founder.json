@@ -820,13 +820,20 @@
         "A cookieless third-party counter of three events, disclosed on the title screen, and drop 'no tracking' from the copy"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
+      "status": "answered",
+      "answer": "No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended)",
       "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-11-27T23:17:29.342Z"
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:58:42.825Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T23:17:29.342Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     },
     {
       "id": "D29",
