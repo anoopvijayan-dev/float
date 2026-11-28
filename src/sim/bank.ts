@@ -18,11 +18,12 @@
 // The run ends (R40) when cash cannot cover a required debit, or the bank terminates. A debit the
 // game makes from its own choice of timing (a collateral top-up, a fine) is checked before it is
 // posted and not posted when cash is short; a debit that has to happen (a chargeback, a payout, a
-// reserve release) is posted, and the run ends as cash goes below zero. Once the run has ended, time
+// reserve release) is posted, and the run ends as cash goes below zero. A settlement batch counts as one
+// debit or credit, its net, as the network settles it in one go. Once the run has ended, time
 // stops and commands are refused; the record keeps the chain of events that led there.
 
 import { RATIO_BANDS, type BankParams, type Params, type RatioBand } from '../params/params.ts';
-import { balance, post } from './ledger.ts';
+import { balance, post, type Posting } from './ledger.ts';
 import { applyBps, BPS_PER_WHOLE, mulDivHalfUp, type Pence } from './money.ts';
 import type { GameState } from './state.ts';
 
@@ -364,28 +365,76 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
 }
 
 /**
+ * One movement of cash: a posting, or a whole settlement batch. A batch nets every merchant's line
+ * into one movement, as the network settles it in one go, so a merchant whose refunds exceed its
+ * captures never counts as a debit cash cannot cover while the batch as a whole can be covered.
+ */
+interface CashMove {
+  /** The posting's id; for a batch, its last line's. */
+  readonly postingId: string;
+  /** The posting's sequence number; for a batch, its last line's. */
+  readonly seq: number;
+  readonly day: number;
+  readonly minute: number;
+  readonly memo: string;
+  /** What it did to cash: below 0 for a debit. */
+  readonly change: Pence;
+}
+
+const cashChange = (posting: Posting): Pence => {
+  let change = 0;
+  for (const line of posting.lines) if (line.account === 'cash') change += line.amount;
+  return change;
+};
+
+/** Every movement of cash in the ledger, oldest first, with each settlement batch as one. */
+function cashMoves(state: GameState): CashMove[] {
+  const batchOf = new Map<string, string>();
+  for (const batch of state.settlement.batches) for (const line of batch.merchants) if (line.postingId !== null) batchOf.set(line.postingId, batch.id);
+  const moves: CashMove[] = [];
+  // The batch the last movement belongs to, and how many of its lines it nets.
+  let open: string | undefined;
+  let lines = 0;
+  for (const posting of state.ledger.postings) {
+    const change = cashChange(posting);
+    const batchId = batchOf.get(posting.id);
+    // A posting that does not touch cash (a reserve hold inside a batch) neither moves nor splits it.
+    if (batchId === undefined && change === 0) continue;
+    const move: CashMove = { postingId: posting.id, seq: posting.seq, day: posting.day, minute: posting.minute, memo: posting.memo, change };
+    if (batchId !== undefined && batchId === open) {
+      lines += 1;
+      const last = moves[moves.length - 1];
+      moves[moves.length - 1] = { ...move, memo: `Settlement ${batchId}: ${lines} merchant lines netted`, change: last.change + change };
+      continue;
+    }
+    open = batchId;
+    lines = 1;
+    moves.push(move);
+  }
+  return moves;
+}
+
+/**
  * Ends the run when a debit posted since `before` took cash below zero: cash could not cover it.
- * Cash is checked after every posting, not only at the end of the step, so a debit that cash
+ * Cash is checked after every movement, not only at the end of the step, so a debit that cash
  * cannot cover still ends the run when a later posting in the same step (a chargeback won at the
- * same open, say) brings cash back above zero. The debit named is the first posting since `before`
- * that took cash from zero or more to below zero.
+ * same open, say) brings cash back above zero. A settlement batch is one movement, its net. The
+ * debit named is the first movement since `before` that took cash from zero or more to below zero.
  */
 export function checkCash(before: GameState, after: GameState): { state: GameState; events: BankEvent[] } {
   if (after.bank.runEnd !== null || after === before) return { state: after, events: [] };
   const firstNew = before.ledger.nextSeq;
   let cash = 0;
-  // The last posting before `before` to cross below zero, should cash already have been below it.
+  // The last movement before `before` to cross below zero, should cash already have been below it.
   let earlier: { debit: UncoveredDebit; at: { day: number; minute: number } } | null = null;
-  for (const posting of after.ledger.postings) {
-    let change = 0;
-    for (const line of posting.lines) if (line.account === 'cash') change += line.amount;
-    if (cash >= 0 && cash + change < 0) {
-      const debit: UncoveredDebit = { what: 'posting', memo: posting.memo, amount: -change, cashBefore: cash, postingId: posting.id };
-      const at = { day: posting.day, minute: posting.minute };
-      if (posting.seq >= firstNew) return endRun(after, 'cashShortfall', at, debit, null);
+  for (const move of cashMoves(after)) {
+    if (cash >= 0 && cash + move.change < 0) {
+      const debit: UncoveredDebit = { what: 'posting', memo: move.memo, amount: -move.change, cashBefore: cash, postingId: move.postingId };
+      const at = { day: move.day, minute: move.minute };
+      if (move.seq >= firstNew) return endRun(after, 'cashShortfall', at, debit, null);
       earlier = { debit, at };
     }
-    cash += change;
+    cash += move.change;
   }
   if (cash < 0 && earlier !== null) return endRun(after, 'cashShortfall', earlier.at, earlier.debit, null);
   return { state: after, events: [] };
@@ -406,7 +455,7 @@ export function endRun(
 
 /**
  * The chain of events that led to the end, oldest first, at most MAX_CHAIN_LINKS of the latest.
- * A cash shortfall: every debit from cash and every review that was not a pass, from the start of
+ * A cash shortfall: every debit from cash (a settlement batch by its net) and every review that was not a pass, from the start of
  * the previous business day, then the debit cash could not cover. Termination: the reviews of the
  * run of periods that were not a pass, ending with the one that terminated.
  */
@@ -421,12 +470,10 @@ export function runEndChain(state: GameState, cause: RunEndCause, at: { readonly
   const fromDay = Math.max(1, at.day - 1);
   const links: ChainLink[] = [];
   let cash = 0;
-  for (const posting of state.ledger.postings) {
-    let change = 0;
-    for (const line of posting.lines) if (line.account === 'cash') change += line.amount;
-    cash += change;
-    if (posting.day < fromDay || change >= 0) continue;
-    links.push({ kind: 'posting', postingId: posting.id, day: posting.day, minute: posting.minute, memo: posting.memo, cashChange: change, cashAfter: cash });
+  for (const move of cashMoves(state)) {
+    cash += move.change;
+    if (move.day < fromDay || move.change >= 0) continue;
+    links.push({ kind: 'posting', postingId: move.postingId, day: move.day, minute: move.minute, memo: move.memo, cashChange: move.change, cashAfter: cash });
   }
   // A review comes after the day's postings up to its cutoff; the fine it posts is its own link.
   for (const r of state.bank.reviews) {

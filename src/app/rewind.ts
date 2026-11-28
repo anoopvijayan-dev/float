@@ -2,9 +2,13 @@
 // go back to the start of the previous business day and be played again from there. A day's start
 // is the state the clock reaches exactly at the open (09:00, no time into the day); the loop steps
 // in whole steps that divide a business day, so every open is reached exactly. Only the last few
-// opens are kept, in memory: they are not part of the save.
+// opens are kept, in memory: they are not part of the save. The company name the player typed is
+// theirs, not part of the day's play, so a rewind and a new game both keep it.
 
-import type { GameState } from '../sim/state.ts';
+import type { Params } from '../params/params.ts';
+import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
+import { createInitialState, type GameState } from '../sim/state.ts';
+import type { Store } from './dispatch.ts';
 
 /** How many day starts are kept: enough for the previous business day of a run ending on any day. */
 export const KEPT_DAY_STARTS = 3;
@@ -17,7 +21,10 @@ export function rewindDay(endedDay: number): number {
 export interface DayStarts {
   /** Keeps `state` if it is the first state seen at a day's open while the run goes on. */
   record(state: GameState): void;
-  /** The state to rewind an ended run to, or null when the run goes on or that day's start is not kept. */
+  /**
+   * The state to rewind an ended run to, with the ended run's company name, or null when the run
+   * goes on or that day's start is not kept.
+   */
   target(state: GameState): GameState | null;
   /** Forgets every day start after `state`'s day, after a rewind to it. */
   rewound(state: GameState): void;
@@ -41,7 +48,10 @@ export function createDayStarts(initial: GameState): DayStarts {
     target(state) {
       const end = state.bank.runEnd;
       if (end === null) return null;
-      return starts.get(rewindDay(end.day)) ?? null;
+      const kept = starts.get(rewindDay(end.day));
+      if (kept === undefined) return null;
+      // The name may have been typed at the open of day 1, after that start was kept.
+      return kept.companyName === state.companyName ? kept : { ...kept, companyName: state.companyName };
     },
     rewound(state) {
       for (const day of [...starts.keys()]) if (day > state.clock.day) starts.delete(day);
@@ -53,6 +63,51 @@ export function createDayStarts(initial: GameState): DayStarts {
     },
     get days() {
       return [...starts.keys()].sort((a, b) => a - b);
+    },
+  };
+}
+
+export interface RunEndDeps {
+  /** A seed for a new game; the shell takes it from the browser. */
+  readonly newSeed: () => number;
+  readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
+}
+
+export interface RunEndControls {
+  /** Rewinds an ended run to the start of the previous business day, when that start is kept. */
+  onRewind(): void;
+  /** Starts a new game with the same company name. */
+  onNewGame(): void;
+  /** The day a rewind goes back to, or null while the run goes on or when it cannot rewind. */
+  rewindDay(): number | null;
+}
+
+/**
+ * The way on from the end of a run (R40), wired to the store: keeps each day's start as the store
+ * reaches it, and puts the rewound or new game in the store. Make it before other listeners that
+ * draw the end of the run, so they see the day start of the state they draw.
+ */
+export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): RunEndControls {
+  const starts = createDayStarts(store.state);
+  store.subscribe((state) => starts.record(state));
+  return {
+    onRewind() {
+      const target = starts.target(store.state);
+      if (target === null) return;
+      starts.rewound(target);
+      store.replace(target);
+    },
+    onNewGame() {
+      const name = store.state.companyName;
+      let next = createInitialState(deps.newSeed(), params);
+      // The name was accepted once, so it is accepted again.
+      if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
+      starts.reset(next);
+      store.replace(next);
+    },
+    rewindDay() {
+      const end = store.state.bank.runEnd;
+      return end !== null && starts.target(store.state) !== null ? rewindDay(end.day) : null;
     },
   };
 }

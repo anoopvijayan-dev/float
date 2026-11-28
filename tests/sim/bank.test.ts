@@ -18,7 +18,9 @@ import {
   type CollateralRequirement,
 } from '../../src/sim/bank.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
-import { balance, post } from '../../src/sim/ledger.ts';
+import { minuteOfDay } from '../../src/sim/clock.ts';
+import { balance, merchantAccount, post } from '../../src/sim/ledger.ts';
+import { settlementPreview, type SettledMerchant } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { review, setCash, withRecords, type Records } from './bank.fixtures.ts';
 
@@ -458,6 +460,99 @@ describe('the end of the run when cash cannot cover a debit that has to happen (
     expect(ended.state.bank.runEnd?.debit).toEqual({ what: 'posting', memo: 'Payout to Test Shop for batch-1', amount: 250, cashBefore: 100, postingId: after.ledger.postings.at(-2)!.id });
     // A dip below zero before `before` is not this step's: the step only added a credit.
     expect(checkCash(after, move(after, 10, 'credit')).events).toEqual([]);
+  });
+
+  // Day 1 played with only the second merchant's payments approved, a refund of `refund` pence made
+  // by the first merchant, and the collateral the first settlement needs already held, so the batch
+  // posts a cash debit for the first merchant before a cash credit for the second.
+  function nettedBatch(refund: number): { state: GameState; net: number; refundLine: number } {
+    let s = createInitialState(1, P);
+    const [m1, m2] = s.merchants;
+    let n = 0;
+    for (let ms = 0; ms < DAY_MS - 60_000; ms += 1_000) {
+      s = tick(s, 1_000, P).state;
+      for (const p of s.payments.items.filter((x) => x.status === 'pending')) {
+        const type = p.merchantId === m2.id ? 'approvePayment' : 'declinePayment';
+        s = applyCommand(s, { id: `nb${n++}`, type, payload: { paymentId: p.id } }, P).state;
+      }
+    }
+    s = { ...s, disputes: { ...s.disputes, scheduled: [] }, refunds: { ...s.refunds, scheduled: [] } };
+    const at = { day: 1, minute: minuteOfDay(s.clock, P.clock) };
+    const made = post(s.ledger, {
+      ...at,
+      memo: 'Test: refund by the first merchant',
+      lines: [
+        { account: merchantAccount(m1.id, 'unsettled'), amount: refund },
+        { account: 'networkSettlement', amount: -refund },
+      ],
+    });
+    const item = { id: 'rf-t1', paymentId: 'pay-t1', merchantId: m1.id, amount: refund, ...at, postingId: made.posting.id, batchId: null };
+    s = { ...s, ledger: made.ledger, refunds: { ...s.refunds, items: [...s.refunds.items, item] } };
+    const held = post(s.ledger, { ...at, memo: 'Test: collateral held', lines: [{ account: 'collateral', amount: 50_000 }, { account: 'founderCapital', amount: -50_000 }] });
+    s = { ...s, ledger: held.ledger };
+    const lines = settlementPreview(s, P);
+    expect(lines.map((l) => l.merchantId)).toEqual([m1.id, m2.id]);
+    const cashOf = (l: (typeof lines)[number]) => l.gross - l.interchange - l.refunds;
+    expect(cashOf(lines[0])).toBe(-refund);
+    const net = cashOf(lines[0]) + cashOf(lines[1]);
+    expect(collateralRequirement(s, P).required).toBe(50_000);
+    return { state: s, net, refundLine: cashOf(lines[0]) };
+  }
+
+  it('judges a settlement batch on its net to cash, not merchant line by merchant line', () => {
+    const { state, net, refundLine } = nettedBatch(5_000);
+    expect(net).toBeGreaterThan(0);
+    const before = setCash(state, 1_000);
+    const out = settle(before);
+    expect(out.state.bank.runEnd).toBeNull();
+    expect(out.events.map((e) => e.type)).not.toContain('runEnded');
+    expect(balance(out.state.ledger, 'cash')).toBe(1_000 + net);
+    // The first merchant's line on its own took cash below zero.
+    expect(1_000 + refundLine).toBeLessThan(0);
+  });
+
+  it('ends the run when a batch’s net debit is a penny more than cash, and not when it equals cash', () => {
+    // A refund large enough that the batch as a whole takes cash.
+    const { state, net } = nettedBatch(10_000_000);
+    expect(net).toBeLessThan(0);
+    const exact = settle(setCash(state, -net));
+    expect(exact.state.bank.runEnd).toBeNull();
+    expect(balance(exact.state.ledger, 'cash')).toBe(0);
+    const short = settle(setCash(state, -net - 1));
+    const s = short.state;
+    const batch = s.settlement.batches.at(-1)!;
+    const last = batch.merchants.at(-1)!.postingId!;
+    expect(s.bank.runEnd?.debit).toEqual({ what: 'posting', memo: `Settlement ${batch.id}: 2 merchant lines netted`, amount: -net, cashBefore: -net - 1, postingId: last });
+    expect(s.bank.runEnd?.chain.at(-1)).toEqual({ kind: 'posting', postingId: last, day: 1, minute: batch.minute, memo: `Settlement ${batch.id}: 2 merchant lines netted`, cashChange: net, cashAfter: -1 });
+    expect(short.events.at(-1)).toEqual({ type: 'runEnded', cause: 'cashShortfall', day: 1, minute: batch.minute });
+  });
+
+  it('nets a batch across a posting that does not touch cash, and not across one that does', () => {
+    const base = setCash(start, 100);
+    const line = (s: GameState, account: 'cash' | 'fines', amount: number, memo: string) => {
+      const made = post(s.ledger, { day: 1, minute: 600, memo, lines: [{ account, amount }, { account: account === 'cash' ? 'fines' : 'founderCapital', amount: -amount }] });
+      return { state: { ...s, ledger: made.ledger }, id: made.posting.id };
+    };
+    const batchOf = (s: GameState, postingIds: string[]): GameState => ({
+      ...s,
+      settlement: {
+        ...s.settlement,
+        batches: [{ id: 'batch-t', day: 1, minute: 600, by: 'player', paymentIds: [], merchants: postingIds.map((postingId) => ({ postingId }) as unknown as SettledMerchant), payoutDay: 2, paidDay: null }],
+      },
+    });
+    // Cash 100; the first line takes 250, a reserve hold moves no cash, the second line pays 200.
+    const a = line(base, 'cash', -250, 'Settlement batch-t: first');
+    const hold = line(a.state, 'fines', 30, 'Reserve hold');
+    const b = line(hold.state, 'cash', 200, 'Settlement batch-t: second');
+    expect(checkCash(base, batchOf(b.state, [a.id, b.id])).events).toEqual([]);
+    // A payout from cash between the two lines is a movement of its own, so the first line stands alone.
+    const payout = line(a.state, 'cash', -1, 'Payout');
+    const c = line(payout.state, 'cash', 200, 'Settlement batch-t: second');
+    const ended = checkCash(base, batchOf(c.state, [a.id, c.id]));
+    expect(ended.state.bank.runEnd?.debit).toEqual({ what: 'posting', memo: 'Settlement batch-t: first', amount: 250, cashBefore: 100, postingId: a.id });
+    // Two batches back to back are two movements: the first batch's debit stands alone.
+    const two: GameState = { ...b.state, settlement: { ...b.state.settlement, batches: [{ ...batchOf(b.state, [a.id]).settlement.batches[0] }, { ...batchOf(b.state, [b.id]).settlement.batches[0], id: 'batch-u' }] } };
+    expect(checkCash(base, two).state.bank.runEnd?.debit).toMatchObject({ memo: 'Settlement batch-t: first', amount: 250 });
   });
 
   it('ends the run in play when the open pays out more than cash before a won fight refills it (seed 5, found by a sweep)', () => {

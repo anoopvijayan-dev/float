@@ -304,6 +304,10 @@ describe('rewind to the start of the previous business day (R40)', () => {
     starts.record(acted);
     const ended = settle(setCash(tick(start, DAY_MS, P).state, 49_999));
     expect(starts.target(ended)).toBe(start);
+    // The kept start is the first one, but a rewind keeps the company name the ended run has.
+    const named = settle(setCash(tick(acted, DAY_MS, P).state, 49_999));
+    expect(named.bank.runEnd).not.toBeNull();
+    expect(starts.target(named)).toEqual({ ...start, companyName: 'Later Ltd' });
   });
 
   it('forgets later starts after a rewind, and starts afresh with a new game', () => {
