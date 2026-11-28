@@ -176,12 +176,19 @@
         "src/ui/panels/auth.ts",
         "tests/sim/payments*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T05",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-07/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T12:14:36.838Z"
+      }
     },
     {
       "id": "T06",
