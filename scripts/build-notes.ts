@@ -136,8 +136,10 @@ export function renderNotes(params: Params, template: string, flags: Flags): str
   const metas = [`<meta http-equiv="Content-Security-Policy" content="${CSP}">`, ...(flags.launch ? [] : ['<meta name="robots" content="noindex, nofollow">'])];
   const at = charset.index + charset[0].length;
   let html = `${template.slice(0, at)}\n${metas.join('\n')}${template.slice(at)}`;
+  // The table first: it checks every value is whole, so a bad parameter fails with its name.
+  const table = paramTable(params);
   html = fill(html, 'time', escapeHtml(timeCompressionText(params)));
-  html = fill(html, 'params', paramTable(params));
+  html = fill(html, 'params', table);
   html = fill(html, 'version', `Parameter file version ${whole(params.version, 'version')}.`);
   // The game is at /play/ before launch and at the root after it (R80).
   html = fill(html, 'back', `<a href="${flags.launch ? '../' : '../play/'}">Back to the game</a>`);
