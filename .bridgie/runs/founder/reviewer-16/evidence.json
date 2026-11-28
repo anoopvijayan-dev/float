@@ -1,0 +1,44 @@
+{
+  "task": "T12",
+  "criteria": [
+    {
+      "id": "R6",
+      "tier": "adversarial",
+      "check": "Stick walks: stickVector (src/view3d/input/touch.ts:30) feeds walk() at WALK_SPEED*speed in src/view3d/scene.ts frame loop when no walk key is held. Drag-to-look: canvas pointerdown/move handlers call look() with TOUCH_LOOK_SENSITIVITY. Tap-to-open: isTap then stationAt raycast, then pick(id) (scene.ts tap hook); a tap on bare garage closes panels. keyboard-mouse.ts:171 ignores touch/pen clicks. The stick hides while a panel is open (sync()). touch.css lays out portrait and landscape with no rotate gate. Runner behavioural-7.log shows every tests/e2e/touch.spec.ts case passed on [phone] and [iphone-webkit] (stick walk, drag-look, tap-open, 44x44 targets with each panel, pause and settings in both orientations, orientation change mid-game); the 9 desktop-profile skips are by design. Unit and property tests passed (specified-5.log, 575 tests).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-16/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/touch.spec.ts",
+      "line": 113,
+      "criterion": "R6",
+      "claim": "The claim says the touch tests ran on real WebKit, but the WebKit path fires synthetic touch PointerEvents rather than real touches. The touchend preventDefault that suppresses the browser's extra click after a tap (src/view3d/input/touch.ts:151), and real iOS multi-touch, are not exercised on WebKit.",
+      "repro": "Read the fingers() helper: for browserName !== 'chromium' it dispatches new PointerEvent(...) via page.evaluate, so no TouchEvent or touchend ever fires in WebKit. Proof would need a real iOS device run (the D15 phone check)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/view3d/input/touch.ts",
+      "line": 56,
+      "criterion": "R6",
+      "claim": "isTouchDevice is true whenever navigator.maxTouchPoints > 0, so a touchscreen laptop with a keyboard and mouse gets the stick and touch-only prompt wording. The WASD/E/number-key guidance is hidden even though those R5 controls still work.",
+      "repro": "Open the preview on a Windows touchscreen laptop (maxTouchPoints 10): data-touch=on, the stick shows, and the prompt reads 'Drag to look around and walk with the stick...' with no keyboard hint."
+    },
+    {
+      "severity": "minor",
+      "file": null,
+      "line": null,
+      "criterion": "R6",
+      "claim": "No mutation tier ran, so untested lines in touch.ts (pointer capture fallback, pointercancel, lostpointercapture release) are not known. The seeded property tests partly cover the stick and tap rules.",
+      "repro": "Runner inputs contain no mutation log for T12."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
