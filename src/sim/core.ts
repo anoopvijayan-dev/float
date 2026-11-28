@@ -12,7 +12,22 @@ import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
-import { createInitialState, type GameState } from './state.ts';
+import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
+import {
+  bringChargebackForward,
+  bringsChargebackForward,
+  dismissError,
+  dismissPrompt,
+  jobDone,
+  msToNextPrompt,
+  raisePrompt,
+  skipTutorial,
+  tutorialPaused,
+  tutorialTruth,
+  type TutorialEvent,
+  type TutorialPrompt,
+  type TutorialStep,
+} from './tutorial.ts';
 
 export const MAX_COMMAND_ID_LENGTH = 64;
 export const MAX_COMPANY_NAME_LENGTH = 40;
@@ -26,6 +41,8 @@ export type CommandPayloads = {
   setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
   acceptChargeback: { readonly chargebackId: string };
   fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
+  dismissTutorialPrompt: { readonly step: TutorialPrompt };
+  skipTutorial: Readonly<Record<string, never>>;
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -42,6 +59,7 @@ export type SimEvent =
   | RefundEvent
   | MerchantEvent
   | BankEvent
+  | TutorialEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -84,9 +102,19 @@ const handlers: { [T in CommandType]: Handler<T> } = {
   approvePayment(state, payload, params) {
     // A capture settles the payment's chargeback and refund fates from its hidden truth (R25, R26).
     const result = paymentDecision(state, payload, 'approve', params);
-    const captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
+    let captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
     if (captured === undefined) throw new RangeError(`no payment ${payload.paymentId}`);
-    return { state: scheduleRefund(scheduleChargeback(result.state, captured, params), captured, params), events: result.events };
+    // The tutorial's first approved payment is charged back the next business day (R61).
+    const forward = bringsChargebackForward(result.state);
+    let next = result.state;
+    if (forward) {
+      const disputed = tutorialTruth(captured);
+      next = { ...next, payments: { ...next.payments, items: next.payments.items.map((p) => (p.id === disputed.id ? disputed : p)) } };
+      captured = disputed;
+    }
+    next = scheduleChargeback(next, captured, params);
+    if (forward) next = bringChargebackForward(next, captured.id, params);
+    return { state: scheduleRefund(next, captured, params), events: result.events };
   },
   declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
   holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
@@ -124,7 +152,36 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (typeof evidence === 'string') throw new Rejection(evidence);
     return fightChargeback(state, chargeback.id, evidence, params);
   },
+  dismissTutorialPrompt(state, payload) {
+    if (!isPlainObject(payload)) throw new Rejection('step must be a tutorial prompt');
+    const error = dismissError(state, payload.step);
+    if (error !== null) throw new Rejection(error);
+    return dismissPrompt(state, payload.step as TutorialPrompt);
+  },
+  skipTutorial(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('skipping the tutorial takes no options');
+    if (!state.tutorial.active) throw new Rejection('the tutorial is not running');
+    return skipTutorial(state);
+  },
 };
+
+// The tutorial step each core job's commands do (R61).
+const JOB_OF: Partial<Record<CommandType, TutorialStep>> = {
+  approvePayment: 'reviewPayment',
+  declinePayment: 'reviewPayment',
+  holdPayment: 'reviewPayment',
+  acceptChargeback: 'respondChargeback',
+  fightChargeback: 'respondChargeback',
+  runSettlement: 'runSettlement',
+};
+
+// After a command: the job it did closes its tutorial step, and the next prompt whose job is there shows.
+function followTutorial(state: GameState, type: CommandType, params: Params): StepResult {
+  const job = JOB_OF[type];
+  const done = job === undefined ? { state, events: [] } : jobDone(state, job);
+  const raised = raisePrompt(done.state, params);
+  return { state: raised.state, events: [...done.events, ...raised.events] };
+}
 
 function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
   if (!isPlainObject(payload)) throw new Rejection('payment id must be text');
@@ -156,9 +213,10 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   }
   // A command whose debit cash cannot cover ends the run (R40).
   const checked = checkCash(state, result.state);
+  const tutorial = followTutorial(checked.state, command.type, params);
   return {
-    state: { ...checked.state, appliedCommandIds: [...state.appliedCommandIds, id] },
-    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events],
+    state: { ...tutorial.state, appliedCommandIds: [...state.appliedCommandIds, id] },
+    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events, ...tutorial.events],
   };
 }
 
@@ -200,13 +258,18 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.
   const whole = advanceClock(state.clock, ms, params.clock);
   if (whole.clock === state.clock) return { state, events: whole.events };
-  // Once the run has ended, no more game time passes (R40).
-  if (state.bank.runEnd !== null) return { state, events: [] };
+  // Once the run has ended, no more game time passes (R40), nor while a tutorial prompt shows (R16).
+  if (state.bank.runEnd !== null || tutorialPaused(state)) return { state, events: [] };
   const events: SimEvent[] = [];
+  // A prompt whose job is already there shows before any time passes.
+  const first = raisePrompt(state, params);
+  if (first.events.length > 0) return first;
   let current = state;
   let left = ms;
   for (;;) {
-    const piece = Math.min(left, msToCutoff(current.clock, params.clock));
+    // Time stops where a tutorial prompt could show, so none passes once it does.
+    const prompt = msToNextPrompt(current, params);
+    const piece = Math.min(left, msToCutoff(current.clock, params.clock), prompt ?? Number.MAX_SAFE_INTEGER);
     const arrivals: PaymentEvent[] = [];
     current = arrivePayments(current, current.clock.msIntoDay + piece, arrivals);
     events.push(...arrivals);
@@ -222,7 +285,11 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
       events.push(...result.events, ...checked.events);
       if (current.bank.runEnd !== null) return { state: current, events };
     }
-    if (left === 0) return { state: current, events };
+    // A prompt raised here stops time: the rest of `ms` is not played (R16).
+    const raised = raisePrompt(current, params);
+    current = raised.state;
+    events.push(...raised.events);
+    if (raised.events.length > 0 || left === 0) return { state: current, events };
   }
 }
 
@@ -231,8 +298,8 @@ export function step(state: GameState, input: Input, params: Params): StepResult
 }
 
 /** Plays a new game from `seed` through `inputs`. Used by tests and error reports, not by saves. */
-export function replay(seed: number, inputs: readonly Input[], params: Params): GameState {
-  let state = createInitialState(seed, params);
+export function replay(seed: number, inputs: readonly Input[], params: Params, options: NewGameOptions = {}): GameState {
+  let state = createInitialState(seed, params, options);
   for (const input of inputs) state = step(state, input, params).state;
   return state;
 }

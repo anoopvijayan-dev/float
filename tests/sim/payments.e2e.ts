@@ -1,6 +1,7 @@
 // The authorisation queue in a real browser (R8, R22, R23): open the station, see a payment with its
 // signals and what each decision earns or costs, and approve, decline and hold it by button and by key.
 import { expect, test, type Page } from '@playwright/test';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 async function openQueue(page: Page) {
   const errors: string[] = [];
@@ -10,6 +11,7 @@ async function openQueue(page: Page) {
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   const open = page.getByRole('button', { name: 'Open Authorisation queue' });
   await expect(open).toHaveAttribute('aria-expanded', 'false');
   await open.click();

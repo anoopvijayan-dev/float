@@ -24,7 +24,7 @@ describe('a new game', () => {
     const state = createInitialState(7, P);
     expect(state.stateVersion).toBe(STATE_VERSION);
     expect(STATE_VERSION).toBe(1);
-    expect(state.paramsVersion).toBe(7);
+    expect(state.paramsVersion).toBe(8);
     expect(state.seed).toBe(7);
     // Setting up the starting merchants and day 1's payments draws from the seeded generator (R20).
     expect(state.rng).not.toEqual(createRng(7));

@@ -9,6 +9,7 @@
 import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 const PREVIEW = '/off/play/';
@@ -42,6 +43,7 @@ const clock = (page: Page) => hudValue(page, 'Time');
 async function start(page: Page) {
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await expect(view(page)).toBeVisible();
   await expect(prompt(page)).toHaveText(FREE);
 }
@@ -334,6 +336,7 @@ test.describe('on the reference phone (R10)', () => {
     const errors = watchErrors(page);
     await page.goto(PREVIEW);
     await page.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(page);
     await expect(view(page)).toBeVisible();
     const top = await canvasSize(page);
     expect(top.dpr).toBe(1.75);

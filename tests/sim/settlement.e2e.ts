@@ -2,6 +2,7 @@
 // with its fees, margin, reserve hold and payout, run the batch once, and change a merchant's
 // reserve from the merchants panel.
 import { expect, test } from '@playwright/test';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 test('a captured payment waits to settle with its fees and payout, and the batch runs once', async ({ page }) => {
   test.setTimeout(90_000);
@@ -12,6 +13,7 @@ test('a captured payment waits to settle with its fees and payout, and the batch
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await expect(page.getByText('Not run today; nothing waiting.')).toBeVisible();
   await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
   const payment = page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first();
@@ -43,6 +45,7 @@ test('the merchants panel shows each reserve and changes it from the next batch'
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await page.getByRole('button', { name: 'Open Merchants' }).click();
   const panel = page.getByRole('region', { name: 'Merchants' });
   const first = panel.getByRole('article').first();

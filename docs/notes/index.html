@@ -84,9 +84,11 @@
 <tr><th scope="row">Least collateral held</th><td data-label="Value">£500.00</td><td data-label="Stands for">The minimum deposit a sponsor bank asks of a payment facilitator.</td><td data-label="Simplified">Taken from cash at your first settlement.</td></tr>
 <tr><th scope="row">Fine for an excessive period</th><td data-label="Value">£1,000.00</td><td data-label="Stands for">The fines a network passes on through the sponsor bank for an excessive chargeback ratio.</td><td data-label="Simplified">One fixed fine per excessive period, whatever the ratio or the period’s volume.</td></tr>
 <tr><th scope="row">Termination after excessive periods</th><td data-label="Value">2 excessive periods in a row</td><td data-label="Stands for">A sponsor bank ending the relationship when the ratio stays excessive.</td><td data-label="Simplified">Termination ends the run at once; there is no remediation plan.</td></tr>
+<tr><th scope="row">Tutorial: prompt to run settlement</th><td data-label="Value">15:00, once: on the first day settlement has not run by then</td><td data-label="Stands for">Nothing in the real world: a new game’s guide to the daily settlement job, which pauses the clock while it shows.</td><td data-label="Simplified">The tutorial prompts each core job once, and every prompt can be dismissed or skipped.</td></tr>
+<tr><th scope="row">Tutorial: first chargeback</th><td data-label="Value">on the first payment you approve in the tutorial, 1 business day later, at the open</td><td data-label="Stands for">Nothing in the real world: chargebacks come when cardholders dispute, often weeks later. The tutorial brings one forward so you meet one by day 2.</td><td data-label="Simplified">A fraudulent payment is charged back for fraud; a genuine one for a non-fraud reason, never fraud. It still costs the amount and the fee.</td></tr>
 </tbody>
 </table>
-<p class="small">More values join this table as each system of the game is built: fees and interchange, chargeback rates and fees, reserve settings, collateral and the sponsor bank's thresholds. Parameter file version 7.</p>
+<p class="small">More values join this table as each system of the game is built: fees and interchange, chargeback rates and fees, reserve settings, collateral and the sponsor bank's thresholds. Parameter file version 8.</p>
 
 <h2 id="model">The payments model</h2>
 <p>The player runs a payment facilitator. Each concept below is what the game models, what it stands for in practice, and what it simplifies or leaves out.</p>

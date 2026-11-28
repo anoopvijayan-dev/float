@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
 import { FALLBACK_REASONS } from '../../src/app/mode.ts';
 import { CONTEXT_RESTORE_GRACE_MS } from '../../src/view3d/context.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 // WebGL2 in software for Chromium, as tests/e2e/desktop-3d.spec.ts; WebKit renders it as it is.
@@ -46,6 +47,7 @@ async function start(page: Page, isMobile: boolean) {
   const button = page.getByRole('button', { name: 'Start' });
   if (isMobile) await button.tap();
   else await button.click();
+  await skipTutorial(page, isMobile ? 'tap' : 'click');
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
 }
 

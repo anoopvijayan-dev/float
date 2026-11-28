@@ -5,6 +5,7 @@
 // bank.hud.test.ts on the same model the screen draws.
 import { expect, test } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 test('the HUD shows the sponsor bank’s figures, and the first settlement takes collateral from cash', async ({ page }) => {
   const errors: string[] = [];
@@ -14,6 +15,7 @@ test('the HUD shows the sponsor bank’s figures, and the first settlement takes
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await expect(hudValue(page, 'Time')).toHaveText(/^Day 1 · 09:0\d$/);
   await expect(hudValue(page, 'Next deadline')).toHaveText('No evidence deadlines');
   await expect(hudValue(page, 'Cash')).toHaveText('£5,000.00');

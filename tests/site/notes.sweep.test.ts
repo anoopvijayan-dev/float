@@ -64,6 +64,7 @@ function drawParams(rand: Rand): Params {
     disputes: PARAMS.disputes,
     refunds: PARAMS.refunds,
     bank: PARAMS.bank,
+    tutorial: PARAMS.tutorial,
   };
 }
 
