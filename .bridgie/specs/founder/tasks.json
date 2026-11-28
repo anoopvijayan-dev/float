@@ -517,12 +517,12 @@
         "src/ui/panels/ledger.ts",
         "tests/sim/explain*.test.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T15",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-20/evidence.json",
+      "escalation": "attempt 1 of 3 fail: R58 not_proven (By account: src/ui/panels/ledger.ts accountView/accountOptions over src/sim/explain.ts accountEntries/ledgerAccounts lists every account with running balance (tests explain.test.ts, explain-views.test.ts; sweep checks every account and the zero sum). By payment: paymentTrails in explain.ts follows arrived->decided->captured->settled->reserveHeld->payout->refund->chargeback->fought->resolved->recovered, each step with its posting; paymentOptions lists every arrived payment. 2D desk: src/ui/desk.ts adds Ledger and Event feed rows; tests/sim/explain.e2e.ts passed on desktop, phone and iphone-webkit (behavioural-7.log lines 38, 108, 179). 'At a station': src/ui/stations.ts defines only authorisation, disputes, settlement and applications, so the ledger opens only from the station list, never from a station in the 3D garage.); major: R58 requires the ledger view 'at a station', but there is no ledger station: STATIONS has four ids and none is the ledger. The ledger is a row in the station list only. The producer flags this as an open product call; until the owner accepts the list row as a station, the requirement is not met. at src/ui/stations.ts:9; reviewer verdict not_proven"
     },
     {
       "id": "T16",
