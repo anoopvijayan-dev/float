@@ -151,11 +151,28 @@ describe(`sponsor bank against an independent book (seed ${SEED}, ${GAMES} games
         expect(trialBalance(s.ledger)).toBe(0n);
         if (s.bank.runEnd === null) {
           expect(balance(s.ledger, 'cash')).toBeGreaterThanOrEqual(0);
-          // Not just at the end of the step: after every posting the step made (R40).
-          let running = 0;
+          // Not just at the end of the step: after every movement of cash the step made (R40). A
+          // settlement batch's merchant lines are one movement, their net, as the network settles it.
+          const batchOf = new Map<string, string>();
+          for (const b of s.settlement.batches) for (const m of b.merchants) if (m.postingId !== null) batchOf.set(m.postingId, b.id);
+          // One entry per movement: its cash change, whether the step made it, and a label.
+          const moves: { batch: string | undefined; change: number; isNew: boolean; memo: string }[] = [];
           for (const posting of s.ledger.postings) {
-            for (const l of posting.lines) if (l.account === 'cash') running += l.amount;
-            if (posting.seq >= before.ledger.nextSeq) expect(running, posting.memo).toBeGreaterThanOrEqual(0);
+            let change = 0;
+            for (const l of posting.lines) if (l.account === 'cash') change += l.amount;
+            const batch = batchOf.get(posting.id);
+            if (batch === undefined && change === 0) continue;
+            const isNew = posting.seq >= before.ledger.nextSeq;
+            const last = moves.at(-1);
+            if (batch !== undefined && last !== undefined && last.batch === batch) {
+              last.change += change;
+              last.isNew ||= isNew;
+            } else moves.push({ batch, change, isNew, memo: posting.memo });
+          }
+          let running = 0;
+          for (const m of moves) {
+            running += m.change;
+            if (m.isNew) expect(running, m.memo).toBeGreaterThanOrEqual(0);
           }
         }
         else {

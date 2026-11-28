@@ -186,6 +186,18 @@ describe('the end-of-run screen (R40)', () => {
     expect(s.store.state.clock).toEqual({ day: 1, msIntoDay: 0 });
   });
 
+  it('rewinds once when Rewind is pressed twice in a row (a repeated click)', () => {
+    const s = shell(createInitialState(1, P));
+    play(s.store, 2);
+    endAtSettlement(s);
+    s.rewind.click();
+    const once = s.store.state;
+    expect(once.clock).toEqual({ day: 2, msIntoDay: 0 });
+    s.rewind.click();
+    expect(s.store.state).toBe(once);
+    expect(s.runEnd.rewindDay()).toBeNull();
+  });
+
   it('starts a new game with no name when none was typed', () => {
     const s = shell(createInitialState(1, P));
     endAtSettlement(s);
