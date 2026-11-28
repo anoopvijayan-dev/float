@@ -17,7 +17,8 @@ import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
 import { createDesk } from './ui/desk.ts';
 import { createPauseMenu } from './ui/menu.ts';
-import { createTitle } from './ui/title.ts';
+import { createTimeNotice } from './ui/notice.ts';
+import { createTitle, notesHref } from './ui/title.ts';
 
 // Entry point: the title screen, then the 2D desk with the HUD, driven by the fixed-step loop and
 // stopped by the pause rules. Later tasks add saving and continuing, and the 3D view.
@@ -61,6 +62,8 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
   const desk = createDesk(document, PARAMS);
+  const notes = notesHref(flags.launch);
+  const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
 
   const loop = new FixedStepLoop({
     stepMs: DEFAULT_STEP_MS,
@@ -74,6 +77,7 @@ async function boot(app: HTMLElement): Promise<void> {
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
 
   const menu = createPauseMenu(document, {
+    notesHref: notes,
     onOpen: () => pause.hold('menu'),
     onClose: () => pause.release('menu'),
     settings: () => ({
@@ -114,7 +118,10 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, desk.element, menu.element);
+    app.replaceChildren(bar, notice.element, desk.element, menu.element);
+    // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
+    // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
+    notice.deadlineShown();
     // Esc pauses (R5); while the menu is open the browser's own Esc closes it, and where the
     // browser has no modal dialog the menu's close does.
     document.addEventListener('keydown', (event) => {
@@ -131,6 +138,7 @@ async function boot(app: HTMLElement): Promise<void> {
     createTitle(document, {
       canContinue: false,
       preview: !flags.launch,
+      notesHref: notes,
       onStart: play,
       onContinue: () => void play(''),
     }).element,
