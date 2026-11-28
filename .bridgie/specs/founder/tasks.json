@@ -357,12 +357,19 @@
         "src/app/rewind.ts",
         "tests/sim/bank*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T10",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-13/evidence.json",
-      "escalation": "attempt 1 of 3 fail: R40 fail (bank.ts settleCollateral/reviewPeriod/checkCash/endRun/runEndChain, core.ts:158 and :220, ui/gameover.ts, app/rewind.ts, main.ts wiring. Per-posting cash check falsely ends the run inside one netted settlement batch (finding 1); rewind to day 1 loses the company name (finding 2); the game-over DOM and rewind/new-game wiring are not exercised by any runner-run test.); major: checkCash ends the run at the first posting that takes cash below zero, and runSettlement posts each merchant's line separately (src/sim/settlement.ts:273-292, cash line gross - interchange - refunds). A merchant line with refunds exceeding captures, posted before another merchant's positive line, therefore ends the run although the settlement batch as a whole is a net credit to cash and cash can cover it. at src/sim/bank.ts:382; reviewer verdict fail"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-14/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T15:33:28.534Z"
+      }
     },
     {
       "id": "T11",
