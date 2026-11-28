@@ -1,0 +1,56 @@
+/* Touch controls over the 3D garage (R6). The stick sits at the bottom right, in reach of a thumb in
+   portrait and in landscape, and never over the HUD, the station list or a panel: in portrait the
+   page column stops above a strip at the bottom, which holds the stick and the prompt and is free
+   to drag in; in landscape the column is on the left and the stick on the right. Nothing asks the
+   player to turn the device: both orientations lay out. The stick is put away while a panel is
+   open, and the column then has the whole height. */
+.stick { display: none; }
+:root[data-touch="on"][data-scene="3d"] .stick:not([hidden]) {
+  display: block;
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 3;
+  width: 128px;
+  height: 128px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  border-radius: 50%;
+  background: rgb(11 13 16 / 0.55);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.stick .knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: rgb(232 238 245 / 0.8);
+  pointer-events: none;
+}
+
+/* The prompt shares the bottom strip with the stick, to its left. */
+:root[data-touch="on"][data-scene="3d"] .overlay3d .prompt {
+  left: 16px;
+  right: 168px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: auto;
+  max-width: none;
+  transform: none;
+  text-align: left;
+}
+
+@media (orientation: portrait) {
+  :root[data-touch="on"][data-scene="3d"] main { bottom: 168px; }
+  :root[data-touch="on"][data-scene="3d"]:has(.panel:not([hidden])) main { bottom: 0; }
+}
+
+@media (orientation: landscape) {
+  /* Right of the 436 px column where the screen is wide enough; over it, never under the stick, where not. */
+  :root[data-touch="on"][data-scene="3d"] .overlay3d .prompt { left: max(16px, min(452px, calc(100vw - 368px))); }
+}

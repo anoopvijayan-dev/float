@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/styles/touch.css';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { PauseController } from './app/pause.ts';
@@ -21,6 +22,7 @@ import { createGameOver } from './ui/gameover.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
+import { isTouchDevice } from './view3d/input/touch.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
 
 // Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
@@ -48,6 +50,9 @@ async function boot(app: HTMLElement): Promise<void> {
   // The stored record matches this tab's own, so a change can be applied on top of it.
   let storedIsCurrent = loaded.available;
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // A touch device walks with the on-screen stick, looks by dragging and taps to open (R6).
+  const touch = isTouchDevice(window);
+  document.documentElement.dataset.touch = touch ? 'on' : 'off';
   const applySettings = () => {
     const root = document.documentElement;
     root.dataset.motion = effectiveReducedMotion(settings, motionQuery.matches) ? 'reduced' : 'full';
@@ -143,6 +148,7 @@ async function boot(app: HTMLElement): Promise<void> {
         panels: desk,
         fov: settings.fov,
         reducedMotion: () => effectiveReducedMotion(settings, motionQuery.matches),
+        touch,
         onEscape: () =>
           window.setTimeout(() => {
             if (!menu.open) menu.show();
