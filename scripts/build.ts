@@ -2,6 +2,7 @@
 // - launch off: the game goes to docs/play/ (noindex) and the holding page stays at the root,
 //   its inline styles moved to docs/holding.css so it too is served under the CSP;
 // - launch on: the game takes the root and the holding page is kept at docs/holding/.
+// Either way the model notes page is generated at docs/notes/ from the parameters the game uses (R59).
 // Every page the build writes carries the CSP and is audited before the build succeeds (R77).
 // The build never empties docs/ as a whole: og.jpg, garage.jpg and .nojekyll stay.
 // Usage: node scripts/build.ts   (override a flag with FLOAT_FLAG_<NAME>=on|off)
@@ -12,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { build as viteBuild, type LogLevel } from 'vite';
 import { createViteConfig } from '../vite.config.ts';
 import { resolveFlags, type Flags } from '../src/params/flags.ts';
+import { PARAMS } from '../src/params/params.ts';
+import { writeNotes } from './build-notes.ts';
 import { CSP, GAME_MARKER } from './csp.ts';
 
 export { CSP, GAME_MARKER } from './csp.ts';
@@ -223,7 +226,7 @@ export interface BuildOptions {
 }
 
 export interface BuildResult {
-  /** Where the game was written: docs/play/ before launch, docs/ after. */
+  /** Where the game was written: docs/play/ before launch, docs/ after. The notes are at docs/notes/. */
   gameDir: string;
   /** Every HTML page this build wrote, all of which passed the audit. */
   pages: string[];
@@ -285,12 +288,15 @@ async function buildLocked({ docsDir, flags, logLevel }: BuildOptions): Promise<
     audits.push([join(gameDir, 'index.html'), true], [rootPage, false]);
   }
 
+  // The notes page belongs with the game: noindex while the game is only a preview (R80).
+  audits.push([writeNotes(docsDir, PARAMS, flags), true]);
+
   const nojekyll = join(docsDir, '.nojekyll');
   if (!existsSync(nojekyll)) writeFileSync(nojekyll, '');
 
-  const failures = audits.flatMap(([page, isGame]) =>
+  const failures = audits.flatMap(([page, withGame]) =>
     [
-      ...auditHtml(readFileSync(page, 'utf8'), { noindex: isGame ? !flags.launch : false }),
+      ...auditHtml(readFileSync(page, 'utf8'), { noindex: withGame ? !flags.launch : false }),
       ...missingLocalFiles(page).map((file) => `missing local file ${file}`),
     ].map((problem) => `${relative(docsDir, page)}: ${problem}`),
   );

@@ -83,7 +83,7 @@ describe('buildSite with the launch flag off (R80)', () => {
 
   it('lists every built page and every one passes the audit', async () => {
     const result = await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
-    expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html')]);
+    expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html'), join(docs, 'notes', 'index.html')]);
   });
 
   it('fails when a page links a local file that does not exist', async () => {
@@ -139,9 +139,9 @@ describe('buildSite with the launch flag on (R80)', () => {
     expect(existsSync(join(docs, '.nojekyll'))).toBe(true);
   });
 
-  it('lists the game root and the holding page as built pages', async () => {
+  it('lists the game root, the holding page and the notes page as built pages', async () => {
     const result = await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
-    expect(result.pages).toEqual([join(docs, 'index.html'), join(docs, 'holding', 'index.html')]);
+    expect(result.pages).toEqual([join(docs, 'index.html'), join(docs, 'holding', 'index.html'), join(docs, 'notes', 'index.html')]);
   });
 
   it('is safe to run twice: the holding page is not replaced by the game', async () => {
@@ -172,7 +172,7 @@ describe('turning the launch flag back off (rollback)', () => {
     expect(read('holding.css')).toBe(read('holding', 'holding.css'));
     expect(existsSync(join(docs, 'assets'))).toBe(false);
     expect(auditHtml(read('play', 'index.html'), { noindex: true })).toEqual([]);
-    expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html')]);
+    expect(result.pages).toEqual([join(docs, 'play', 'index.html'), join(docs, 'index.html'), join(docs, 'notes', 'index.html')]);
   });
 
   it('keeps the stylesheet with /holding/ when launching again after a rollback', async () => {

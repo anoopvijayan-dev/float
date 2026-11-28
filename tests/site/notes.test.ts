@@ -1,0 +1,229 @@
+// The model notes page (R15, R59, P12): generated at build time from the parameter file plus
+// hand-written prose, published at /notes/ under the site policy, and the time-compression wording
+// the game's one-time notice and the page share.
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { auditHtml, buildSite } from '../../scripts/build.ts';
+import { NOTES_TEMPLATE, paramRows, renderNotes, writeNotes } from '../../scripts/build-notes.ts';
+import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
+import { PARAMS, type Params } from '../../src/params/params.ts';
+import { formatRealDuration, timeCompressionText } from '../../src/ui/notice.ts';
+import { notesHref } from '../../src/ui/title.ts';
+
+const template = readFileSync(NOTES_TEMPLATE, 'utf8');
+const off = { ...DEFAULT_FLAGS, launch: false };
+const on = { ...DEFAULT_FLAGS, launch: true };
+
+/** The generated parameter table as name → shown value, read back out of the page. */
+function shownValues(html: string): Map<string, string> {
+  const table = /<table class="params">([\s\S]*?)<\/table>/.exec(html);
+  if (table === null) throw new Error('no parameter table');
+  const rows = [...table[1].matchAll(/<tr><th scope="row">([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)];
+  return new Map(rows.map((m) => [m[1], m[2]]));
+}
+
+function withParams(change: (p: { clock: Record<string, number>; money: Record<string, unknown> }) => void): Params {
+  const copy = structuredClone(PARAMS) as unknown as { clock: Record<string, number>; money: Record<string, unknown> };
+  change(copy);
+  return copy as unknown as Params;
+}
+
+describe('formatRealDuration', () => {
+  it('says whole minutes as minutes, singular and plural', () => {
+    expect(formatRealDuration(60_000)).toBe('1 real minute');
+    expect(formatRealDuration(120_000)).toBe('2 real minutes');
+  });
+
+  it('says a part minute in seconds, singular and plural', () => {
+    expect(formatRealDuration(90_000)).toBe('90 real seconds');
+    expect(formatRealDuration(1_000)).toBe('1 real second');
+    expect(formatRealDuration(59_000)).toBe('59 real seconds');
+  });
+
+  it('says a part second in milliseconds', () => {
+    expect(formatRealDuration(1_500)).toBe('1,500 real milliseconds');
+  });
+});
+
+describe('time-compression wording (R15)', () => {
+  it('states the day, the cutoff and the one compression factor from the defaults', () => {
+    expect(timeCompressionText(PARAMS)).toBe(
+      'Game time is compressed. A business day runs from 09:00 to the 17:00 settlement cutoff in 2 real minutes. ' +
+        'Chargeback windows, evidence deadlines, reserve hold periods and the monitoring period are all compressed ' +
+        'by one factor: one game day stands for 10 real days.',
+    );
+  });
+
+  it('follows the parameter file, not fixed text', () => {
+    const text = timeCompressionText(
+      withParams((p) => {
+        p.clock.openMinute = 8 * 60 + 30;
+        p.clock.cutoffMinute = 16 * 60;
+        p.clock.realMsPerBusinessDay = 90_000;
+        p.clock.compressionDaysPerGameDay = 1;
+      }),
+    );
+    expect(text).toContain('runs from 08:30 to the 16:00 settlement cutoff in 90 real seconds.');
+    expect(text).toContain('one game day stands for 1 real day.');
+  });
+});
+
+describe('parameter table (P12)', () => {
+  it('shows every simulation parameter with the value the simulation uses', () => {
+    const shown = shownValues(renderNotes(PARAMS, template, off));
+    expect(Object.fromEntries(shown)).toEqual({
+      'Business day opens': '09:00',
+      'Settlement cutoff, end of the business day': '17:00',
+      'Length of a business day': '2 real minutes',
+      'Time compression of windows, deadlines, holds and monitoring': '1 game day = 10 real days',
+      Currency: 'GBP (pounds sterling)',
+      'Founder’s starting cash': '£5,000.00',
+    });
+  });
+
+  it('reads each value from the parameters it is given', () => {
+    const shown = shownValues(
+      renderNotes(
+        withParams((p) => {
+          p.clock.openMinute = 8 * 60;
+          p.clock.cutoffMinute = 16 * 60 + 30;
+          p.clock.realMsPerBusinessDay = 180_000;
+          p.clock.compressionDaysPerGameDay = 7;
+          p.money.startingCashPence = 123_456;
+        }),
+        template,
+        off,
+      ),
+    );
+    expect(shown.get('Business day opens')).toBe('08:00');
+    expect(shown.get('Settlement cutoff, end of the business day')).toBe('16:30');
+    expect(shown.get('Length of a business day')).toBe('3 real minutes');
+    expect(shown.get('Time compression of windows, deadlines, holds and monitoring')).toBe('1 game day = 7 real days');
+    expect(shown.get('Founder’s starting cash')).toBe('£1,234.56');
+  });
+
+  it('has one row per parameter, each with what it stands for and what is simplified', () => {
+    const rows = paramRows(PARAMS);
+    expect(rows.map((r) => r.path)).toEqual([
+      'clock.openMinute',
+      'clock.cutoffMinute',
+      'clock.realMsPerBusinessDay',
+      'clock.compressionDaysPerGameDay',
+      'money.currency',
+      'money.startingCashPence',
+    ]);
+    for (const row of rows) {
+      expect(row.standsFor.length).toBeGreaterThan(10);
+      expect(row.simplified.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('refuses a parameter that has no note, so the page cannot fall behind the game', () => {
+    const extra = { ...PARAMS, bank: { warningBps: 65 } } as unknown as Params;
+    expect(() => paramRows(extra)).toThrow('No model note for parameter bank.warningBps');
+  });
+
+  it('refuses a noted parameter missing from the file', () => {
+    const missing = withParams((p) => delete p.money.startingCashPence);
+    expect(() => paramRows(missing)).toThrow('Parameter money.startingCashPence has a model note but is not in the parameter file');
+  });
+
+  it('shows the parameter version', () => {
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 1.');
+    expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
+  });
+});
+
+describe('the notes page', () => {
+  it('passes the site policy: CSP, no inline code, no other origins, noindex before launch (R74, R77, R80)', () => {
+    expect(auditHtml(renderNotes(PARAMS, template, off), { noindex: true })).toEqual([]);
+    expect(auditHtml(renderNotes(PARAMS, template, on), { noindex: false })).toEqual([]);
+  });
+
+  it('states the time compression in the same words as the in-game notice (R15)', () => {
+    expect(renderNotes(PARAMS, template, off)).toContain(`<p class="compression">${timeCompressionText(PARAMS)}</p>`);
+  });
+
+  it('leaves no placeholder unfilled', () => {
+    expect(renderNotes(PARAMS, template, off)).not.toMatch(/<!--\s*notes:/);
+  });
+
+  it('refuses a template that lacks a placeholder', () => {
+    expect(() => renderNotes(PARAMS, template.replace('<!-- notes:params -->', ''), off)).toThrow(
+      'The notes template has no <!-- notes:params --> placeholder',
+    );
+  });
+
+  it('lists every modelled concept with what it stands for and what is simplified (R59)', () => {
+    const html = renderNotes(PARAMS, template, off);
+    for (const concept of [
+      'Authorisation',
+      'Pricing',
+      'Settlement',
+      'Reconciliation',
+      'Chargebacks',
+      '3-D Secure',
+      'Refunds',
+      'Recovery',
+      'Merchant reserves',
+      'Collateral',
+      'Monitoring',
+      'Merchants',
+      'Time',
+    ]) {
+      expect(html).toContain(`<th scope="row">${concept}</th>`);
+    }
+  });
+
+  it('links back to the game where the game is served', () => {
+    expect(renderNotes(PARAMS, template, off)).toContain('<a href="../play/">Back to the game</a>');
+    expect(renderNotes(PARAMS, template, on)).toContain('<a href="../">Back to the game</a>');
+  });
+
+  it('refuses a currency the money format cannot show, rather than printing it', () => {
+    const odd = { ...PARAMS, money: { ...PARAMS.money, currency: '<b>GBP</b>' } } as unknown as Params;
+    expect(() => renderNotes(odd, template, off)).toThrow('Unsupported currency <b>GBP</b>');
+  });
+});
+
+describe('the game links to the notes page (R59)', () => {
+  it('resolves to /notes/ from the preview and from the launched root', () => {
+    expect(new URL(notesHref(false), 'https://x.test/float/play/').pathname).toBe('/float/notes/');
+    expect(new URL(notesHref(true), 'https://x.test/float/').pathname).toBe('/float/notes/');
+  });
+});
+
+describe('the build writes the notes page', () => {
+  let docs: string;
+  beforeEach(() => {
+    docs = join(mkdtempSync(join(tmpdir(), 'float-notes-')), 'docs');
+    cpSync(resolve(import.meta.dirname, '../../docs'), docs, { recursive: true });
+  });
+  afterEach(() => rmSync(resolve(docs, '..'), { recursive: true, force: true }));
+
+  it('writes /notes/ with its stylesheet, from the same parameters the game uses (P12)', () => {
+    const page = writeNotes(docs, PARAMS, off);
+    expect(page).toBe(join(docs, 'notes', 'index.html'));
+    expect(readFileSync(page, 'utf8')).toBe(renderNotes(PARAMS, template, off));
+    expect(readFileSync(join(docs, 'notes', 'notes.css'), 'utf8')).toContain('.params');
+    expect(readFileSync(join(docs, 'notes', 'icon.svg'), 'utf8')).toBe(readFileSync(resolve(import.meta.dirname, '../../src/icon.svg'), 'utf8'));
+  });
+
+  it('replaces a stale notes folder', () => {
+    writeNotes(docs, PARAMS, off);
+    writeFileSync(join(docs, 'notes', 'stale.html'), 'old');
+    writeNotes(docs, PARAMS, off);
+    expect(existsSync(join(docs, 'notes', 'stale.html'))).toBe(false);
+  });
+
+  for (const flags of [off, on]) {
+    it(`is built and audited by buildSite with launch ${flags.launch ? 'on' : 'off'}`, async () => {
+      const result = await buildSite({ docsDir: docs, flags, logLevel: 'silent' });
+      const page = join(docs, 'notes', 'index.html');
+      expect(result.pages).toContain(page);
+      expect(readFileSync(page, 'utf8')).toBe(renderNotes(PARAMS, template, flags));
+    });
+  }
+});
