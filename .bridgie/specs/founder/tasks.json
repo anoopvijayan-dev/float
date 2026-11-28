@@ -144,9 +144,9 @@
       "status": "todo",
       "attempts": 0,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T04",
       "evidence": null,
-      "escalation": null
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T05",
