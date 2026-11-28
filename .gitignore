@@ -6,3 +6,4 @@ blob-report/
 .e2e-site/
 .vite/
 *.tsbuildinfo
+docs/.build.lock

@@ -37,7 +37,8 @@ function decodeEntities(value: string): string {
 
 function parseTags(html: string): Tag[] {
   const tags: Tag[] = [];
-  for (const m of html.matchAll(/<([a-zA-Z][\w-]*)(\s[^>]*)?>/g)) {
+  // A quoted attribute value may contain '>', so the tag runs to the first '>' outside quotes.
+  for (const m of html.matchAll(/<([a-zA-Z][\w-]*)((?:\s|\/)(?:"[^"]*"|'[^']*'|[^'">])*)?>/g)) {
     const attrs = new Map<string, string>();
     for (const a of (m[2] ?? '').matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
       attrs.set(a[1].toLowerCase(), decodeEntities(a[2] ?? a[3] ?? a[4] ?? ''));
@@ -48,7 +49,26 @@ function parseTags(html: string): Tag[] {
 }
 
 const FETCHING_LINK_RELS = /\b(stylesheet|modulepreload|preload|prefetch|preconnect|dns-prefetch|icon|manifest)\b/i;
-const SRC_TAGS = new Set(['script', 'img', 'iframe', 'audio', 'video', 'source', 'embed', 'track', 'input']);
+const SRC_TAGS = new Set(['script', 'img', 'iframe', 'frame', 'audio', 'video', 'source', 'embed', 'track', 'input']);
+const SRCSET_TAGS = new Set(['img', 'source']);
+
+/** Candidate URLs in a srcset, as the HTML spec splits them: a URL runs to whitespace, so a comma
+ * inside it (as in a data: URL) stays part of it; trailing commas end a candidate. */
+function srcsetUrls(srcset: string): string[] {
+  const urls: string[] = [];
+  let i = 0;
+  while (i < srcset.length) {
+    while (i < srcset.length && /[\s,]/.test(srcset[i])) i++;
+    let j = i;
+    while (j < srcset.length && !/\s/.test(srcset[j])) j++;
+    let url = srcset.slice(i, j);
+    i = j;
+    if (url.endsWith(',')) url = url.replace(/,+$/, '');
+    else while (i < srcset.length && srcset[i] !== ',') i++;
+    if (url !== '') urls.push(url);
+  }
+  return urls;
+}
 
 /** URLs the page itself fetches (not links the player chooses to open, not metadata). */
 function fetchedUrls(tags: Tag[]): string[] {
@@ -56,10 +76,39 @@ function fetchedUrls(tags: Tag[]): string[] {
   for (const t of tags) {
     const src = t.attrs.get('src');
     if (SRC_TAGS.has(t.name) && src !== undefined) urls.push(src);
+    const srcset = t.attrs.get('srcset') ?? t.attrs.get('imagesrcset');
+    if ((SRCSET_TAGS.has(t.name) || t.name === 'link') && srcset !== undefined) {
+      urls.push(...srcsetUrls(srcset));
+    }
+    const poster = t.attrs.get('poster');
+    if (t.name === 'video' && poster !== undefined) urls.push(poster);
+    const data = t.attrs.get('data');
+    if (t.name === 'object' && data !== undefined) urls.push(data);
     const href = t.attrs.get('href');
     if (t.name === 'link' && href !== undefined && FETCHING_LINK_RELS.test(t.attrs.get('rel') ?? '')) urls.push(href);
+    if (t.name === 'base' && href !== undefined) urls.push(href);
+    if (t.name === 'meta' && t.attrs.get('http-equiv')?.toLowerCase() === 'refresh') {
+      const target = /url\s*=\s*['"]?([^'"]*)/i.exec(t.attrs.get('content') ?? '');
+      if (target !== null) urls.push(target[1]);
+    }
   }
   return urls;
+}
+
+// Resolving against a stand-in origin applies the browser's own URL rules (stripped tabs and
+// newlines, backslashes as slashes, protocol-relative URLs), so no spelling slips past.
+const SITE_ORIGIN = 'https://site.invalid';
+
+function urlOf(url: string): URL | null {
+  try {
+    return new URL(url, `${SITE_ORIGIN}/page/`);
+  } catch {
+    return null;
+  }
+}
+
+function isOtherOrigin(url: string): boolean {
+  return urlOf(url)?.origin !== SITE_ORIGIN;
 }
 
 /** Checks a page against the site policy (R74, R77, R80). Returns the problems found, if any. */
@@ -69,6 +118,7 @@ export function auditHtml(html: string, options: { noindex?: boolean } = {}): st
 
   const csp = tags.filter((t) => t.name === 'meta' && t.attrs.get('http-equiv')?.toLowerCase() === 'content-security-policy');
   const firstResource = tags.find((t) => t.name === 'script' || t.name === 'style' || t.name === 'link');
+  const body = tags.find((t) => t.name === 'body');
   if (csp.length === 0) {
     problems.push('no Content-Security-Policy meta');
   } else {
@@ -76,16 +126,25 @@ export function auditHtml(html: string, options: { noindex?: boolean } = {}): st
     if (firstResource !== undefined && firstResource.index < csp[0].index) {
       problems.push('Content-Security-Policy meta comes after a script, style or link');
     }
+    // Browsers ignore a CSP meta outside <head>.
+    if (body !== undefined && body.index < csp[0].index) problems.push('Content-Security-Policy meta is not in <head>');
   }
   if (tags.some((t) => t.name === 'script' && !t.attrs.has('src'))) problems.push('inline <script>');
   if (tags.some((t) => t.name === 'style')) problems.push('inline <style>');
   if (tags.some((t) => t.attrs.has('style'))) problems.push('inline style attribute');
   if (tags.some((t) => [...t.attrs.keys()].some((k) => k.startsWith('on')))) problems.push('inline event handler');
-  if (tags.some((t) => ['href', 'src', 'action'].some((k) => /^\s*javascript:/i.test(t.attrs.get(k) ?? '')))) {
+  if (
+    tags.some((t) =>
+      ['href', 'src', 'action', 'formaction', 'data'].some((k) => {
+        const value = t.attrs.get(k);
+        return value !== undefined && urlOf(value)?.protocol === 'javascript:';
+      }),
+    )
+  ) {
     problems.push('javascript: URL');
   }
   for (const url of fetchedUrls(tags)) {
-    if (/^\s*([a-z][a-z\d+.-]*:|\/\/)/i.test(url)) problems.push(`third-party resource: ${url}`);
+    if (isOtherOrigin(url)) problems.push(`third-party resource: ${url}`);
   }
 
   if (options.noindex !== undefined) {
@@ -155,7 +214,29 @@ export interface BuildResult {
   pages: string[];
 }
 
-export async function buildSite({ docsDir, flags, logLevel }: BuildOptions): Promise<BuildResult> {
+/** Held for the whole build, so two builds can never interleave their writes in one docs/ folder. */
+export const LOCK_FILE = '.build.lock';
+
+export async function buildSite(options: BuildOptions): Promise<BuildResult> {
+  const lock = join(options.docsDir, LOCK_FILE);
+  try {
+    writeFileSync(lock, `${process.pid}\n`, { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    throw new Error(
+      `Another build is writing ${options.docsDir} (lock ${LOCK_FILE}, pid ${readFileSync(lock, 'utf8').trim()}). ` +
+        'If no build is running, a crashed one left it: delete the lock and build again.',
+      { cause: error },
+    );
+  }
+  try {
+    return await buildLocked(options);
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+async function buildLocked({ docsDir, flags, logLevel }: BuildOptions): Promise<BuildResult> {
   const rootPage = join(docsDir, 'index.html');
   const keptHolding = join(docsDir, HOLDING_DIR, 'index.html');
   const rootIsGame = existsSync(rootPage) && readFileSync(rootPage, 'utf8').includes(GAME_MARKER);

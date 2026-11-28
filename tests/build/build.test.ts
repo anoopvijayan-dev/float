@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -142,5 +142,37 @@ describe('turning the launch flag back off (rollback)', () => {
     await expect(buildSite({ docsDir: docs, flags: off, logLevel: 'silent' })).rejects.toThrow(
       'The root serves the game and there is no holding page at holding/index.html to restore',
     );
+  });
+});
+
+describe('two builds into one docs/ folder (shared state)', () => {
+  // Before the lock, a launch-on and a launch-off build run together both succeeded and left the
+  // root serving the game with the /play/ preview still in place (hardener run, 6 of 6 trials).
+  it('lets only one of two concurrent builds write, and leaves a consistent site', async () => {
+    const results = await Promise.allSettled([
+      buildSite({ docsDir: docs, flags: on, logLevel: 'silent' }),
+      buildSite({ docsDir: docs, flags: off, logLevel: 'silent' }),
+    ]);
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(rejected).toHaveLength(1);
+    expect(String((rejected[0] as PromiseRejectedResult).reason)).toContain('Another build is writing');
+    expect(read('index.html')).toContain(GAME_MARKER);
+    expect(existsSync(join(docs, 'play'))).toBe(false);
+    expect(existsSync(join(docs, '.build.lock'))).toBe(false);
+  });
+
+  it('refuses to build while a lock is held, and names the way out', async () => {
+    writeFileSync(join(docs, '.build.lock'), '4242\n');
+    await expect(buildSite({ docsDir: docs, flags: off, logLevel: 'silent' })).rejects.toThrow(
+      /Another build is writing .* pid 4242\)\. If no build is running, a crashed one left it: delete the lock/,
+    );
+    expect(read('index.html')).toBe(HOLDING_ORIGINAL);
+  });
+
+  it('releases the lock when a build fails', async () => {
+    await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
+    rmSync(join(docs, 'holding'), { recursive: true });
+    await expect(buildSite({ docsDir: docs, flags: off, logLevel: 'silent' })).rejects.toThrow('no holding page');
+    expect(existsSync(join(docs, '.build.lock'))).toBe(false);
   });
 });
