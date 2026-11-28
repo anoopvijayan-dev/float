@@ -7,6 +7,7 @@ import {
   QUALITIES,
   SETTINGS_KEY,
   SETTINGS_VERSION,
+  changeSetting,
   effectiveReducedMotion,
   loadSettings,
   parseSettings,
@@ -162,5 +163,33 @@ describe('loading and saving in browser storage', () => {
     expect(loadSettings(throwing)).toEqual({ settings: DEFAULT_SETTINGS, available: false });
     expect(saveSettings(null, DEFAULT_SETTINGS)).toBe(false);
     expect(saveSettings(throwing, DEFAULT_SETTINGS)).toBe(false);
+  });
+});
+
+describe('changeSetting: two tabs share one record', () => {
+  it('applies one change on top of what another tab stored, keeping its change', () => {
+    const storage = new MemoryStorage();
+    // Tab B loaded the defaults; tab A then turned 2D mode on.
+    const tabB = DEFAULT_SETTINGS;
+    saveSettings(storage, { ...DEFAULT_SETTINGS, desk2d: true });
+    const next = changeSetting(storage, true, tabB, 'fov', 90);
+    expect(next).toEqual({ ...DEFAULT_SETTINGS, desk2d: true, fov: 90 });
+  });
+
+  it("uses this tab's own record when nothing is stored, storage refuses, or its last write failed", () => {
+    const own = { ...DEFAULT_SETTINGS, quality: 'low' as const };
+    expect(changeSetting(new MemoryStorage(), true, own, 'fov', 60)).toEqual({ ...own, fov: 60 });
+    expect(changeSetting(null, true, own, 'fov', 60)).toEqual({ ...own, fov: 60 });
+    expect(changeSetting(throwing, true, own, 'fov', 60)).toEqual({ ...own, fov: 60 });
+    const stale = new MemoryStorage();
+    saveSettings(stale, DEFAULT_SETTINGS);
+    expect(changeSetting(stale, false, own, 'fov', 60)).toEqual({ ...own, fov: 60 });
+  });
+
+  it('reads a tampered stored record through the same checks, and still refuses a bad value', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(SETTINGS_KEY, '{"version":1,"fov":9999,"desk2d":true}');
+    expect(changeSetting(storage, true, DEFAULT_SETTINGS, 'sound', true)).toEqual({ ...DEFAULT_SETTINGS, desk2d: true, sound: true });
+    expect(() => changeSetting(storage, true, DEFAULT_SETTINGS, 'fov', 101)).toThrow(RangeError);
   });
 });

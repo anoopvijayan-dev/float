@@ -2,7 +2,16 @@ import './style.css';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { PauseController } from './app/pause.ts';
-import { effectiveReducedMotion, loadSettings, saveSettings, type KeyValueStorage, type Settings } from './app/settings-store.ts';
+import {
+  SETTINGS_KEY,
+  changeSetting,
+  effectiveReducedMotion,
+  loadSettings,
+  parseSettings,
+  saveSettings,
+  type KeyValueStorage,
+  type Settings,
+} from './app/settings-store.ts';
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
@@ -30,6 +39,8 @@ async function boot(app: HTMLElement): Promise<void> {
   const storage = browserStorage();
   const loaded = loadSettings(storage);
   let settings: Settings = loaded.settings;
+  // The stored record matches this tab's own, so a change can be applied on top of it.
+  let storedIsCurrent = loaded.available;
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const applySettings = () => {
     const root = document.documentElement;
@@ -69,12 +80,18 @@ async function boot(app: HTMLElement): Promise<void> {
       settings,
       devicePrefersReducedMotion: motionQuery.matches,
       remembered: loaded.available,
-      onChange(next) {
-        settings = next;
-        saveSettings(storage, settings);
+      onChange(key, value) {
+        settings = changeSetting(storage, storedIsCurrent, settings, key, value);
+        storedIsCurrent = saveSettings(storage, settings);
         applySettings();
       },
     }),
+  });
+  // Another tab changed the record: follow it, so this tab's next change does not undo theirs.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
+    settings = parseSettings(event.newValue);
+    applySettings();
   });
 
   const company = document.createElement('p');

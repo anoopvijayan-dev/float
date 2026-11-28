@@ -208,6 +208,51 @@ test.describe('settings record', () => {
   });
 });
 
+test.describe('two tabs share one settings record', () => {
+  // Hardener two-writers run: tab A turned 2D mode on, then tab B (opened earlier) moved the field
+  // of view, and B's whole-record write put 2D mode back off.
+  test("a change in one tab keeps the other tab's change, and the other tab follows it", async ({ context }) => {
+    const [a, b] = [await context.newPage(), await context.newPage()];
+    for (const p of [a, b]) {
+      await p.goto(PREVIEW);
+      await start(p);
+      await p.keyboard.press('Escape');
+      await p.getByRole('button', { name: 'Settings' }).click();
+    }
+    await a.getByLabel('2D desk mode').check();
+    // Tab B sees tab A's change without reloading.
+    await expect(b.locator('html')).toHaveAttribute('data-view', '2d');
+    await b.getByRole('slider', { name: /Field of view/ }).fill('90');
+    await a.getByLabel('Render quality').selectOption('high');
+    const stored = await a.evaluate(() => localStorage.getItem('float.founder.settings'));
+    expect(JSON.parse(stored ?? 'null')).toEqual({ version: 1, desk2d: true, reducedMotion: false, fov: 90, quality: 'high', sound: false });
+    for (const p of [a, b]) await expect(p.locator('html')).toHaveAttribute('data-view', '2d');
+  });
+});
+
+test('Esc opens and closes the menu again and again, and time runs after (R16)', async ({ page }) => {
+  await page.goto(PREVIEW);
+  await start(page);
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Paused' }), `open ${i}`).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog'), `close ${i}`).toHaveCount(0);
+  }
+  await expectRunning(page);
+});
+
+test('a double tap on Start starts one game', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(PREVIEW);
+  await page.getByLabel('Company name (optional)').fill('Garage Pay');
+  await page.getByRole('button', { name: 'Start' }).dblclick();
+  await expect(page.locator('.company')).toHaveText('Garage Pay');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('every control on the title screen, menu and settings is at least 44 × 44 CSS px (R6)', async ({ page }, info) => {
   for (const viewport of info.project.name === 'phone' ? [{ width: 412, height: 839 }, { width: 839, height: 412 }] : [null]) {
     if (viewport !== null) await page.setViewportSize(viewport);

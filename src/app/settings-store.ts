@@ -103,6 +103,31 @@ export function loadSettings(storage: KeyValueStorage | null): { settings: Setti
   }
 }
 
+/**
+ * One setting changed on top of the record as stored now, so a change another tab made to a
+ * different setting is kept rather than overwritten (two tabs share one record). The stored record
+ * is the base only when `storedIsCurrent` (this tab's last write succeeded) and it can be read;
+ * otherwise `current`, this tab's own record, is.
+ */
+export function changeSetting<K extends SettingKey>(
+  storage: KeyValueStorage | null,
+  storedIsCurrent: boolean,
+  current: Settings,
+  key: K,
+  value: Settings[K],
+): Settings {
+  let base = current;
+  if (storage !== null && storedIsCurrent) {
+    try {
+      const raw = storage.getItem(SETTINGS_KEY);
+      if (raw !== null) base = parseSettings(raw);
+    } catch {
+      // Unreadable now: this tab's own record is the best we have.
+    }
+  }
+  return withSetting(base, key, value);
+}
+
 /** Returns whether the record was written. */
 export function saveSettings(storage: KeyValueStorage | null, settings: Settings): boolean {
   if (storage === null) return false;

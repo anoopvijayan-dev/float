@@ -1,7 +1,8 @@
 // The settings panel: 2D desk mode, reduced motion, field of view and render quality (R9, R11).
-// Each change goes to `onChange` as a whole new record; the shell stores it.
+// Each change goes to `onChange` as the one setting changed, so the shell can apply it on top of
+// the stored record without overwriting what another tab changed.
 
-import { FOV_MAX, FOV_MIN, QUALITIES, withSetting, type Quality, type Settings } from '../app/settings-store.ts';
+import { FOV_MAX, FOV_MIN, QUALITIES, type Quality, type SettingKey, type Settings } from '../app/settings-store.ts';
 
 export const QUALITY_LABELS: { readonly [Q in Quality]: string } = {
   auto: 'Automatic',
@@ -16,7 +17,7 @@ export interface SettingsPanelOptions {
   readonly devicePrefersReducedMotion: boolean;
   /** Storage works, so changes are remembered on this device. */
   readonly remembered: boolean;
-  readonly onChange: (settings: Settings) => void;
+  readonly onChange: <K extends SettingKey>(key: K, value: Settings[K]) => void;
 }
 
 export interface SettingsPanel {
@@ -26,11 +27,8 @@ export interface SettingsPanel {
 let nextId = 1;
 
 export function createSettingsPanel(doc: Document, options: SettingsPanelOptions): SettingsPanel {
-  let settings = options.settings;
-  const change = (next: Settings) => {
-    settings = next;
-    options.onChange(next);
-  };
+  const settings = options.settings;
+  const change = options.onChange;
   const element = doc.createElement('form');
   element.className = 'settings';
   element.setAttribute('aria-label', 'Settings');
@@ -57,7 +55,7 @@ export function createSettingsPanel(doc: Document, options: SettingsPanelOptions
     input.disabled = locked;
     const note = hint(hintText);
     input.setAttribute('aria-describedby', note.id);
-    input.addEventListener('change', () => change(withSetting(settings, key, input.checked)));
+    input.addEventListener('change', () => change(key, input.checked));
     label.append(input, doc.createTextNode(` ${labelText}`));
     row.append(label, note);
     return row;
@@ -83,7 +81,7 @@ export function createSettingsPanel(doc: Document, options: SettingsPanelOptions
   fov.addEventListener('input', () => {
     const value = Number(fov.value);
     fovValue.textContent = `${value}°`;
-    change(withSetting(settings, 'fov', value));
+    change('fov', value);
   });
   fovRow.append(fovLabel, fov);
 
@@ -104,7 +102,7 @@ export function createSettingsPanel(doc: Document, options: SettingsPanelOptions
   qualityLabel.textContent = 'Render quality';
   const qualityNote = hint('Automatic lowers detail to keep the 3D view smooth.');
   quality.setAttribute('aria-describedby', qualityNote.id);
-  quality.addEventListener('change', () => change(withSetting(settings, 'quality', quality.value as Quality)));
+  quality.addEventListener('change', () => change('quality', quality.value as Quality));
   qualityRow.append(qualityLabel, quality, qualityNote);
 
   element.append(
