@@ -86,6 +86,7 @@ Set by the owner on 2026-11-27 (relayed through Claude Code). This replaces the 
 - **Read by:** 2027-01-15 (7 days after a launch around 2027-01-08, the end of the 6-week appetite).
 - **Kill:** the launch post is below the owner's usual reach (1x median impressions) after 7 days.
 - **Scope:** the full six-system game, in real 3D first person, playable on phone and desktop (D13, D22, D23).
+- **Budget, revised 2026-11-28 by the owner (relayed through Claude Code):** keep building past the signed $150 appetite. At T09 (9 of 39 tasks passed), the build had used 5h19m of agent and check time and $100 at list price, a projection of about $430 and 23 hours for all 39 tasks. The signed appetite field can't be changed after signing, so this note records the decision.
 
 ## Open questions
 

@@ -396,12 +396,19 @@
         "src/ui/overlay.ts",
         "tests/e2e/desktop-3d.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T11",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-15/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T17:28:34.854Z"
+      }
     },
     {
       "id": "T12",
@@ -418,12 +425,19 @@
         "src/ui/styles/touch.css",
         "tests/e2e/touch.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T12",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-16/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T17:57:06.152Z"
+      }
     },
     {
       "id": "T13",
