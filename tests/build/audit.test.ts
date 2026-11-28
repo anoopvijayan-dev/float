@@ -121,6 +121,11 @@ describe('transformHoldingPage', () => {
     expect(auditHtml(html)).toEqual([]);
   });
 
+  it('refuses a media-scoped style block rather than applying it everywhere (sweep seed 20261128)', () => {
+    expect(() => transformHoldingPage(page('<style media="(min-width: 720px)">p{}</style>'))).toThrow('<style media=...>');
+    expect(transformHoldingPage(page('<style type="text/css">p{}</style>')).css).toBe('p{}\n');
+  });
+
   it('is idempotent', () => {
     const once = transformHoldingPage(holding);
     const twice = transformHoldingPage(once.html);

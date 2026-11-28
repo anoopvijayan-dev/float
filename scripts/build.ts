@@ -161,7 +161,9 @@ export function auditHtml(html: string, options: { noindex?: boolean } = {}): st
 /** Moves the holding page's inline styles to holding.css and adds the CSP. Idempotent. */
 export function transformHoldingPage(source: string): { html: string; css: string } {
   const blocks: string[] = [];
-  let html = source.replace(/<style[^>]*>([\s\S]*?)<\/style>\s*/gi, (_m, css: string) => {
+  let html = source.replace(/<style([^>]*)>([\s\S]*?)<\/style>\s*/gi, (_m, attrs: string, css: string) => {
+    // Moved into one stylesheet, a media-scoped block would apply everywhere (hardener sweep, seed 20261128).
+    if (/\bmedia\s*=/i.test(attrs)) throw new Error('The holding page has a <style media=...> block; move it to a stylesheet by hand');
     blocks.push(css);
     return blocks.length === 1 ? `<link rel="stylesheet" href="${HOLDING_CSS}">\n` : '';
   });
