@@ -166,7 +166,7 @@ describe('merchants panel (R36)', () => {
       fields: [
         { label: 'Type', value: 'Café, low risk' },
         { label: 'Status', value: 'Taking payments' },
-        { label: 'Satisfaction', value: '80 of 100' },
+        { label: 'Satisfaction', value: '80 of 100 (leaves below 30)' },
         { label: 'Reserve', value: 'Rolling: holds 10.00% of each payout for 9 business days, then releases it.' },
         { label: 'Reserve held', value: '£9.85' },
       ],
@@ -185,7 +185,7 @@ describe('merchants panel (R36)', () => {
     cards = merchantCards(s, P);
     expect(cards[0].holds).toEqual(['£9.85 held on Day 1 (batch-1): released to the merchant on Day 10.']);
     expect(cards[0].fields[4]).toEqual({ label: 'Reserve held', value: '£0.00' });
-    expect(cards[1].fields[1]).toEqual({ label: 'Status', value: 'Left on Day 10' });
+    expect(cards[1].fields[1]).toEqual({ label: 'Status', value: 'Left on Day 10: its satisfaction fell below 30.' });
     expect(cards[1].holds).toEqual(['£35.14 held on Day 1 (batch-1): to be released on Day 22.']);
     expect(cards[1].canChange).toBe(false);
   });

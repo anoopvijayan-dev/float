@@ -248,6 +248,12 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'A merchant paid a day late because the settlement batch missed its cutoff has its own bills to pay.',
     simplified: 'A fixed cost per missed cutoff, whatever the amount delayed.',
   },
+  'merchants.leaveBelowSatisfaction': {
+    name: 'Satisfaction a merchant leaves below',
+    show: (v) => `below ${whole(v, 'merchants.leaveBelowSatisfaction')} out of 100, at the next open`,
+    standsFor: 'A merchant fed up with false declines and late payouts moving to another processor.',
+    simplified: 'One threshold for every merchant; a merchant that leaves never comes back, and its reserve is released after the hold period.',
+  },
   ...Object.fromEntries(MERCHANT_TYPE_IDS.map((type) => [`merchants.types.${type}`, merchantTypeNote(type)])),
   'reserves.rollingHoldDays': {
     name: 'Rolling reserve hold period',
@@ -266,6 +272,12 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     show: (v) => `${count(whole(v, 'reserves.fixedReleaseAfterDays'), 'business day')} after it leaves`,
     standsFor: 'Keeping a departed merchant’s reserve until its last chargeback window has closed.',
     simplified: 'One window for every merchant, compressed like every window.',
+  },
+  'reserves.failedReleaseAfterDays': {
+    name: 'Reserve release after a merchant fails',
+    show: (v) => `${count(whole(v, 'reserves.failedReleaseAfterDays'), 'business day')} after it fails, rolling or fixed`,
+    standsFor: 'Keeping a failed merchant’s reserve, and the payouts it was not paid, against chargebacks until its last window has closed, then paying what is left to its administrator.',
+    simplified: 'Failure is a single event at the merchant’s hidden daily rate, with no warning signs, no insolvency process and no collections; the payouts withheld are never paid.',
   },
   'reserves.maxRollingBps': {
     name: 'Largest rolling reserve',

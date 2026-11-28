@@ -23,6 +23,8 @@ export interface GameState {
   readonly ledger: LedgerState;
   /** Merchants taking payments, each with its hidden profile (R24). */
   readonly merchants: readonly Merchant[];
+  /** The stream merchant failures are drawn from (R32), apart from the payments' stream. */
+  readonly merchantRng: RngState;
   /** Payments scheduled for today, and every payment that has arrived (R22, R23). */
   readonly payments: PaymentsState;
   /** Settlement batches and their payouts (R33, R35). */
@@ -63,6 +65,7 @@ export function createInitialState(seed: number, params: Params): GameState {
     clock: START_CLOCK,
     ledger,
     merchants: started.merchants,
+    merchantRng: createRng((seed ^ 0x3c6ef372) >>> 0),
     payments: EMPTY_PAYMENTS,
     settlement: EMPTY_SETTLEMENT,
     reserves: EMPTY_RESERVES,

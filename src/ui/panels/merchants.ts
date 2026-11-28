@@ -1,11 +1,14 @@
-// The merchants panel (R36). Each merchant shows its type and risk, its satisfaction, its reserve
-// setting in words, the reserve held from it, and each hold as it is taken and released. The
-// reserve can be changed here; the change applies from the next settlement batch, and money already
-// held keeps the terms it was held under.
+// The merchants panel (R36, R32, R43). Each merchant shows its type and risk, whether it is still
+// trading, has left or has failed, its satisfaction against the threshold it leaves below, its
+// reserve setting in words, the reserve held from it, and each hold as it is taken and released. A
+// failed merchant also shows what it is owed and is not being paid. The reserve of a trading
+// merchant can be changed here; the change applies from the next settlement batch, and money
+// already held keeps the terms it was held under.
 
 import type { Params, ReserveSetting } from '../../params/params.ts';
 import type { Command, CommandPayloads } from '../../sim/core.ts';
 import { merchantType, SATISFACTION_MAX, type Merchant } from '../../sim/merchants.ts';
+import { balance, merchantAccount } from '../../sim/ledger.ts';
 import { holdReleaseDay, reserveChangeCount, reserveHeld, sameSetting } from '../../sim/reserves.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatMoney, formatPercent } from '../format.ts';
@@ -49,8 +52,18 @@ function holdText(merchant: Merchant, params: Params, hold: GameState['reserves'
   const taken = `${formatMoney(hold.amount)} held on Day ${hold.takenDay} (${hold.batchId})`;
   if (hold.releasedDay !== null) return `${taken}: released to the merchant on Day ${hold.releasedDay}.`;
   const due = holdReleaseDay(hold, merchant, params.reserves);
+  if (merchant.failedDay !== null) return `${taken}: kept against chargebacks, released on Day ${due}.`;
   if (due !== null) return `${taken}: to be released on Day ${due}.`;
   return `${taken}: kept until the merchant leaves, then ${count(params.reserves.fixedReleaseAfterDays, 'business day')}.`;
+}
+
+function statusText(merchant: Merchant, params: Params): string {
+  if (merchant.failedDay !== null) {
+    const release = merchant.failedDay + params.reserves.failedReleaseAfterDays;
+    return `Failed on Day ${merchant.failedDay}: no more payments or payouts. Its reserve is kept against chargebacks on its past payments until Day ${release}.`;
+  }
+  if (merchant.leftDay !== null) return `Left on Day ${merchant.leftDay}: its satisfaction fell below ${params.merchants.leaveBelowSatisfaction}.`;
+  return 'Taking payments';
 }
 
 export function merchantCards(state: GameState, params: Params): MerchantCard[] {
@@ -63,10 +76,13 @@ export function merchantCards(state: GameState, params: Params): MerchantCard[] 
       title: merchant.name,
       fields: [
         { label: 'Type', value: `${type.name}, ${type.riskCategory} risk` },
-        { label: 'Status', value: merchant.status === 'active' ? 'Taking payments' : `Left on Day ${merchant.leftDay}` },
-        { label: 'Satisfaction', value: `${merchant.satisfaction} of ${SATISFACTION_MAX}` },
+        { label: 'Status', value: statusText(merchant, params) },
+        { label: 'Satisfaction', value: `${merchant.satisfaction} of ${SATISFACTION_MAX} (leaves below ${params.merchants.leaveBelowSatisfaction})` },
         { label: 'Reserve', value: reserveSettingText(merchant.reserve, params) },
         { label: 'Reserve held', value: formatMoney(reserveHeld(state.ledger, merchant.id)) },
+        ...(merchant.status === 'failed'
+          ? [{ label: 'Payouts withheld', value: formatMoney(Math.max(0, 0 - balance(state.ledger, merchantAccount(merchant.id, 'unsettled')))) }]
+          : []),
       ],
       holds: holds
         .slice(-HOLDS_SHOWN)

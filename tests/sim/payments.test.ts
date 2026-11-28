@@ -2,6 +2,7 @@
 // the authorisation queue, capture postings, false declines and held-payment abandonment.
 import { describe, expect, it } from 'vitest';
 import { MERCHANT_TYPE_IDS, PARAMS, type MerchantParams, type Params } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, replay, step, tick, type Command, type Input } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import { createMerchant, createStartingMerchants, SATISFACTION_MAX, withSatisfaction, type Merchant } from '../../src/sim/merchants.ts';
@@ -21,7 +22,7 @@ import {
 import { createRng, nextBelow, type RngState } from '../../src/sim/rng.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const DAY_MS = P.clock.realMsPerBusinessDay;
 
 function cmd(id: string, type: 'approvePayment' | 'declinePayment' | 'holdPayment', paymentId: unknown): Command {

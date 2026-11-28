@@ -3,6 +3,7 @@
 // sign-up and changed later from the merchant panel's command.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type ReserveSetting } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import { createStartingMerchants, type Merchant } from '../../src/sim/merchants.ts';
@@ -11,7 +12,7 @@ import { holdbackFor, holdReleaseDay, holdRemaining, parseReserveSetting, reserv
 import { createRng } from '../../src/sim/rng.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const R = P.reserves;
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const ROLLING_10: ReserveSetting = { kind: 'rolling', bps: 1_000 };

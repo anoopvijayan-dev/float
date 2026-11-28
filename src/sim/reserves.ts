@@ -4,7 +4,8 @@
 // fixed holds a share of each payout until the reserve reaches its target, and releases it all once
 // the merchant has left and its window has closed. Every hold is its own record, released exactly
 // once, never before its day. A change of setting applies from the next batch; money already held
-// keeps the terms it was held under.
+// keeps the terms it was held under. A failed merchant's reserve is kept, every hold of it, until
+// its last chargeback window has closed (R32).
 //
 // The recovery waterfall (R31, P4) splits what a lost chargeback costs: the merchant's unsettled
 // funds first, then its reserve, and only the rest from your cash. Reserve used for a recovery is
@@ -135,8 +136,12 @@ export function holdbackFor(setting: ReserveSetting, payout: Pence, held: Pence,
   return Math.min(applyBps(payout, params.fixedHoldBps), Math.max(0, setting.targetPence - held));
 }
 
-/** The business day a hold is released on, or null while that day is not yet known. */
+/**
+ * The business day a hold is released on, or null while that day is not yet known. A failed
+ * merchant's holds, rolling or fixed, are all kept until its last chargeback window has closed (R32).
+ */
 export function holdReleaseDay(hold: ReserveHold, merchant: Merchant, params: ReserveParams): number | null {
+  if (merchant.failedDay !== null) return merchant.failedDay + params.failedReleaseAfterDays;
   if (hold.releaseDay !== null) return hold.releaseDay;
   return merchant.leftDay === null ? null : merchant.leftDay + params.fixedReleaseAfterDays;
 }
@@ -249,7 +254,7 @@ export function reserveChangeError(state: GameState, merchantId: unknown, settin
   if (typeof merchantId !== 'string' || merchantId.length === 0 || merchantId.length > 32) return 'merchant id must be 1 to 32 characters';
   const merchant = state.merchants.find((m) => m.id === merchantId);
   if (merchant === undefined) return `no merchant ${merchantId}`;
-  if (merchant.status !== 'active') return `${merchant.name} has left`;
+  if (merchant.status !== 'active') return `${merchant.name} has ${merchant.status}`;
   if (sameSetting(merchant.reserve, setting)) return `${merchant.name}'s reserve is already set so`;
   return null;
 }

@@ -3,13 +3,14 @@
 // way at all, and a ledger and satisfaction book kept from events alone.
 import { describe, expect, it } from 'vitest';
 import { MERCHANT_TYPE_IDS, PARAMS } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import { authorisationQueue, dailyCountRange, decisionOutlook, MAX_PAYMENT_ID_LENGTH, RISK_SCORE_MAX } from '../../src/sim/payments.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { queueInputsChanged } from '../../src/ui/panels/auth.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const SEED = 20_261_128;
 

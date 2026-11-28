@@ -112,7 +112,7 @@ export function makeRefund(state: GameState, payment: Payment, at: { readonly da
   return { ...state, ledger, refunds: { ...state.refunds, items: [...state.refunds.items, refund], nextSeq: state.refunds.nextSeq + 1 } };
 }
 
-/** At the open of business day `day`, every refund due is made. */
+/** At the open of business day `day`, every refund due is made, except by a merchant that has failed, which makes none (R32). */
 export function makeDueRefunds(state: GameState, day: number, params: Params): { state: GameState; events: RefundEvent[] } {
   const due = state.refunds.scheduled.filter((r) => r.refundDay <= day);
   if (due.length === 0) return { state, events: [] };
@@ -121,6 +121,7 @@ export function makeDueRefunds(state: GameState, day: number, params: Params): {
   for (const r of due) {
     const payment = next.payments.items.find((p) => p.id === r.paymentId);
     if (payment === undefined) throw new RangeError(`no payment ${r.paymentId}`);
+    if (next.merchants.find((m) => m.id === payment.merchantId)?.status === 'failed') continue;
     next = makeRefund(next, payment, { day, minute: params.clock.openMinute }, events);
   }
   return { state: next, events };

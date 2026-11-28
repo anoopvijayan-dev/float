@@ -8,12 +8,13 @@
 // - one long tick that passes arrival and deadline still loses by default on the deadline day.
 import { describe, expect, it } from 'vitest';
 import { NON_FRAUD_REASONS, PARAMS } from '../../src/params/params.ts';
+import { steady } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { disputesQueue } from '../../src/sim/disputes.ts';
 import { authorisationQueue } from '../../src/sim/payments.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 
-const P = PARAMS;
+const P = steady(PARAMS);
 const D = P.disputes;
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const SEED = 4_242_026;
