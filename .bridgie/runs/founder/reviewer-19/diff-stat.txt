@@ -1,0 +1,13 @@
+ .../{index-CjS8e0qu.js => index-CphNKje2.js}       |  66 ++--
+ docs/play/index.html                               |   2 +-
+ src/main.ts                                        |  13 +-
+ src/ui/settings.ts                                 |   5 +-
+ src/view3d/camera.ts                               |  24 +-
+ src/view3d/motion.ts                               | 114 +++++++
+ src/view3d/quality.ts                              | 163 +++++++++
+ src/view3d/scene.ts                                | 101 +++++-
+ tests/e2e/motion.spec.ts                           | 377 ++++++++++++++++++++
+ tests/view3d/governance.sweep.test.ts              | 222 ++++++++++++
+ tests/view3d/motion.test.ts                        | 244 +++++++++++++
+ tests/view3d/quality.test.ts                       | 379 +++++++++++++++++++++
+ 12 files changed, 1662 insertions(+), 48 deletions(-)

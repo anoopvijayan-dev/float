@@ -1,0 +1,12 @@
+docs/play/assets/index-CphNKje2.js
+docs/play/index.html
+src/main.ts
+src/ui/settings.ts
+src/view3d/camera.ts
+src/view3d/motion.ts
+src/view3d/quality.ts
+src/view3d/scene.ts
+tests/e2e/motion.spec.ts
+tests/view3d/governance.sweep.test.ts
+tests/view3d/motion.test.ts
+tests/view3d/quality.test.ts

@@ -1,0 +1,85 @@
+{
+  "task": "T14",
+  "criteria": [
+    {
+      "id": "R10",
+      "tier": "adversarial",
+      "check": "Governor src/view3d/quality.ts:120-157 lowers effects then shadows then resolution (LEVELS :28-34) on median of 30 drawn frames >28 ms (two rungs >56 ms), climbs after 10 s quick with doubling backoff; scene.ts:150-169 applies pixel ratio, shadows, tone mapping, fog; scene.ts:288 samples only frames after a drawn frame. Game time stays on FixedStepLoop (src/app/loop.ts has no imports) so clock rate is frame-rate independent. Runner logs: unit 57 files/660 tests passed incl. tests/view3d/quality.test.ts and governance.sweep.test.ts; behavioural log line 89-90 shows the reference-phone e2e (412x823 @1.75, 4x CPU) passed with median 45.5 fps over 60 s (second half 45), canvas 721x1440 -> 360x720; slow-device test (line 66) passed with HUD clock rate kept. Real-device 30 fps is owner-checked per project gotcha.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-19/behavioural-7.log"
+    },
+    {
+      "id": "R11",
+      "tier": "adversarial",
+      "check": "Reduced motion (device query or setting, effectiveReducedMotion in main.ts) makes Travel cut (travel.ts constructor), forces NO_OFFSET in CameraMotion.update (motion.ts:87-93), refuses shakes (motion.ts:83), and draw() ignores offset when reduced (scene.ts:241). FOV slider 50-100 (settings.ts) applied via setFov. Runner e2e passed: glide vs cut with/without bob for device and settings reduced motion, FOV changes view and persists after reload (log lines 60-64); unit motion.test.ts passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-19/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-19/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/view3d/quality.ts",
+      "line": 79,
+      "criterion": "R10",
+      "claim": "Automatic quality always starts at the top rung, so a slow phone spends its first ~7 s of play well under 30 fps while the governor steps down; the minute median still clears 30.",
+      "repro": "Run tests/e2e/motion.spec.ts 'on the reference phone' (desktop project): per-second log starts '6 8 8 8 8 17 24' before reaching 50 fps at second 8.",
+      "disposition": null
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
