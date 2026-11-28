@@ -2,6 +2,7 @@ import './style.css';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { PauseController } from './app/pause.ts';
+import { createDayStarts, rewindDay } from './app/rewind.ts';
 import {
   SETTINGS_KEY,
   changeSetting,
@@ -14,8 +15,10 @@ import {
 } from './app/settings-store.ts';
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
+import { applyCommand } from './sim/core.ts';
 import { createInitialState } from './sim/state.ts';
 import { createDesk } from './ui/desk.ts';
+import { createGameOver } from './ui/gameover.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -62,6 +65,32 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
   const desk = createDesk(document, PARAMS, { command, dispatch: (c) => void store.dispatch(c) });
+  // The state at each day's open, so an ended run can rewind to the previous business day (R40).
+  const dayStarts = createDayStarts(store.state);
+  const gameOver = createGameOver(document, {
+    onRewind() {
+      const target = dayStarts.target(store.state);
+      if (target === null) return;
+      dayStarts.rewound(target);
+      store.replace(target);
+    },
+    onNewGame() {
+      const name = store.state.companyName;
+      let next = createInitialState(crypto.getRandomValues(new Uint32Array(1))[0], PARAMS);
+      // The name was accepted once, so it is accepted again.
+      if (name !== '') next = applyCommand(next, command('setCompanyName', { name }), PARAMS).state;
+      dayStarts.reset(next);
+      store.replace(next);
+    },
+  });
+  const showEnd = () => {
+    const end = store.state.bank.runEnd;
+    gameOver.update(store.state, end !== null && dayStarts.target(store.state) !== null ? rewindDay(end.day) : null);
+  };
+  store.subscribe((state) => {
+    dayStarts.record(state);
+    showEnd();
+  });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
 
@@ -118,7 +147,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, notice.element, desk.element, menu.element);
+    app.replaceChildren(bar, notice.element, gameOver.element, desk.element, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

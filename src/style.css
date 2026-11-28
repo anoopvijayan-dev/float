@@ -122,3 +122,9 @@ a { color: var(--amber); }
 .chargeback input[type="checkbox"] { width: 24px; height: 24px; }
 .chargeback .outlook { margin: 4px 0; color: var(--text); }
 .chargeback .actions { margin-top: 8px; }
+.bank-note { margin: 8px 0 0; overflow-wrap: anywhere; }
+.gameover { margin: 0 0 16px; padding: 16px; border: 2px solid var(--amber); border-radius: 8px; background: #1d2430; }
+.gameover h2 { margin: 0 0 8px; font-size: 22px; }
+.gameover h2:focus { outline: none; }
+.gameover .chain { padding-left: 20px; overflow-wrap: anywhere; }
+.gameover .chain li { margin: 4px 0; }

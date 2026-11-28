@@ -16,6 +16,7 @@ import { authorisationQueue } from '../../src/sim/payments.ts';
 import { holdRemaining, reserveHeld } from '../../src/sim/reserves.ts';
 import { pendingPayouts, unsettledFunds } from '../../src/sim/settlement.ts';
 import { createInitialState } from '../../src/sim/state.ts';
+import { withoutBank } from './steady.ts';
 
 const SEED = 20261128;
 const GAMES = 200;
@@ -36,7 +37,7 @@ const int = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (
 const HOT_TYPES = Object.fromEntries(
   Object.entries(PARAMS.merchants.types).map(([k, t]) => [k, { ...t, refundBps: { minBps: 2_000, maxBps: 5_000 }, fraudBps: { minBps: 1_000, maxBps: 3_000 }, disputeBps: { minBps: 500, maxBps: 1_500 } }]),
 ) as unknown as typeof PARAMS.merchants.types;
-const HOT: Params = { ...PARAMS, merchants: { ...PARAMS.merchants, types: HOT_TYPES }, refunds: { delayDays: { min: 1, max: 1 } } };
+const HOT: Params = withoutBank({ ...PARAMS, merchants: { ...PARAMS.merchants, types: HOT_TYPES }, refunds: { delayDays: { min: 1, max: 1 } } });
 
 describe(`waterfall and refund probes (seed ${SEED}, ${GAMES} games)`, () => {
   it('keeps the invariants the waterfall relies on, splits every recovery by the book, and is idempotent and deterministic', () => {
@@ -44,14 +45,14 @@ describe(`waterfall and refund probes (seed ${SEED}, ${GAMES} games)`, () => {
     const failures: string[] = [];
     const stats = { steps: 0, recoveries: 0, checkedSplits: 0, dupes: 0, refunds: 0 };
     for (let g = 0; g < GAMES && failures.length < 5; g++) {
-      const p = g % 2 === 0 ? PARAMS : HOT;
+      const p = g % 2 === 0 ? withoutBank(PARAMS) : HOT;
       const seed = int(r, 0, 2 ** 32 - 1);
       const fail = (what: string) => failures.push(`game ${g} seed ${seed}: ${what}`);
       let s = createInitialState(seed, p);
       const inputs: (Command | number)[] = [];
       let c = 0;
       const days = int(r, 5, 30);
-      while (s.clock.day <= days && failures.length < 5) {
+      while (s.clock.day <= days && s.bank.runEnd === null && failures.length < 5) {
         const roll = r();
         const queue = authorisationQueue(s);
         const disputes = disputesQueue(s);

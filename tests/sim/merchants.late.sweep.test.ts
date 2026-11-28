@@ -16,6 +16,7 @@ import { trialBalance } from '../../src/sim/ledger.ts';
 import { authorisationQueue } from '../../src/sim/payments.ts';
 import { reserveHeld } from '../../src/sim/reserves.ts';
 import { createInitialState } from '../../src/sim/state.ts';
+import { withoutBank } from './steady.ts';
 
 const SEED = 20261128;
 const GAMES = 250;
@@ -26,11 +27,11 @@ const TYPES = Object.fromEntries(
   ]),
 ) as unknown as typeof PARAMS.merchants.types;
 const W = PARAMS.disputes.windowDays;
-const P: Params = {
+const P: Params = withoutBank({
   ...PARAMS,
   merchants: { ...PARAMS.merchants, leaveBelowSatisfaction: 55, types: TYPES },
   disputes: { ...PARAMS.disputes, fraudDelayDays: { min: 4, max: 6 }, nonFraudDelayDays: { min: W - 3, max: W }, fightResolveDays: { min: 3, max: 6 } },
-};
+});
 
 function rand(seed: number): () => number {
   let a = seed >>> 0;
@@ -58,7 +59,7 @@ describe(`late chargebacks against a failed or departed merchant's reserve (seed
       const releasedFailed = new Set<string>();
       let c = 0;
       const days = int(r, 20, 34);
-      while (s.clock.day <= days && failures.length < 5) {
+      while (s.clock.day <= days && s.bank.runEnd === null && failures.length < 5) {
         const roll = r();
         const queue = authorisationQueue(s);
         const open = disputesQueue(s);

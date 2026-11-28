@@ -15,8 +15,9 @@ import { unsettledFunds } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { disputesInputsChanged, disputesModel, recoveryText, refundsModel } from '../../src/ui/panels/disputes.ts';
 import { settlementModel } from '../../src/ui/panels/settlement.ts';
+import { withoutBank } from './steady.ts';
 
-const P = PARAMS;
+const P = withoutBank(PARAMS);
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const FEE = P.payments.chargebackFeePence;
 const START = P.money.startingCashPence;

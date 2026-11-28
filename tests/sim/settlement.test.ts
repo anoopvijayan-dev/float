@@ -10,8 +10,9 @@ import type { Payment } from '../../src/sim/payments.ts';
 import { holdRemaining, reserveHeld } from '../../src/sim/reserves.ts';
 import { merchantSettlement, settlementPreview, unsettledCaptures } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
+import { withoutBank } from './steady.ts';
 
-const P = PARAMS;
+const P = withoutBank(PARAMS);
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const NO_RESERVE: ReserveSetting = { kind: 'rolling', bps: 0 };
 

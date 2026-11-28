@@ -4,7 +4,8 @@
 // always give the same game (R20) and a repeated command id changes nothing (R21).
 
 import type { EvidenceKind, Params, ReserveSetting } from '../params/params.ts';
-import { advanceClock, msToCutoff, type ClockEvent } from './clock.ts';
+import { checkCash, reviewPeriod, settleCollateral, type BankEvent } from './bank.ts';
+import { advanceClock, minuteOfDay, msToCutoff, type ClockEvent } from './clock.ts';
 import { acceptChargeback, arriveChargebacks, endDisputesDay, fightChargeback, parseEvidence, resolveFights, responseError, scheduleChargeback, type Chargeback, type DisputeEvent } from './disputes.ts';
 import { startMerchantsDay, type MerchantEvent } from './merchants.ts';
 import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
@@ -40,6 +41,7 @@ export type SimEvent =
   | DisputeEvent
   | RefundEvent
   | MerchantEvent
+  | BankEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -92,7 +94,12 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('settlement takes no options');
     const error = settlementError(state);
     if (error !== null) throw new Rejection(error);
-    return runSettlement(state, params);
+    // The sponsor bank sizes collateral at every settlement and takes any shortfall from cash (R37).
+    const settled = runSettlement(state, params);
+    const batch = settled.state.settlement.batches[settled.state.settlement.batches.length - 1];
+    const at = { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) };
+    const collateral = settleCollateral(settled.state, batch.id, at, params);
+    return { state: collateral.state, events: [...settled.events, ...collateral.events] };
   },
   setReserve(state, payload, params) {
     if (!isPlainObject(payload)) throw new Rejection('merchant id must be text');
@@ -138,6 +145,7 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   if (typeof raw.type !== 'string' || !Object.hasOwn(handlers, raw.type)) {
     return { state, events: [{ type: 'commandRejected', id, reason: `unknown command type ${JSON.stringify(raw.type)}` }] };
   }
+  if (state.bank.runEnd !== null) return { state, events: [{ type: 'commandRejected', id, reason: 'the run has ended' }] };
   const handler = handlers[command.type] as Handler<CommandType>;
   let result: StepResult;
   try {
@@ -146,19 +154,23 @@ export function applyCommand(state: GameState, command: Command, params: Params)
     if (e instanceof Rejection) return { state, events: [{ type: 'commandRejected', id, reason: e.message }] };
     throw e;
   }
+  // A command whose debit cash cannot cover ends the run (R40).
+  const checked = checkCash(state, result.state);
   return {
-    state: { ...result.state, appliedCommandIds: [...state.appliedCommandIds, id] },
-    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events],
+    state: { ...checked.state, appliedCommandIds: [...state.appliedCommandIds, id] },
+    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events],
   };
 }
 
-// At a cutoff, the day's held payments are abandoned, an unrun settlement delays its payouts and
-// unanswered chargebacks at their deadline are lost by default.
+// At a cutoff, the day's held payments are abandoned, an unrun settlement delays its payouts,
+// unanswered chargebacks at their deadline are lost by default, and at the end of a monitoring
+// period the sponsor bank reviews it.
 function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
   const disputes = endDisputesDay(settlement.state, day, params);
-  return { state: disputes.state, events: [...payments.events, ...settlement.events, ...disputes.events] };
+  const review = reviewPeriod(disputes.state, day, params);
+  return { state: review.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...review.events] };
 }
 
 // At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make
@@ -179,15 +191,17 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
 }
 
 /**
- * Moves game time on by `ms` real milliseconds of play. Payments arrive as their times pass; at each
- * cutoff the day's held payments are abandoned, a missed settlement delays its payouts and
- * unanswered chargebacks at their deadline are lost by default; at each open merchants fail or leave, the due payouts and
+ * Moves game time on by `ms` real milliseconds of play, until the run ends. Payments arrive as their times pass; at each
+ * cutoff the day's held payments are abandoned, a missed settlement delays its payouts,
+ * unanswered chargebacks at their deadline are lost by default and a period's end is reviewed; at each open merchants fail or leave, the due payouts and
  * reserve releases are paid, refunds are made, fights resolve, chargebacks arrive and the day's payments are scheduled.
  */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.
   const whole = advanceClock(state.clock, ms, params.clock);
   if (whole.clock === state.clock) return { state, events: whole.events };
+  // Once the run has ended, no more game time passes (R40).
+  if (state.bank.runEnd !== null) return { state, events: [] };
   const events: SimEvent[] = [];
   let current = state;
   let left = ms;
@@ -202,8 +216,11 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
     for (const event of moved.events) {
       events.push(event);
       const result = event.type === 'dayEnded' ? endDay(current, event.day, params) : startDay(current, event.day, params);
-      current = result.state;
-      events.push(...result.events);
+      // A debit cash cannot cover ends the run there, and the rest of the time is not played (R40).
+      const checked = checkCash(current, result.state);
+      current = checked.state;
+      events.push(...result.events, ...checked.events);
+      if (current.bank.runEnd !== null) return { state: current, events };
     }
     if (left === 0) return { state: current, events };
   }
