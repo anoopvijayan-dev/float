@@ -1,0 +1,71 @@
+{
+  "task": "T10",
+  "claims": [
+    {
+      "text": "R37: at every settlement the sponsor bank sizes collateral as the greater of a minimum (£500) and a band rate (10%/20%/30%) of the payments settled over the last 3 business days, the band being the higher of this period's live band and the last review's. If that is more than the collateral held, the difference is taken from cash in the same settlement, and the reasons it rose (first settlement, volume, band from ratio or review) are recorded and shown in the HUD's sponsor bank note. Tested with exact pence, half-up rounding, both sides of each window day, and cash exactly equal to / a penny short of the top-up.",
+      "proof_cmd": "npx vitest run tests/sim/bank 2>&1 | grep -E 'Test Files|Tests '",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  52 passed (52)"
+    },
+    {
+      "text": "R38/P11: the chargeback ratio of each 3-day monitoring period is chargebacks received in the period over payments settled in it, counted from the game's records, with the 0.65%/0.90% thresholds compared exactly and applied only from 5 chargebacks. A seeded sweep (150 games, 3 profiles) checks after every step that the ratio and HUD text match an independent book built from events alone, that refunds never move it and their postings never touch chargeback fee or loss accounts, and that top-ups and reviews match the book. Every outcome is reached: pass, warning, fine, termination and cash shortfall.",
+      "proof_cmd": "npx vitest run tests/sim/bank.properties.test.ts 2>&1 | grep -E 'Tests '",
+      "proof_output": "Tests  1 passed (1)"
+    },
+    {
+      "text": "R39: at the cutoff of each period's last day the bank reviews it. Below the thresholds (or under 5 chargebacks) is a pass. Early warning is a warning, and collateral stays at the early-warning rate until a period passes. Excessive is a £1,000 fine from cash. A second excessive period in a row (the parameter) ends in termination. Each review keeps its figures and thresholds, and reviewText explains it with them (exact strings tested for every outcome).",
+      "proof_cmd": "npx vitest run tests/sim/bank.test.ts tests/sim/bank.hud.test.ts 2>&1 | grep -E 'Tests '",
+      "proof_output": "Tests  51 passed (51)"
+    },
+    {
+      "text": "R40: the run ends when cash cannot cover a debit. A collateral top-up or fine is checked before posting and refused when short. A chargeback, payout or other required debit is posted, and the run ends when cash goes below zero. Termination also ends it. Once ended, time stops and commands are refused ('the run has ended'). The run-end record names the debit and keeps the chain of events: cash debits and non-pass reviews since the start of the previous day, or the run of non-pass reviews for a termination, capped at 20 links. src/ui/gameover.ts shows the cause, the chain, 'New game', and 'Rewind to the start of day N'. src/app/rewind.ts keeps the state at each of the last 3 day opens, and Store.replace swaps the state in.",
+      "proof_cmd": "npx vitest run tests/sim/bank.hud.test.ts 2>&1 | grep -E 'Tests '",
+      "proof_output": "Tests  20 passed (20)"
+    },
+    {
+      "text": "R17: the HUD now shows day and time, settlement cutoff, next evidence deadline, cash, total reserves held, collateral required against held (and what the next settlement will take), this period's chargeback ratio, and the thresholds with where the ratio stands. All are derived from the ledger and records on each draw. Shown in a real browser on desktop, phone and iPhone WebKit, including the first top-up taking £500.00 from cash.",
+      "proof_cmd": "npx playwright test 2>&1 | grep -E 'bank.e2e|passed|failed' | tail -4",
+      "proof_output": "✓   26 [desktop] › tests/sim/bank.e2e.ts:9:1 › the HUD shows the sponsor bank’s figures, and the first settlement takes collateral from cash (353ms)\n  ✓   68 [phone] › tests/sim/bank.e2e.ts:9:1 › the HUD shows the sponsor bank’s figures, and the first settlement takes collateral from cash (360ms)\n  ✓  110 [iphone-webkit] › tests/sim/bank.e2e.ts:9:1 › the HUD shows the sponsor bank’s figures, and the first settlement takes collateral from cash (588ms)\n  126 passed (2.1m)"
+    },
+    {
+      "text": "All verify scripts pass: lint, typecheck, build (notes page now lists the 9 bank parameters, P12), unit and contracts.",
+      "proof_cmd": "npm run -s lint && echo 'lint ok'; npm run -s typecheck && echo 'typecheck ok'; npm run -s build | tail -1; npm run -s test:unit | grep -E 'Test Files|Tests '; npm run -s test:contracts | grep -E 'No test files'",
+      "proof_output": "lint ok\ntypecheck ok\n  CSP ok  notes/index.html\n Test Files  45 passed (45)\n      Tests  509 passed (509)\nNo test files found, exiting with code 0"
+    }
+  ],
+  "files_changed": [
+    "src/sim/bank.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/params/params.ts",
+    "src/ui/hud.ts",
+    "src/ui/gameover.ts",
+    "src/app/rewind.ts",
+    "src/app/dispatch.ts",
+    "src/main.ts",
+    "src/style.css",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/*",
+    "tests/sim/bank.test.ts",
+    "tests/sim/bank.hud.test.ts",
+    "tests/sim/bank.properties.test.ts",
+    "tests/sim/bank.fixtures.ts",
+    "tests/sim/bank.e2e.ts",
+    "tests/sim/steady.ts",
+    "tests/sim/hud.test.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/merchants.test.ts",
+    "tests/sim/recovery.test.ts",
+    "tests/sim/settlement.test.ts",
+    "tests/sim/settlement.sweep.test.ts",
+    "tests/sim/disputes.properties.test.ts",
+    "tests/sim/merchants.late.sweep.test.ts",
+    "tests/sim/recovery.probe.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Files outside the listed touches, and why. (1) src/sim/core.ts: wires settleCollateral into runSettlement, reviewPeriod into the day's end, and checkCash after commands and day steps. It also stops time and refuses commands once the run has ended. Only new events were added, so the command contract is unchanged. (2) src/app/dispatch.ts: Store gains replace(state), needed for new game and rewind. (3) src/main.ts and src/style.css: mount the run-end screen and keep day starts. (4) scripts/build-notes.ts and tests/site/notes*.test.ts: the notes generator fails the build for any parameter without a note (P12), so the 9 new bank params have notes. (5) Version and module-list bumps: PARAMS_VERSION 6 to 7, sim purity list adds bank.ts, and hud.test.ts gets the new HUD rows. (6) Older settlement, recovery, merchant and dispute tests and sweeps: their exact cash books predate collateral, and their loops ran fixed day counts. They now use tests/sim/steady.ts withoutBank(), which sets collateral to 0, fines to 0 and never terminates, following the existing steady() precedent. Their loops also stop when a run ends (s.bank.runEnd === null), since cash below zero still ends the run. Some of their seeded games may now stop early where cash went negative; I did not measure how many. All their assertions pass unchanged. The sponsor bank itself is tested with defaults in bank*.test.ts. Known interactions for later tasks: R41/P14 (no run end before the first hire, founder loan) belongs to T17, which also touches bank.ts. Until then a run can end before any hire, and checkCash and the reviewPeriod termination are the two places T17 should guard. Rewind snapshots are held in memory only and are not part of the save (T23). Collateral is never handed back while trading: R37 only asks for top-ups, and the notes say so. Defaults beyond the requirements (period 3 days, collateral window 3 days, 10/20/30%, £500 minimum, £1,000 fine) are balance guesses for T21 to tune; they live only in params. Mutation spot checks: 25 hand mutations of bank.ts, hud.ts and rewind.ts were all caught except two equivalent ones. In checkCash, < 0 to <= 0 still names the same debit because a later crossing overrides. In rewind.rewound, > to >= re-records the same day straight away. Nothing is committed."
+}
