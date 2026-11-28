@@ -66,6 +66,8 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
       let ranDay: number | null = null;
       let cashIn = 0;
       let cashOut = 0;
+      const capturedAmount = new Map<string, number>();
+      const chargedBack = new Map<string, number>();
       const heldBy = (id: string) => holds.filter((h) => h.merchantId === id && !h.released).reduce((a, h) => a + h.amount, 0);
       const preview = () =>
         s.merchants.filter((m) => (pending.get(m.id) ?? []).length > 0).map((m) => ({ merchantId: m.id, ...line(pending.get(m.id)!, msc.get(m.id)!, setting.get(m.id)!, heldBy(m.id)) }));
@@ -115,6 +117,18 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
         let ranExpect: unknown = null;
         for (const e of out.events) {
           if (e.type === 'paymentCaptured') pending.set(e.merchantId, [...(pending.get(e.merchantId) ?? []), e.amount]);
+          if (e.type === 'paymentCaptured') capturedAmount.set(e.paymentId, e.amount);
+          // A chargeback takes its payment's amount and the fee from cash at once; a win returns the amount only.
+          if (e.type === 'chargebackArrived') {
+            expect(e.amount).toBe(capturedAmount.get(e.paymentId));
+            expect(e.fee).toBe(P.payments.chargebackFeePence);
+            chargedBack.set(e.chargebackId, e.amount);
+            cashOut += e.amount + e.fee;
+          }
+          if (e.type === 'chargebackWon') {
+            expect(e.amountReturned).toBe(chargedBack.get(e.chargebackId));
+            cashIn += e.amountReturned;
+          }
           if (e.type === 'commandApplied' && e.commandType === 'setReserve' && command?.type === 'setReserve') setting.set(command.payload.merchantId, command.payload.reserve);
           if (e.type === 'commandRejected' && command?.type === 'runSettlement') expect(ranDay).toBe(s.clock.day);
           if (e.type === 'commandApplied' && e.commandType === 'runSettlement') {
@@ -180,7 +194,7 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
         s = out.state;
         expect(trialBalance(s.ledger)).toBe(0n);
       }
-      // Cash moved only by settlement in, payouts and releases out; each reserve account is the book's.
+      // Cash moved only by settlement and won chargebacks in, payouts, releases and chargebacks out; each reserve account is the book's.
       expect(balance(s.ledger, 'cash')).toBe(P.money.startingCashPence + cashIn - cashOut);
       for (const m of s.merchants) expect(0 - balance(s.ledger, merchantAccount(m.id, 'reserve'))).toBe(heldBy(m.id));
       expect(s.reserves.holds.filter((h) => h.releasedDay !== null)).toHaveLength(holds.filter((h) => h.released).length);

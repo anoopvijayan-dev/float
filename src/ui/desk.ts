@@ -1,14 +1,17 @@
 // The 2D desk: the HUD, the list of stations and their work panels, and the merchants panel. The
-// authorisation queue and settlement open from their stations; the other stations' panels arrive
-// with their systems.
+// authorisation queue, disputes and settlement open from their stations; merchant applications
+// arrive with onboarding.
 
 import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
+import { disputesQueue } from '../sim/disputes.ts';
 import { authorisationQueue } from '../sim/payments.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { createHud } from './hud.ts';
+import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
+import { createDisputesPanel } from './panels/disputes.ts';
 import { createMerchantsPanel } from './panels/merchants.ts';
 import { createSettlementPanel } from './panels/settlement.ts';
 import { STATIONS } from './stations.ts';
@@ -33,6 +36,14 @@ export function settlementBacklogText(state: GameState): string {
   const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
   if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
   return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+}
+
+/** The disputes station's backlog: how many chargebacks wait for a response, and the first deadline. */
+export function disputesBacklogText(state: GameState, params: Params): string {
+  const open = disputesQueue(state);
+  if (open.length === 0) return 'Nothing waiting.';
+  const first = Math.min(...open.map((c) => c.deadlineDay));
+  return `${open.length} to answer; first deadline ${formatGameTime(first, params.clock.cutoffMinute)}.`;
 }
 
 interface Togglable {
@@ -68,16 +79,17 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   list.className = 'stations';
   const auth = createAuthPanel(doc, params, actions);
   const settlement = createSettlementPanel(doc, params, actions);
+  const disputes = createDisputesPanel(doc, params, actions);
   const merchants = createMerchantsPanel(doc, params, actions);
-  const panels: Partial<Record<(typeof STATIONS)[number]['id'], Togglable>> = { authorisation: auth, settlement };
-  const backlogs = { authorisation: doc.createElement('span'), settlement: doc.createElement('span') };
+  const panels: Partial<Record<(typeof STATIONS)[number]['id'], Togglable>> = { authorisation: auth, disputes, settlement };
+  const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
   for (const station of STATIONS) {
     const item = doc.createElement('li');
     const name = doc.createElement('strong');
     name.textContent = station.name;
     item.append(name, doc.createTextNode(` · ${station.job} `));
     const panel = panels[station.id];
-    if (panel !== undefined && (station.id === 'authorisation' || station.id === 'settlement')) {
+    if (panel !== undefined && station.id !== 'applications') {
       item.append(backlogs[station.id], doc.createTextNode(' '), toggleButton(doc, station.name, panel));
     } else {
       item.append(doc.createTextNode('No work yet.'));
@@ -89,7 +101,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   booksName.textContent = 'Merchants';
   books.append(booksName, doc.createTextNode(' · Satisfaction, reserves held and reserve settings. '), toggleButton(doc, 'Merchants', merchants));
   list.append(books);
-  element.append(hud.element, heading, list, auth.element, settlement.element, merchants.element);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -98,8 +110,10 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     update(state) {
       hud.update(state);
       set(backlogs.authorisation, backlogText(authorisationQueue(state).length));
+      set(backlogs.disputes, disputesBacklogText(state, params));
       set(backlogs.settlement, settlementBacklogText(state));
       auth.update(state);
+      disputes.update(state);
       settlement.update(state);
       merchants.update(state);
     },

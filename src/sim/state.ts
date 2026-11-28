@@ -2,6 +2,7 @@
 
 import type { Params } from '../params/params.ts';
 import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
+import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
@@ -27,6 +28,8 @@ export interface GameState {
   readonly settlement: SettlementState;
   /** Every reserve hold and release, and every change of a merchant's reserve setting (R36). */
   readonly reserves: ReservesState;
+  /** Chargebacks to come, and every chargeback that has arrived with its response and outcome (R25–R30). */
+  readonly disputes: DisputesState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
@@ -60,6 +63,7 @@ export function createInitialState(seed: number, params: Params): GameState {
     payments: EMPTY_PAYMENTS,
     settlement: EMPTY_SETTLEMENT,
     reserves: EMPTY_RESERVES,
+    disputes: createDisputes(seed),
     appliedCommandIds: [],
     companyName: '',
   };

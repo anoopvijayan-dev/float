@@ -7,7 +7,8 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Flags } from '../src/params/flags.ts';
-import { MERCHANT_TYPE_IDS, type MerchantTypeId, type Params } from '../src/params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, type MerchantTypeId, type Params } from '../src/params/params.ts';
+import { EVIDENCE_LABELS, REASON_LABELS } from '../src/sim/disputes.ts';
 import { formatClockTime, formatMoney } from '../src/ui/format.ts';
 import { formatCompression, formatRealDuration, timeCompressionText } from '../src/ui/notice.ts';
 import { CSP } from './csp.ts';
@@ -293,7 +294,82 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'Reserves set by risk: a small fixed one for a low-risk café, a rolling one for riskier online sellers.',
     simplified: 'Set once per merchant type for the merchants you start with.',
   },
+  'disputes.windowDays': {
+    name: 'Chargeback window',
+    show: (v) => `${count(whole(v, 'disputes.windowDays'), 'business day')} after approval`,
+    standsFor: 'The time a cardholder has to dispute a payment, about 120 days for most reasons.',
+    simplified: 'One window for every reason; compressed like every window.',
+  },
+  'disputes.fraudDelayDays': {
+    name: 'When a fraud chargeback arrives',
+    show: (v) => dayRange(v, 'disputes.fraudDelayDays', 'after approval'),
+    standsFor: 'Fraud is reported once the real cardholder sees the statement, usually within weeks.',
+    simplified: 'Every fraudulent payment you approve is charged back; none goes unnoticed.',
+  },
+  'disputes.nonFraudDelayDays': {
+    name: 'When a non-fraud chargeback arrives',
+    show: (v) => dayRange(v, 'disputes.nonFraudDelayDays', 'after approval'),
+    standsFor: 'A customer disputes once the goods are late, wrong or a refund has not come, anywhere in the window.',
+    simplified: 'Spread evenly over the range; a genuine payment draws at most one chargeback.',
+  },
+  'disputes.nonFraudReasonWeights': {
+    name: 'Non-fraud chargeback reasons',
+    show: (v) => {
+      const weights = NON_FRAUD_REASONS.map((r) => whole(field(v, r, 'disputes.nonFraudReasonWeights'), `disputes.nonFraudReasonWeights.${r}`));
+      const total = weights.reduce((a, b) => a + b, 0);
+      return NON_FRAUD_REASONS.map((r, i) => `${REASON_LABELS[r]} ${weights[i]} in ${total}`).join('; ');
+    },
+    standsFor: 'The mix of consumer-dispute reasons a card network sees: goods not received, not as described, duplicate processing, credit not processed.',
+    simplified: 'Four categories, not network reason codes; the same mix for every merchant.',
+  },
+  'disputes.evidenceDays': {
+    name: 'Evidence deadline',
+    show: (v) => `the cutoff ${count(whole(v, 'disputes.evidenceDays'), 'business day')} after the chargeback arrives`,
+    standsFor: 'The weeks an acquirer gives to answer a chargeback with evidence. Missing it loses the chargeback by default.',
+    simplified: 'One deadline for every reason; compressed like every deadline.',
+  },
+  'disputes.fightResolveDays': {
+    name: 'Time for a fight to resolve',
+    show: (v) => dayRange(v, 'disputes.fightResolveDays', 'after you fight'),
+    standsFor: 'The issuer reviewing the representment and deciding.',
+    simplified: 'The issuer decides once; pre-arbitration comes later in the game.',
+  },
+  'disputes.supplyBps': {
+    name: 'Evidence the merchant can supply',
+    show: (v) =>
+      EVIDENCE_KINDS.filter((k) => k !== 'threeDsResult')
+        .map((k) => `${EVIDENCE_LABELS[k]} ${formatBps(field(v, k, 'disputes.supplyBps'), `disputes.supplyBps.${k}`)} of the time`)
+        .concat([`${EVIDENCE_LABELS.threeDsResult} exactly when the payment was authenticated`])
+        .join('; '),
+    standsFor: 'Merchants keep some records and not others; you can only fight with what they send you.',
+    simplified: 'Drawn per chargeback, the same chances for every merchant type.',
+  },
+  'disputes.baseWinBps': {
+    name: 'Chance a fight wins on its reason alone',
+    show: (v) => CHARGEBACK_REASONS.map((r) => `${REASON_LABELS[r]} ${formatBps(field(v, r, 'disputes.baseWinBps'), `disputes.baseWinBps.${r}`)}`).join('; '),
+    standsFor: 'Issuers side with their cardholder unless the evidence says otherwise.',
+    simplified: 'A single chance per reason, not an issuer’s judgement of the documents.',
+  },
+  'disputes.answerBps': {
+    name: 'How well each piece of evidence answers each reason',
+    show: (v) =>
+      CHARGEBACK_REASONS.map((r) => {
+        const row = field(v, r, 'disputes.answerBps');
+        const parts = EVIDENCE_KINDS.map((k) => ({ k, bps: whole(field(row, k, `disputes.answerBps.${r}`), `disputes.answerBps.${r}.${k}`) }))
+          .filter((x) => x.bps > 0)
+          .map((x) => `${EVIDENCE_LABELS[x.k]} +${formatBps(x.bps, `disputes.answerBps.${r}.${x.k}`)}`);
+        return `${REASON_LABELS[r]}: ${parts.length === 0 ? 'nothing helps' : parts.join(', ')}`;
+      }).join('; ') + '; the win chance is the base plus each piece chosen, at most 100.00%',
+    standsFor: 'Compelling evidence: what answers the reason the cardholder gave. A 3-D Secure authenticated payment shifts fraud liability to the issuer, so the fraud chargeback is won with that result.',
+    simplified: 'Points added up to a cap, no exemptions or challenge flows, and no reading of the documents themselves.',
+  },
 };
+
+function dayRange(v: unknown, path: string, after: string): string {
+  const min = whole(field(v, 'min', path), `${path}.min`);
+  const max = whole(field(v, 'max', path), `${path}.max`);
+  return min === max ? `${count(min, 'business day')} ${after}` : `${min} to ${count(max, 'business day')} ${after}`;
+}
 
 function reserveShown(v: unknown, path: string): string {
   const kind = field(v, 'kind', path);
