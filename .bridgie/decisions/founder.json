@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 33,
+  "next_id": 36,
   "decisions": [
     {
       "id": "D1",
@@ -931,6 +931,66 @@
       "decided_at": "2026-11-28T19:59:45.654Z",
       "effect": "changes requested: Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.; re-run bridgie shape founder",
       "created_at": "2026-11-28T19:59:45.642Z"
+    },
+    {
+      "id": "D33",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "On a phone, which screens may cover the 3D view without the player opening them? Your D32 note says no panel covers the world unless the player opened it. The end of a run and the first-review report are raised by the game, but play has stopped while they show. R86 currently lets them take the screen, along with the title screen, the pause menu, settings and the crash recovery screen.",
+      "options": [
+        "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
+        "None: the end of a run and the first-review report also start as a notice the player taps to open"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-28T20:12:30.965Z"
+    },
+    {
+      "id": "D34",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "Collapsing the status hides the evidence deadline, collateral and the chargeback ratio, so a phone player could miss the warning before a bad sponsor bank review. R87 adds a labelled mark to the slim bar while one of them needs attention (a deadline today, collateral short, the ratio at early warning). It adds no height to the bar. Keep it?",
+      "options": [
+        "Keep the warning mark (recommended)",
+        "Drop it: the bar shows only time, cash and the settlement cutoff"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-28T20:12:30.969Z"
+    },
+    {
+      "id": "D35",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Approve the design and requirements (R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44 R45 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 R67 R68 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16) for 'founder'? Branch bridgie/founder from claude/confident-bohr-ou6xh8.",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-11-28T20:12:30.973Z"
     }
   ]
 }

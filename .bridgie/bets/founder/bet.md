@@ -119,6 +119,8 @@ Questions raised by the grill. Answer them on the decision surface (`bridgie ope
 - D27: The week-3 checkpoint is the kill criterion the board asked for, scaled from day 7 of 14 to week 3 of 6. If the core path (payment → chargeback and reserve → settlement → first hire → their mistake → bank review) isn't playable in 3D on a phone at the preview URL by the end of week 3, what gives?
 - D28: The holding page promises no sign-up, no cookies and no tracking, and the design keeps that promise with no telemetry in the page. The cost: you'll only learn where players stall from the play tests. The alternative is a cookieless third-party counter of three events (opened, first hire, first-review report), disclosed on the title screen. Which do you want?
 - D29: The game links to the public build record (D5). The record holds your employer-policy answers (D14, D21) and, once you pull it, your LinkedIn baseline. The design builds a readable record page from a publish list you control. What goes on it?
+- D33: On a phone, which screens may cover the 3D view without the player opening them? Your D32 note says no panel covers the world unless the player opened it. The end of a run and the first-review report are raised by the game, but play has stopped while they show. R86 currently lets them take the screen, along with the title screen, the pause menu, settings and the crash recovery screen.
+- D34: Collapsing the status hides the evidence deadline, collateral and the chargeback ratio, so a phone player could miss the warning before a bad sponsor bank review. R87 adds a labelled mark to the slim bar while one of them needs attention (a deadline today, collateral short, the ratio at early warning). It adds no height to the bar. Keep it?
 
 ## Evidence tasks
 
