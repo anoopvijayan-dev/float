@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 6;
+export const PARAMS_VERSION = 7;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -187,6 +187,32 @@ export interface RefundParams {
   readonly delayDays: DayRange;
 }
 
+/** The sponsor bank's chargeback ratio bands, lowest first (R37, R38). */
+export const RATIO_BANDS = ['standard', 'earlyWarning', 'excessive'] as const;
+
+export type RatioBand = (typeof RATIO_BANDS)[number];
+
+export interface BankParams {
+  /** Business days in one monitoring period; period 1 starts on day 1 (R38). */
+  readonly monitoringPeriodDays: number;
+  /** The chargeback ratio, in basis points, at or above which a period is in early warning. */
+  readonly earlyWarningBps: number;
+  /** The chargeback ratio, in basis points, at or above which a period is excessive. */
+  readonly excessiveBps: number;
+  /** The thresholds apply only once at least this many chargebacks arrive in the period. */
+  readonly minChargebacks: number;
+  /** Collateral is sized on the payments settled over this many business days, today included (R37). */
+  readonly collateralVolumeDays: number;
+  /** The share of that settled volume the sponsor bank holds as collateral, by ratio band. */
+  readonly collateralBps: { readonly [B in RatioBand]: number };
+  /** The least collateral the sponsor bank holds, whatever the volume. */
+  readonly collateralMinPence: number;
+  /** The fine for an excessive period that does not end in termination (R39). */
+  readonly finePence: number;
+  /** The sponsor bank terminates after this many excessive periods in a row (R39). */
+  readonly terminateAfterExcessive: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -196,6 +222,7 @@ export interface Params {
   readonly reserves: ReserveParams;
   readonly disputes: DisputeParams;
   readonly refunds: RefundParams;
+  readonly bank: BankParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -324,5 +351,17 @@ export const PARAMS: Params = deepFreeze({
   },
   refunds: {
     delayDays: { min: 1, max: 5 },
+  },
+  bank: {
+    // 3 business days stand for about 30 real days: a monthly monitoring period.
+    monitoringPeriodDays: 3,
+    earlyWarningBps: 65,
+    excessiveBps: 90,
+    minChargebacks: 5,
+    collateralVolumeDays: 3,
+    collateralBps: { standard: 1_000, earlyWarning: 2_000, excessive: 3_000 },
+    collateralMinPence: 50_000,
+    finePence: 100_000,
+    terminateAfterExcessive: 2,
   },
 });

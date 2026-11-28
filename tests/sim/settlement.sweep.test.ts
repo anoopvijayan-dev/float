@@ -4,7 +4,7 @@
 // each payout and release expected on its own day, and cash and every reserve account reconciled.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type ReserveSetting } from '../../src/params/params.ts';
-import { steady } from './steady.ts';
+import { steady, withoutBank } from './steady.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { balance, merchantAccount, trialBalance } from '../../src/sim/ledger.ts';
 import type { Payment } from '../../src/sim/payments.ts';
@@ -14,7 +14,7 @@ import { createInitialState, type GameState } from '../../src/sim/state.ts';
 // its deadline inside a game, so nothing is recovered from a merchant. Refunds and the recovery
 // waterfall are booked against settlement in tests/sim/recovery.sweep.test.ts.
 const NO_REFUNDS = Object.fromEntries(Object.entries(PARAMS.merchants.types).map(([k, t]) => [k, { ...t, refundBps: { minBps: 0, maxBps: 0 } }])) as unknown as typeof PARAMS.merchants.types;
-const P = steady({ ...PARAMS, merchants: { ...PARAMS.merchants, types: NO_REFUNDS }, disputes: { ...PARAMS.disputes, evidenceDays: 1_000 } });
+const P = withoutBank(steady({ ...PARAMS, merchants: { ...PARAMS.merchants, types: NO_REFUNDS }, disputes: { ...PARAMS.disputes, evidenceDays: 1_000 } }));
 const R = P.reserves;
 const SEED = 7_041_226;
 const GAMES = 300;
@@ -82,7 +82,7 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
         s.merchants.filter((m) => (pending.get(m.id) ?? []).length > 0).map((m) => ({ merchantId: m.id, ...line(pending.get(m.id)!, msc.get(m.id)!, setting.get(m.id)!, heldBy(m.id)) }));
       let c = 0;
       const days = int(r, 4, 30);
-      while (s.clock.day <= days) {
+      while (s.clock.day <= days && s.bank.runEnd === null) {
         const roll = r();
         const queue = s.payments.items.filter((p) => p.status === 'pending' || p.status === 'held');
         let command: Command | null = null;

@@ -1,6 +1,7 @@
 // The game state: plain, serialisable data that the core owns. Later systems add their own fields.
 
 import type { Params } from '../params/params.ts';
+import { EMPTY_BANK, type BankState } from './bank.ts';
 import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
 import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
@@ -35,6 +36,8 @@ export interface GameState {
   readonly disputes: DisputesState;
   /** Refunds to come, and every refund the merchants have made (R26). */
   readonly refunds: RefundsState;
+  /** The sponsor bank: collateral assessments, monitoring reviews and the run's end (R37–R40). */
+  readonly bank: BankState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
@@ -71,6 +74,7 @@ export function createInitialState(seed: number, params: Params): GameState {
     reserves: EMPTY_RESERVES,
     disputes: createDisputes(seed),
     refunds: createRefunds(seed),
+    bank: EMPTY_BANK,
     appliedCommandIds: [],
     companyName: '',
   };

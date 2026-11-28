@@ -9,9 +9,18 @@ import { STATIONS } from '../../src/ui/stations.ts';
 const start = createInitialState(1, PARAMS);
 const at = (ms: number) => tick(start, ms, PARAMS).state;
 
-describe('HUD (R13, R19)', () => {
+describe('HUD (R13, R17, R19)', () => {
   it('shows day and time, the cutoff and cash at the start', () => {
-    expect(hudModel(start, PARAMS)).toEqual({ time: 'Day 1 · 09:00', cutoff: '17:00 (in 8h 00m)', cash: '£5,000.00' });
+    expect(hudModel(start, PARAMS)).toEqual({
+      time: 'Day 1 · 09:00',
+      cutoff: '17:00 (in 8h 00m)',
+      deadline: 'No evidence deadlines',
+      cash: '£5,000.00',
+      reserve: '£0.00',
+      collateral: '£500.00 required · £0.00 held · £500.00 more taken from cash at the next settlement',
+      ratio: 'No payments settled yet · 0 chargebacks / 0 settled · period 1, days 1–3',
+      thresholds: 'Early warning 0.65% · excessive 0.90% · from 5 chargebacks: not applied yet (0 of 5)',
+    });
   });
 
   it('counts down to the cutoff and rolls to the next day', () => {

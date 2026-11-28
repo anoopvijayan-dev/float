@@ -15,8 +15,9 @@ import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { formatMoney } from '../../src/ui/format.ts';
 import { merchantCards } from '../../src/ui/panels/merchants.ts';
 import { settlementModel } from '../../src/ui/panels/settlement.ts';
+import { withoutBank } from './steady.ts';
 
-const P = PARAMS;
+const P = withoutBank(PARAMS);
 const DAY_MS = P.clock.realMsPerBusinessDay;
 const THRESHOLD = P.merchants.leaveBelowSatisfaction;
 const FAILED_RELEASE = P.reserves.failedReleaseAfterDays;

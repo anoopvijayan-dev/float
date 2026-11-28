@@ -12,6 +12,8 @@ export interface Store {
   readonly state: GameState;
   dispatch(command: Command): readonly SimEvent[];
   advance(ms: number): readonly SimEvent[];
+  /** Puts `next` in place of the current state: a new game, or a rewind (R40). */
+  replace(next: GameState): void;
   subscribe(listener: Listener): () => void;
 }
 
@@ -30,6 +32,7 @@ export function createStore(initial: GameState, params: Params): Store {
     },
     dispatch: (command) => settle(applyCommand(state, command, params)),
     advance: (ms) => settle(tick(state, ms, params)),
+    replace: (next) => void settle({ state: next, events: [] }),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -142,6 +142,16 @@ describe('parameter table (P12)', () => {
         'Duplicate processing: Records showing separate transactions +65.00%, Refund and returns records +15.00%, Correspondence with the cardholder +5.00%; ' +
         'Credit not processed: Product description and terms shown at checkout +15.00%, Refund and returns records +50.00%, Correspondence with the cardholder +15.00%; ' +
         'the win chance is the base plus each piece chosen, at most 100.00%',
+      'Monitoring period': '3 business days; period 1 starts on day 1, and the sponsor bank reviews each period at its last cutoff',
+      'Chargeback ratio: early-warning threshold': '0.65% of payments settled in the period, or more',
+      'Chargeback ratio: excessive threshold': '0.90% of payments settled in the period, or more',
+      'Chargebacks before the thresholds apply': '5 chargebacks in the period',
+      'Collateral is sized on': 'the payments settled over the last 3 business days, today included, at every settlement',
+      'Collateral by chargeback ratio band':
+        'below both thresholds 10.00%; early warning 20.00%; excessive 30.00% of that volume; the band is the higher of this period’s so far and the last review’s',
+      'Least collateral held': '£500.00',
+      'Fine for an excessive period': '£1,000.00',
+      'Termination after excessive periods': '2 excessive periods in a row',
     });
   });
 
@@ -216,6 +226,15 @@ describe('parameter table (P12)', () => {
       'disputes.baseWinBps',
       'disputes.answerBps',
       'refunds.delayDays',
+      'bank.monitoringPeriodDays',
+      'bank.earlyWarningBps',
+      'bank.excessiveBps',
+      'bank.minChargebacks',
+      'bank.collateralVolumeDays',
+      'bank.collateralBps',
+      'bank.collateralMinPence',
+      'bank.finePence',
+      'bank.terminateAfterExcessive',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -245,7 +264,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 6.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 7.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

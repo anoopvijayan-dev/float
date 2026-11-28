@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Flags } from '../src/params/flags.ts';
-import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, type MerchantTypeId, type Params } from '../src/params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, RATIO_BANDS, type MerchantTypeId, type Params, type RatioBand } from '../src/params/params.ts';
 import { EVIDENCE_LABELS, REASON_LABELS } from '../src/sim/disputes.ts';
 import { formatClockTime, formatMoney } from '../src/ui/format.ts';
 import { formatCompression, formatRealDuration, timeCompressionText } from '../src/ui/notice.ts';
@@ -381,7 +381,63 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'A merchant giving a customer their money back by choice. The refund comes out of the merchant’s funds through settlement, with no chargeback fee, and is not counted in the chargeback ratio.',
     simplified: 'Only whole refunds of genuine payments no one disputes; the merchant service charge is not given back.',
   },
+  'bank.monitoringPeriodDays': {
+    name: 'Monitoring period',
+    show: (v) => `${count(whole(v, 'bank.monitoringPeriodDays'), 'business day')}; period 1 starts on day 1, and the sponsor bank reviews each period at its last cutoff`,
+    standsFor: 'The calendar month a card network’s dispute monitoring programme counts over.',
+    simplified: 'Compressed like every window; periods follow one another with no gaps.',
+  },
+  'bank.earlyWarningBps': {
+    name: 'Chargeback ratio: early-warning threshold',
+    show: (v) => `${formatBps(v, 'bank.earlyWarningBps')} of payments settled in the period, or more`,
+    standsFor: 'The early-warning level of a network’s dispute monitoring programme.',
+    simplified: 'Game thresholds, not any network’s. The ratio counts chargebacks received over payments settled in the same period; refunds are not counted, and there is no fraud-amount ratio.',
+  },
+  'bank.excessiveBps': {
+    name: 'Chargeback ratio: excessive threshold',
+    show: (v) => `${formatBps(v, 'bank.excessiveBps')} of payments settled in the period, or more`,
+    standsFor: 'The excessive level of a network’s dispute monitoring programme, where fines and termination begin.',
+    simplified: 'Game thresholds, not any network’s.',
+  },
+  'bank.minChargebacks': {
+    name: 'Chargebacks before the thresholds apply',
+    show: (v) => `${count(whole(v, 'bank.minChargebacks'), 'chargeback')} in the period`,
+    standsFor: 'The minimum count a monitoring programme needs before a ratio counts against you.',
+    simplified: 'One minimum for both thresholds.',
+  },
+  'bank.collateralVolumeDays': {
+    name: 'Collateral is sized on',
+    show: (v) => `the payments settled over the last ${count(whole(v, 'bank.collateralVolumeDays'), 'business day')}, today included, at every settlement`,
+    standsFor: 'A sponsor bank sizing the collateral it holds against your recent processing volume.',
+    simplified: 'One formula and one bank; collateral is topped up from cash at settlement and not handed back while you trade.',
+  },
+  'bank.collateralBps': {
+    name: 'Collateral by chargeback ratio band',
+    show: (v) => RATIO_BANDS.map((b) => `${BAND_NAMES[b]} ${formatBps(field(v, b, 'bank.collateralBps'), `bank.collateralBps.${b}`)}`).join('; ') + ' of that volume; the band is the higher of this period’s so far and the last review’s',
+    standsFor: 'A sponsor bank asking for more collateral when your disputes rise.',
+    simplified: 'Three steps rather than a negotiated agreement.',
+  },
+  'bank.collateralMinPence': {
+    name: 'Least collateral held',
+    show: (v) => formatMoney(whole(v, 'bank.collateralMinPence')),
+    standsFor: 'The minimum deposit a sponsor bank asks of a payment facilitator.',
+    simplified: 'Taken from cash at your first settlement.',
+  },
+  'bank.finePence': {
+    name: 'Fine for an excessive period',
+    show: (v) => formatMoney(whole(v, 'bank.finePence')),
+    standsFor: 'The fines a network passes on through the sponsor bank for an excessive chargeback ratio.',
+    simplified: 'One fixed fine per excessive period, whatever the ratio or the period’s volume.',
+  },
+  'bank.terminateAfterExcessive': {
+    name: 'Termination after excessive periods',
+    show: (v) => `${count(whole(v, 'bank.terminateAfterExcessive'), 'excessive period')} in a row`,
+    standsFor: 'A sponsor bank ending the relationship when the ratio stays excessive.',
+    simplified: 'Termination ends the run at once; there is no remediation plan.',
+  },
 };
+
+const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };
 
 function dayRange(v: unknown, path: string, after: string): string {
   const min = whole(field(v, 'min', path), `${path}.min`);
