@@ -1,0 +1,12 @@
+ docs/play/assets/index-CZDWLr_7.js | 4225 ++++++++++++++++++++++++++++++++++++
+ docs/play/assets/index-CphNKje2.js | 4225 ------------------------------------
+ docs/play/index.html               |    2 +-
+ src/sim/explain.ts                 |  306 +++
+ src/ui/desk.ts                     |   39 +-
+ src/ui/feed.ts                     |  234 ++
+ src/ui/panels/ledger.ts            |  485 +++++
+ tests/sim/explain-views.test.ts    |  344 +++
+ tests/sim/explain.e2e.ts           |   62 +
+ tests/sim/explain.test.ts          |  368 ++++
+ tests/sim/purity.test.ts           |    2 +-
+ 11 files changed, 6061 insertions(+), 4231 deletions(-)
