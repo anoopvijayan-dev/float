@@ -486,12 +486,12 @@
         "tests/view3d/**",
         "tests/e2e/motion.spec.ts"
       ],
-      "status": "in_progress",
-      "attempts": 1,
+      "status": "todo",
+      "attempts": 0,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T14",
       "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted | the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T15",
