@@ -108,12 +108,19 @@
         "tests/app/**",
         "tests/build/no-debug.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T03",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-04/evidence.json",
-      "escalation": "attempt 1 of 3 not_proven: R2 not_proven (src/ui/title.ts:7-11 and 82-89 put the title, the one-line pitch, the exact simplified label and the credit 'A personal project by its maker. No employer or vendor is behind it.' on the screen as text. Start is a single submit button with a once guard (title.ts:57-79). main.ts:123-130 mounts it. behavioural-7.log shows the 'title screen (R2)' tests passing at /off/play/ and /on/ in the desktop project and in the phone project, which is Pixel 7 Chromium emulation. The requirement names LinkedIn's in-app browser on iOS, and playwright.config.ts:22-25 defines no WebKit project, so iOS was never run. Continue is hard-wired off (main.ts:125, canContinue:false) until saving lands, so only the 'start' half of 'starts or continues' can be exercised today. Running the title-screen e2e under a WebKit iPhone project (for example devices['iPhone 13']) would prove the iOS part.); reviewer verdict not_proven"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-05/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T11:27:44.072Z"
+      }
     },
     {
       "id": "T04",
