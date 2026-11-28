@@ -1,0 +1,79 @@
+{
+  "task": "T07",
+  "claims": [
+    {
+      "text": "Gates: done. Lint, typecheck and unit tests all pass with the new property test included; there are no contract tests yet (passWithNoTests).",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && npm run -s test:unit && npm run -s test:contracts",
+      "proof_output": "lint and typecheck exit 0; Test Files 35 passed (35), Tests 394 passed (394); contracts: no test files (passWithNoTests)"
+    },
+    {
+      "text": "P3 / R25: done. No chargeback arrives on a declined or uncaptured payment, on the day of approval or after the window, and no fraud chargeback arrives on a genuine payment. Proved by the implementer's seeded sweep, plus an independent check that each delay falls in its own reason's range (fraud 1-6, non-fraud 2-12), not just inside the window.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.sweep.test.ts tests/sim/disputes.properties.test.ts --reporter=verbose",
+      "proof_output": "sweep seed 20261207, 300 games x 18 days: arrived 338 (fraud 315, nonFraud 23), 0 failures. properties seed 4242026, 400 games x 20 days: 2622 chargebacks checked, each delay in its reason's range, reason==fraud iff truth.fraudulent, amount==payment amount, approvedBy==decision"
+    },
+    {
+      "text": "R25: done. Non-fraud reasons follow their parameter weights (4:3:1:2), within 4 standard deviations.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.properties.test.ts",
+      "proof_output": "seed 4242026: 250 non-fraud: goodsNotReceived 93 (exp 100), notAsDescribed 66 (exp 75), creditNotProcessed 61 (exp 50), duplicate 30 (exp 25); passed"
+    },
+    {
+      "text": "R27: done. The amount and the fee are debited from cash at once when a chargeback arrives, and the chargeback joins the queue with its reason, original payment, approver and deadline. Chargeback fee and loss accounts match a book kept independently from the events after every step; the ledger balances.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts tests/sim/disputes.sweep.test.ts tests/sim/settlement.sweep.test.ts tests/sim/disputes-panel.test.ts",
+      "proof_output": "all pass; settlement sweep cash == start + settlement in + won returns - payouts - releases - (amount+fee) per chargeback"
+    },
+    {
+      "text": "R28: done. A fight wins at the rate its win chance promises: summed over many fights, wins land within 4 standard deviations of the sum of the win chances. A 3-D Secure fraud fight is never lost. The order the evidence is given in changes nothing.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.properties.test.ts tests/sim/disputes.sweep.test.ts",
+      "proof_output": "seed 4242026: >300 resolved fights, |wins - sum(winBps)| < 4*sd; 3DS fraud wins 11, 0 lost with 3DS (sweep); evidence forward vs reversed gives identical state and events in >10 cases"
+    },
+    {
+      "text": "R30: done. An unanswered chargeback is lost by default at its deadline day's cutoff, even when one long tick passes both its arrival and its deadline, and the outcome says who held it. Splitting time into ticks differently gives the same game.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.properties.test.ts -t 'however time is split'",
+      "proof_output": "30 seeded games: tick(16+ days) whole == random split ticks (JSON equal); every chargeback lostByDefault with outcome.day == deadlineDay"
+    },
+    {
+      "text": "Idempotency (R21, money path): done. A repeated command id is ignored. The panel sends one command id per press key (accept:id, fight:id:evidence), so a double tap cannot respond twice; a second, different response is refused because the chargeback has already been answered.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts -t 'repeated command id'",
+      "proof_output": "passed: second apply returns same state and [{type:'commandIgnored',id:'same'}]"
+    },
+    {
+      "text": "Determinism (R20): done. The same seed and the same commands replay to an identical state.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.properties.test.ts -t 'replays'",
+      "proof_output": "20 seeded games x 15 days: JSON.stringify(stateA) === JSON.stringify(stateB), each with >0 chargebacks"
+    },
+    {
+      "text": "Authz and input validation on the new entry points (acceptChargeback, fightChargeback): done. There is no server, so command validation is the trust boundary. Crafted payloads are rejected and leave state unchanged: __proto__, constructor or toString as evidence, a 1e6-long array, sparse arrays, array-likes, an inherited chargebackId, an own __proto__ key, a non-string id, an id of hasOwnProperty.",
+      "proof_cmd": "node <scratchpad>/probe.ts (crafted payloads against applyCommand)",
+      "proof_output": "every fightChargeback: commandRejected, state unchanged; crafted ids: commandRejected 'chargeback id must be text' / 'no chargeback hasOwnProperty'. acceptChargeback with a valid id ignores extra keys (applied), as setReserve already does"
+    },
+    {
+      "text": "Two writers on shared state: not applicable. The disputes core is pure, with no files, storage, locks or caches (the purity test covers disputes.ts). Saves and tab coordination do not exist yet (src/save is absent).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/purity.test.ts; ls src/save",
+      "proof_output": "purity passes with disputes.ts listed; ls: cannot access 'src/save': No such file or directory"
+    },
+    {
+      "text": "Reversible migration (money/data path): gap, recorded for the owner. GameState gained a disputes field but STATE_VERSION stays 1. No save format or released save exists yet, so nothing needs migrating today. When save v1 is defined it must include disputes (rng, scheduled, items, nextSeq). PARAMS_VERSION was bumped from 3 to 4.",
+      "proof_cmd": "grep -n STATE_VERSION src/sim/state.ts; grep -n PARAMS_VERSION src/params/params.ts",
+      "proof_output": "STATE_VERSION = 1; PARAMS_VERSION = 4"
+    },
+    {
+      "text": "Rollback path: done. The change is code, params and built static files only. The build reproduces the committed docs/ exactly, so reverting the T07 commit restores the previous build. There is no server data to repair.",
+      "proof_cmd": "npm run -s build && git status --short docs",
+      "proof_output": "CSP ok play/index.html, index.html, notes/index.html; git status docs: clean"
+    },
+    {
+      "text": "End-to-end: done. The disputes station opens on desktop, Chromium phone and WebKit iPhone, and the full e2e suite passes. Answering a real chargeback in the browser is not driven end to end (see notes).",
+      "proof_cmd": "npm run -s test:e2e",
+      "proof_output": "123 passed (2.0m)"
+    },
+    {
+      "text": "P12 (notes cannot drift from the game): done. The notes table rows come from params.disputes, and the notes tests assert every new row.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes.test.ts",
+      "proof_output": "passed; rows for disputes.windowDays..answerBps and 'Parameter file version 4.'"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/disputes.properties.test.ts"
+  ],
+  "notes": "Gaps for the owner, no code changed for them: (1) R27 'which staff member under which rule': Holder and approvedBy.by are 'player' only until staff exist (T-staff); the types must widen then. (2) Save format: GameState now carries disputes, but STATE_VERSION is still 1 and unreleased; the save/migration task must include it. (3) No browser test answers a real chargeback: one arrives a business day (2 real minutes) after approval, and R78 forbids test hooks. Candidate fix: Playwright page.clock fast-forward in disputes.e2e.ts. Content is covered by the disputes-panel model tests. (4) UI nit: the disputes panel rebuilds every card when any dispute changes or a day opens, so keyboard focus on an evidence checkbox is lost then (ticked choices are kept). (5) Test fragility outside T07's touches: payments.sweep.test.ts now counts capture postings as postings with a networkSettlement line. That holds only because that sweep never runs settlement; filtering on memo 'Capture ' would be sturdier. (6) acceptChargeback ignores unknown payload keys, as setReserve does; only runSettlement rejects them. Pick one rule for all commands. Seeds: properties 4242026 (found nothing; kept as a regression test), sweep 20261207."
+}
