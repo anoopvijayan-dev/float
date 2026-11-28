@@ -119,6 +119,26 @@ describe('parameter table (P12)', () => {
       'Largest fixed reserve': '£20,000.00',
       'Reserve settings you can choose': 'rolling 0.00%; rolling 5.00%; rolling 10.00%; rolling 20.00%; fixed £250.00; fixed £1,000.00; fixed £5,000.00',
       'Starting merchants’ reserves': 'cafe: fixed £250.00; electronics: rolling 10.00%; subscriptions: rolling 5.00%',
+      'Chargeback window': '12 business days after approval',
+      'When a fraud chargeback arrives': '1 to 6 business days after approval',
+      'When a non-fraud chargeback arrives': '2 to 12 business days after approval',
+      'Non-fraud chargeback reasons': 'Goods not received 4 in 10; Not as described 3 in 10; Duplicate processing 1 in 10; Credit not processed 2 in 10',
+      'Evidence deadline': 'the cutoff 3 business days after the chargeback arrives',
+      'Time for a fight to resolve': '2 to 4 business days after you fight',
+      'Evidence the merchant can supply':
+        'Proof of delivery or collection 60.00% of the time; Product description and terms shown at checkout 70.00% of the time; ' +
+        'Records showing separate transactions 80.00% of the time; Refund and returns records 50.00% of the time; ' +
+        'Correspondence with the cardholder 40.00% of the time; 3-D Secure authentication result exactly when the payment was authenticated',
+      'Chance a fight wins on its reason alone':
+        'Fraud: the cardholder says they did not make it 5.00%; Goods not received 10.00%; Not as described 15.00%; Duplicate processing 10.00%; Credit not processed 10.00%',
+      'How well each piece of evidence answers each reason':
+        'Fraud: the cardholder says they did not make it: 3-D Secure authentication result +100.00%, Proof of delivery or collection +15.00%, ' +
+        'Records showing separate transactions +5.00%, Correspondence with the cardholder +15.00%; ' +
+        'Goods not received: Proof of delivery or collection +60.00%, Correspondence with the cardholder +20.00%; ' +
+        'Not as described: Product description and terms shown at checkout +45.00%, Refund and returns records +10.00%, Correspondence with the cardholder +25.00%; ' +
+        'Duplicate processing: Records showing separate transactions +65.00%, Refund and returns records +15.00%, Correspondence with the cardholder +5.00%; ' +
+        'Credit not processed: Product description and terms shown at checkout +15.00%, Refund and returns records +50.00%, Correspondence with the cardholder +15.00%; ' +
+        'the win chance is the base plus each piece chosen, at most 100.00%',
     });
   });
 
@@ -181,6 +201,15 @@ describe('parameter table (P12)', () => {
       'reserves.maxFixedTargetPence',
       'reserves.choices',
       'reserves.starting',
+      'disputes.windowDays',
+      'disputes.fraudDelayDays',
+      'disputes.nonFraudDelayDays',
+      'disputes.nonFraudReasonWeights',
+      'disputes.evidenceDays',
+      'disputes.fightResolveDays',
+      'disputes.supplyBps',
+      'disputes.baseWinBps',
+      'disputes.answerBps',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -210,7 +239,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 3.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 4.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

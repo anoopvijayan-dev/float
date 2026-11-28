@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 3;
+export const PARAMS_VERSION = 4;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -133,6 +133,51 @@ export interface ReserveParams {
   readonly starting: { readonly [T in MerchantTypeId]: ReserveSetting };
 }
 
+/** The five chargeback reason categories (design: categories, not network reason codes). */
+export const CHARGEBACK_REASONS = ['fraud', 'goodsNotReceived', 'notAsDescribed', 'duplicate', 'creditNotProcessed'] as const;
+
+export type ChargebackReason = (typeof CHARGEBACK_REASONS)[number];
+
+/** The reasons a genuine payment's cardholder disputes it for (R25). */
+export type NonFraudReason = Exclude<ChargebackReason, 'fraud'>;
+
+export const NON_FRAUD_REASONS = CHARGEBACK_REASONS.filter((r): r is NonFraudReason => r !== 'fraud');
+
+/** The kinds of evidence a merchant can supply to fight a chargeback (R28). */
+export const EVIDENCE_KINDS = ['threeDsResult', 'proofOfDelivery', 'productDescription', 'transactionRecords', 'refundRecords', 'cardholderCorrespondence'] as const;
+
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/** Evidence other than the 3-D Secure result, which the merchant has exactly when the payment was authenticated. */
+export type DrawnEvidenceKind = Exclude<EvidenceKind, 'threeDsResult'>;
+
+/** A whole number of business days from `min` to `max`, both included. */
+export interface DayRange {
+  readonly min: number;
+  readonly max: number;
+}
+
+export interface DisputeParams {
+  /** Business days after approval in which a chargeback can still arrive: its chargeback window. */
+  readonly windowDays: number;
+  /** Business days from approval to a fraud chargeback's arrival (never the day of approval). */
+  readonly fraudDelayDays: DayRange;
+  /** Business days from approval to a non-fraud chargeback's arrival. */
+  readonly nonFraudDelayDays: DayRange;
+  /** Relative weights of the reasons a genuine disputed payment is charged back for. */
+  readonly nonFraudReasonWeights: { readonly [R in NonFraudReason]: number };
+  /** The evidence deadline is the cutoff this many business days after the chargeback arrives. */
+  readonly evidenceDays: number;
+  /** Business days from a fight to its result. */
+  readonly fightResolveDays: DayRange;
+  /** The chance the merchant can supply each kind of evidence for a chargeback. */
+  readonly supplyBps: { readonly [E in DrawnEvidenceKind]: number };
+  /** The chance a fight wins on its reason alone, before any evidence. */
+  readonly baseWinBps: { readonly [R in ChargebackReason]: number };
+  /** The win chance each kind of evidence adds against each reason: how well it answers it. Capped at 100%. */
+  readonly answerBps: { readonly [R in ChargebackReason]: { readonly [E in EvidenceKind]: number } };
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -140,6 +185,7 @@ export interface Params {
   readonly payments: PaymentParams;
   readonly merchants: MerchantParams;
   readonly reserves: ReserveParams;
+  readonly disputes: DisputeParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -243,6 +289,25 @@ export const PARAMS: Params = deepFreeze({
       cafe: { kind: 'fixed', targetPence: 25_000 },
       electronics: { kind: 'rolling', bps: 1_000 },
       subscriptions: { kind: 'rolling', bps: 500 },
+    },
+  },
+  disputes: {
+    // 12 business days stand for about 120 real days, the usual window for a cardholder to dispute.
+    windowDays: 12,
+    fraudDelayDays: { min: 1, max: 6 },
+    nonFraudDelayDays: { min: 2, max: 12 },
+    nonFraudReasonWeights: { goodsNotReceived: 4, notAsDescribed: 3, duplicate: 1, creditNotProcessed: 2 },
+    evidenceDays: 3,
+    fightResolveDays: { min: 2, max: 4 },
+    supplyBps: { proofOfDelivery: 6_000, productDescription: 7_000, transactionRecords: 8_000, refundRecords: 5_000, cardholderCorrespondence: 4_000 },
+    baseWinBps: { fraud: 500, goodsNotReceived: 1_000, notAsDescribed: 1_500, duplicate: 1_000, creditNotProcessed: 1_000 },
+    // A fraud chargeback on a payment authenticated with 3-D Secure is won with that result (R28).
+    answerBps: {
+      fraud: { threeDsResult: 10_000, proofOfDelivery: 1_500, productDescription: 0, transactionRecords: 500, refundRecords: 0, cardholderCorrespondence: 1_500 },
+      goodsNotReceived: { threeDsResult: 0, proofOfDelivery: 6_000, productDescription: 0, transactionRecords: 0, refundRecords: 0, cardholderCorrespondence: 2_000 },
+      notAsDescribed: { threeDsResult: 0, proofOfDelivery: 0, productDescription: 4_500, transactionRecords: 0, refundRecords: 1_000, cardholderCorrespondence: 2_500 },
+      duplicate: { threeDsResult: 0, proofOfDelivery: 0, productDescription: 0, transactionRecords: 6_500, refundRecords: 1_500, cardholderCorrespondence: 500 },
+      creditNotProcessed: { threeDsResult: 0, proofOfDelivery: 0, productDescription: 1_500, transactionRecords: 0, refundRecords: 5_000, cardholderCorrespondence: 1_500 },
     },
   },
 });

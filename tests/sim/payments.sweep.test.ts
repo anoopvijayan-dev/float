@@ -174,7 +174,7 @@ describe(`random play against an independent book (seed ${SEED}, 200 runs)`, () 
       }
       // Each payment captured at most once: one posting per captured payment, none for the rest.
       const postingIds = s.payments.items.flatMap((p) => (p.capturePostingId === null ? [] : [p.capturePostingId]));
-      if (new Set(postingIds).size !== postingIds.length || postingIds.length !== s.ledger.postings.length - 1) fail('capture postings');
+      if (new Set(postingIds).size !== postingIds.length || postingIds.length !== s.ledger.postings.filter((p) => p.lines.some((l) => l.account === 'networkSettlement')).length) fail('capture postings');
       // Generation: ids run in order without gaps, every day's count per merchant is in range, scores in range.
       const all = [...s.payments.items, ...s.payments.scheduled];
       all.forEach((p, i) => p.id !== `pay-${i + 1}` && fail(`id ${p.id} at ${i}`));

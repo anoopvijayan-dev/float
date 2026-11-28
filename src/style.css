@@ -112,3 +112,13 @@ a { color: var(--amber); }
 .payment dd { margin: 0; overflow-wrap: anywhere; }
 .payment .outlook { margin: 4px 0; color: var(--text); }
 .payment .actions { margin-top: 8px; }
+.chargeback { margin: 0 0 12px; padding: 12px; border: 1px solid #3a4655; border-radius: 8px; background: #11151b; }
+.chargeback h4 { margin: 0; font-size: 18px; }
+.chargeback dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
+.chargeback dt { color: var(--muted); }
+.chargeback dd { margin: 0; overflow-wrap: anywhere; }
+.chargeback fieldset { margin: 8px 0; border: 1px solid #3a4655; border-radius: 8px; }
+.chargeback label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.chargeback input[type="checkbox"] { width: 24px; height: 24px; }
+.chargeback .outlook { margin: 4px 0; color: var(--text); }
+.chargeback .actions { margin-top: 8px; }

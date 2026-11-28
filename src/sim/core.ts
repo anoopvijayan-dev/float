@@ -3,8 +3,9 @@
 // Math.random, and it never changes the state it is given, so the same seed and the same inputs
 // always give the same game (R20) and a repeated command id changes nothing (R21).
 
-import type { Params, ReserveSetting } from '../params/params.ts';
+import type { EvidenceKind, Params, ReserveSetting } from '../params/params.ts';
 import { advanceClock, msToCutoff, type ClockEvent } from './clock.ts';
+import { acceptChargeback, arriveChargebacks, endDisputesDay, fightChargeback, parseEvidence, resolveFights, responseError, scheduleChargeback, type Chargeback, type DisputeEvent } from './disputes.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
@@ -20,6 +21,8 @@ export type CommandPayloads = {
   holdPayment: { readonly paymentId: string };
   runSettlement: Readonly<Record<string, never>>;
   setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
+  acceptChargeback: { readonly chargebackId: string };
+  fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -32,6 +35,7 @@ export type SimEvent =
   | ClockEvent
   | PaymentEvent
   | SettlementEvent
+  | DisputeEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -71,7 +75,13 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (hasControlChar(name)) throw new Rejection('name must not contain control characters');
     return { state: { ...state, companyName: name }, events: [{ type: 'companyNamed', name }] };
   },
-  approvePayment: (state, payload, params) => paymentDecision(state, payload, 'approve', params),
+  approvePayment(state, payload, params) {
+    // A capture settles the payment's chargeback fate from its hidden truth (R25).
+    const result = paymentDecision(state, payload, 'approve', params);
+    const captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
+    if (captured === undefined) throw new RangeError(`no payment ${payload.paymentId}`);
+    return { state: scheduleChargeback(result.state, captured, params), events: result.events };
+  },
   declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
   holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
   runSettlement(state, payload, params) {
@@ -87,6 +97,21 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const error = reserveChangeError(state, payload.merchantId, setting);
     if (error !== null) throw new Rejection(error);
     return changeReserve(state, payload.merchantId as string, setting, params);
+  },
+  acceptChargeback(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
+    const error = responseError(state, payload.chargebackId);
+    if (error !== null) throw new Rejection(error);
+    return acceptChargeback(state, payload.chargebackId as string, params);
+  },
+  fightChargeback(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
+    const error = responseError(state, payload.chargebackId);
+    if (error !== null) throw new Rejection(error);
+    const chargeback = state.disputes.items.find((c) => c.id === payload.chargebackId) as Chargeback;
+    const evidence = parseEvidence(payload.evidence, chargeback);
+    if (typeof evidence === 'string') throw new Rejection(evidence);
+    return fightChargeback(state, chargeback.id, evidence, params);
   },
 };
 
@@ -123,24 +148,33 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   };
 }
 
-// At a cutoff, the day's held payments are abandoned and an unrun settlement delays its payouts.
+// At a cutoff, the day's held payments are abandoned, an unrun settlement delays its payouts and
+// unanswered chargebacks at their deadline are lost by default.
 function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
-  return { state: settlement.state, events: [...payments.events, ...settlement.events] };
+  const disputes = endDisputesDay(settlement.state, day, params);
+  return { state: disputes.state, events: [...payments.events, ...settlement.events, ...disputes.events] };
 }
 
-// At the open, due payouts and reserve releases are paid, then the day's payments are scheduled.
+// At the open, due payouts and reserve releases are paid, fights due resolve, chargebacks due
+// arrive, then the day's payments are scheduled.
 function startDay(state: GameState, day: number, params: Params): StepResult {
   const payouts = payDuePayouts(state, day, params);
   const releases = releaseDueHolds(payouts.state, day, params);
-  return { state: scheduleDay(releases.state, day, params), events: [...payouts.events, ...releases.events] };
+  const fights = resolveFights(releases.state, day, params);
+  const chargebacks = arriveChargebacks(fights.state, day, params);
+  return {
+    state: scheduleDay(chargebacks.state, day, params),
+    events: [...payouts.events, ...releases.events, ...fights.events, ...chargebacks.events],
+  };
 }
 
 /**
  * Moves game time on by `ms` real milliseconds of play. Payments arrive as their times pass; at each
- * cutoff the day's held payments are abandoned and a missed settlement delays its payouts; at each
- * open the due payouts and reserve releases are paid and the day's payments are scheduled.
+ * cutoff the day's held payments are abandoned, a missed settlement delays its payouts and
+ * unanswered chargebacks at their deadline are lost by default; at each open the due payouts and
+ * reserve releases are paid, fights resolve, chargebacks arrive and the day's payments are scheduled.
  */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.
