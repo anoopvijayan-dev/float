@@ -24,12 +24,12 @@
         ".gitignore",
         "tests/build/**"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T01",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-01/evidence.json",
+      "escalation": "attempt 1 of 3 fail: R77 fail (Every page the site serves must declare a CSP allowing scripts, styles, images, fonts and connections from the site's own origin only, with no inline scripts and no eval. Built pages meet it. scripts/csp.ts:4-14 is self-only with object-src 'none' and no unsafe-inline or unsafe-eval. vite.config.ts:9-26 puts the CSP meta right after the charset. scripts/build.ts:279-285 audits every built page and fails the build on any problem. The runner's behavioural-7 log shows 'the CSP blocks inline script, eval and other origins on /play/' passing on desktop and phone. The page not covered: with launch off, the default (src/params/flags.ts:19), the live root docs/index.html is the original holding page. It has no CSP meta and an inline <style> block (docs/index.html:16-60). tests/build/build.test.ts:46 requires that page to stay byte-identical. The producer's own claim records 'grep -c Content-Security-Policy docs/index.html' giving 0. The requirement says every page, so it is not met until launch.); major: While the launch flag is off (the shipped default), the root page the site serves has no Content-Security-Policy and uses an inline <style> block, so R77 ('a content security policy on every page') does not hold. The build deliberately leaves the page unchanged (scripts/build.ts:262-269), and a test locks that in (tests/build/build.test.ts:46). The design's 'holding page kept as it is' (design.md:61) conflicts with R77, so the owner has to decide between transforming the root page in place on launch-off builds and accepting the gap until launch. at docs/index.html:16; reviewer verdict fail"
     },
     {
       "id": "T02",
