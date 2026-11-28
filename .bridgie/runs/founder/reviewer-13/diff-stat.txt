@@ -1,0 +1,36 @@
+ docs/notes/index.html                              |  11 +-
+ .../{index-WUNusfwv.css => index-CK7L-Q9y.css}     |   2 +-
+ docs/play/assets/index-D508DWqI.js                 |   1 +
+ docs/play/assets/index-DGJ2yJ2U.js                 |   1 -
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             |  58 ++-
+ src/app/dispatch.ts                                |   3 +
+ src/app/rewind.ts                                  |  58 +++
+ src/main.ts                                        |  31 +-
+ src/params/params.ts                               |  41 +-
+ src/sim/bank.ts                                    | 444 +++++++++++++++++
+ src/sim/core.ts                                    |  41 +-
+ src/sim/state.ts                                   |   4 +
+ src/style.css                                      |   6 +
+ src/ui/gameover.ts                                 | 121 +++++
+ src/ui/hud.ts                                      | 125 ++++-
+ tests/sim/bank.e2e.ts                              |  33 ++
+ tests/sim/bank.fixtures.ts                         |  83 ++++
+ tests/sim/bank.hud.test.ts                         | 318 ++++++++++++
+ tests/sim/bank.properties.test.ts                  | 175 +++++++
+ tests/sim/bank.test.ts                             | 535 +++++++++++++++++++++
+ tests/sim/core.test.ts                             |   2 +-
+ tests/sim/disputes.properties.test.ts              |   6 +-
+ tests/sim/hud.test.ts                              |  13 +-
+ tests/sim/merchants.late.sweep.test.ts             |   7 +-
+ tests/sim/merchants.test.ts                        |   3 +-
+ tests/sim/params.test.ts                           |   2 +-
+ tests/sim/purity.test.ts                           |   2 +-
+ tests/sim/recovery.probe.test.ts                   |   7 +-
+ tests/sim/recovery.test.ts                         |   3 +-
+ tests/sim/settlement.sweep.test.ts                 |   6 +-
+ tests/sim/settlement.test.ts                       |   3 +-
+ tests/sim/steady.ts                                |  19 +
+ tests/site/notes.sweep.test.ts                     |   1 +
+ tests/site/notes.test.ts                           |  21 +-
+ 35 files changed, 2144 insertions(+), 46 deletions(-)
