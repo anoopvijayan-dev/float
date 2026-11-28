@@ -1,0 +1,50 @@
+{
+  "task": "T14",
+  "claims": [
+    {
+      "text": "R10: on the reference phone profile (412x823 at DPR 1.75, touch, CDP 4x CPU slowdown, SwiftShader), the median frame rate over a minute of walking, counted from frames in which WebGL draw calls ran, is at or above 30 fps overall and in the second half. Automatic quality lowered the canvas from 721x1440 to 360x720 to get there.",
+      "proof_cmd": "npm run build && npx playwright test tests/e2e/motion.spec.ts --project desktop",
+      "proof_output": "reference phone: 60 s walked, median 44 fps (second half 45); per second 8 8 8 8 7 13 16 43 45 47 ... 46 50 48; canvas 721x1440 -> 360x720\n  ✓  7 [desktop] › tests/e2e/motion.spec.ts:327:3 › on the reference phone (R10) › holds the median frame rate at or above 30 fps over a minute of walking, from the first frame (1.0m)\n  7 passed (1.2m)"
+    },
+    {
+      "text": "R10 governor: it steps down effects -> shadows -> resolution on a median over 28 ms (two rungs over 56 ms) and climbs one rung after 10 s of judged frames with a median of 20 ms or less. The wait doubles after each climb that proves too slow, and it resets on a change of setting. Fixed settings never move. Boundaries 20/20.01, 28/28.0001 and 56/56.01 are tested with exact rungs, and a 2,000-sequence seeded sweep matches an independent model frame by frame (>100 drops, >20 climbs).",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/quality.test.ts tests/view3d/motion.test.ts tests/view3d/governance.sweep.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  62 passed (62)"
+    },
+    {
+      "text": "R10 game time: game time stays on the fixed-step loop, and the slow-device e2e shows the HUD clock keeping 2 real min/day while the quality drops. R11: device and settings reduced motion cut instead of gliding, with no bob. The FOV setting changes the view and is kept.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project desktop",
+      "proof_output": "✓ glides with full motion, and the bobbing eye comes level when walking stops\n✓ cuts when the device asks for reduced motion, with no head bob\n✓ cuts when the player turns reduced motion on in settings, with no head bob\n✓ the field of view setting widens and narrows the 3D view, and is kept (R11)\n✓ the render quality setting sets the resolution, and the settings say what is drawn (R10)\n✓ automatic lowers the quality while walking, and game time keeps its rate (34.8s)"
+    },
+    {
+      "text": "Nothing else regressed: lint, typecheck, the full unit suite and the full e2e suite (desktop, phone, iphone-webkit) pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nTest Files  57 passed (57)\n      Tests  660 passed (660)\ncontracts: no test files (passWithNoTests)\n  37 skipped\n  170 passed (6.0m)"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/quality.ts",
+    "src/view3d/motion.ts",
+    "src/view3d/scene.ts",
+    "tests/view3d/quality.test.ts",
+    "tests/view3d/motion.test.ts",
+    "tests/view3d/governance.sweep.test.ts",
+    "tests/e2e/motion.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CphNKje2.js",
+    "docs/play/assets/index-DIh713br.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "src/view3d/quality.ts:108 (R10, minor): The automatic governor never steps back up, so a transient run of slow frames permanently lowers quality for the rest of the page, even on a device that holds 60 fps afterwards.",
+      "disposition": "reproduced",
+      "evidence": "The old unit test 'never steps back up' confirmed this behaviour. Fix: QualityGovernor.sample now climbs one rung after CLIMB_AFTER_MS (10 s) of judged frames whose window median is <= FAST_FRAME_MS (20 ms). Any window that is not quick restarts the count. Each climb that is followed by a drop doubles the wait, so it cannot flicker between two rungs. A change of setting resets the wait. Fixed settings never climb. Tests in tests/view3d/quality.test.ts 'climbing back after a passing slowdown' cover: a climb at exactly 10 s and not one frame before; 20 ms vs 20.01 ms; a restart after a non-quick window, including at the bottom rung; the doubling wait 10/20/40/80 s; no doubling for a drop that was not after a climb; reset on setting change; no climb from a fixed setting; never above the top. The governance sweep model was extended to match and now reaches both paths (>100 drops, >20 climbs)."
+    },
+    {
+      "finding": "src/main.ts:101 (R11, minor): Shakes queue into CameraMotion while the 3D view is not running (paused, or in 2D desk mode), so on returning to 3D the first frame is drawn with a stale shake offset and the shake plays out long after its event.",
+      "disposition": "reproduced",
+      "evidence": "Fix: CameraMotion.setRunning(running) in src/view3d/motion.ts. When stopped, it zeroes the phase, any shake and the offset, and shake() ignores events, so nothing queues. The scene's setRunning calls motion.setRunning, which main.ts reaches on pause and on the 2D desk toggle (main.ts:196). The scene also starts its motion stopped (scene.ts, right after new CameraMotion()), matching its own running=false start. The draw() before re-entering 3D at main.ts:191 therefore draws with NO_OFFSET. Tests in tests/view3d/motion.test.ts 'while the 3D view is not running' cover: stopping drops the shake and bob, leaving a level offset and trauma 0; shakes while stopped are ignored; the first frame after restart is level; shakes are taken again once running."
+    }
+  ],
+  "notes": "This attempt finishes the interrupted attempt's uncommitted work, after review. I also added one fix: the scene now starts CameraMotion stopped, so a shake before the first run cannot queue either. R10 frame-rate proof: the new e2e measures fps on the Lighthouse mobile profile (412x823, DPR 1.75, 4x CPU slowdown via CDP) in Chromium, with SwiftShader software WebGL. It counts drawn frames from outside the page (an addInitScript wrap of requestAnimationFrame and WebGL draw calls), so the page carries no test hooks (R78). The test's comment says a software renderer under 4x CPU slowdown is slower than the reference phone's GPU. That is an argument, not a measurement on a real device. Per the owner's 2026-11-28 gotcha, the 30 fps median on a real phone stays owner-checked at the checkpoints. The first ~7 seconds run below 30 fps while the governor steps down from full quality (8 fps per second at start). That is included in the minute, and the median still holds. motion.spec skips mobile projects, so the CDP-only throttle runs only in desktop Chromium. The docs/play asset rename is build output from npm run build."
+}

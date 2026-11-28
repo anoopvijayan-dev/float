@@ -1,0 +1,42 @@
+{
+  "task": "T14",
+  "claims": [
+    {
+      "text": "R10 measurable part, done: on the reference phone profile (Lighthouse mobile, 412x823 at DPR 1.75, touch, CDP CPU throttling 4x, SwiftShader software WebGL), a minute of walking keeps the median frame rate at 30 fps or more. Drawn frames are counted from outside the page with WebGL draw calls tagged per animation frame, so the page needs no test hook (R78). The governor lowered the canvas from 721x1440 to 360x720. The owner's real-phone check still applies (project gotcha 2026-11-28).",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop --reporter=line",
+      "proof_output": "reference phone: 60 s walked, median 44 fps (second half 45); per second 8 7 8 8 9 12 13 39 44 44 ... 26 45 43 45; canvas 721x1440 -> 360x720\n  7 passed (1.2m)"
+    },
+    {
+      "text": "R10 governor behaviour, done: it lowers effects, then shadows, then resolution when the median frame time over 30 drawn frames is above 28 ms. It drops two rungs when the median is above 56 ms. It climbs back after 10 s of frames at 20 ms or quicker, and the wait doubles after each climb that fails. A seeded sweep (seed 20261128) ran 2000 frame sequences, including boundary values (0, 20, 28, 28.0001, 56, 1000, 1001, NaN, Infinity, negatives) and setting changes partway through, and matched an independent model frame by frame. The sweep reached both paths: more than 100 drops and more than 20 climbs.",
+      "proof_cmd": "npx vitest run tests/view3d",
+      "proof_output": "Test Files  9 passed (9)\n      Tests  128 passed (128)"
+    },
+    {
+      "text": "R10 game time is independent of frame rate, done: the governor is never read by game time. src/app/loop.ts has no imports, and FixedStepLoop gave floor(total/50) steps in all 2000 seeded runs (seed 20261128+4), with frames from 4 ms to 500 ms. The e2e slow-device test checks the HUD clock rate while the governor lowers quality.",
+      "proof_cmd": "grep -n import src/app/loop.ts; npx vitest run tests/view3d/governance.sweep.test.ts; npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "(no imports in loop.ts); sweep passed; 'automatic lowers the quality while walking, and game time keeps its rate' passed"
+    },
+    {
+      "text": "R11 reduced motion, done: with reduced motion on, travel cuts instead of gliding, and there is no head bob and no shake. The offset is exactly NO_OFFSET in all 2000 seeded walk and shake sequences. In e2e, this holds whether reduced motion comes from the device (prefers-reduced-motion) or from the settings checkbox. With full motion, walking bobs the view and the eye comes level the frame walking stops. A pause or a switch to the 2D desk drops any shake under way.",
+      "proof_cmd": "npx vitest run tests/view3d/motion.test.ts tests/view3d/governance.sweep.test.ts; npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "unit passed; e2e 'glides with full motion...', 'cuts when the device asks...', 'cuts when the player turns reduced motion on...' passed"
+    },
+    {
+      "text": "R11 adjustable field of view, done: the slider covers 50 to 100 degrees, changes the rendered view, and is kept after a reload.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop",
+      "proof_output": "'the field of view setting widens and narrows the 3D view, and is kept (R11)' passed"
+    },
+    {
+      "text": "No regressions: lint, typecheck and the full unit suite pass. The existing 3D, touch and fallback e2e specs pass on every Playwright project, including iphone-webkit. The build reproduces the committed docs/play bundle byte for byte, and git status is clean after the build. CSP checks pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npx playwright test tests/e2e/desktop-3d.spec.ts tests/e2e/touch.spec.ts tests/e2e/fallback.spec.ts && npm run build && git status --short",
+      "proof_output": "eslint clean; tsc clean; Tests 660 passed; e2e 37 passed, 23 skipped (skipped tests are for other device profiles); build: CSP ok x3; git status empty"
+    },
+    {
+      "text": "Shared state, not applicable to this change: the only shared state touched is the settings record, which already existed and already had its own storage-event and cross-tab handling in main.ts. This change adds no storage key or write path. Idempotency, migrations and authz: not applicable, because this is a presentation-only change on no money or data path, with no new entry point and no save field. Rollback is a revert of the T14 commits; no data needs repair.",
+      "proof_cmd": "git diff d71fea7 -- src | grep -n 'localStorage\\|setItem' ",
+      "proof_output": "(no new storage writes in the diff)"
+    }
+  ],
+  "files_changed": [],
+  "notes": "No code changes from this hardening pass. Everything was proven by running the existing tests. Gap for the owner: the 60 s median clears 30 fps (44 overall, 45 in the second half), but the first 7 seconds run at 7 to 13 fps while the governor steps down from the top rung, and two single seconds dip (20 and 26 fps). The test title's phrase 'from the first frame' means the window is measured from the first frame. It does not mean every second is at 30 fps or more. If the first seconds on a phone matter, starting automatic quality at a mid rung on touch or small-viewport devices is a design call. A further caveat: SwiftShader with 4x CPU throttling stands in for a phone GPU and is not one. The owner's real-device check at the checkpoint (gotcha 2026-11-28) remains the final proof of R10's 30 fps."
+}
