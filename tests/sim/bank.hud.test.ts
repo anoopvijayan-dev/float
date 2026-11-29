@@ -10,13 +10,14 @@ import { applyCommand, tick, type Command } from '../../src/sim/core.ts';
 import type { Chargeback } from '../../src/sim/disputes.ts';
 import { merchantAccount, post } from '../../src/sim/ledger.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
+// The run can end only after the first hire (R41); these tests are about how it ends.
 import { gameOverModel } from '../../src/ui/gameover.ts';
 import { bankNote, collateralText, hudModel, reviewText } from '../../src/ui/hud.ts';
-import { review, setCash, withRecords } from './bank.fixtures.ts';
+import { hired, review, setCash, withRecords } from './bank.fixtures.ts';
 
 const P = PARAMS;
 const DAY_MS = P.clock.realMsPerBusinessDay;
-const start = createInitialState(1, P);
+const start = hired(createInitialState(1, P));
 let ids = 0;
 const settle = (state: GameState) => applyCommand(state, { id: `h${ids++}`, type: 'runSettlement', payload: {} } as Command, P).state;
 
@@ -315,7 +316,7 @@ describe('rewind to the start of the previous business day (R40)', () => {
     expect(starts.days).toEqual([2, 3, 4]);
     starts.rewound(seen.get(2)!);
     expect(starts.days).toEqual([2]);
-    const fresh = createInitialState(99, P);
+    const fresh = hired(createInitialState(99, P));
     starts.reset(fresh);
     expect(starts.days).toEqual([1]);
   });

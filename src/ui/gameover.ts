@@ -16,6 +16,7 @@ export interface GameOverModel {
 function debitName(debit: UncoveredDebit): string {
   if (debit.what === 'collateral') return 'a collateral top-up to the sponsor bank';
   if (debit.what === 'fine') return 'the sponsor bank’s fine';
+  if (debit.what === 'payroll') return 'the staff’s salaries on payday';
   return `“${debit.memo}”`;
 }
 
@@ -28,6 +29,7 @@ function reviewOf(state: GameState, period: number): BankReview {
 export function causeText(state: GameState, end: RunEnd): string {
   if (end.cause === 'terminated') {
     const review = reviewOf(state, end.period as number);
+    if (review.deferredFrom !== null) return `The sponsor bank terminated your account: its termination after period ${review.deferredFrom} was deferred until after your first hire, and period ${review.period} did not pass.`;
     return `The sponsor bank terminated your account after ${review.excessiveInARow} excessive monitoring periods in a row.`;
   }
   const debit = end.debit as UncoveredDebit;

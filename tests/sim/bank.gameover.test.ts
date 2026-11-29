@@ -8,8 +8,9 @@ import { createRunEnd } from '../../src/app/rewind.ts';
 import { PARAMS } from '../../src/params/params.ts';
 import { balance } from '../../src/sim/ledger.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
+// The run can end only after the first hire (R41); these tests are about how it ends.
 import { createGameOver, gameOverModel } from '../../src/ui/gameover.ts';
-import { setCash } from './bank.fixtures.ts';
+import { hired, setCash } from './bank.fixtures.ts';
 
 const P = PARAMS;
 const DAY_MS = P.clock.realMsPerBusinessDay;
@@ -81,7 +82,7 @@ function endAtSettlement(s: ReturnType<typeof shell>) {
 
 describe('the end-of-run screen (R40)', () => {
   it('is a hidden alert dialog with its heading as its label while the run goes on', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     expect(s.el.hidden).toBe(true);
     expect(s.el.attributes.get('role')).toBe('alertdialog');
     expect(s.el.attributes.get('aria-labelledby')).toBe(s.heading.id);
@@ -93,7 +94,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('shows the cause and the chain as text, takes focus once, and offers the rewind to the previous day', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     s.store.dispatch(s.command('setCompanyName', { name: 'Acme <b>Pay</b>' }));
     play(s.store, 2);
     expect(s.store.state.clock).toEqual({ day: 3, msIntoDay: 0 });
@@ -117,7 +118,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('rewinds to the start of the previous business day, keeping the company name, and plays on', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     s.store.dispatch(s.command('setCompanyName', { name: 'Acme' }));
     play(s.store, 2);
     endAtSettlement(s);
@@ -138,7 +139,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('rewinds a run that ends on day 1 to the start of day 1 with the name typed at the open (finding: name lost)', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     s.store.dispatch(s.command('setCompanyName', { name: 'Acme' }));
     endAtSettlement(s);
     expect(s.store.state.bank.runEnd).toMatchObject({ day: 1 });
@@ -153,7 +154,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('hides the rewind when the previous day’s start is no longer kept, and does nothing if pressed', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     play(s.store, 1);
     const ended = setCash(s.store.state, 49_999);
     // A state that ended its run on day 9, whose day 8 start was never seen.
@@ -168,7 +169,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('starts a new game from a fresh seed with the same company name, and hides the screen', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     s.store.dispatch(s.command('setCompanyName', { name: 'Acme' }));
     play(s.store, 1);
     endAtSettlement(s);
@@ -187,7 +188,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('rewinds once when Rewind is pressed twice in a row (a repeated click)', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     play(s.store, 2);
     endAtSettlement(s);
     s.rewind.click();
@@ -199,7 +200,7 @@ describe('the end-of-run screen (R40)', () => {
   });
 
   it('starts a new game with no name when none was typed', () => {
-    const s = shell(createInitialState(1, P));
+    const s = shell(hired(createInitialState(1, P)));
     endAtSettlement(s);
     s.fresh.click();
     expect(s.store.state.companyName).toBe('');

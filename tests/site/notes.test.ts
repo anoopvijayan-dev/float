@@ -154,6 +154,19 @@ describe('parameter table (P12)', () => {
       'Termination after excessive periods': '2 excessive periods in a row',
       'Tutorial: prompt to run settlement': '15:00, once: on the first day settlement has not run by then',
       'Tutorial: first chargeback': 'on the first payment you approve in the tutorial, 1 business day later, at the open',
+      'Hiring unlocks': 'once you have reviewed a payment, responded to a chargeback and run a settlement, or at the cutoff of business day 3 at the latest',
+      'Candidates for each role': '2 to 3',
+      'Skill levels': '1 to 5',
+      'Salary spread between candidates': 'up to £50.00 either side of the rate for their skill',
+      'Payday': 'the cutoff of every 3 business days, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period',
+      'Staff role: paymentsAnalyst':
+        'Payments analyst, at the authorisation station; salary £400.00 a pay period at skill 1, plus £150.00 for each skill level above it; 20 items a business day at skill 1, plus 10 for each skill level above it',
+      'Staff role: disputesAnalyst':
+        'Disputes analyst, at the disputes station; salary £450.00 a pay period at skill 1, plus £150.00 for each skill level above it; 4 items a business day at skill 1, plus 2 for each skill level above it',
+      'Staff role: settlementAnalyst':
+        'Settlement and reconciliation analyst, at the settlement station; salary £450.00 a pay period at skill 1, plus £150.00 for each skill level above it; 1 item a business day at skill 1, plus 1 for each skill level above it',
+      'Staff role: underwriter':
+        'Underwriter, at the applications station; salary £500.00 a pay period at skill 1, plus £200.00 for each skill level above it; 2 items a business day at skill 1, plus 1 for each skill level above it',
     });
   });
 
@@ -239,6 +252,15 @@ describe('parameter table (P12)', () => {
       'bank.terminateAfterExcessive',
       'tutorial.settlementPromptMinute',
       'tutorial.chargebackDelayDays',
+      'staff.unlockByDay',
+      'staff.candidatesPerRole',
+      'staff.maxSkill',
+      'staff.salaryNoisePence',
+      'staff.payPeriodDays',
+      'staff.roles.paymentsAnalyst',
+      'staff.roles.disputesAnalyst',
+      'staff.roles.settlementAnalyst',
+      'staff.roles.underwriter',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -268,7 +290,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 8.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 9.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

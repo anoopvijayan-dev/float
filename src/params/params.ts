@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 8;
+export const PARAMS_VERSION = 9;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -221,6 +221,38 @@ export interface TutorialParams {
   readonly chargebackDelayDays: number;
 }
 
+/** The four roles, one per station (R47). */
+export const STAFF_ROLES = ['paymentsAnalyst', 'disputesAnalyst', 'settlementAnalyst', 'underwriter'] as const;
+
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export interface StaffRoleParams {
+  readonly name: string;
+  /** The station whose queue the role works. */
+  readonly station: 'authorisation' | 'disputes' | 'settlement' | 'applications';
+  /** A candidate's salary for each pay period: the base, plus this much for each skill level above 1. */
+  readonly salaryBasePence: number;
+  readonly salaryPerSkillPence: number;
+  /** Items a day a skill-1 hire works, plus this many for each skill level above 1. */
+  readonly capacityBase: number;
+  readonly capacityPerSkill: number;
+}
+
+/** Hiring and payroll (R41, R45, R47). */
+export interface StaffParams {
+  /** Hiring unlocks at the cutoff of this business day at the latest, if the core jobs have not unlocked it first (R45). */
+  readonly unlockByDay: number;
+  /** How many candidates each role's slate offers, from `min` to `max`. */
+  readonly candidatesPerRole: { readonly min: number; readonly max: number };
+  /** Skill runs from 1 to this. */
+  readonly maxSkill: number;
+  /** Each candidate's salary moves by a whole number of pence from −noise to +noise around its skill's rate. */
+  readonly salaryNoisePence: number;
+  /** Payday is the cutoff of every business day that is a multiple of this; a salary is paid for each pay period. */
+  readonly payPeriodDays: number;
+  readonly roles: { readonly [R in StaffRole]: StaffRoleParams };
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -232,6 +264,7 @@ export interface Params {
   readonly refunds: RefundParams;
   readonly bank: BankParams;
   readonly tutorial: TutorialParams;
+  readonly staff: StaffParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -377,5 +410,19 @@ export const PARAMS: Params = deepFreeze({
     // 15:00 leaves two game hours, a quarter of the day, to open Settlement and run it before 17:00.
     settlementPromptMinute: 15 * 60,
     chargebackDelayDays: 1,
+  },
+  staff: {
+    unlockByDay: 3,
+    candidatesPerRole: { min: 2, max: 3 },
+    maxSkill: 5,
+    salaryNoisePence: 5_000,
+    // 3 business days stand for about a month, the monitoring period: salaries are paid monthly.
+    payPeriodDays: 3,
+    roles: {
+      paymentsAnalyst: { name: 'Payments analyst', station: 'authorisation', salaryBasePence: 40_000, salaryPerSkillPence: 15_000, capacityBase: 20, capacityPerSkill: 10 },
+      disputesAnalyst: { name: 'Disputes analyst', station: 'disputes', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 4, capacityPerSkill: 2 },
+      settlementAnalyst: { name: 'Settlement and reconciliation analyst', station: 'settlement', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 1, capacityPerSkill: 1 },
+      underwriter: { name: 'Underwriter', station: 'applications', salaryBasePence: 50_000, salaryPerSkillPence: 20_000, capacityBase: 2, capacityPerSkill: 1 },
+    },
   },
 });

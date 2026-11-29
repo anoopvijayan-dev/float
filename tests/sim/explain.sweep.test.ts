@@ -1,6 +1,6 @@
 // A seeded sweep of random play through the explain module and its views (R57, R58), checked
 // against independent reads of the ledger and the game's records:
-// - every posting that is not the founder's capital, a collateral top-up or a fine belongs to at
+// - every posting that is not the founder's capital or loan, a collateral top-up or a fine belongs to at
 //   least one payment's trail, and every posting a trail names exists;
 // - a capture belongs to its payment alone; a settlement or payout posting to exactly the payments
 //   settled in that line (plus any refund the line netted);
@@ -38,7 +38,7 @@ function rand(seed: number): () => number {
   };
 }
 const int = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
-const NO_PAYMENT = /^(Founder pays|Collateral top-up|Sponsor bank fine)/;
+const NO_PAYMENT = /^(Founder pays|Founder loan|Collateral top-up|Sponsor bank fine)/;
 
 function check(s: GameState, fail: (what: string) => void): void {
   const trails = paymentTrails(s, P.clock);

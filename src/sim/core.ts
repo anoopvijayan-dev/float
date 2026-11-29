@@ -12,6 +12,8 @@ import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
+import { dismissHirePrompt, hire, hireError, noteJob, unlockAtDayEnd, type CoreJob, type StaffEvent } from './staff/hiring.ts';
+import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
 import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
 import {
   bringChargebackForward,
@@ -43,6 +45,8 @@ export type CommandPayloads = {
   fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
   dismissTutorialPrompt: { readonly step: TutorialPrompt };
   skipTutorial: Readonly<Record<string, never>>;
+  hire: { readonly candidateId: string };
+  dismissHirePrompt: Readonly<Record<string, never>>;
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -60,6 +64,8 @@ export type SimEvent =
   | MerchantEvent
   | BankEvent
   | TutorialEvent
+  | StaffEvent
+  | PayrollEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -163,10 +169,21 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (!state.tutorial.active) throw new Rejection('the tutorial is not running');
     return skipTutorial(state);
   },
+  hire(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('candidate id must be text');
+    const error = hireError(state, payload.candidateId, params);
+    if (error !== null) throw new Rejection(error);
+    return hire(state, payload.candidateId as string, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
+  },
+  dismissHirePrompt(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('closing the hiring prompt takes no options');
+    if (!state.staff.prompt) throw new Rejection('no hiring prompt is showing');
+    return dismissHirePrompt(state);
+  },
 };
 
-// The tutorial step each core job's commands do (R61).
-const JOB_OF: Partial<Record<CommandType, TutorialStep>> = {
+// The core job each command does: its tutorial step (R61), and a step towards unlocking hiring (R45).
+const JOB_OF: Partial<Record<CommandType, TutorialStep & CoreJob>> = {
   approvePayment: 'reviewPayment',
   declinePayment: 'reviewPayment',
   holdPayment: 'reviewPayment',
@@ -179,8 +196,9 @@ const JOB_OF: Partial<Record<CommandType, TutorialStep>> = {
 function followTutorial(state: GameState, type: CommandType, params: Params): StepResult {
   const job = JOB_OF[type];
   const done = job === undefined ? { state, events: [] } : jobDone(state, job);
-  const raised = raisePrompt(done.state, params);
-  return { state: raised.state, events: [...done.events, ...raised.events] };
+  const noted = job === undefined ? { state: done.state, events: [] } : noteJob(done.state, job, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
+  const raised = raisePrompt(noted.state, params);
+  return { state: raised.state, events: [...done.events, ...noted.events, ...raised.events] };
 }
 
 function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
@@ -227,8 +245,12 @@ function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
   const disputes = endDisputesDay(settlement.state, day, params);
-  const review = reviewPeriod(disputes.state, day, params);
-  return { state: review.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...review.events] };
+  // Payday comes before the review; a payroll cash cannot cover ends the run, and then no review is held.
+  const payroll = runPayroll(disputes.state, day, params);
+  const review = payroll.state.bank.runEnd !== null ? { state: payroll.state, events: [] } : reviewPeriod(payroll.state, day, params);
+  // Hiring unlocks at the end of the last day it waits for, at the latest (R45).
+  const unlock = unlockAtDayEnd(review.state, day, params);
+  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...payroll.events, ...review.events, ...unlock.events] };
 }
 
 // At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make

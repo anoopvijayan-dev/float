@@ -65,6 +65,7 @@ function drawParams(rand: Rand): Params {
     refunds: PARAMS.refunds,
     bank: PARAMS.bank,
     tutorial: PARAMS.tutorial,
+    staff: PARAMS.staff,
   };
 }
 

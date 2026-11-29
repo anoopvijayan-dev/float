@@ -109,7 +109,11 @@ export function reviewText(r: BankReview): string {
       r.finePostingId === null
         ? `Outcome: a fine of ${formatMoney(r.fine)}, which cash could not cover (${row}; termination at ${t.terminateAfterExcessive}).`
         : `Outcome: a fine of ${formatMoney(r.fine)}, taken from cash (${row}; termination at ${t.terminateAfterExcessive}). Collateral is sized at the excessive rate.`,
-    termination: `Outcome: termination, after ${row}.`,
+    termination:
+      r.deferredFrom === null
+        ? `Outcome: termination, after ${row}.`
+        : `Outcome: termination. The termination after period ${r.deferredFrom} was deferred until after your first hire, and this period did not pass.`,
+    terminationDeferred: `Outcome: termination, after ${row}, deferred until after your first hire. If the first review after it does not pass, the bank terminates; a pass clears it.`,
   }[r.outcome];
   return `Sponsor bank review of period ${r.period} (${days(r.fromDay, r.toDay)}): ${figures}. ${against} ${outcome}`;
 }
