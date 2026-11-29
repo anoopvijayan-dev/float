@@ -548,12 +548,19 @@
         "src/ui/tutorial.ts",
         "tests/sim/tutorial*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T16",
-      "evidence": null,
-      "escalation": "attempt 1 of 3 failed: implementer run failed (see .bridgie/runs/founder)"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-22/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T00:15:28.532Z"
+      }
     },
     {
       "id": "T17",
