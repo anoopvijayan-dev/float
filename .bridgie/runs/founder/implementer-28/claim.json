@@ -1,0 +1,39 @@
+{
+  "task": "T16",
+  "claims": [
+    {
+      "text": "A new game opens on a skippable welcome prompt, then short prompts for each core job (review a payment when the first arrives, respond to a chargeback, run settlement at 15:00 before the 17:00 cutoff), one at a time, each skippable, each dismissed by its button or by doing the job (R61).",
+      "proof_cmd": "npx vitest run tests/sim/tutorial.test.ts tests/sim/tutorial-prompt.test.ts --reporter=verbose",
+      "proof_output": "Test Files  2 passed (2)\n Tests  47 passed (47)\n incl. 'shows the prompt the moment the first payment arrives, and plays no time past it'; 'prompts at 15:00 exactly on day 1 when settlement has not run, and not a millisecond before'; 'skips the rest at any time: the prompt closes, time runs, no prompt comes again and nothing is brought forward'; 'shows the first due prompt; the next due one shows as soon as it is dismissed'"
+    },
+    {
+      "text": "The first payment the player approves is charged back at the open of day 2 (delay from params.tutorial.chargebackDelayDays, validated 1..windowDays), never on the day of approval, with fraud claimed only on a fraudulent payment (R61, R25, P3).",
+      "proof_cmd": "npx vitest run tests/sim/tutorial.test.ts --reporter=verbose",
+      "proof_output": "✓ charges back the first payment approved on day 1 at the open of day 2, and prompts there\n✓ brings forward only the first approved payment\n✓ a declined first payment brings nothing forward; the first approval after it does\n✓ uses the delay the parameters set\n✓ makes a genuine payment a disputed one, and leaves fraud and disputed payments as they are\n✓ take the chargeback delay from 1 business day to the chargeback window"
+    },
+    {
+      "text": "No game time passes while a tutorial prompt shows: the core's tick plays no time and stops at the moment a prompt is raised, and the app loop holds its pause (R16). A double tap on a prompt button applies once (R21). Same seed and inputs give the same game (R20).",
+      "proof_cmd": "npx vitest run tests/sim/tutorial.test.ts --reporter=verbose",
+      "proof_output": "✓ plays no time while the welcome shows; dismissing it starts the clock at 09:00 with no prompt\n✓ plays no game time at all while the prompt shows (R16)\n✓ stops no time before the first payment: a tick that ends before it plays in full\n✓ a double tap on its button dismisses once (R21)\n✓ plays the same game from the same seed and inputs"
+    },
+    {
+      "text": "In the built game on desktop, Pixel 7 and WebKit iPhone, the welcome and review prompts show with the clock stopped and skipping closes the tutorial for good; every other e2e spec skips the tutorial after Start and still passes.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] tests/sim/tutorial.e2e.ts:25 a new game guides the player to review a payment, with the clock stopped while each prompt shows\n✓ [desktop|phone|iphone-webkit] tests/sim/tutorial.e2e.ts:58 skipping the tutorial from the welcome closes it for good and starts the clock\n 39 skipped\n 180 passed (6.3m)"
+    },
+    {
+      "text": "Lint, typecheck, all unit/property tests, contracts and the build pass; the tutorial parameters appear on the notes page from params (P12).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit (no errors)\nTest Files  62 passed (62)\n Tests  742 passed (742)\ntest:contracts: no test files (passWithNoTests)\n✓ built in 286ms\nCSP ok  play/index.html\nCSP ok  index.html\nCSP ok  notes/index.html"
+    }
+  ],
+  "files_changed": [
+    "src/sim/tutorial.ts", "src/sim/state.ts", "src/sim/core.ts", "src/params/params.ts", "src/ui/tutorial.ts", "src/main.ts", "src/app/rewind.ts", "src/style.css", "scripts/build-notes.ts",
+    "docs/notes/index.html", "docs/play/index.html", "docs/play/assets/index-BYsKo4MD.js", "docs/play/assets/index-ChsjV9Yk.css", "docs/play/assets/index-C9UdxkUl.css", "docs/play/assets/index-CLv70K8V.js",
+    "tests/sim/tutorial.test.ts", "tests/sim/tutorial-prompt.test.ts", "tests/sim/tutorial.e2e.ts", "tests/app/tutorial-skip.ts", "tests/app/title-pause.e2e.ts",
+    "tests/e2e/desktop-3d.spec.ts", "tests/e2e/fallback.spec.ts", "tests/e2e/motion.spec.ts", "tests/e2e/touch.spec.ts",
+    "tests/sim/bank.e2e.ts", "tests/sim/core.test.ts", "tests/sim/desk.e2e.ts", "tests/sim/disputes.e2e.ts", "tests/sim/explain.e2e.ts", "tests/sim/params.test.ts", "tests/sim/payments.e2e.ts", "tests/sim/purity.test.ts", "tests/sim/settlement.e2e.ts",
+    "tests/site/notes.e2e.ts", "tests/site/notes.sweep.test.ts", "tests/site/notes.test.ts"
+  ],
+  "notes": "Attempt 2's work (commit 2ac0334) was complete, but its claim was lost (see gotcha). I fast-forwarded the branch to it, reviewed it and re-ran every check in the foreground. Commits on bridgie-task/founder/T16: 2ac0334 and ee143bf. The first full e2e run had one failure, tests/app/title-pause.e2e.ts 'two tabs share one settings record' on iphone-webkit: fov was 75 where 90 was expected. It passed 3/3 when run alone. The cause is WebKit passing one page's localStorage write to another page late under load, so tab A's quality write used a record from before tab B's fov change. ee143bf makes the test wait until tab A sees B's fov before A changes quality; src/app/settings-store.ts already rebuilds each change on the stored record. After that the full suite passed: 180 passed, 39 skipped. Edits outside the touches list: every e2e spec skips the tutorial after Start, because a new game now opens on the welcome prompt and the clock stays stopped until it closes. core.ts runs the tutorial hooks in tick and in the decision commands. main.ts and rewind.ts create the state with the tutorial on. build-notes.ts lists the tutorial params (P12). The rebuilt docs/play bundle is included. There is no layout unit or notice slot in src/ui yet (the compact layout of R84–R88 is not built), so the tutorial card sits next to the existing notice element. When the layout unit lands, the card should go to the notice slot (R86)."
+}
