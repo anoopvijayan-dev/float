@@ -4,8 +4,9 @@
 //   what the rule declines, or letting an evidence deadline pass unworked;
 // - judgement: a wrong call on a “use your judgement” item, at a rate set by skill.
 //
-// A slip grows with overload: for each whole daily capacity the staff member's queue is larger than
-// their capacity, the slip rate rises by `overloadSlipBps`, up to `maxSlipBps` (R51).
+// A slip grows with overload: the slip rate rises by `overloadSlipBps` for each daily capacity the
+// staff member's queue is larger than their capacity, in proportion and rounded half up (half a
+// capacity over adds half of it), up to `maxSlipBps` (R51).
 
 import type { Params, StaffParams, WorkParams } from '../../params/params.ts';
 import { mulDivHalfUp } from '../money.ts';
