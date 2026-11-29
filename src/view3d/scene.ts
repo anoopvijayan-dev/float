@@ -7,7 +7,8 @@
 // A lost WebGL context that comes back within 3 s gets a new renderer and a garage built afresh,
 // with the player where they stood; one that does not tells the shell to go to the 2D desk (R9).
 // The quality governor lowers resolution, shadows and effects to hold the frame rate (R10); walking
-// bobs the eye and money going wrong shakes it, neither with reduced motion (R11).
+// bobs the eye and money going wrong shakes it, neither with reduced motion (R11). While a station
+// is staffed, the staff board hangs on the wall; clicking or tapping it opens the board panel (R55).
 
 import { ACESFilmicToneMapping, Fog, Mesh, NoToneMapping, PerspectiveCamera, PointLight, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
 import type { Quality } from '../app/settings-store.ts';
@@ -18,6 +19,7 @@ import { watchContext, webgl2Context } from './context.ts';
 import { buildGarage, type Garage } from './garage.ts';
 import { KeyboardMouse } from './input/keyboard-mouse.ts';
 import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
+import { WallBoard, type WallLine } from './board.ts';
 import { CameraMotion, NO_OFFSET, type ViewOffset } from './motion.ts';
 import { QualityGovernor, pixelRatio, type RenderQuality } from './quality.ts';
 import { StaffDesks, type StaffSeat } from './staff.ts';
@@ -32,6 +34,8 @@ export interface PanelHost {
   hasPanel(id: StationId): boolean;
   /** The open panel's name, or null. */
   openPanel(): string | null;
+  /** Opens the staff board panel and closes the others; false while it is not offered (R55). */
+  openBoard(): boolean;
 }
 
 export interface View3dOptions {
@@ -64,6 +68,8 @@ export interface View3d {
   pick(id: StationId): void;
   /** Puts a desk in the garage for each member of staff, beside the station they work (R47). */
   setStaff(seats: readonly StaffSeat[]): void;
+  /** Draws the staff board on the wall, or takes it down with no lines (R55). */
+  setBoard(lines: readonly WallLine[]): void;
   /** Draws the current view now, running or not. */
   draw(): void;
   /** Stops drawing and taking input for good, and takes the canvas and overlay off the page. */
@@ -109,6 +115,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   let garage: Garage = buildGarage(doc);
   let staffDesks = new StaffDesks(doc, garage.scene);
   let seats: readonly StaffSeat[] = [];
+  let wallBoard = new WallBoard(doc, garage.scene);
+  let boardLines: readonly WallLine[] = [];
   prepareShadows(garage);
   const governor = new QualityGovernor(options.quality);
   const motion = new CameraMotion();
@@ -190,14 +198,23 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     return null;
   };
 
-  /** The station drawn at these client coordinates, or null. */
-  const stationAt = (x: number, y: number): StationId | null => {
+  /** The station or the staff board drawn nearest at these client coordinates, or null. */
+  const stationAt = (x: number, y: number): StationId | 'board' | null => {
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     const ndc = new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(stationObjects, true)[0];
-    return hit === undefined ? null : stationOf(hit.object);
+    const targets = wallBoard.visible ? [...stationObjects, wallBoard.object] : stationObjects;
+    const hit = raycaster.intersectObjects(targets, true)[0];
+    if (hit === undefined) return null;
+    return hit.object.userData.board === true ? 'board' : stationOf(hit.object);
+  };
+
+  const openBoard = () => {
+    input.releasePointer();
+    input.clear();
+    touch?.clear();
+    if (!panels.openBoard()) panels.closePanels();
   };
 
   const input: KeyboardMouse = new KeyboardMouse(doc, canvas, {
@@ -214,7 +231,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     clickAt: (x, y) => {
       const id = stationAt(x, y);
       if (id === null) return false;
-      pick(id);
+      if (id === 'board') openBoard();
+      else pick(id);
       return true;
     },
     beforeCapture: () => panels.closePanels(),
@@ -232,7 +250,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
         },
         tap: (x, y) => {
           const id = stationAt(x, y);
-          if (id !== null) pick(id);
+          if (id === 'board') openBoard();
+          else if (id !== null) pick(id);
           else panels.closePanels();
         },
       })
@@ -271,6 +290,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     garage = buildGarage(doc);
     staffDesks = new StaffDesks(doc, garage.scene);
     staffDesks.sync(seats);
+    wallBoard = new WallBoard(doc, garage.scene);
+    wallBoard.sync(boardLines);
     prepareShadows(garage);
     stationObjects = [...garage.stations.values()];
     applyQuality();
@@ -359,6 +380,11 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       // New meshes take the current rung's shadows and effects, and the still frame is drawn again.
       prepareShadows(garage);
       applyQuality();
+    },
+    setBoard(lines) {
+      boardLines = lines;
+      // The still frame is drawn again with the new board.
+      if (wallBoard.sync(lines)) dirty = true;
     },
     draw,
     dispose() {

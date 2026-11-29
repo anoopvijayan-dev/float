@@ -1,6 +1,6 @@
 // The 2D desk: the HUD, the list of stations and their work panels, and the books: the merchants
 // panel and the event feed (R57). Hiring, each hire's rules (R48) and the items staff escalate to
-// the player (R54) are listed after the books. The authorisation queue, disputes, settlement and the ledger
+// the player (R54) are listed after the books, and, while a station is staffed, the staff board (R55). The authorisation queue, disputes, settlement and the ledger
 // (postings by account and by payment, R58) open from their stations; merchant applications
 // arrive with onboarding. Over the 3D view the same list and panels are shown.
 
@@ -17,6 +17,7 @@ import { createIncidentsPanel } from './incident.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
+import { createBoardPanel } from './panels/board.ts';
 import { createDisputesPanel } from './panels/disputes.ts';
 import { createLedgerPanel } from './panels/ledger.ts';
 import { createMerchantsPanel } from './panels/merchants.ts';
@@ -39,6 +40,8 @@ export interface Desk {
   openHiring(): void;
   /** Opens the incidents panel and closes the other panels. */
   openIncidents(): void;
+  /** Opens the staff board and closes the other panels; false while no station is staffed (R55). */
+  openBoard(): boolean;
 }
 
 export interface DeskActions {
@@ -142,7 +145,8 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   // An escalation's button opens the station where it is decided, as the list does (R7).
   let openStationFor: (id: StationId) => void = () => {};
   const escalations = createEscalationsPanel(doc, params, { openStation: (id) => openStationFor(id) });
-  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations' | 'incidents', Toggle>();
+  const board = createBoardPanel(doc, params);
+  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations' | 'incidents' | 'board', Toggle>();
   const only = (target: Toggle) => {
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
   };
@@ -158,7 +162,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     },
   });
   // A panel opened from another, as the incidents panel opens the rules builder or the hiring screen.
-  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents') => {
+  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents' | 'board') => {
     const target = toggles.get(key) as Toggle;
     only(target);
     if (!target.panel.open) target.set(true);
@@ -239,7 +243,16 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('incidents', incidentsToggle);
   incidentsItem.append(incidentsName, doc.createTextNode(' · Staff decisions that cost money, traced, with your responses. '), incidentsBacklog, doc.createTextNode(' '), incidentsToggle.button);
   list.append(incidentsItem);
-  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element);
+  // The staff board is offered only while at least one station is staffed (R55).
+  const boardItem = doc.createElement('li');
+  boardItem.hidden = true;
+  const boardName = doc.createElement('strong');
+  boardName.textContent = 'Staff board';
+  const boardToggle = toggleButton(doc, 'Staff board', board);
+  toggles.set('board', boardToggle);
+  boardItem.append(boardName, doc.createTextNode(' · Each staffed station’s backlog, work today, decisions by rule, losses and incidents. '), boardToggle.button);
+  list.append(boardItem);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element, board.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -278,10 +291,19 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       escalations.update(state);
       set(incidentsBacklog, incidentsBacklogText(state));
       incidents.update(state);
+      const staffed = state.staff.members.length > 0;
+      if (boardItem.hidden === staffed) boardItem.hidden = !staffed;
+      if (!staffed && board.open) boardToggle.set(false);
+      board.update(state);
     },
     openStation,
     openIncidents() {
       show('incidents');
+    },
+    openBoard() {
+      if (boardItem.hidden) return false;
+      show('board');
+      return true;
     },
     openHiring() {
       only(hiringToggle);

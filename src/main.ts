@@ -31,6 +31,8 @@ import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
+import { wallLines, type WallLine } from './view3d/board.ts';
+import { boardModel } from './ui/panels/board.ts';
 import type { StaffSeat } from './view3d/staff.ts';
 import type { GameState } from './sim/state.ts';
 
@@ -94,6 +96,17 @@ async function boot(app: HTMLElement): Promise<void> {
   const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
   // Each hire's desk in the garage, beside the station they work.
   const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
+  // The staff board on the wall (R55), worked out again only when a record it reads has changed.
+  let boardFrom: readonly unknown[] = [];
+  let board: readonly WallLine[] = [];
+  const boardOf = (state: GameState): readonly WallLine[] => {
+    const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day];
+    if (from.some((x, i) => x !== boardFrom[i])) {
+      boardFrom = from;
+      board = wallLines(boardModel(state, PARAMS));
+    }
+    return board;
+  };
   // Set once the pause rules exist, below.
   let onHiringScreen: (open: boolean) => void = () => {};
   let onRulesBuilder: (open: boolean) => void = () => {};
@@ -117,6 +130,7 @@ async function boot(app: HTMLElement): Promise<void> {
     const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
     if (strength > 0) view?.shake(strength);
     view?.setStaff(seatsOf(state));
+    view?.setBoard(boardOf(state));
   });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
@@ -236,6 +250,7 @@ async function boot(app: HTMLElement): Promise<void> {
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
         view.setStaff(seatsOf(store.state));
+        view.setBoard(boardOf(store.state));
       } else {
         fallback = 'no-webgl2';
       }
