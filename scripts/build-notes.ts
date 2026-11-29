@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Flags } from '../src/params/flags.ts';
-import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, RATIO_BANDS, type MerchantTypeId, type Params, type RatioBand } from '../src/params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, RATIO_BANDS, STAFF_ROLES, type MerchantTypeId, type Params, type RatioBand, type StaffRole } from '../src/params/params.ts';
 import { EVIDENCE_LABELS, REASON_LABELS } from '../src/sim/disputes.ts';
 import { formatClockTime, formatMoney } from '../src/ui/format.ts';
 import { formatCompression, formatRealDuration, timeCompressionText } from '../src/ui/notice.ts';
@@ -86,6 +86,23 @@ function merchantTypeNote(type: MerchantTypeId): ParamNote {
     },
     standsFor: 'A merchant segment with its pricing and a typical underwriting risk profile; each merchant draws its own hidden rates from these ranges.',
     simplified: 'Three types; rates are per payment (failure per business day) and fixed for the merchant’s life.',
+  };
+}
+
+function staffRoleNote(role: StaffRole): ParamNote {
+  const path = `staff.roles.${role}`;
+  return {
+    name: `Staff role: ${role}`,
+    show: (v) => {
+      const at = (key: string) => field(v, key, path);
+      return [
+        `${String(at('name'))}, at the ${String(at('station'))} station`,
+        `salary ${formatMoney(whole(at('salaryBasePence'), `${path}.salaryBasePence`))} a pay period at skill 1, plus ${formatMoney(whole(at('salaryPerSkillPence'), `${path}.salaryPerSkillPence`))} for each skill level above it`,
+        `${count(whole(at('capacityBase'), `${path}.capacityBase`), 'item')} a business day at skill 1, plus ${whole(at('capacityPerSkill'), `${path}.capacityPerSkill`)} for each skill level above it`,
+      ].join('; ');
+    },
+    standsFor: 'A payments operations role: the analyst or underwriter who works one queue for you.',
+    simplified: 'Salaries are scaled down to a garage start-up’s volume; capacity is a fixed number of items a day, set by skill.',
   };
 }
 
@@ -447,6 +464,41 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'Nothing in the real world: chargebacks come when cardholders dispute, often weeks later. The tutorial brings one forward so you meet one by day 2.',
     simplified: 'A fraudulent payment is charged back for fraud; a genuine one for a non-fraud reason, never fraud. It still costs the amount and the fee.',
   },
+  'staff.unlockByDay': {
+    name: 'Hiring unlocks',
+    show: (v) => `once you have reviewed a payment, responded to a chargeback and run a settlement, or at the cutoff of business day ${whole(v, 'staff.unlockByDay')} at the latest`,
+    standsFor: 'The point a founder doing every job alone needs help.',
+    simplified: 'Until your first hire the run cannot end: a founder loan covers any cash shortfall and a sponsor bank termination waits for the first review after the hire.',
+  },
+  'staff.candidatesPerRole': {
+    name: 'Candidates for each role',
+    show: (v) => {
+      const min = whole(field(v, 'min', 'staff.candidatesPerRole'), 'staff.candidatesPerRole.min');
+      const max = whole(field(v, 'max', 'staff.candidatesPerRole'), 'staff.candidatesPerRole.max');
+      return min === max ? `${min}` : `${min} to ${max}`;
+    },
+    standsFor: 'A shortlist after screening.',
+    simplified: 'Every candidate is fictional; no interviews, notice periods or recruiters’ fees.',
+  },
+  'staff.maxSkill': {
+    name: 'Skill levels',
+    show: (v) => `1 to ${whole(v, 'staff.maxSkill')}`,
+    standsFor: 'How experienced an analyst is: higher skill works more items a day and costs more.',
+    simplified: 'One number for all of a person’s experience.',
+  },
+  'staff.salaryNoisePence': {
+    name: 'Salary spread between candidates',
+    show: (v) => `up to ${formatMoney(whole(v, 'staff.salaryNoisePence'))} either side of the rate for their skill`,
+    standsFor: 'Candidates of the same skill asking for different pay.',
+    simplified: 'No negotiation, raises or bonuses.',
+  },
+  'staff.payPeriodDays': {
+    name: 'Payday',
+    show: (v) => `the cutoff of every ${count(whole(v, 'staff.payPeriodDays'), 'business day')}, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period`,
+    standsFor: 'A monthly payroll run.',
+    simplified: 'Salaries are paid from cash with no tax, pension or national insurance; a payroll cash cannot cover ends the run once you have staff.',
+  },
+  ...Object.fromEntries(STAFF_ROLES.map((role) => [`staff.roles.${role}`, staffRoleNote(role)])),
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

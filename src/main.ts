@@ -21,6 +21,7 @@ import { createInitialState } from './sim/state.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
+import { createHirePrompt } from './ui/hiring.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -29,12 +30,16 @@ import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
+import type { StaffSeat } from './view3d/staff.ts';
+import type { GameState } from './sim/state.ts';
 
 // Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
 // station panels over it, or the 2D desk alone where there is no WebGL2, the WebGL context was lost
 // and not restored within 3 s, or 2D desk mode is on; the desk says why when the player did not
 // choose it (R9). Either way it is the same store, so the same game. Game time comes from the
-// fixed-step loop and stops with the pause rules, and a tutorial prompt stops it too (R16, R61).
+// fixed-step loop and stops with the pause rules; a tutorial prompt and the hiring screen stop it too
+// (R16, R61). When hiring unlocks the game prompts the first hire, and each hire gets a desk in the
+// garage (R45, R47).
 // Later tasks add saving and continuing.
 
 function browserStorage(): KeyValueStorage | null {
@@ -86,6 +91,10 @@ async function boot(app: HTMLElement): Promise<void> {
   // What has made 3D unavailable on this page, if anything; it never clears (R9).
   let fallback: Fallback | null = null;
   const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  // Each hire's desk in the garage, beside the station they work.
+  const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
+  // Set once the pause rules exist, below.
+  let onHiringScreen: (open: boolean) => void = () => {};
   const sceneOn = () => view !== null && playing && mode().scene === '3d';
   const desk = createDesk(document, PARAMS, {
     command,
@@ -94,6 +103,7 @@ async function boot(app: HTMLElement): Promise<void> {
     onStationOpen: (id) => {
       if (sceneOn()) view?.pick(id);
     },
+    onHiringScreen: (open) => onHiringScreen(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
@@ -103,6 +113,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Money going wrong shakes the 3D view, unless reduced motion is on (R11).
     const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
     if (strength > 0) view?.shake(strength);
+    view?.setStaff(seatsOf(state));
   });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
@@ -127,6 +138,21 @@ async function boot(app: HTMLElement): Promise<void> {
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
+  // No game time passes while the hiring screen is open (R16).
+  onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
+  // The desk is drawn each frame while time runs; while it is paused (the hiring screen open), a
+  // command still changes the game, so it is drawn then too.
+  store.subscribe((state) => {
+    if (!pause.running) desk.update(state);
+  });
+  // The prompt to make the first hire, once hiring unlocks (R45).
+  const hirePrompt = createHirePrompt(document, PARAMS, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    openHiring: () => desk.openHiring(),
+  });
+  store.subscribe((state) => hirePrompt.update(state));
+  hirePrompt.update(store.state);
   // While a tutorial prompt shows, the core plays no time and the loop stops (R16).
   const tutorial = createTutorialCard(document, {
     command,
@@ -200,6 +226,7 @@ async function boot(app: HTMLElement): Promise<void> {
       if (view !== null) {
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
+        view.setStaff(seatsOf(store.state));
       } else {
         fallback = 'no-webgl2';
       }
@@ -236,7 +263,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, tutorial.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

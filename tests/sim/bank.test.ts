@@ -22,11 +22,12 @@ import { minuteOfDay } from '../../src/sim/clock.ts';
 import { balance, merchantAccount, post } from '../../src/sim/ledger.ts';
 import { settlementPreview, type SettledMerchant } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
-import { review, setCash, withRecords, type Records } from './bank.fixtures.ts';
+// The run can end only after the first hire (R41); these tests are about how it ends.
+import { hired, review, setCash, withRecords, type Records } from './bank.fixtures.ts';
 
 const P = PARAMS;
 const DAY_MS = P.clock.realMsPerBusinessDay;
-const start = createInitialState(1, P);
+const start = hired(createInitialState(1, P));
 
 function withBank(over: Partial<BankParams>): Params {
   return { ...P, bank: { ...P.bank, ...over } };
@@ -380,7 +381,7 @@ describe('the end of the run when cash cannot cover a debit that has to happen (
   // A game on day 1 with one chargeback due at the open of day 2, and no settlement run.
   function withChargebackDue(): { state: GameState; amount: number } {
     for (let seed = 1; seed < 200; seed++) {
-      let s = createInitialState(seed, P);
+      let s = hired(createInitialState(seed, P));
       let n = 0;
       for (let ms = 0; ms < DAY_MS - 1_000; ms += 1_000) {
         s = tick(s, 1_000, P).state;
@@ -466,7 +467,7 @@ describe('the end of the run when cash cannot cover a debit that has to happen (
   // by the first merchant, and the collateral the first settlement needs already held, so the batch
   // posts a cash debit for the first merchant before a cash credit for the second.
   function nettedBatch(refund: number): { state: GameState; net: number; refundLine: number } {
-    let s = createInitialState(1, P);
+    let s = hired(createInitialState(1, P));
     const [m1, m2] = s.merchants;
     let n = 0;
     for (let ms = 0; ms < DAY_MS - 60_000; ms += 1_000) {
@@ -562,7 +563,7 @@ describe('the end of the run when cash cannot cover a debit that has to happen (
       disputes: { ...P.disputes, baseWinBps: Object.fromEntries(Object.keys(P.disputes.baseWinBps).map((k) => [k, 10_000])) as Params['disputes']['baseWinBps'] },
       merchants: { ...P.merchants, types: Object.fromEntries(Object.entries(P.merchants.types).map(([k, t]) => [k, { ...t, fraudBps: { minBps: 3_000, maxBps: 3_000 } }])) as unknown as Params['merchants']['types'] },
     };
-    let s = createInitialState(5, W);
+    let s = hired(createInitialState(5, W));
     let n = 0;
     for (;;) {
       for (let ms = 0; ms < DAY_MS - 1_000; ms += 1_000) {

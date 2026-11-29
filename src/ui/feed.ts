@@ -114,6 +114,23 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
         text: `Settlement was not run before the Day ${m.day} cutoff, so ${formatMoney(m.total)} of payouts are paid a business day late (${who}). Each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`,
       };
     }
+    case 'founderLoan': {
+      const l = cause.loan;
+      return {
+        title: `Founder loan: ${formatMoney(l.amount)} into your cash`,
+        text:
+          `Cash could not cover ${l.covers}, so you lent the company ${formatMoney(l.amount)} from your own pocket. It stays on the books as a founder loan. ` +
+          'Until your first hire the company cannot go under; after it, a debit cash cannot cover ends the run.',
+      };
+    }
+    case 'payroll': {
+      const d = cause.payday;
+      const who = d.lines.map((line) => `${state.staff.members.find((m) => m.id === line.staffId)?.name ?? line.staffId} ${formatMoney(line.amount)} for ${count(line.days, 'day')}`).join(', ');
+      return {
+        title: `Payday: ${formatMoney(d.total)} in salaries from your cash`,
+        text: `Salaries for business days ${d.fromDay}–${d.toDay}, each paid for the days they were on staff in the period: ${who}.`,
+      };
+    }
   }
 }
 
@@ -140,7 +157,9 @@ export function feedInputsChanged(drawn: GameState | null, state: GameState): bo
     drawn.refunds !== state.refunds ||
     drawn.bank !== state.bank ||
     drawn.settlement !== state.settlement ||
-    drawn.merchants !== state.merchants
+    drawn.merchants !== state.merchants ||
+    drawn.staff !== state.staff ||
+    drawn.payroll !== state.payroll
   );
 }
 

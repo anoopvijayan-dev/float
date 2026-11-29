@@ -20,6 +20,7 @@ import { KeyboardMouse } from './input/keyboard-mouse.ts';
 import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
 import { CameraMotion, NO_OFFSET, type ViewOffset } from './motion.ts';
 import { QualityGovernor, pixelRatio, type RenderQuality } from './quality.ts';
+import { StaffDesks, type StaffSeat } from './staff.ts';
 import { GARAGE, PLACEMENTS, SPAWN, placement, stationInView, type StationId } from './stations.ts';
 import { Travel } from './travel.ts';
 
@@ -61,6 +62,8 @@ export interface View3d {
   shake(strength: number): void;
   /** Moves the player to a station and opens its panel (R7). */
   pick(id: StationId): void;
+  /** Puts a desk in the garage for each member of staff, beside the station they work (R47). */
+  setStaff(seats: readonly StaffSeat[]): void;
   /** Draws the current view now, running or not. */
   draw(): void;
   /** Stops drawing and taking input for good, and takes the canvas and overlay off the page. */
@@ -104,6 +107,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   }
   const win = doc.defaultView;
   let garage: Garage = buildGarage(doc);
+  let staffDesks = new StaffDesks(doc, garage.scene);
+  let seats: readonly StaffSeat[] = [];
   prepareShadows(garage);
   const governor = new QualityGovernor(options.quality);
   const motion = new CameraMotion();
@@ -264,6 +269,8 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       return;
     }
     garage = buildGarage(doc);
+    staffDesks = new StaffDesks(doc, garage.scene);
+    staffDesks.sync(seats);
     prepareShadows(garage);
     stationObjects = [...garage.stations.values()];
     applyQuality();
@@ -346,6 +353,13 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       motion.shake(strength, options.reducedMotion());
     },
     pick,
+    setStaff(next) {
+      seats = next;
+      if (!staffDesks.sync(seats)) return;
+      // New meshes take the current rung's shadows and effects, and the still frame is drawn again.
+      prepareShadows(garage);
+      applyQuality();
+    },
     draw,
     dispose() {
       view.setRunning(false);

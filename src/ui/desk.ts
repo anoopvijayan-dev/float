@@ -10,6 +10,7 @@ import { authorisationQueue } from '../sim/payments.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { createFeedPanel } from './feed.ts';
+import { createHiringPanel } from './hiring.ts';
 import { createHud } from './hud.ts';
 import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
@@ -29,6 +30,8 @@ export interface Desk {
   hasPanel(id: StationId): boolean;
   /** The name of the panel open now, or null. */
   openPanel(): string | null;
+  /** Opens the hiring screen and closes the other panels. */
+  openHiring(): void;
 }
 
 export interface DeskActions {
@@ -36,6 +39,8 @@ export interface DeskActions {
   readonly dispatch: (command: Command) => void;
   /** A station's panel was opened from the list, so the 3D view can move the player there (R7). */
   readonly onStationOpen?: (id: StationId) => void;
+  /** The hiring screen opened or closed: game time stops while it is open (R16). */
+  readonly onHiringScreen?: (open: boolean) => void;
 }
 
 type StationId = (typeof STATIONS)[number]['id'];
@@ -50,6 +55,13 @@ export function settlementBacklogText(state: GameState): string {
   const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
   if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
   return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+}
+
+/** Whether hiring is open yet, and who is on staff. */
+export function hiringStatusText(state: GameState): string {
+  const n = state.staff.members.length;
+  if (state.staff.unlocked === null) return 'Not open yet.';
+  return n === 0 ? 'Open: nobody on staff yet.' : `${n === 1 ? '1 person' : `${n} people`} on staff.`;
 }
 
 /** The disputes station's backlog: how many chargebacks wait for a response, and the first deadline. */
@@ -106,11 +118,12 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const disputes = createDisputesPanel(doc, params, actions);
   const merchants = createMerchantsPanel(doc, params, actions);
   const ledger = createLedgerPanel(doc, params);
+  const hiring = createHiringPanel(doc, params, { ...actions, onOpenChange: (open) => actions.onHiringScreen?.(open) });
   const panels: Partial<Record<StationId, Togglable>> = { authorisation: auth, disputes, settlement, ledger };
   // The job stations show their backlog; the ledger has none.
   const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
   const backlogOf: Partial<Record<StationId, HTMLElement>> = backlogs;
-  const toggles = new Map<StationId | 'merchants' | 'feed', Toggle>();
+  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring', Toggle>();
   const only = (target: Toggle) => {
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
   };
@@ -156,7 +169,15 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('feed', feedToggle);
   feedItem.append(feedName, doc.createTextNode(' · Money that moved without your say, and why. '), feedToggle.button);
   list.append(feedItem);
-  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element);
+  const hiringItem = doc.createElement('li');
+  const hiringName = doc.createElement('strong');
+  hiringName.textContent = 'Hiring';
+  const hiringStatus = doc.createElement('span');
+  const hiringToggle = toggleButton(doc, 'Hiring', hiring);
+  toggles.set('hiring', hiringToggle);
+  hiringItem.append(hiringName, doc.createTextNode(' · Staff to work a station’s queue. '), hiringStatus, doc.createTextNode(' '), hiringToggle.button);
+  list.append(hiringItem);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -173,6 +194,8 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       merchants.update(state);
       ledger.update(state);
       feed.update(state);
+      set(hiringStatus, hiringStatusText(state));
+      hiring.update(state);
     },
     openStation(id) {
       const target = toggles.get(id);
@@ -185,6 +208,12 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
         target.panel.element.focus({ preventScroll: true });
       }
       return true;
+    },
+    openHiring() {
+      only(hiringToggle);
+      if (!hiring.open) hiringToggle.set(true);
+      hiring.element.tabIndex = -1;
+      hiring.element.focus({ preventScroll: true });
     },
     hasPanel(id) {
       return toggles.has(id);

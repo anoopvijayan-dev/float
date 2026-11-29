@@ -79,11 +79,11 @@ output { color: var(--amber); }
   animation: none !important;
   scroll-behavior: auto !important;
 }
-/* Links to the model notes, the one-time time notice (R15, R59), the 2D desk switch notice (R9) and the tutorial prompt (R61). Links are 44 px tall touch targets (R6). */
+/* Links to the model notes, the one-time time notice (R15, R59), the 2D desk switch notice (R9) the tutorial prompt (R61) and the first-hire prompt (R45). Links are 44 px tall touch targets (R6). */
 a { color: var(--amber); }
 .notes-link { margin: 16px 0 0; }
 .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
-.notice, .switch-notice, .tutorial {
+.notice, .switch-notice, .tutorial, .hire-prompt {
   margin: 0 0 16px;
   padding: 12px 16px;
   background: #151a21;
@@ -91,10 +91,10 @@ a { color: var(--amber); }
   border-left: 4px solid var(--amber);
   border-radius: 8px;
 }
-.notice[hidden], .switch-notice[hidden], .tutorial[hidden] { display: none; }
-.notice h2, .switch-notice h2, .tutorial h2 { margin: 0 0 8px; font-size: 18px; }
-.notice p, .switch-notice p, .tutorial p { margin: 0; color: var(--text); }
-.notice .actions, .switch-notice .actions, .tutorial .actions { align-items: center; margin-top: 12px; }
+.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden] { display: none; }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p { margin: 0; color: var(--text); }
+.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions { align-items: center; margin-top: 12px; }
 .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
 
 /* Station panels (R8): body text at least 16 CSS px on a phone. */
@@ -213,3 +213,11 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 :root[data-scene="3d"]:has(.panel:not([hidden])) .overlay3d .prompt {
   width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+
+/* The hiring screen (R47): each candidate's skill, salary and capacity as a short list, with a 44 px Hire button (R6). */
+.hiring .role { margin-top: 12px; }
+.hiring .candidate { margin: 8px 0; padding: 8px 12px; border: 1px solid #3a4655; border-radius: 8px; }
+.hiring .candidate h4 { margin: 0 0 4px; }
+.hiring .candidate dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 8px; }
+.hiring .candidate dd { margin: 0; }
+.hiring button { min-height: 44px; min-width: 44px; }

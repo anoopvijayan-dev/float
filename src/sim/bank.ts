@@ -21,10 +21,17 @@
 // reserve release) is posted, and the run ends as cash goes below zero. A settlement batch counts as one
 // debit or credit, its net, as the network settles it in one go. Once the run has ended, time
 // stops and commands are refused; the record keeps the chain of events that led there.
+//
+// Until the player makes their first hire the run cannot end (R41, P14). Any shortfall in cash, a
+// refused debit or a posted one, is covered by a founder loan: the founder lends the company the
+// difference, posted from the founder loan account to cash and kept on the books. A review that
+// would terminate is deferred: the termination is kept pending and takes effect at the first review
+// after the hire that is not a pass; a review that passes clears it.
 
 import { RATIO_BANDS, type BankParams, type Params, type RatioBand } from '../params/params.ts';
 import { balance, post, type Posting } from './ledger.ts';
 import { applyBps, BPS_PER_WHOLE, mulDivHalfUp, type Pence } from './money.ts';
+import { firstHireMade } from './staff/hiring.ts';
 import type { GameState } from './state.ts';
 
 export interface MonitoringPeriod {
@@ -46,7 +53,8 @@ export interface PeriodRatio extends MonitoringPeriod {
   readonly band: RatioBand;
 }
 
-export type ReviewOutcome = 'pass' | 'warning' | 'fine' | 'termination';
+/** `terminationDeferred`: the bank would terminate, but the first hire has not been made yet (R41). */
+export type ReviewOutcome = 'pass' | 'warning' | 'fine' | 'termination' | 'terminationDeferred';
 
 /** The figures a review used, so its explanation never depends on the parameters of a later build. */
 export interface ReviewThresholds {
@@ -67,6 +75,8 @@ export interface BankReview extends PeriodRatio {
   readonly fine: Pence;
   /** The posting that took the fine from cash, or null (no fine, or cash could not cover it). */
   readonly finePostingId: string | null;
+  /** On a termination, the earlier period whose deferred termination it carries out; otherwise null. */
+  readonly deferredFrom: number | null;
 }
 
 export interface CollateralRequirement {
@@ -113,7 +123,7 @@ export type RunEndCause = 'cashShortfall' | 'terminated';
 
 /** The debit cash could not cover. */
 export interface UncoveredDebit {
-  readonly what: 'collateral' | 'fine' | 'posting';
+  readonly what: 'collateral' | 'fine' | 'payroll' | 'posting';
   readonly memo: string;
   readonly amount: Pence;
   readonly cashBefore: Pence;
@@ -146,15 +156,35 @@ export interface RunEnd {
   readonly chain: readonly ChainLink[];
 }
 
+/** Money the founder lent the company to cover a shortfall before the first hire (R41). */
+export interface FounderLoan {
+  readonly day: number;
+  readonly minute: number;
+  readonly amount: Pence;
+  readonly postingId: string;
+  /** What the shortfall was for: the debit's memo. */
+  readonly covers: string;
+}
+
 export interface BankState {
   /** One per settlement, oldest first. */
   readonly assessments: readonly CollateralAssessment[];
   /** One per monitoring period that has ended, oldest first. */
   readonly reviews: readonly BankReview[];
+  /** Every founder loan, oldest first. */
+  readonly founderLoans: readonly FounderLoan[];
+  /** The period whose termination was deferred and is still pending, or null. */
+  readonly deferredTermination: number | null;
   readonly runEnd: RunEnd | null;
 }
 
-export const EMPTY_BANK: BankState = Object.freeze({ assessments: Object.freeze([]), reviews: Object.freeze([]), runEnd: null });
+export const EMPTY_BANK: BankState = Object.freeze({
+  assessments: Object.freeze([]),
+  reviews: Object.freeze([]),
+  founderLoans: Object.freeze([]),
+  deferredTermination: null,
+  runEnd: null,
+});
 
 export type BankEvent =
   | {
@@ -177,6 +207,7 @@ export type BankEvent =
       readonly fine: Pence;
       readonly postingId: string | null;
     }
+  | { readonly type: 'founderLoanDrawn'; readonly amount: Pence; readonly postingId: string }
   | { readonly type: 'runEnded'; readonly cause: RunEndCause; readonly day: number; readonly minute: number };
 
 /** The most links a run end keeps: the latest ones. */
@@ -279,6 +310,8 @@ export function settleCollateral(state: GameState, batchId: string, at: { readon
   const memo = `Collateral top-up to the sponsor bank at ${batchId}`;
   const record = (postingId: string | null): CollateralAssessment => ({ ...requirement, ...at, batchId, heldBefore, topUp, postingId, reasons });
   if (topUp === 0) return { state: withBank(state, { assessments: [...state.bank.assessments, record(null)] }), events: [] };
+  const covered = coverDebit(state, topUp, at, memo);
+  state = covered.state;
   const cash = balance(state.ledger, 'cash');
   if (cash < topUp) {
     const recorded = withBank(state, { assessments: [...state.bank.assessments, record(null)] });
@@ -293,7 +326,7 @@ export function settleCollateral(state: GameState, batchId: string, at: { readon
     ],
   });
   const next = withBank({ ...state, ledger: made.ledger }, { assessments: [...state.bank.assessments, record(made.posting.id)] });
-  return { state: next, events: [{ type: 'collateralToppedUp', batchId, required: requirement.required, heldBefore, amount: topUp, postingId: made.posting.id, reasons }] };
+  return { state: next, events: [...covered.events, { type: 'collateralToppedUp', batchId, required: requirement.required, heldBefore, amount: topUp, postingId: made.posting.id, reasons }] };
 }
 
 /** The outcome of a period in `band` after `excessiveInARow` excessive periods, this one included. */
@@ -314,7 +347,14 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
   const ratio = periodRatio(state, period, params);
   const last = state.bank.reviews[state.bank.reviews.length - 1];
   const excessiveInARow = ratio.band !== 'excessive' ? 0 : (last?.excessiveInARow ?? 0) + 1;
-  const outcome = reviewOutcome(ratio.band, excessiveInARow, bank);
+  const judged = reviewOutcome(ratio.band, excessiveInARow, bank);
+  // Before the first hire a termination waits; after it, one still pending is carried out by the first review that is not a pass (R41).
+  const hired = firstHireMade(state);
+  const pending = state.bank.deferredTermination;
+  const carriesOut = hired && pending !== null && judged !== 'pass' && judged !== 'termination';
+  const outcome: ReviewOutcome = judged === 'termination' && !hired ? 'terminationDeferred' : carriesOut ? 'termination' : judged;
+  const deferredFrom = carriesOut ? pending : null;
+  const deferredTermination = outcome === 'pass' ? null : outcome === 'terminationDeferred' ? (pending ?? period.period) : pending;
   const minute = params.clock.cutoffMinute;
   const thresholds: ReviewThresholds = {
     earlyWarningBps: bank.earlyWarningBps,
@@ -323,7 +363,8 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
     terminateAfterExcessive: bank.terminateAfterExcessive,
   };
   const fine = outcome === 'fine' ? bank.finePence : 0;
-  const review = (finePostingId: string | null): BankReview => ({ ...ratio, day, minute, outcome, excessiveInARow, thresholds, fine, finePostingId });
+  const review = (finePostingId: string | null): BankReview => ({ ...ratio, day, minute, outcome, excessiveInARow, thresholds, fine, finePostingId, deferredFrom });
+  state = withBank(state, { deferredTermination });
   const event = (r: BankReview): BankEvent => ({
     type: 'bankReviewed',
     period: r.period,
@@ -346,6 +387,8 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
     return { state: withBank(state, { reviews: [...state.bank.reviews, r] }), events: [event(r)] };
   }
   const memo = `Sponsor bank fine for monitoring period ${period.period}: chargeback ratio excessive`;
+  const covered = coverDebit(state, fine, at, memo);
+  state = covered.state;
   const cash = balance(state.ledger, 'cash');
   if (cash < fine) {
     const r = review(null);
@@ -361,7 +404,7 @@ export function reviewPeriod(state: GameState, day: number, params: Params): { s
     ],
   });
   const r = review(made.posting.id);
-  return { state: withBank({ ...state, ledger: made.ledger }, { reviews: [...state.bank.reviews, r] }), events: [event(r)] };
+  return { state: withBank({ ...state, ledger: made.ledger }, { reviews: [...state.bank.reviews, r] }), events: [...covered.events, event(r)] };
 }
 
 /**
@@ -423,6 +466,7 @@ function cashMoves(state: GameState): CashMove[] {
  */
 export function checkCash(before: GameState, after: GameState): { state: GameState; events: BankEvent[] } {
   if (after.bank.runEnd !== null || after === before) return { state: after, events: [] };
+  if (!firstHireMade(after)) return coverShortfall(before, after);
   const firstNew = before.ledger.nextSeq;
   let cash = 0;
   // The last movement before `before` to cross below zero, should cash already have been below it.
@@ -440,6 +484,52 @@ export function checkCash(before: GameState, after: GameState): { state: GameSta
   return { state: after, events: [] };
 }
 
+/**
+ * Before the first hire: lends the company `amount` from the founder, at `at`, to cover `covers`
+ * (R41). The loan is a posting from the founder loan account to cash, so it is on the books.
+ */
+export function drawFounderLoan(state: GameState, amount: Pence, at: { readonly day: number; readonly minute: number }, covers: string): { state: GameState; events: BankEvent[] } {
+  if (firstHireMade(state)) throw new RangeError('the founder lends only before the first hire');
+  const made = post(state.ledger, {
+    ...at,
+    memo: `Founder loan to cover ${covers}`,
+    lines: [
+      { account: 'cash', amount },
+      { account: 'founderLoan', amount: -amount },
+    ],
+  });
+  const loan: FounderLoan = { ...at, amount, postingId: made.posting.id, covers };
+  return {
+    state: withBank({ ...state, ledger: made.ledger }, { founderLoans: [...state.bank.founderLoans, loan] }),
+    events: [{ type: 'founderLoanDrawn', amount, postingId: made.posting.id }],
+  };
+}
+
+/** Before the first hire, lends what cash lacks to cover a debit of `amount`; otherwise changes nothing. */
+function coverDebit(state: GameState, amount: Pence, at: { readonly day: number; readonly minute: number }, memo: string): { state: GameState; events: BankEvent[] } {
+  const short = amount - balance(state.ledger, 'cash');
+  if (short <= 0 || firstHireMade(state)) return { state, events: [] };
+  return drawFounderLoan(state, short, at, `“${memo}”`);
+}
+
+/**
+ * Before the first hire: when the postings since `before` left cash below zero, the founder lends the
+ * difference, at the time of the first of them that took cash below zero, for that debit.
+ */
+function coverShortfall(before: GameState, after: GameState): { state: GameState; events: BankEvent[] } {
+  const cash = balance(after.ledger, 'cash');
+  if (cash >= 0) return { state: after, events: [] };
+  let running = 0;
+  let crossing: CashMove | undefined;
+  for (const move of cashMoves(after)) {
+    if (crossing === undefined && move.seq >= before.ledger.nextSeq && running >= 0 && running + move.change < 0) crossing = move;
+    running += move.change;
+  }
+  // Cash below zero must have been taken there by a posting since `before`, as cash is never left below zero before the hire.
+  const debit = crossing ?? cashMoves(after)[cashMoves(after).length - 1];
+  return drawFounderLoan(after, -cash, { day: debit.day, minute: debit.minute }, `“${debit.memo}”`);
+}
+
 /** The run's end with the chain of events that led there. */
 export function endRun(
   state: GameState,
@@ -449,6 +539,7 @@ export function endRun(
   period: number | null,
 ): { state: GameState; events: BankEvent[] } {
   if (state.bank.runEnd !== null) throw new RangeError('the run has already ended');
+  if (!firstHireMade(state)) throw new RangeError('the run cannot end before the first hire');
   const runEnd: RunEnd = { ...at, cause, debit, period, chain: runEndChain(state, cause, at, debit) };
   return { state: withBank(state, { runEnd }), events: [{ type: 'runEnded', cause, ...at }] };
 }

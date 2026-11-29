@@ -1,6 +1,7 @@
 // Cause records (R57, R58). Every posting the game makes is already named by the record that made
 // it: a payment's capture, a settlement batch's merchant line, a reserve hold and its release, a
-// payout, a refund, a chargeback with its recovery or its win, a collateral top-up and a fine. This
+// payout, a refund, a chargeback with its recovery or its win, a collateral top-up, a fine, a founder
+// loan and a payroll. This
 // module reads those records, never a second store, so what it says always agrees with the ledger.
 //
 // It answers three questions for the ledger view and the event feed:
@@ -12,7 +13,7 @@
 //
 // It returns records, not sentences: the UI words them (src/ui/feed.ts, src/ui/panels/ledger.ts).
 
-import type { BankReview, CollateralAssessment } from './bank.ts';
+import type { BankReview, CollateralAssessment, FounderLoan } from './bank.ts';
 import type { Chargeback, ChargebackOutcome, ChargebackRecovery, ChargebackResponse } from './disputes.ts';
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS, balances, merchantAccount, type AccountId, type LedgerState, type MerchantAccountKind, type Posting } from './ledger.ts';
 import type { Pence } from './money.ts';
@@ -20,6 +21,7 @@ import type { Payment, PaymentDecision } from './payments.ts';
 import type { Refund } from './refunds.ts';
 import type { ReserveHold } from './reserves.ts';
 import type { MissedCutoff, SettledMerchant, SettlementBatch } from './settlement.ts';
+import type { Payday } from './staff/payroll.ts';
 import type { GameState } from './state.ts';
 import type { ClockParams } from '../params/params.ts';
 
@@ -258,6 +260,8 @@ export type MoneyCause = At & {
     | { readonly kind: 'collateralToppedUp'; readonly assessment: CollateralAssessment }
     | { readonly kind: 'fined'; readonly review: BankReview }
     | { readonly kind: 'payoutsDelayed'; readonly missed: MissedCutoff }
+    | { readonly kind: 'founderLoan'; readonly loan: FounderLoan }
+    | { readonly kind: 'payroll'; readonly payday: Payday }
   );
 
 export type MoneyCauseKind = MoneyCause['kind'];
@@ -297,6 +301,14 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
   for (const review of state.bank.reviews) {
     const fine = posting(review.finePostingId);
     if (fine !== null) add({ kind: 'fined', key: `period-${review.period}:fine`, ...at(fine), posting: fine, paymentId: null, review });
+  }
+  for (const loan of state.bank.founderLoans) {
+    const lent = posting(loan.postingId) as Posting;
+    add({ kind: 'founderLoan', key: `${loan.postingId}:loan`, ...at(lent), posting: lent, paymentId: null, loan });
+  }
+  for (const payday of state.payroll.paydays) {
+    const paid = posting(payday.postingId);
+    if (paid !== null) add({ kind: 'payroll', key: `day-${payday.day}:payroll`, ...at(paid), posting: paid, paymentId: null, payday });
   }
   for (const missed of state.settlement.missed) {
     add({ kind: 'payoutsDelayed', key: `day-${missed.day}:delayed`, day: missed.day, minute: clock.cutoffMinute, posting: null, paymentId: null, missed });
