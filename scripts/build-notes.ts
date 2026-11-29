@@ -559,6 +559,25 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'The daily settlement run before the network’s cutoff.',
     simplified: 'One run a day; a slip leaves it unrun, and the cutoff passes.',
   },
+  'incidents.coachCostPence': {
+    name: 'Coaching a staff member',
+    show: (v) => `${formatMoney(whole(v, 'incidents.coachCostPence'))} from your cash when the coaching starts`,
+    standsFor: 'Training and supervision for an analyst after a costly mistake.',
+    simplified: 'One flat price; coaching raises skill by exactly one level and nothing else.',
+  },
+  'incidents.coachDays': {
+    name: 'Coaching takes',
+    show: (v) => `${count(whole(v, 'incidents.coachDays'), 'business day')}, then the staff member’s skill rises by one level at the open`,
+    standsFor: 'The weeks it takes training to show in an analyst’s work.',
+    simplified: 'Skill rises in one step at the end, not gradually; capacity and salary stay as they were.',
+  },
+  'incidents.firstMistakeChargebackDays': {
+    name: 'The first hire’s first costly mistake',
+    show: (v) =>
+      `guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a payment they approve is charged back ${count(whole(v, 'incidents.firstMistakeChargebackDays'), 'business day')} later, at the open`,
+    standsFor: 'The mistakes every new analyst makes in their first weeks.',
+    simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
+  },
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

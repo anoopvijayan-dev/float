@@ -232,7 +232,7 @@ describe('the staff modules stay inside the core', () => {
   it('use no DOM, clock, storage or Math.random, and import nothing from the shell or the UI', () => {
     const dir = resolve(import.meta.dirname, '../../src/sim/staff');
     const files = [...readdirSync(dir).filter((f) => f.endsWith('.ts')), ...readdirSync(join(dir, 'stations')).map((f) => `stations/${f}`)];
-    expect(files.sort()).toEqual(['hiring.ts', 'mistakes.ts', 'payroll.ts', 'rules.ts', 'stations/auth.ts', 'stations/disputes.ts', 'stations/settlement.ts', 'work.ts']);
+    expect(files.sort()).toEqual(['hiring.ts', 'incidents.ts', 'mistakes.ts', 'payroll.ts', 'rules.ts', 'stations/auth.ts', 'stations/disputes.ts', 'stations/settlement.ts', 'work.ts']);
     for (const file of files) {
       const source = readFileSync(join(dir, file), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')

@@ -22,6 +22,7 @@ import { tutorialPaused } from './sim/tutorial.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
+import { createIncidentNotice } from './ui/incident.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -157,6 +158,10 @@ async function boot(app: HTMLElement): Promise<void> {
   });
   store.subscribe((state) => hirePrompt.update(state));
   hirePrompt.update(store.state);
+  // A staff decision that cost money raises an incident; the notice says so without stopping play (R53).
+  const incidentNotice = createIncidentNotice(document, PARAMS, { openIncidents: () => desk.openIncidents() });
+  store.subscribe((state) => incidentNotice.update(state));
+  incidentNotice.update(store.state);
   // While a tutorial prompt shows, the core plays no time and the loop stops (R16).
   const tutorial = createTutorialCard(document, {
     command,
@@ -267,7 +272,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

@@ -21,8 +21,10 @@ import type { PaymentEvent } from '../payments.ts';
 import { chanceBps, createRng, type RngState } from '../rng.ts';
 import type { SettlementEvent } from '../settlement.ts';
 import type { GameState } from '../state.ts';
+import { firstMistakeMade, forceFirstMistake } from '../story.ts';
 import { msAtMinute } from '../tutorial.ts';
 import type { StaffMember } from './hiring.ts';
+import { isBenched } from './incidents.ts';
 import { judgementBps, misapplied, slipBps, type DoneAction, type MistakeKind } from './mistakes.ts';
 import { DEFAULT_RULE_SET, RULE_STATIONS, evaluate, parseRuleSet, type Fallback, type FallbackAction, type Rule, type RuleSet, type RuleSource, type RuleStation, type SignalValues, type StationAction } from './rules.ts';
 import { AUTH_WORK } from './stations/auth.ts';
@@ -193,8 +195,9 @@ export function allowanceAt(capacity: number, ms: number, params: Params): numbe
   return Math.floor((capacity * ms) / params.clock.realMsPerBusinessDay);
 }
 
+/** The members working `station`'s queue: those whose queue the player took back work nothing (R53). */
 function membersAt(state: GameState, station: RuleStation, params: Params): StaffMember[] {
-  return state.staff.members.filter((m) => stationOf(m, params) === station);
+  return state.staff.members.filter((m) => stationOf(m, params) === station && !isBenched(state, m.id));
 }
 
 /** Item ids escalated to the player, at any time. */
@@ -211,13 +214,16 @@ function countWorked(state: GameState, staffId: StaffHolder): GameState {
 
 /**
  * One item decided by one member (R49, R50): the first matching rule or the fallback, a slip or a
- * judgement error drawn at their rate, the action applied, and the decision recorded.
+ * judgement error drawn at their rate, the action applied, and the decision recorded. While the
+ * first hire's first costly mistake is still to come, it is made here instead of drawn (R52, story.ts).
  */
-export function decideItem(state: GameState, member: StaffMember, station: RuleStation, itemId: string, params: Params, events: (WorkEvent | ActionEvent)[]): GameState {
+export function decideItem(given: GameState, member: StaffMember, station: RuleStation, itemId: string, params: Params, events: (WorkEvent | ActionEvent)[]): GameState {
   const work = STATION_WORK[station];
-  const ruleSet = rulesOf(state, member.id);
-  const evaluation = evaluate(ruleSet, work.signals(state, itemId, params));
-  const queue = work.queueSize(state, member, membersAt(state, station, params).length, params);
+  const ruleSet = rulesOf(given, member.id);
+  const evaluation = evaluate(ruleSet, work.signals(given, itemId, params));
+  const queue = work.queueSize(given, member, membersAt(given, station, params).length, params);
+  const forced = forceFirstMistake(given, member, station, itemId, evaluation.action, params);
+  const state = forced?.state ?? given;
   let rng = state.work.rng;
   let done: DoneAction;
   let mistake: MistakeKind | null = null;
@@ -225,19 +231,25 @@ export function decideItem(state: GameState, member: StaffMember, station: RuleS
   if (evaluation.action === 'judgement') {
     const right = work.rightCall(state, itemId, params);
     errorBps = judgementBps(member.skill, params.work);
-    const draw = chanceBps(rng, errorBps);
-    rng = draw.rng;
-    const wrong = misapplied(station, right);
-    done = draw.value && wrong !== null ? wrong : right;
+    if (forced !== null) done = forced.done;
+    else {
+      const draw = chanceBps(rng, errorBps);
+      rng = draw.rng;
+      const wrong = misapplied(station, right);
+      done = draw.value && wrong !== null ? wrong : right;
+    }
     if (done !== right) mistake = 'judgement';
   } else if (evaluation.action === 'escalate') {
     done = 'escalate';
   } else {
     errorBps = slipBps(member.skill, queue, member.capacity, params.work);
-    const draw = chanceBps(rng, errorBps);
-    rng = draw.rng;
-    const wrong = misapplied(station, evaluation.action);
-    done = draw.value && wrong !== null ? wrong : evaluation.action;
+    if (forced !== null) done = forced.done;
+    else {
+      const draw = chanceBps(rng, errorBps);
+      rng = draw.rng;
+      const wrong = misapplied(station, evaluation.action);
+      done = draw.value && wrong !== null ? wrong : evaluation.action;
+    }
     if (done !== evaluation.action) mistake = 'slip';
     else if (work.costly(state, itemId, done, params)) mistake = 'yourRule';
   }
@@ -273,7 +285,7 @@ export function decideItem(state: GameState, member: StaffMember, station: RuleS
     events.push({ type: 'itemEscalated', escalationId: escalation.id, staffId, station, itemId, deadlineDay: deadline.day, deadlineMinute: deadline.minute });
   }
   next = { ...next, work: w };
-  return next;
+  return forced === null ? next : firstMistakeMade(next, id, station, itemId, params);
 }
 
 /**
@@ -289,7 +301,7 @@ export function workStaff(state: GameState, ms: number, params: Params): { state
   const settler = membersAt(next, 'settlement', params)[0];
   for (const member of next.staff.members) {
     const station = stationOf(member, params);
-    if (station === null) continue;
+    if (station === null || isBenched(next, member.id)) continue;
     const work = STATION_WORK[station];
     let allowance = station === 'settlement' ? (member === settler && ms >= settleFrom ? 1 : 0) : allowanceAt(member.capacity, ms, params) - workedToday(next, member.id);
     while (allowance > 0) {
@@ -317,7 +329,7 @@ export function msToNextWork(state: GameState, params: Params): number | null {
   if (settler !== undefined) points.push(msAtMinute(params.work.settlementRunMinute, params));
   for (const member of state.staff.members) {
     const station = stationOf(member, params);
-    if (station === null || station === 'settlement') continue;
+    if (station === null || station === 'settlement' || isBenched(state, member.id)) continue;
     // A disputes analyst's queue includes the chargebacks they are about to be given.
     const waiting =
       station === 'disputes'

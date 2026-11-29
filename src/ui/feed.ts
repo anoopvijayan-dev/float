@@ -1,9 +1,11 @@
 // The event feed (R57): one entry for each movement of money the player did not just choose (a
 // chargeback, its recovery or its win, a reserve hold or release, a merchant's refund, a collateral
-// top-up, a fine, or payouts delayed by a missed cutoff). Each says what caused it, the original
-// decision and who made it, the amounts and the accounts it touched, and can follow its payment in
-// the ledger view. Entries are read from the game's records (src/sim/explain.ts), so a reloaded game
-// shows the same feed; they are written as text only. Staff decisions join the feed with hiring.
+// top-up, a fine, a founder loan, payday, payouts delayed by a missed cutoff, and everything
+// staff did: the payments they approved, the batches they ran and every staff mistake that cost
+// money). Each says what caused it, the original decision and who made it, the amounts and the
+// accounts it touched, and can follow its payment in the ledger view. Entries are read from the
+// game's records (src/sim/explain.ts), so a reloaded game shows the same feed; they are written as
+// text only.
 
 import type { Params } from '../params/params.ts';
 import { REASON_LABELS } from '../sim/disputes.ts';
@@ -14,6 +16,9 @@ import { formatGameTime, formatMoney } from './format.ts';
 import { collateralText, reviewText } from './hud.ts';
 import { holderText, recoveryText } from './panels/disputes.ts';
 import { accountLabel, lineText, type LineView } from './panels/ledger.ts';
+import { costText, endSentence, incidentRuleText } from './incident.ts';
+import { MISTAKE_NAMES } from '../sim/staff/mistakes.ts';
+import type { AccountId, Posting } from '../sim/ledger.ts';
 
 /** How many entries the feed lists, newest first. */
 export const FEED_SHOWN = 40;
@@ -103,7 +108,7 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
       };
     }
     case 'collateralToppedUp':
-      return { title: `Collateral top-up: ${formatMoney(cause.assessment.topUp)} from your cash`, text: `At settlement ${cause.assessment.batchId}, which you ran: ${collateralText(cause.assessment)}` };
+      return { title: `Collateral top-up: ${formatMoney(cause.assessment.topUp)} from your cash`, text: `At settlement ${cause.assessment.batchId}, which ${ranBy(state, cause.assessment.batchId)} ran: ${collateralText(cause.assessment)}` };
     case 'fined':
       return { title: `Sponsor bank fine: ${formatMoney(cause.review.fine)}`, text: `Review of monitoring period ${cause.review.period}: ${reviewText(cause.review)}` };
     case 'payoutsDelayed': {
@@ -131,7 +136,37 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
         text: `Salaries for business days ${d.fromDay}–${d.toDay}, each paid for the days they were on staff in the period: ${who}.`,
       };
     }
+    case 'staffMistake': {
+      const i = cause.incident;
+      const rule = incidentRuleText(i);
+      return {
+        title: `Staff mistake (${MISTAKE_NAMES[i.mistake]}): ${holderText(i.staffId, state)}, ${i.id}`,
+        text: `${costText(state, cause.cost, params)} ${endSentence(`${holderText(i.staffId, state, params)} ${cause.cost.decisionId === null ? 'held it' : 'made the decision'}${rule === null ? '' : ` under ${rule}`}`)} Respond to ${i.id} under Incidents.`,
+      };
+    }
+    case 'staffApproved': {
+      const n = cause.paymentIds.length;
+      return {
+        title: `Approved by ${holderText(cause.staffId, state)}: ${count(n, 'payment')}, ${formatMoney(cause.total)}`,
+        text: `${holderText(cause.staffId, state, params)} approved ${count(n, 'payment')} on Day ${cause.day} under their rules (${cause.paymentIds.join(', ')}), so each was captured: the card network owes the amount, held as the merchant’s unsettled funds until the next settlement.`,
+      };
+    }
+    case 'staffSettlement': {
+      const b = cause.batch;
+      const payout = b.merchants.reduce((sum, l) => sum + l.payout, 0);
+      return {
+        title: `Settlement ${b.id} run by ${holderText(b.by, state)}`,
+        text: `${holderText(b.by, state, params)} ran the Day ${b.day} batch: ${count(b.paymentIds.length, 'capture')} settled, ${formatMoney(payout)} to pay the merchants on ${formatGameTime(b.payoutDay, params.clock.openMinute)}.`,
+      };
+    }
   }
+}
+
+/** The lines of every posting behind an entry, summed by account in the order the accounts first appear. */
+function accountLines(state: GameState, postings: readonly Posting[]): LineView[] {
+  const sums = new Map<AccountId, number>();
+  for (const p of postings) for (const l of p.lines) sums.set(l.account, (sums.get(l.account) ?? 0) + l.amount);
+  return [...sums].filter(([, amount]) => amount !== 0).map(([account, amount]) => ({ account: accountLabel(state, account), amount: lineText(amount) }));
 }
 
 /** The feed, newest first, at most FEED_SHOWN entries. */
@@ -142,7 +177,7 @@ export function feedEntries(state: GameState, params: Params): FeedEntry[] {
       key: cause.key,
       when: formatGameTime(cause.day, cause.minute),
       ...words(state, cause, params),
-      accounts: cause.posting === null ? [] : cause.posting.lines.map((l) => ({ account: accountLabel(state, l.account), amount: lineText(l.amount) })),
+      accounts: accountLines(state, cause.postings),
       paymentId: cause.paymentId,
     }));
 }
@@ -159,7 +194,9 @@ export function feedInputsChanged(drawn: GameState | null, state: GameState): bo
     drawn.settlement !== state.settlement ||
     drawn.merchants !== state.merchants ||
     drawn.staff !== state.staff ||
-    drawn.payroll !== state.payroll
+    drawn.payroll !== state.payroll ||
+    drawn.incidents !== state.incidents ||
+    drawn.payments !== state.payments
   );
 }
 
@@ -201,7 +238,7 @@ export function createFeedPanel(doc: Document, params: Params, options: FeedOpti
     const entries = feedEntries(state, params);
     if (entries.length === 0) {
       const p = doc.createElement('p');
-      p.textContent = 'Nothing yet. Chargebacks, recoveries, reserve holds and releases, refunds, collateral top-ups, fines and late payouts appear here.';
+      p.textContent = 'Nothing yet. Chargebacks, recoveries, reserve holds and releases, refunds, collateral top-ups, fines, late payouts, staff work and staff mistakes appear here.';
       body.replaceChildren(p);
       return;
     }

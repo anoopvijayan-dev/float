@@ -13,6 +13,8 @@ import type { GameState } from '../sim/state.ts';
 import { createFeedPanel } from './feed.ts';
 import { createHiringPanel } from './hiring.ts';
 import { createHud } from './hud.ts';
+import { createIncidentsPanel } from './incident.ts';
+import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
 import { createDisputesPanel } from './panels/disputes.ts';
@@ -35,6 +37,8 @@ export interface Desk {
   openPanel(): string | null;
   /** Opens the hiring screen and closes the other panels. */
   openHiring(): void;
+  /** Opens the incidents panel and closes the other panels. */
+  openIncidents(): void;
 }
 
 export interface DeskActions {
@@ -60,6 +64,12 @@ export function settlementBacklogText(state: GameState): string {
   const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
   if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
   return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+}
+
+/** How many incidents wait for a response. */
+export function incidentsBacklogText(state: GameState): string {
+  const n = openIncidents(state).length;
+  return n === 0 ? 'None open.' : `${n} open.`;
 }
 
 /** Whether hiring is open yet, and who is on staff. */
@@ -132,7 +142,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   // An escalation's button opens the station where it is decided, as the list does (R7).
   let openStationFor: (id: StationId) => void = () => {};
   const escalations = createEscalationsPanel(doc, params, { openStation: (id) => openStationFor(id) });
-  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations', Toggle>();
+  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations' | 'incidents', Toggle>();
   const only = (target: Toggle) => {
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
   };
@@ -145,6 +155,26 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       if (!target.panel.open) target.set(true);
       ledger.element.tabIndex = -1;
       ledger.element.focus({ preventScroll: true });
+    },
+  });
+  // A panel opened from another, as the incidents panel opens the rules builder or the hiring screen.
+  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents') => {
+    const target = toggles.get(key) as Toggle;
+    only(target);
+    if (!target.panel.open) target.set(true);
+    target.panel.element.tabIndex = -1;
+    target.panel.element.focus({ preventScroll: true });
+  };
+  const incidents = createIncidentsPanel(doc, params, {
+    ...actions,
+    openRules: (staffId) => {
+      rules.selectStaff(staffId);
+      show('rules');
+    },
+    openHiring: () => show('hiring'),
+    onFollow: (paymentId) => {
+      ledger.showPayment(paymentId);
+      show('ledger');
     },
   });
   for (const station of STATIONS) {
@@ -201,7 +231,15 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('escalations', escalationsToggle);
   escalationsItem.append(escalationsName, doc.createTextNode(' · What your staff handed back, with its deadline. '), escalationsBacklog, doc.createTextNode(' '), escalationsToggle.button);
   list.append(escalationsItem);
-  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element);
+  const incidentsItem = doc.createElement('li');
+  const incidentsName = doc.createElement('strong');
+  incidentsName.textContent = 'Incidents';
+  const incidentsBacklog = doc.createElement('span');
+  const incidentsToggle = toggleButton(doc, 'Incidents', incidents);
+  toggles.set('incidents', incidentsToggle);
+  incidentsItem.append(incidentsName, doc.createTextNode(' · Staff decisions that cost money, traced, with your responses. '), incidentsBacklog, doc.createTextNode(' '), incidentsToggle.button);
+  list.append(incidentsItem);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -238,8 +276,13 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       rules.update(state);
       set(escalationsBacklog, escalationsBacklogText(state));
       escalations.update(state);
+      set(incidentsBacklog, incidentsBacklogText(state));
+      incidents.update(state);
     },
     openStation,
+    openIncidents() {
+      show('incidents');
+    },
     openHiring() {
       only(hiringToggle);
       if (!hiring.open) hiringToggle.set(true);

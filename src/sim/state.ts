@@ -12,8 +12,10 @@ import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
 import { createRng, type RngState } from './rng.ts';
 import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
 import { createStaff, type StaffState } from './staff/hiring.ts';
+import { EMPTY_INCIDENTS, type IncidentsState } from './staff/incidents.ts';
 import { EMPTY_PAYROLL, type PayrollState } from './staff/payroll.ts';
 import { createWork, type WorkState } from './staff/work.ts';
+import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
@@ -50,6 +52,10 @@ export interface GameState {
   readonly payroll: PayrollState;
   /** Staff rules, every staff decision with the rule behind it, and escalations to the player (R48–R51, R54). */
   readonly work: WorkState;
+  /** Incidents raised when staff decisions cost money, the responses to them, coaching and leavers (R53). */
+  readonly incidents: IncidentsState;
+  /** The first hire's guaranteed costly mistake (R52). */
+  readonly story: StoryState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
@@ -96,6 +102,8 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     staff: createStaff(seed),
     payroll: EMPTY_PAYROLL,
     work: createWork(seed),
+    incidents: EMPTY_INCIDENTS,
+    story: STORY_START,
     appliedCommandIds: [],
     companyName: '',
   };

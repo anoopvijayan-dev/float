@@ -3,7 +3,7 @@ import { PARAMS, PARAMS_VERSION } from '../../src/params/params.ts';
 
 describe('versioned params', () => {
   it('carries its version', () => {
-    expect(PARAMS_VERSION).toBe(10);
+    expect(PARAMS_VERSION).toBe(11);
     expect(PARAMS.version).toBe(PARAMS_VERSION);
   });
 

@@ -21,6 +21,8 @@ import type { Payment, PaymentDecision } from './payments.ts';
 import type { Refund } from './refunds.ts';
 import type { ReserveHold } from './reserves.ts';
 import type { MissedCutoff, SettledMerchant, SettlementBatch } from './settlement.ts';
+import type { StaffHolder } from './disputes.ts';
+import type { Incident, IncidentCost } from './staff/incidents.ts';
 import type { Payday } from './staff/payroll.ts';
 import type { GameState } from './state.ts';
 import type { ClockParams } from '../params/params.ts';
@@ -246,8 +248,10 @@ export function ledgerAccounts(state: GameState): LedgerAccount[] {
 export type MoneyCause = At & {
   /** Stable across states: the record's id and what happened to it. */
   readonly key: string;
-  /** The posting that moved the money, or null when nothing was posted (a payout delay). */
+  /** The posting that moved the money, or null when nothing was posted (a payout delay) or several were. */
   readonly posting: Posting | null;
+  /** Every posting that moved it, oldest first: `posting` alone, or several for a group (a day's staff approvals). */
+  readonly postings: readonly Posting[];
   /** The payment it traces back to, when there is one. */
   readonly paymentId: string | null;
 } & (
@@ -262,7 +266,15 @@ export type MoneyCause = At & {
     | { readonly kind: 'payoutsDelayed'; readonly missed: MissedCutoff }
     | { readonly kind: 'founderLoan'; readonly loan: FounderLoan }
     | { readonly kind: 'payroll'; readonly payday: Payday }
+    /** A staff decision that cost money, as its incident traces it (R53). */
+    | { readonly kind: 'staffMistake'; readonly incident: Incident; readonly cost: IncidentCost }
+    /** The payments a staff member approved on one business day, captured in their name. */
+    | { readonly kind: 'staffApproved'; readonly staffId: StaffHolder; readonly paymentIds: readonly string[]; readonly total: Pence }
+    /** A settlement batch a settlement analyst ran. */
+    | { readonly kind: 'staffSettlement'; readonly batch: SettlementBatch }
   );
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 export type MoneyCauseKind = MoneyCause['kind'];
 
@@ -271,8 +283,13 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
   const byId = new Map(state.ledger.postings.map((p) => [p.id, p]));
   const posting = (id: string | null) => (id === null ? null : (byId.get(id) ?? null));
   const causes: { cause: MoneyCause; seq: number }[] = [];
-  const add = (cause: MoneyCause) => causes.push({ cause, seq: cause.posting?.seq ?? LAST });
+  const add = (input: DistributiveOmit<MoneyCause, 'postings'>, many?: readonly Posting[]) => {
+    const postings = many ?? (input.posting === null ? [] : [input.posting]);
+    const cause = { ...input, postings } as MoneyCause;
+    causes.push({ cause, seq: postings.length === 0 ? LAST : Math.max(...postings.map((p) => p.seq)) });
+  };
   const at = (p: Posting) => ({ day: p.day, minute: p.minute });
+  const found = (ids: readonly (string | null)[]) => ids.map(posting).filter((p): p is Posting => p !== null);
 
   for (const c of state.disputes.items) {
     const debit = posting(c.debitPostingId) as Posting;
@@ -312,6 +329,33 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
   }
   for (const missed of state.settlement.missed) {
     add({ kind: 'payoutsDelayed', key: `day-${missed.day}:delayed`, day: missed.day, minute: clock.cutoffMinute, posting: null, paymentId: null, missed });
+  }
+  for (const incident of state.incidents.items) {
+    for (const [n, cost] of incident.costs.entries()) {
+      const moved = found(cost.postingIds);
+      add({ kind: 'staffMistake', key: `${incident.id}:${n + 1}`, day: cost.day, minute: cost.minute, posting: moved[0] ?? null, paymentId: cost.paymentId, incident, cost }, moved);
+    }
+  }
+  // A staff member's approvals, one entry a business day: each captured in their name, not yours.
+  const approvals = new Map<string, { staffId: StaffHolder; day: number; payments: Payment[] }>();
+  for (const p of state.payments.items) {
+    const d = p.decision;
+    if (d === null || d.action !== 'approve' || d.by === 'player' || p.capturePostingId === null) continue;
+    const key = `${d.by}:day-${d.day}`;
+    const group = approvals.get(key) ?? { staffId: d.by, day: d.day, payments: [] };
+    group.payments.push(p);
+    approvals.set(key, group);
+  }
+  for (const [key, g] of approvals) {
+    const moved = found(g.payments.map((p) => p.capturePostingId));
+    const last = moved[moved.length - 1];
+    const total = g.payments.reduce((sum, p) => sum + p.signals.amount, 0);
+    add({ kind: 'staffApproved', key: `${key}:approved`, day: g.day, minute: last.minute, posting: null, paymentId: null, staffId: g.staffId, paymentIds: g.payments.map((p) => p.id), total }, moved);
+  }
+  // A batch a settlement analyst ran; one the player ran is their own choice. Payouts follow from the run.
+  for (const batch of state.settlement.batches) {
+    if (batch.by === 'player') continue;
+    add({ kind: 'staffSettlement', key: `${batch.id}:run`, day: batch.day, minute: batch.minute, posting: null, paymentId: null, batch }, found(batch.merchants.map((l) => l.postingId)));
   }
   causes.sort((a, b) => b.cause.day - a.cause.day || b.cause.minute - a.cause.minute || b.seq - a.seq);
   return causes.map((c) => c.cause);

@@ -83,7 +83,7 @@ output { color: var(--amber); }
 a { color: var(--amber); }
 .notes-link { margin: 16px 0 0; }
 .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
-.notice, .switch-notice, .tutorial, .hire-prompt {
+.notice, .switch-notice, .tutorial, .hire-prompt, .incident-notice {
   margin: 0 0 16px;
   padding: 12px 16px;
   background: #151a21;
@@ -91,10 +91,10 @@ a { color: var(--amber); }
   border-left: 4px solid var(--amber);
   border-radius: 8px;
 }
-.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden] { display: none; }
-.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2 { margin: 0 0 8px; font-size: 18px; }
-.notice p, .switch-notice p, .tutorial p, .hire-prompt p { margin: 0; color: var(--text); }
-.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions { align-items: center; margin-top: 12px; }
+.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden] { display: none; }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p { margin: 0; color: var(--text); }
+.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions { align-items: center; margin-top: 12px; }
 .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
 
 /* Station panels (R8): body text at least 16 CSS px on a phone. */
