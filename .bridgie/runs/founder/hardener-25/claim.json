@@ -1,0 +1,59 @@
+{
+  "task": "T19",
+  "claims": [
+    {
+      "text": "Seeded sweep (seed 20261129, 120 games, random seeds/roles/rule setups, random incident responses): the ledger balances after every step, every posting an incident points to exists, every cost's fromCash is between 0 and its amount, and a chargeback cost's fromCash matches an independent calculation from the recovery or a won fight. Kept as tests/sim/incidents.sweep.test.ts.",
+      "proof_cmd": "npx vitest run tests/sim/incidents.sweep.test.ts --silent=false --reporter=verbose",
+      "proof_output": "incidents sweep: met 78, escalate-all waived 0, disputes misses 42 (seeds 1087481041, 1643908320, ...), responses 104\n ✓ incidents and the first-mistake guarantee, seeded sweep (seed 20261129, 120 games) 892ms"
+    },
+    {
+      "text": "R52 for payments and settlement analyst first hires: all 78 met the guarantee within 2 business days of the hire.",
+      "proof_cmd": "npx vitest run tests/sim/incidents.sweep.test.ts (asserts missed.paymentsAnalyst and missed.settlementAnalyst are [])",
+      "proof_output": "Tests 1 passed; met 78"
+    },
+    {
+      "text": "GAP, R52 for disputes analyst first hires: 42/42 missed. In the window there were no chargebacks, or only fraud with no 3-D Secure result, which no merchant evidence can win, so forceFirstMistake returns null and no incident is raised.",
+      "proof_cmd": "temporary diagnostic in the sweep printing chargebacks after the hire for each missed disputes game",
+      "proof_output": "MISS [[\"fraud\",\"staff-4\",\"accepted\",\"staff-4\",2],...] [[\"judgement\",\"accept\",null],...]; MISS [] []; MISS [[\"fraud\",\"staff-3\",\"open\",null,4]] []"
+    },
+    {
+      "text": "Responses move cash exactly: coach takes params.incidents.coachCostPence, letGo takes the recorded leaver finalPay, the others take 0, and each response closes every open incident of that staff member (104 random responses checked).",
+      "proof_cmd": "npx vitest run tests/sim/incidents.sweep.test.ts",
+      "proof_output": "responses 104; Tests 1 passed"
+    },
+    {
+      "text": "Idempotency and checks on the new commands (respondToIncident, giveQueueBack): a repeated command id applies once, and bad ids, unknown responses, extra keys and stations given for non-moves are rejected. No server or account, so no authorization layer applies (design: Security notes).",
+      "proof_cmd": "npx vitest run tests/sim/incidents*",
+      "proof_output": "Test Files 3 passed (3), Tests 40 passed (40) (before the sweep was added)"
+    },
+    {
+      "text": "Full unit suite, lint and typecheck pass; the contracts run found no test files.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts; npm run lint; npm run typecheck",
+      "proof_output": "Test Files 78 passed (78), Tests 910 passed (910); contracts: no test files found (include tests/contracts/**/*.test.ts); eslint clean; tsc clean"
+    },
+    {
+      "text": "End-to-end on desktop, phone and iPhone WebKit: incident notice, panel trace, take-back response, feed entries.",
+      "proof_cmd": "npx playwright test tests/sim/incidents.e2e.ts",
+      "proof_output": "✓ [phone] (2.4m) ✓ [desktop] (3.6m) ✓ [iphone-webkit] (4.1m) 3 passed (6.5m)"
+    },
+    {
+      "text": "Migration: not applicable. There is no save layer yet (no src/save/) and no released save format. The new state fields (incidents, story, staff.former) need covering when save v1 lands.",
+      "proof_cmd": "ls src/save",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory"
+    },
+    {
+      "text": "Rollback: revert the T19 commits. No server data; the preview at /play/ is behind the launch flag.",
+      "proof_cmd": "git log --oneline -2",
+      "proof_output": "5b83536 T19: seeded sweep ...\n4862b4b T19: incidents trace ..."
+    },
+    {
+      "text": "Two-writers check: not applicable. The incident and story code is pure simulation with no files, locks, caches or storage (purity test enforces this).",
+      "proof_cmd": "npx vitest run tests/sim/purity.test.ts tests/sim/rules.test.ts",
+      "proof_output": "passes within the 910-test unit run; module lists include story.ts and staff/incidents.ts"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/incidents.sweep.test.ts"
+  ],
+  "notes": "GAP needing an owner design decision (R52/P13): the first-mistake guarantee almost never holds when the first hire is a disputes analyst (42/42 missed in the sweep). Within the 2 business days the analyst usually gets no chargeback, or only fraud chargebacks with no 3-D Secure result, which no merchant evidence can win; forceFirstMistake declines to force those and nothing else produces a costly mistake. Options: stage a winnable non-fraud chargeback inside the window the way the tutorial brings one forward, or define a different guaranteed mistake for Disputes. Until fixed, the notes page wording 'guaranteed' is false for this role. The sweep records these as misses (it does not fail on them) and lists the seeds. Migration: once save v1 lands it must cover the new state fields (incidents, story, staff.former)."
+}
