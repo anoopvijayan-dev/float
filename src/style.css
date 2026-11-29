@@ -99,6 +99,7 @@ a { color: var(--amber); }
 
 /* Station panels (R8): body text at least 16 CSS px on a phone. */
 .stations li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.stations li[hidden] { display: none; }
 .panel { margin-top: 16px; font-size: 16px; }
 .panel h2 { font-size: 22px; margin: 0 0 8px; }
 .queue { list-style: none; margin: 0; padding: 0; }
