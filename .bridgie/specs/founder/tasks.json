@@ -590,7 +590,7 @@
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T17",
       "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted | the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted | the last attempt was interrupted before it finished (its process ended); it is not counted | the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T18",
