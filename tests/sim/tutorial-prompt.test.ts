@@ -41,4 +41,10 @@ describe('the tutorial card', () => {
     expect(promptModel(showing('reviewPayment', false))).toBeNull();
     expect(promptModel(createInitialState(1, PARAMS))).toBeNull();
   });
+
+  it('shows nothing once the run has ended, when no command could close the prompt', () => {
+    const s = showing('reviewPayment');
+    const ended = { ...s, bank: { ...s.bank, runEnd: { day: 1 } as unknown as GameState['bank']['runEnd'] } };
+    expect(promptModel(ended)).toBeNull();
+  });
 });

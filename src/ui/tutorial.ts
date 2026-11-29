@@ -24,7 +24,8 @@ export interface PromptModel {
 /** What the card shows for the prompt showing now, or null when none shows. */
 export function promptModel(state: GameState): PromptModel | null {
   const { tutorial } = state;
-  if (!tutorial.active || tutorial.prompt === null) return null;
+  // Once the run has ended no command applies, so a prompt left showing could not be closed: hide it.
+  if (!tutorial.active || tutorial.prompt === null || state.bank.runEnd !== null) return null;
   const prompt = tutorial.prompt;
   const text = PROMPTS[prompt];
   const n = prompt === 'welcome' ? 0 : TUTORIAL_STEPS.indexOf(prompt) + 1;
