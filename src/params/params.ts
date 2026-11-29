@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 10;
+export const PARAMS_VERSION = 11;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -275,6 +275,16 @@ export interface WorkParams {
   readonly settlementRunMinute: number;
 }
 
+/** Incidents, the responses to them, and the first hire's guaranteed costly mistake (R52, R53). */
+export interface IncidentParams {
+  /** What coaching a staff member costs, paid from cash when the coaching starts. */
+  readonly coachCostPence: number;
+  /** Business days of coaching before the staff member's skill rises by one level, at the open. */
+  readonly coachDays: number;
+  /** The first hire's first costly mistake is a payment whose chargeback arrives this many business days after they approve it, at the open. */
+  readonly firstMistakeChargebackDays: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -288,6 +298,7 @@ export interface Params {
   readonly tutorial: TutorialParams;
   readonly staff: StaffParams;
   readonly work: WorkParams;
+  readonly incidents: IncidentParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -462,5 +473,12 @@ export const PARAMS: Params = deepFreeze({
     fightFromBps: 5_000,
     // 16:00 leaves an hour before the 17:00 cutoff.
     settlementRunMinute: 16 * 60,
+  },
+  incidents: {
+    coachCostPence: 30_000,
+    // 2 business days stand for about three weeks of coaching.
+    coachDays: 2,
+    // A day later, so the first hire's mistake costs money within 2 business days of their start (R52).
+    firstMistakeChargebackDays: 1,
   },
 });

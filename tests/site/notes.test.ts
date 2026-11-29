@@ -177,6 +177,10 @@ describe('parameter table (P12)', () => {
       'Wrong judgement calls saved by each skill level': '6.00% fewer for each skill level above 1',
       'When a chargeback is worth fighting': 'when the best evidence the merchant can supply gives at least 50.00% to win; a staff member fights with every piece that answers the reason',
       'Settlement analyst runs the batch': '16:00, once a business day, when something waits for it',
+      'Coaching a staff member': '£300.00 from your cash when the coaching starts',
+      'Coaching takes': '2 business days, then the staff member’s skill rises by one level at the open',
+      'The first hire’s first costly mistake':
+        'guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a disputes analyst with nothing to get wrong is sent, at the next open, a chargeback on a genuine payment that the merchant’s evidence would win; a payment they approve is charged back 1 business day later, at the open',
     });
   });
 
@@ -281,6 +285,9 @@ describe('parameter table (P12)', () => {
       'work.judgementPerSkillBps',
       'work.fightFromBps',
       'work.settlementRunMinute',
+      'incidents.coachCostPence',
+      'incidents.coachDays',
+      'incidents.firstMistakeChargebackDays',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -310,7 +317,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 10.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 11.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

@@ -231,7 +231,8 @@ describe('postings by account (R58)', () => {
       { value: 'founderCapital', label: 'Founder capital: −£5,000.00, 1 posting' },
       { value: 'networkSettlement', label: 'Owed by the card network: £0.00, 2 postings' },
     ]);
-    expect(options).toHaveLength(12 + 2 * s.merchants.length);
+    expect(options).toHaveLength(13 + 2 * s.merchants.length);
+    expect(accountLabel(s, 'coaching')).toBe('Staff coaching');
     expect(options.map((o) => o.label).every((l) => !l.includes('undefined'))).toBe(true);
   });
 

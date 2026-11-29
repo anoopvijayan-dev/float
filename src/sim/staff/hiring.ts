@@ -57,8 +57,10 @@ export interface StaffState {
   readonly prompt: boolean;
   /** The slate each open role offers now. Empty until hiring unlocks. */
   readonly candidates: readonly Candidate[];
-  /** Everyone hired, in the order they were hired. */
+  /** Everyone on staff, in the order they were hired. */
   readonly members: readonly StaffMember[];
+  /** Everyone let go, in the order they left, as they were when they left. */
+  readonly former: readonly StaffMember[];
   /** The number the next candidate's id takes. */
   readonly nextId: number;
 }
@@ -76,13 +78,14 @@ export function createStaff(seed: number): StaffState {
     prompt: false,
     candidates: [],
     members: [],
+    former: [],
     nextId: 1,
   };
 }
 
 /** Whether the player has made their first hire, after which the run can end (R41). */
 export function firstHireMade(state: GameState): boolean {
-  return state.staff.members.length > 0;
+  return state.staff.members.length > 0 || state.staff.former.length > 0;
 }
 
 /** Whether the role's station has a queue to work, so the role can be hired. */

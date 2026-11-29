@@ -258,6 +258,8 @@ export interface RulesBuilder {
   readonly open: boolean;
   setOpen(open: boolean): void;
   update(state: GameState): void;
+  /** Chooses the staff member whose rules show next, as an incident's “edit the rule” does. */
+  selectStaff(staffId: string): void;
 }
 
 function labelled(doc: Document, text: string, control: HTMLElement): HTMLLabelElement {
@@ -504,6 +506,10 @@ export function createRulesBuilder(doc: Document, params: Params, options: Rules
       element.hidden = !value;
       if (value && changed && latest !== null) draw(latest);
       if (changed) options.onOpenChange?.(value);
+    },
+    selectStaff(staffId) {
+      selected = staffId;
+      if (open && latest !== null) draw(latest);
     },
     update(state) {
       latest = state;

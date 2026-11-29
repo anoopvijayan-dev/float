@@ -32,6 +32,7 @@ const FIXED_LABELS: Readonly<Record<FixedAccount, string>> = Object.freeze({
   chargebackLosses: 'Chargeback losses',
   fines: 'Sponsor bank fines',
   salaries: 'Salaries',
+  coaching: 'Staff coaching',
   founderLoan: 'Founder loan',
   returnedToCardholders: 'Returned to cardholders',
 });

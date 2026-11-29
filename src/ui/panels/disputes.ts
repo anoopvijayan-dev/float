@@ -23,7 +23,7 @@ const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}
 /** Who held or decided something, as the panels name them: you, or a staff member by name and role. */
 export function holderText(holder: Holder, state: Pick<GameState, 'staff'>, params?: Params): string {
   if (holder === 'player') return 'you';
-  const member = state.staff.members.find((m) => m.id === holder);
+  const member = state.staff.members.find((m) => m.id === holder) ?? state.staff.former?.find((m) => m.id === holder);
   if (member === undefined) return holder;
   return params === undefined ? member.name : `${member.name} (${params.staff.roles[member.role].name.toLowerCase()})`;
 }

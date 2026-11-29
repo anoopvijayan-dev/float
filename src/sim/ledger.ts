@@ -17,6 +17,7 @@ export const FIXED_ACCOUNTS = [
   'chargebackLosses',
   'fines',
   'salaries',
+  'coaching',
   'founderLoan',
   'returnedToCardholders',
 ] as const;
