@@ -627,10 +627,10 @@
         "src/ui/panels/escalations.ts",
         "tests/sim/rules*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T18",
       "evidence": null,
       "escalation": null
     },
