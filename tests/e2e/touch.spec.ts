@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
 import { GLIDE_MS } from '../../src/view3d/travel.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 // WebGL2 in software for Chromium, as tests/e2e/desktop-3d.spec.ts; WebKit renders it as it is.
@@ -75,6 +76,7 @@ async function start(page: Page, o: Orientation) {
   await orient(page, o);
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).tap();
+  await skipTutorial(page, 'tap');
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await expect(view(page)).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-scene', '3d');

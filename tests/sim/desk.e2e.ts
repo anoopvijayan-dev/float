@@ -2,6 +2,7 @@
 // ledger-derived cash in UK formats, and game time runs from the fixed-step loop.
 import { expect, test } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 test('the desk HUD shows day and time, cutoff and cash, and the clock runs', async ({ page }) => {
   const errors: string[] = [];
@@ -11,6 +12,7 @@ test('the desk HUD shows day and time, cutoff and cash, and the clock runs', asy
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   const status = page.getByRole('region', { name: 'Status' });
   await expect(status).toBeVisible();
   const time = hudValue(page, 'Time');
@@ -27,6 +29,7 @@ test('the desk HUD shows day and time, cutoff and cash, and the clock runs', asy
 test('no game time passes while the page is hidden', async ({ page }) => {
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   const time = hudValue(page, 'Time');
   await expect(time).toHaveText(/^Day 1 · 09:0[1-9]$/, { timeout: 5000 });
   await page.evaluate(() => {

@@ -435,6 +435,18 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'A sponsor bank ending the relationship when the ratio stays excessive.',
     simplified: 'Termination ends the run at once; there is no remediation plan.',
   },
+  'tutorial.settlementPromptMinute': {
+    name: 'Tutorial: prompt to run settlement',
+    show: (v) => `${formatClockTime(whole(v, 'tutorial.settlementPromptMinute'))}, once: on the first day settlement has not run by then`,
+    standsFor: 'Nothing in the real world: a new game’s guide to the daily settlement job, which pauses the clock while it shows.',
+    simplified: 'The tutorial prompts each core job once, and every prompt can be dismissed or skipped.',
+  },
+  'tutorial.chargebackDelayDays': {
+    name: 'Tutorial: first chargeback',
+    show: (v) => `on the first payment you approve in the tutorial, ${count(whole(v, 'tutorial.chargebackDelayDays'), 'business day')} later, at the open`,
+    standsFor: 'Nothing in the real world: chargebacks come when cardholders dispute, often weeks later. The tutorial brings one forward so you meet one by day 2.',
+    simplified: 'A fraudulent payment is charged back for fraud; a genuine one for a non-fraud reason, never fraud. It still costs the amount and the fee.',
+  },
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

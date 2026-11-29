@@ -2,6 +2,7 @@
 // targets (R6), driven through accessible roles and labels as the UI test contract says.
 import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from './hud-locator.ts';
+import { skipTutorial } from './tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
 const LAUNCHED = '/on/';
@@ -21,6 +22,7 @@ const clock = (page: Page) => hudValue(page, 'Time');
 async function start(page: Page, name = '') {
   if (name !== '') await page.getByLabel('Company name (optional)').fill(name);
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
 }
 
@@ -91,6 +93,7 @@ test.describe('title screen (R2)', () => {
     await expect(page.getByRole('region', { name: 'Status' })).toHaveCount(0);
     await input.fill('Acme Pay');
     await page.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(page);
     await expect(page.locator('.company')).toHaveText('Acme Pay');
     await expect(clock(page)).toHaveText('Day 1 · 09:00');
     await expectRunning(page);
@@ -102,6 +105,7 @@ test.describe('title screen (R2)', () => {
     await page.getByLabel('Company name (optional)').fill('Garage Pay');
     await page.keyboard.press('Enter');
     await expect(page.locator('.company')).toHaveText('Garage Pay');
+    await skipTutorial(page, 'keyboard');
     await expectRunning(page);
   });
 });
@@ -283,9 +287,16 @@ test.describe('two tabs share one settings record', () => {
     // Tab B sees tab A's change without reloading.
     await expect(b.locator('html')).toHaveAttribute('data-view', '2d');
     await b.getByRole('slider', { name: /Field of view/ }).fill('90');
+    // WebKit hands one page's localStorage write to another page a moment later under load, so tab A
+    // must see B's change before it makes its own, as a person switching tabs would.
+    await expect
+      .poll(async () => JSON.parse((await a.evaluate(() => localStorage.getItem('float.founder.settings'))) ?? 'null')?.fov)
+      .toBe(90);
     await a.getByLabel('Render quality').selectOption('high');
-    const stored = await a.evaluate(() => localStorage.getItem('float.founder.settings'));
-    expect(JSON.parse(stored ?? 'null')).toEqual({ version: 1, desk2d: true, reducedMotion: false, fov: 90, quality: 'high', sound: false });
+    // Polled: under load the select's change event can land a moment after selectOption returns.
+    await expect
+      .poll(async () => JSON.parse((await a.evaluate(() => localStorage.getItem('float.founder.settings'))) ?? 'null'))
+      .toEqual({ version: 1, desk2d: true, reducedMotion: false, fov: 90, quality: 'high', sound: false });
     for (const p of [a, b]) await expect(p.locator('html')).toHaveAttribute('data-view', '2d');
   });
 });

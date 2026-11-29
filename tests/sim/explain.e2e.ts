@@ -2,6 +2,7 @@
 // open the ledger from the station list, read cash postings with their running balance, follow the
 // payment from a posting to its steps, and open the event feed.
 import { expect, test } from '@playwright/test';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 test('the ledger lists postings by account and follows a payment through settlement', async ({ page }) => {
   test.setTimeout(90_000);
@@ -12,6 +13,7 @@ test('the ledger lists postings by account and follows a payment through settlem
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
   const payment = page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first();
   await expect(payment).toBeVisible({ timeout: 40_000 });

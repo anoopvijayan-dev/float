@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 7;
+export const PARAMS_VERSION = 8;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -213,6 +213,14 @@ export interface BankParams {
   readonly terminateAfterExcessive: number;
 }
 
+/** The tutorial a new game starts with (R61). */
+export interface TutorialParams {
+  /** On a day settlement has not run, the prompt to run it comes at this minute after midnight, before the cutoff. */
+  readonly settlementPromptMinute: number;
+  /** The first payment approved in the tutorial is charged back this many business days later, at the open (by day 2). */
+  readonly chargebackDelayDays: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -223,6 +231,7 @@ export interface Params {
   readonly disputes: DisputeParams;
   readonly refunds: RefundParams;
   readonly bank: BankParams;
+  readonly tutorial: TutorialParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -363,5 +372,10 @@ export const PARAMS: Params = deepFreeze({
     collateralMinPence: 50_000,
     finePence: 100_000,
     terminateAfterExcessive: 2,
+  },
+  tutorial: {
+    // 15:00 leaves two game hours, a quarter of the day, to open Settlement and run it before 17:00.
+    settlementPromptMinute: 15 * 60,
+    chargebackDelayDays: 1,
   },
 });

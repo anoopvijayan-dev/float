@@ -18,11 +18,13 @@ import {
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
+import { tutorialPaused } from './sim/tutorial.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
+import { createTutorialCard } from './ui/tutorial.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
@@ -32,7 +34,8 @@ import { createView3d, type View3d } from './view3d/scene.ts';
 // station panels over it, or the 2D desk alone where there is no WebGL2, the WebGL context was lost
 // and not restored within 3 s, or 2D desk mode is on; the desk says why when the player did not
 // choose it (R9). Either way it is the same store, so the same game. Game time comes from the
-// fixed-step loop and stops with the pause rules. Later tasks add saving and continuing.
+// fixed-step loop and stops with the pause rules, and a tutorial prompt stops it too (R16, R61).
+// Later tasks add saving and continuing.
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -72,7 +75,8 @@ async function boot(app: HTMLElement): Promise<void> {
   const debug = import.meta.env.MODE === 'development' ? await import('./app/debug.ts') : null;
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
-  const store = createStore(createInitialState(seed, PARAMS), PARAMS);
+  // A new game starts with the tutorial (R61).
+  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true }), PARAMS);
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
   // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
@@ -123,6 +127,22 @@ async function boot(app: HTMLElement): Promise<void> {
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
+  // While a tutorial prompt shows, the core plays no time and the loop stops (R16).
+  const tutorial = createTutorialCard(document, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    openStation: (id) => {
+      if (sceneOn()) view?.pick(id);
+      else desk.openStation(id);
+    },
+  });
+  const followTutorial = () => {
+    tutorial.update(store.state);
+    if (tutorialPaused(store.state)) pause.hold('tutorial');
+    else pause.release('tutorial');
+  };
+  store.subscribe(followTutorial);
+  followTutorial();
 
   const menu = createPauseMenu(document, {
     notesHref: notes,
@@ -216,7 +236,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, tutorial.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 // As playwright.config.ts: the cloud container's preinstalled Chromium, when it is there.
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
@@ -42,6 +43,7 @@ const pointerLocked = (page: Page) => page.evaluate(() => document.pointerLockEl
 async function start(page: Page) {
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await expect(view(page)).toBeVisible();
   await expect(prompt(page)).toHaveText(FREE);

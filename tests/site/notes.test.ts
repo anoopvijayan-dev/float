@@ -152,6 +152,8 @@ describe('parameter table (P12)', () => {
       'Least collateral held': '£500.00',
       'Fine for an excessive period': '£1,000.00',
       'Termination after excessive periods': '2 excessive periods in a row',
+      'Tutorial: prompt to run settlement': '15:00, once: on the first day settlement has not run by then',
+      'Tutorial: first chargeback': 'on the first payment you approve in the tutorial, 1 business day later, at the open',
     });
   });
 
@@ -235,6 +237,8 @@ describe('parameter table (P12)', () => {
       'bank.collateralMinPence',
       'bank.finePence',
       'bank.terminateAfterExcessive',
+      'tutorial.settlementPromptMinute',
+      'tutorial.chargebackDelayDays',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -264,7 +268,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 7.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 8.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });
