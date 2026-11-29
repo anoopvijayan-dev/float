@@ -664,12 +664,19 @@
         "src/ui/feed.ts",
         "tests/sim/incidents*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T19",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-25/evidence.json",
-      "escalation": "attempt 1 of 3 fail: R52 fail (src/sim/story.ts forceFirstMistake (lines ~82-108) and work.ts decideItem. For authorisation, a waiting first hire's first non-escalated payment is forced costly: either it is made fraud and charged back the next business day via firstMistakeMade, or a genuine decline is left to stand as a false decline. For settlement, the batch is skipped when captures are waiting. For disputes, forceFirstMistake returns null when no evidence can reach fightFromBps (for example, fraud with no 3-D Secure result). It also does nothing when no chargeback reaches the analyst within 2 business days. Nothing else stages a costly item for that role. The sweep (tests/sim/incidents.sweep.test.ts) records 42 of 42 disputes-analyst first hires missing the 2-day window. It only asserts that the payments and settlement lists are empty, so the miss is tolerated rather than failed. The requirement covers the first hire in any role.); major: The guarantee does not hold when the first hire is a disputes analyst. forceFirstMistake returns null for chargebacks that no evidence can win, such as fraud without a 3-D Secure result. When no chargeback reaches the analyst within 2 business days, nothing stages one. No other path produces a costly mistake in the window. The producer's own sweep shows 42 of 42 disputes first hires missing the window, and the sweep passes anyway because it only asserts the payments and settlement miss lists. at src/sim/story.ts:98; reviewer verdict fail"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-26/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T08:47:33.290Z"
+      }
     },
     {
       "id": "T20",
