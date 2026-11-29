@@ -69,9 +69,15 @@ test('the staff board hangs on the wall once a station is staffed, and a click o
   await expect(page.getByRole('region', { name: 'Staff board' })).toBeHidden();
   await page.keyboard.press('Escape');
   // That click captured the pointer; Esc lets it go and pauses, and Resume plays on.
+  // The lost lock also asks for the menu 100 ms later (main.ts onEscape), so a Resume inside that
+  // window is undone; resume until the menu stays shut.
   const resume = page.getByRole('button', { name: 'Resume' });
-  await expect(resume).toBeVisible();
-  await resume.click();
+  const paused = page.getByRole('dialog', { name: 'Paused' });
+  await expect(async () => {
+    if (await resume.isVisible()) await resume.click();
+    await page.waitForTimeout(300);
+    await expect(paused).toBeHidden({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
 
   await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
   await page.getByRole('button', { name: 'Show me' }).click();
