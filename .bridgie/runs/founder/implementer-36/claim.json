@@ -1,0 +1,40 @@
+{
+  "task": "T20",
+  "claims": [
+    {
+      "text": "Unit tests for the staff board model, its text and the wall board pass. They give exact values for: the board offered only once a station is staffed; one row per staffed station in station order; backlog for the authorisation queue (pending and held), settlement and empty or single queues; items worked today counting only today's decisions at that station; decisions by rule per member in rule order with the fallback last, with mistake counts, an edited rule counted apart, and let-go staff kept; money lost per mistake kind with what came from cash and margin forgone; open incidents newest first, leaving out closed ones and other stations'; and where the wall board hangs.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/board.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  21 passed (21)"
+    },
+    {
+      "text": "In a real browser on desktop, Pixel 7 and iPhone WebKit, no Staff board is offered before the first hire. After hiring a payments analyst the list offers it with a touch target of at least 44x44 px. The panel shows only the staffed station's row with all five figures, keeps up as the hire works, and closes with one click.",
+      "proof_cmd": "npx playwright test tests/ui/board.e2e.ts",
+      "proof_output": "✓  1 [desktop] › tests/ui/board.e2e.ts:46:1 › once a station is staffed the staff board is offered, with each figure for that station (R55) (2.1m)\n✓  2 [phone] › tests/ui/board.e2e.ts:46:1 › ... (2.1m)\n✓  3 [iphone-webkit] › tests/ui/board.e2e.ts:46:1 › ... (2.1m)\n3 passed (4.2m)"
+    },
+    {
+      "text": "In 3D (WebGL2 on SwiftShader), a click where the wall board would hang opens nothing before the first hire. After the hire, a click on the board on the garage wall, standing at settlement, opens the staff board panel.",
+      "proof_cmd": "npx playwright test tests/e2e/board-3d.spec.ts --project desktop",
+      "proof_output": "✓  2 [desktop] › tests/e2e/board-3d.spec.ts:45:1 › the staff board hangs on the wall once a station is staffed, and a click on it opens the board (R55) (2.1m)"
+    },
+    {
+      "text": "The verify scripts pass: lint, typecheck, build, unit, contracts and the full e2e suite.",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && npm run -s build && npm run -s test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "CSP ok  play/index.html / CSP ok  index.html / CSP ok  notes/index.html\nTest Files  79 passed (79)\n      Tests  938 passed (938)\n(contracts: no test files, passWithNoTests)\n  41 skipped\n  193 passed (20.9m)\nEXIT 0"
+    }
+  ],
+  "files_changed": [
+    "src/ui/panels/board.ts",
+    "src/view3d/board.ts",
+    "src/ui/desk.ts",
+    "src/view3d/scene.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/ui/board.test.ts",
+    "tests/ui/board.e2e.ts",
+    "tests/e2e/board-3d.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DjG790DH.js",
+    "docs/play/assets/index-BDJQQ5jS.css"
+  ],
+  "notes": "Beyond the listed touches, wiring needed desk.ts (list item and panel, shown only while staffed), scene.ts (the wall board in the scene, rebuilt after a lost WebGL context, and opened by click or tap; PanelHost gained openBoard()), main.ts (feeds the wall board, worked out again only when a record it reads changes) and style.css: `.stations li { display:flex }` overrode [hidden], so I added `.stations li[hidden] { display:none }`. The e2e test caught that. Scope choices: 'decisions by rule' counts every decision at the station since the first hire, per staff member and per rule as it stood, so an edited rule is counted apart. 'Money lost' sums incident costs that moved money, by mistake kind, and shows margin forgone (false declines) separately because no money moved. Settlement's backlog is today's batch: 1 until it runs, then 0. The underwriter's station has no queue yet, so its backlog reads 'no applications queue yet'. The compact-layout unit (R84–R88) does not exist in src yet, so the board panel uses the same .panel sheet styling as the other panels. docs/play was rebuilt and committed, as earlier tasks did."
+}
