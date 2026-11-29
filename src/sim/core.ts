@@ -18,7 +18,7 @@ import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
 import type { RuleSet, RuleStation } from './staff/rules.ts';
 import { msToNextWork, noteMissedDeadlines, parseSetRules, setRules, workStaff, type WorkEvent } from './staff/work.ts';
 import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
-import { noteFirstIncident, startFirstMistake, type StoryEvent } from './story.ts';
+import { noteFirstIncident, stageFirstMistakeChargeback, startFirstMistake, type StoryEvent } from './story.ts';
 import {
   bringChargebackForward,
   bringsChargebackForward,
@@ -308,7 +308,8 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
   const releases = releaseDueHolds(payouts.state, day, params);
   const refunds = makeDueRefunds(releases.state, day, params);
   const fights = resolveFights(refunds.state, day, params);
-  const chargebacks = arriveChargebacks(fights.state, day, params);
+  // A disputes analyst first hire with nothing to get wrong today is given a chargeback they can (R52).
+  const chargebacks = arriveChargebacks(stageFirstMistakeChargeback(fights.state, day, params), day, params);
   return {
     state: scheduleDay(chargebacks.state, day, params),
     events: [...coached.events, ...merchants.events, ...withdrawn.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],

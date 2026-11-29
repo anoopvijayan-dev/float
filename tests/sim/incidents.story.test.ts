@@ -10,7 +10,7 @@ import type { Payment } from '../../src/sim/payments.ts';
 import type { StaffMember } from '../../src/sim/staff/hiring.ts';
 import type { RuleSet } from '../../src/sim/staff/rules.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
-import { forceFirstMistake, guaranteeWaits, noteFirstIncident, startFirstMistake } from '../../src/sim/story.ts';
+import { forceFirstMistake, guaranteeWaits, noteFirstIncident, stageFirstMistakeChargeback, startFirstMistake } from '../../src/sim/story.ts';
 import { member } from './bank.fixtures.ts';
 
 const P = PARAMS;
@@ -143,6 +143,33 @@ describe('the first hire’s first costly mistake comes within 2 business days (
     }
   });
 
+  it('with a disputes analyst, whatever the setup, a chargeback the evidence would win is accepted within the window', () => {
+    const setups: [RuleSet | null, string, string][] = [
+      [null, 'judgement', 'judgement'],
+      [{ rules: [], fallback: { action: 'accept' } }, 'accept', 'yourRule'],
+      [{ rules: [], fallback: { action: 'fight' } }, 'fight', 'slip'],
+    ];
+    for (const [rules, intended, kind] of setups) {
+      for (const seed of SEEDS) {
+        const { state, hire } = scripted(seed, rules, EXACT, 'disputesAnalyst');
+        const f = state.story.firstMistake!;
+        expect(f.status, `seed ${seed}, ${intended}`).toBe('met');
+        expect(f.incidentDay! - hire.hiredDay).toBeLessThanOrEqual(2);
+        const incident = state.incidents.items.find((i) => i.id === f.incidentId)!;
+        expect(incident).toMatchObject({ staffId: hire.id, station: 'disputes', mistake: kind });
+        const forced = state.work.decisions.find((d) => d.id === f.decisionId)!;
+        expect(forced).toMatchObject({ staffId: hire.id, intended, done: 'accept', mistake: kind });
+        const cb = state.disputes.items.find((c) => c.id === forced.itemId)!;
+        expect(incident.costs[0]).toMatchObject({ cause: 'chargebackAccepted', decisionId: forced.id, chargebackId: cb.id, amount: cb.amount + cb.fee });
+        // The chargeback keeps every rule P3 sets: never fraud on a genuine payment, never the day of approval, never past the window.
+        const payment = state.payments.items.find((p) => p.id === cb.paymentId)!;
+        expect(cb.reason === 'fraud').toBe(payment.truth.fraudulent);
+        expect(cb.arrivedDay).toBeGreaterThan(payment.decision!.day);
+        expect(cb.arrivedDay - payment.decision!.day).toBeLessThanOrEqual(P.disputes.windowDays);
+      }
+    }
+  });
+
   it('applies only to the first hire, and once met, mistakes come only at their rates', () => {
     const { state, hire } = scripted(4, null, EXACT);
     expect(state.story.firstMistake!.staffId).toBe(hire.id);
@@ -265,5 +292,110 @@ describe('what the guarantee makes of an item (R52)', () => {
     expect(met.events).toEqual([{ type: 'firstMistakeMet', staffId: 'staff-1', incidentId: 'inc-1', forced: false }]);
     // Met once: a later incident changes nothing.
     expect(noteFirstIncident(met.state, [{ type: 'incidentRaised', incidentId: 'inc-2', staffId: 'staff-1' }]).state).toBe(met.state);
+  });
+});
+
+describe('a chargeback staged for a disputes analyst first hire (R52)', () => {
+  const analyst = member({ id: 'staff-1', role: 'disputesAnalyst', hiredDay: 3, capacity: 10 });
+  const DAY = 5;
+
+  /** Day 5's open; the guarantee waits for staff-1, a disputes analyst; payments captured as given. */
+  function at(captured: { id: string; day: number; fraudulent?: boolean; disputed?: boolean }[], over: Partial<GameState> = {}): GameState {
+    const base = createInitialState(1, P);
+    const template = base.payments.scheduled[0];
+    const items = captured.map(
+      (c) => ({ ...template, id: c.id, status: 'captured', capturePostingId: `p-${c.id}`, truth: { fraudulent: c.fraudulent ?? false, disputed: c.disputed ?? false }, decision: { action: 'approve', by: 'player', day: c.day, minute: 600 } }) as unknown as Payment,
+    );
+    const s: GameState = { ...base, clock: { day: DAY, msIntoDay: 0 }, staff: { ...base.staff, members: [analyst] }, payments: { ...base.payments, items }, ...over };
+    return startFirstMistake(s, analyst);
+  }
+
+  // The non-fraud reason with the most weight: goods not received (4 of 10).
+  const staged = (paymentId: string) => ({ paymentId, reason: 'goodsNotReceived', approvedDay: expect.any(Number), arrivalDay: DAY });
+
+  it('brings the newest genuine capture’s chargeback to today’s open, marking it disputed', () => {
+    const s = at([
+      { id: 'pay-1', day: 3 },
+      { id: 'pay-2', day: 4 },
+    ]);
+    const next = stageFirstMistakeChargeback(s, DAY, P);
+    expect(next.disputes.scheduled).toEqual([{ paymentId: 'pay-2', reason: 'goodsNotReceived', approvedDay: 4, arrivalDay: DAY }]);
+    expect(next.payments.items.map((p) => p.truth)).toEqual([
+      { fraudulent: false, disputed: false },
+      { fraudulent: false, disputed: true },
+    ]);
+  });
+
+  it('moves a chargeback already to come on a genuine payment forward, keeping its reason', () => {
+    const s0 = at([{ id: 'pay-1', day: 4, disputed: true }]);
+    const s = { ...s0, disputes: { ...s0.disputes, scheduled: [{ paymentId: 'pay-1', reason: 'duplicate' as const, approvedDay: 4, arrivalDay: 9 }] } };
+    expect(stageFirstMistakeChargeback(s, DAY, P).disputes.scheduled).toEqual([{ paymentId: 'pay-1', reason: 'duplicate', approvedDay: 4, arrivalDay: DAY }]);
+  });
+
+  it('passes over fraud, today’s approvals, payments past the window, refunded or refunding, and those already charged back', () => {
+    const window = P.disputes.windowDays;
+    const s0 = at([
+      { id: 'pay-ok', day: DAY - window },
+      { id: 'pay-old', day: DAY - window - 1 },
+      { id: 'pay-fraud', day: 4, fraudulent: true },
+      { id: 'pay-today', day: DAY },
+      { id: 'pay-refunding', day: 4 },
+      { id: 'pay-refunded', day: 4 },
+      { id: 'pay-charged', day: 4 },
+    ]);
+    const s: GameState = {
+      ...s0,
+      refunds: { ...s0.refunds, scheduled: [{ paymentId: 'pay-refunding', approvedDay: 4, refundDay: 7 }], items: [{ paymentId: 'pay-refunded' } as unknown as GameState['refunds']['items'][number]] },
+      disputes: { ...s0.disputes, items: [{ ...chargeback('duplicate', []), paymentId: 'pay-charged', status: 'accepted' }] },
+    };
+    expect(stageFirstMistakeChargeback(s, DAY, P).disputes.scheduled).toEqual([staged('pay-ok')]);
+    // With the oldest one inside the window gone too, nothing can be staged.
+    const none = { ...s, payments: { ...s.payments, items: s.payments.items.filter((p) => p.id !== 'pay-ok') } };
+    expect(stageFirstMistakeChargeback(none, DAY, P)).toBe(none);
+  });
+
+  it('stages nothing when a chargeback the analyst could get wrong already waits, or arrives today', () => {
+    const s = at([{ id: 'pay-1', day: 4 }]);
+    const withOpen = (c: Chargeback): GameState => ({ ...s, disputes: { ...s.disputes, items: [{ ...c, paymentId: 'pay-other' }] } });
+    // A winnable one, held by them or waiting to be handed to them: nothing staged.
+    const winnable = withOpen({ ...chargeback('goodsNotReceived', []), deadlineDay: DAY });
+    expect(stageFirstMistakeChargeback(winnable, DAY, P)).toBe(winnable);
+    const forThem = withOpen({ ...chargeback('goodsNotReceived', []), heldBy: 'player' });
+    expect(stageFirstMistakeChargeback(forThem, DAY, P)).toBe(forThem);
+    // An unwinnable fraud, one already fought, one past its deadline, one escalated to the player, or another analyst's: staged.
+    expect(stageFirstMistakeChargeback(withOpen(chargeback('fraud', [])), DAY, P).disputes.scheduled).toEqual([staged('pay-1')]);
+    expect(stageFirstMistakeChargeback(withOpen({ ...chargeback('goodsNotReceived', []), status: 'fighting' }), DAY, P).disputes.scheduled).toEqual([staged('pay-1')]);
+    expect(stageFirstMistakeChargeback(withOpen({ ...chargeback('goodsNotReceived', []), deadlineDay: DAY - 1 }), DAY, P).disputes.scheduled).toEqual([staged('pay-1')]);
+    expect(stageFirstMistakeChargeback(withOpen({ ...chargeback('goodsNotReceived', []), heldBy: 'staff-2' }), DAY, P).disputes.scheduled).toEqual([staged('pay-1')]);
+    const escalated = withOpen({ ...chargeback('goodsNotReceived', []), heldBy: 'player' });
+    const esc = { ...escalated, work: { ...escalated.work, escalations: [{ itemId: 'cb-1' } as unknown as GameState['work']['escalations'][number]] } };
+    expect(stageFirstMistakeChargeback(esc, DAY, P).disputes.scheduled).toEqual([staged('pay-1')]);
+  });
+
+  it('stages nothing when one is already due today, even a fraud on an authenticated payment', () => {
+    const s0 = at([{ id: 'pay-1', day: 4 }, { id: 'pay-2', day: 4 }]);
+    const due = { ...s0, disputes: { ...s0.disputes, scheduled: [{ paymentId: 'pay-2', reason: 'creditNotProcessed' as const, approvedDay: 4, arrivalDay: DAY }] } };
+    expect(stageFirstMistakeChargeback(due, DAY, P)).toBe(due);
+    // A fraud due today on a payment without 3-D Secure cannot be won: one more is staged.
+    const items = s0.payments.items.map((p) => (p.id === 'pay-2' ? { ...p, truth: { fraudulent: true, disputed: false }, signals: { ...p.signals, threeDs: 'notAttempted' } } : p)) as Payment[];
+    const fraudDue = { ...s0, payments: { ...s0.payments, items }, disputes: { ...s0.disputes, scheduled: [{ paymentId: 'pay-2', reason: 'fraud' as const, approvedDay: 4, arrivalDay: DAY }] } };
+    expect(stageFirstMistakeChargeback(fraudDue, DAY, P).disputes.scheduled).toEqual([{ paymentId: 'pay-2', reason: 'fraud', approvedDay: 4, arrivalDay: DAY }, staged('pay-1')]);
+    const authenticated = { ...fraudDue, payments: { ...fraudDue.payments, items: items.map((p) => (p.id === 'pay-2' ? { ...p, signals: { ...p.signals, threeDs: 'authenticated' } } : p)) as Payment[] } };
+    expect(stageFirstMistakeChargeback(authenticated, DAY, P)).toBe(authenticated);
+  });
+
+  it('stages nothing unless the guarantee waits for a disputes analyst at work', () => {
+    const s = at([{ id: 'pay-1', day: 4 }]);
+    const met = { ...s, story: { firstMistake: { ...s.story.firstMistake!, status: 'met' as const } } };
+    expect(stageFirstMistakeChargeback(met, DAY, P)).toBe(met);
+    const forced = { ...s, story: { firstMistake: { ...s.story.firstMistake!, status: 'forced' as const } } };
+    expect(stageFirstMistakeChargeback(forced, DAY, P)).toBe(forced);
+    const payments = { ...s, staff: { ...s.staff, members: [{ ...analyst, role: 'paymentsAnalyst' as const }] } };
+    expect(stageFirstMistakeChargeback(payments, DAY, P)).toBe(payments);
+    const benched = { ...s, incidents: { ...s.incidents, benched: ['staff-1' as const] } };
+    expect(stageFirstMistakeChargeback(benched, DAY, P)).toBe(benched);
+    const gone = { ...s, staff: { ...s.staff, members: [] } };
+    expect(stageFirstMistakeChargeback(gone, DAY, P)).toBe(gone);
+    expect(stageFirstMistakeChargeback(createInitialState(1, P), DAY, P).disputes.scheduled).toEqual([]);
   });
 });

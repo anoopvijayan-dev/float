@@ -134,11 +134,9 @@ describe(`incidents and the first-mistake guarantee, seeded sweep (seed ${SEED},
       }
       met += 1;
     }
-    // Known gap (see notes): a first hire at Disputes whose chargebacks in the window are all
-    // unwinnable (fraud with no 3-D Secure result), or who gets none, cannot be made to cost money.
-    expect(missed.paymentsAnalyst, 'payments analyst first hires that missed the guarantee').toEqual([]);
-    expect(missed.settlementAnalyst, 'settlement analyst first hires that missed the guarantee').toEqual([]);
-    console.log(`incidents sweep: met ${met}, escalate-all waived ${waived}, disputes misses ${missed.disputesAnalyst.length} (seeds ${missed.disputesAnalyst.join(', ')}), responses ${responded}`);
+    console.log(`incidents sweep: met ${met}, escalate-all waived ${waived}, responses ${responded}`);
+    // Every role's first hire meets the guarantee, whatever its setup can make go wrong.
+    expect(missed).toEqual({ paymentsAnalyst: [], disputesAnalyst: [], settlementAnalyst: [] });
     expect(met).toBeGreaterThan(GAMES * 0.6);
     expect(responded).toBeGreaterThan(0);
   });

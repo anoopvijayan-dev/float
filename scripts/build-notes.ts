@@ -574,7 +574,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
   'incidents.firstMistakeChargebackDays': {
     name: 'The first hire’s first costly mistake',
     show: (v) =>
-      `guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a payment they approve is charged back ${count(whole(v, 'incidents.firstMistakeChargebackDays'), 'business day')} later, at the open`,
+      `guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a disputes analyst with nothing to get wrong is sent, at the next open, a chargeback on a genuine payment that the merchant’s evidence would win; a payment they approve is charged back ${count(whole(v, 'incidents.firstMistakeChargebackDays'), 'business day')} later, at the open`,
     standsFor: 'The mistakes every new analyst makes in their first weeks.',
     simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
   },
