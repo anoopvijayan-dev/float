@@ -1,5 +1,6 @@
 // The 2D desk: the HUD, the list of stations and their work panels, and the books: the merchants
-// panel and the event feed (R57). The authorisation queue, disputes, settlement and the ledger
+// panel and the event feed (R57). Hiring, each hire's rules (R48) and the items staff escalate to
+// the player (R54) are listed after the books. The authorisation queue, disputes, settlement and the ledger
 // (postings by account and by payment, R58) open from their stations; merchant applications
 // arrive with onboarding. Over the 3D view the same list and panels are shown.
 
@@ -17,7 +18,9 @@ import { createAuthPanel } from './panels/auth.ts';
 import { createDisputesPanel } from './panels/disputes.ts';
 import { createLedgerPanel } from './panels/ledger.ts';
 import { createMerchantsPanel } from './panels/merchants.ts';
+import { createEscalationsPanel, escalationsBacklogText } from './panels/escalations.ts';
 import { createSettlementPanel } from './panels/settlement.ts';
+import { createRulesBuilder } from './rules-builder.ts';
 import { STATIONS } from './stations.ts';
 
 export interface Desk {
@@ -41,6 +44,8 @@ export interface DeskActions {
   readonly onStationOpen?: (id: StationId) => void;
   /** The hiring screen opened or closed: game time stops while it is open (R16). */
   readonly onHiringScreen?: (open: boolean) => void;
+  /** The rules builder opened or closed: game time stops while it is open (R16). */
+  readonly onRulesBuilder?: (open: boolean) => void;
 }
 
 type StationId = (typeof STATIONS)[number]['id'];
@@ -123,7 +128,11 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   // The job stations show their backlog; the ledger has none.
   const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
   const backlogOf: Partial<Record<StationId, HTMLElement>> = backlogs;
-  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring', Toggle>();
+  const rules = createRulesBuilder(doc, params, { ...actions, onOpenChange: (open) => actions.onRulesBuilder?.(open) });
+  // An escalation's button opens the station where it is decided, as the list does (R7).
+  let openStationFor: (id: StationId) => void = () => {};
+  const escalations = createEscalationsPanel(doc, params, { openStation: (id) => openStationFor(id) });
+  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations', Toggle>();
   const only = (target: Toggle) => {
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
   };
@@ -177,9 +186,39 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('hiring', hiringToggle);
   hiringItem.append(hiringName, doc.createTextNode(' · Staff to work a station’s queue. '), hiringStatus, doc.createTextNode(' '), hiringToggle.button);
   list.append(hiringItem);
-  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element);
+  const rulesItem = doc.createElement('li');
+  const rulesName = doc.createElement('strong');
+  rulesName.textContent = 'Staff rules';
+  const rulesToggle = toggleButton(doc, 'Staff rules', rules);
+  toggles.set('rules', rulesToggle);
+  rulesItem.append(rulesName, doc.createTextNode(' · How each hire works their queue, as plain sentences. '), rulesToggle.button);
+  list.append(rulesItem);
+  const escalationsItem = doc.createElement('li');
+  const escalationsName = doc.createElement('strong');
+  escalationsName.textContent = 'Escalated to you';
+  const escalationsBacklog = doc.createElement('span');
+  const escalationsToggle = toggleButton(doc, 'Escalated to you', escalations);
+  toggles.set('escalations', escalationsToggle);
+  escalationsItem.append(escalationsName, doc.createTextNode(' · What your staff handed back, with its deadline. '), escalationsBacklog, doc.createTextNode(' '), escalationsToggle.button);
+  list.append(escalationsItem);
+  element.append(hud.element, heading, list, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
+  };
+  const openStation = (id: StationId): boolean => {
+    const target = toggles.get(id);
+    if (target === undefined) return false;
+    for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
+    if (!target.panel.open) {
+      target.set(true);
+      // Keyboard focus follows the player to the panel (R12); its shortcuts work either way.
+      target.panel.element.tabIndex = -1;
+      target.panel.element.focus({ preventScroll: true });
+    }
+    return true;
+  };
+  openStationFor = (id) => {
+    if (openStation(id)) actions.onStationOpen?.(id);
   };
   return {
     element,
@@ -196,19 +235,11 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       feed.update(state);
       set(hiringStatus, hiringStatusText(state));
       hiring.update(state);
+      rules.update(state);
+      set(escalationsBacklog, escalationsBacklogText(state));
+      escalations.update(state);
     },
-    openStation(id) {
-      const target = toggles.get(id);
-      if (target === undefined) return false;
-      for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
-      if (!target.panel.open) {
-        target.set(true);
-        // Keyboard focus follows the player to the panel (R12); its shortcuts work either way.
-        target.panel.element.tabIndex = -1;
-        target.panel.element.focus({ preventScroll: true });
-      }
-      return true;
-    },
+    openStation,
     openHiring() {
       only(hiringToggle);
       if (!hiring.open) hiringToggle.set(true);

@@ -27,7 +27,7 @@ import { minuteOfDay } from './clock.ts';
 import { balance, merchantAccount, post, type PostingLine } from './ledger.ts';
 import { merchantType, withSatisfaction, type Merchant } from './merchants.ts';
 import { applyBps, type Pence } from './money.ts';
-import type { Chargeback } from './disputes.ts';
+import type { Chargeback, Holder } from './disputes.ts';
 import type { Payment } from './payments.ts';
 import { pendingRefunds } from './refunds.ts';
 import { holdbackFor, reserveHeld, takeHold, type ReserveEvent } from './reserves.ts';
@@ -70,7 +70,8 @@ export interface SettlementBatch {
   readonly id: string;
   readonly day: number;
   readonly minute: number;
-  readonly by: 'player';
+  /** The player, or the settlement analyst who ran it. */
+  readonly by: Holder;
   /** The captured payments the batch settled, in capture order. */
   readonly paymentIds: readonly string[];
   readonly merchants: readonly SettledMerchant[];
@@ -257,8 +258,8 @@ export function settlementError(state: GameState): string | null {
 
 const nonZero = (lines: PostingLine[]) => lines.filter((l) => l.amount !== 0);
 
-/** Runs today's settlement batch. Check `settlementError` first. */
-export function runSettlement(state: GameState, params: Params): { state: GameState; events: SettlementEvent[] } {
+/** Runs today's settlement batch for `by`. Check `settlementError` first. */
+export function runSettlement(state: GameState, params: Params, by: Holder = 'player'): { state: GameState; events: SettlementEvent[] } {
   const error = settlementError(state);
   if (error !== null) throw new RangeError(error);
   const day = state.clock.day;
@@ -300,7 +301,7 @@ export function runSettlement(state: GameState, params: Params): { state: GameSt
     settled.push({ ...line, recovered: 0, postingId, holdId, payoutPostingId: null });
   }
   next = markBatched(next, new Set(lines.map((l) => l.merchantId)), batchId);
-  const batch: SettlementBatch = { id: batchId, day, minute, by: 'player', paymentIds: captures.map((p) => p.id), merchants: settled, payoutDay: day + 1, paidDay: null };
+  const batch: SettlementBatch = { id: batchId, day, minute, by, paymentIds: captures.map((p) => p.id), merchants: settled, payoutDay: day + 1, paidDay: null };
   events.push({
     type: 'settlementRan',
     batchId,

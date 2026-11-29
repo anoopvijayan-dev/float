@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 9;
+export const PARAMS_VERSION = 10;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -253,6 +253,28 @@ export interface StaffParams {
   readonly roles: { readonly [R in StaffRole]: StaffRoleParams };
 }
 
+/** How staff work their queue by the player's rules, and how they make mistakes (R48–R51). */
+export interface WorkParams {
+  /** The most rules one staff member's list holds, before its fallback (R48). */
+  readonly maxRules: number;
+  /** The most conditions one rule joins with AND. */
+  readonly maxConditions: number;
+  /** A slip (applying a rule wrongly) at skill 1, and how much less likely it is for each skill level above 1 (R50). */
+  readonly slipBaseBps: number;
+  readonly slipPerSkillBps: number;
+  /** Added to the slip rate for each whole daily capacity of overload: a queue that much larger than the day's capacity (R51). */
+  readonly overloadSlipBps: number;
+  /** The slip rate never rises above this, however overloaded. */
+  readonly maxSlipBps: number;
+  /** A wrong call on a “use your judgement” item at skill 1, and how much less likely for each skill level above 1 (R50). */
+  readonly judgementBaseBps: number;
+  readonly judgementPerSkillBps: number;
+  /** The right call on a chargeback is to fight it when the best evidence the merchant can supply gives at least this win chance. */
+  readonly fightFromBps: number;
+  /** The settlement analyst runs the day's batch at this minute after midnight, before the cutoff. */
+  readonly settlementRunMinute: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -265,6 +287,7 @@ export interface Params {
   readonly bank: BankParams;
   readonly tutorial: TutorialParams;
   readonly staff: StaffParams;
+  readonly work: WorkParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -424,5 +447,20 @@ export const PARAMS: Params = deepFreeze({
       settlementAnalyst: { name: 'Settlement and reconciliation analyst', station: 'settlement', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 1, capacityPerSkill: 1 },
       underwriter: { name: 'Underwriter', station: 'applications', salaryBasePence: 50_000, salaryPerSkillPence: 20_000, capacityBase: 2, capacityPerSkill: 1 },
     },
+  },
+  work: {
+    maxRules: 8,
+    maxConditions: 3,
+    // A skill-1 hire slips on 8% of the items their rules decide, a skill-5 hire on 2%.
+    slipBaseBps: 800,
+    slipPerSkillBps: 150,
+    overloadSlipBps: 2_000,
+    maxSlipBps: 5_000,
+    // A skill-1 hire gets 30% of their judgement calls wrong, a skill-5 hire 6%.
+    judgementBaseBps: 3_000,
+    judgementPerSkillBps: 600,
+    fightFromBps: 5_000,
+    // 16:00 leaves an hour before the 17:00 cutoff.
+    settlementRunMinute: 16 * 60,
   },
 });

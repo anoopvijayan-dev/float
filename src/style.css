@@ -221,3 +221,17 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 .hiring .candidate dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 8px; }
 .hiring .candidate dd { margin: 0; }
 .hiring button { min-height: 44px; min-width: 44px; }
+
+/* The rules builder (R48): one rule to a box, each condition's three pickers in a row that wraps
+   on a phone, every control 44 px tall (R6), and the rule's sentence above its pickers. */
+.rules-builder fieldset.rule { margin: 12px 0; padding: 8px 12px 12px; border: 1px solid #3a4655; border-radius: 8px; min-width: 0; }
+.rules-builder legend { font-weight: 600; padding: 0 4px; }
+.rules-builder .sentence { margin: 4px 0 8px; font-style: italic; }
+.rules-builder .condition { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.rules-builder .condition label { flex: 1 1 140px; min-width: 0; }
+.rules-builder input[type="text"] { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #151a21; border: 1px solid #3a4655; border-radius: 8px; }
+.rules-builder .actions { margin-top: 8px; }
+.rules-builder button:disabled { opacity: 0.6; cursor: not-allowed; }
+.rules-builder .sentences { padding-left: 1.4em; }
+.escalations .escalation { margin: 8px 0; padding: 8px 12px; border: 1px solid #3a4655; border-radius: 8px; }
+.escalations .escalation h3 { margin: 0 0 4px; }

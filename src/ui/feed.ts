@@ -33,14 +33,14 @@ const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}
 
 /** Who ran the settlement batch, as the feed names them; a batch only the records lost is the player's. */
 function ranBy(state: GameState, batchId: string): string {
-  return holderText(state.settlement.batches.find((b) => b.id === batchId)?.by ?? 'player');
+  return holderText(state.settlement.batches.find((b) => b.id === batchId)?.by ?? 'player', state);
 }
 
 function approvedText(state: GameState, paymentId: string): string {
   const payment = state.payments.items.find((p) => p.id === paymentId);
   const d = payment?.decision;
   if (d == null) return `${paymentId} was approved`;
-  return `${paymentId} was approved by ${holderText(d.by)} on ${formatGameTime(d.day, d.minute)}`;
+  return `${paymentId} was approved by ${holderText(d.by, state)} on ${formatGameTime(d.day, d.minute)}`;
 }
 
 function words(state: GameState, cause: MoneyCause, params: Params): { title: string; text: string } {
@@ -57,7 +57,7 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
     }
     case 'chargebackWon': {
       const c = cause.chargeback;
-      const by = c.response === null ? 'you' : holderText(c.response.by);
+      const by = c.response === null ? 'you' : holderText(c.response.by, state);
       return {
         title: `Chargeback ${c.id} won: ${formatMoney(c.amount)} back`,
         text: `The fight ${by} started on ${c.paymentId} won: ${formatMoney(c.amount)} came back to your cash. The ${formatMoney(c.fee)} fee did not. ${approvedText(state, c.paymentId)}.`,
@@ -70,10 +70,10 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
         o === null
           ? 'It was lost'
           : o.result === 'accepted'
-            ? `It was accepted by ${holderText(o.heldBy)}`
+            ? `It was accepted by ${holderText(o.heldBy, state)}`
             : o.result === 'lost'
-              ? `The fight ${holderText(o.heldBy)} started was lost`
-              : `It was ${o.text}, held by ${holderText(o.heldBy)}`;
+              ? `The fight ${holderText(o.heldBy, state)} started was lost`
+              : `It was ${o.text}, held by ${holderText(o.heldBy, state)}`;
       return {
         title: `Chargeback ${c.id} recovered: ${formatMoney(cause.recovery.fromCash)} from your cash`,
         text: `${why}. ${recoveryText(c, merchant(c.merchantId))} ${approvedText(state, c.paymentId)}.`,

@@ -95,6 +95,7 @@ async function boot(app: HTMLElement): Promise<void> {
   const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
   // Set once the pause rules exist, below.
   let onHiringScreen: (open: boolean) => void = () => {};
+  let onRulesBuilder: (open: boolean) => void = () => {};
   const sceneOn = () => view !== null && playing && mode().scene === '3d';
   const desk = createDesk(document, PARAMS, {
     command,
@@ -104,6 +105,7 @@ async function boot(app: HTMLElement): Promise<void> {
       if (sceneOn()) view?.pick(id);
     },
     onHiringScreen: (open) => onHiringScreen(open),
+    onRulesBuilder: (open) => onRulesBuilder(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
@@ -140,6 +142,8 @@ async function boot(app: HTMLElement): Promise<void> {
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
   // No game time passes while the hiring screen is open (R16).
   onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
+  // Nor while the rules builder is open (R16).
+  onRulesBuilder = (open) => (open ? pause.hold('rules') : pause.release('rules'));
   // The desk is drawn each frame while time runs; while it is paused (the hiring screen open), a
   // command still changes the game, so it is drawn then too.
   store.subscribe((state) => {

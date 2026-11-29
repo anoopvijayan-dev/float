@@ -14,6 +14,8 @@ import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
 import { dismissHirePrompt, hire, hireError, noteJob, unlockAtDayEnd, type CoreJob, type StaffEvent } from './staff/hiring.ts';
 import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
+import type { RuleSet } from './staff/rules.ts';
+import { msToNextWork, noteMissedDeadlines, parseSetRules, setRules, workStaff, type WorkEvent } from './staff/work.ts';
 import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
 import {
   bringChargebackForward,
@@ -47,6 +49,7 @@ export type CommandPayloads = {
   skipTutorial: Readonly<Record<string, never>>;
   hire: { readonly candidateId: string };
   dismissHirePrompt: Readonly<Record<string, never>>;
+  setRules: { readonly staffId: string; readonly rules: RuleSet };
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -66,6 +69,7 @@ export type SimEvent =
   | TutorialEvent
   | StaffEvent
   | PayrollEvent
+  | WorkEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -84,6 +88,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every((k) => Object.hasOwn(value, k));
 }
 
 // Each handler returns the changed state and its events, or throws a Rejection.
@@ -147,7 +155,7 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
     const error = responseError(state, payload.chargebackId);
     if (error !== null) throw new Rejection(error);
-    return acceptChargeback(state, payload.chargebackId as string, params);
+    return acceptChargeback(state, payload.chargebackId as string, params, 'player');
   },
   fightChargeback(state, payload, params) {
     if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
@@ -156,7 +164,7 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const chargeback = state.disputes.items.find((c) => c.id === payload.chargebackId) as Chargeback;
     const evidence = parseEvidence(payload.evidence, chargeback);
     if (typeof evidence === 'string') throw new Rejection(evidence);
-    return fightChargeback(state, chargeback.id, evidence, params);
+    return fightChargeback(state, chargeback.id, evidence, params, 'player');
   },
   dismissTutorialPrompt(state, payload) {
     if (!isPlainObject(payload)) throw new Rejection('step must be a tutorial prompt');
@@ -179,6 +187,12 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('closing the hiring prompt takes no options');
     if (!state.staff.prompt) throw new Rejection('no hiring prompt is showing');
     return dismissHirePrompt(state);
+  },
+  setRules(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['staffId', 'rules'])) throw new Rejection('rules take a staff id and a rule set');
+    const parsed = parseSetRules(state, payload.staffId, payload.rules, params);
+    if (typeof parsed === 'string') throw new Rejection(parsed);
+    return setRules(state, parsed.staffId, parsed.ruleSet, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) });
   },
 };
 
@@ -245,12 +259,14 @@ function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
   const disputes = endDisputesDay(settlement.state, day, params);
+  // A chargeback lost by default in a staff member's hands is a missed deadline, a slip (R50, R51).
+  const missed = noteMissedDeadlines(disputes.state, disputes.events);
   // Payday comes before the review; a payroll cash cannot cover ends the run, and then no review is held.
-  const payroll = runPayroll(disputes.state, day, params);
+  const payroll = runPayroll(missed.state, day, params);
   const review = payroll.state.bank.runEnd !== null ? { state: payroll.state, events: [] } : reviewPeriod(payroll.state, day, params);
   // Hiring unlocks at the end of the last day it waits for, at the latest (R45).
   const unlock = unlockAtDayEnd(review.state, day, params);
-  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...payroll.events, ...review.events, ...unlock.events] };
+  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...missed.events, ...payroll.events, ...review.events, ...unlock.events] };
 }
 
 // At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make
@@ -291,10 +307,29 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
   for (;;) {
     // Time stops where a tutorial prompt could show, so none passes once it does.
     const prompt = msToNextPrompt(current, params);
-    const piece = Math.min(left, msToCutoff(current.clock, params.clock), prompt ?? Number.MAX_SAFE_INTEGER);
+    // Time also stops where a staff member next works an item, so each decision is made at its moment.
+    const work = msToNextWork(current, params);
+    const piece = Math.min(left, msToCutoff(current.clock, params.clock), prompt ?? Number.MAX_SAFE_INTEGER, work ?? Number.MAX_SAFE_INTEGER);
     const arrivals: PaymentEvent[] = [];
     current = arrivePayments(current, current.clock.msIntoDay + piece, arrivals);
     events.push(...arrivals);
+    // Staff work their queues up to the end of this piece, before its cutoff (R49).
+    if (current.staff.members.length > 0) {
+      const until = current.clock.msIntoDay + piece;
+      const at = { day: current.clock.day, msIntoDay: Math.min(until, params.clock.realMsPerBusinessDay - 1) };
+      const worked = workStaff({ ...current, clock: at }, until, params);
+      const after = { ...worked.state, clock: current.clock };
+      if (worked.events.length === 0) {
+        // Chargebacks may have been given to a disputes analyst; no money moved.
+        if (worked.state.disputes !== current.disputes) current = after;
+      } else {
+        // A batch a settlement analyst runs can take collateral from cash; one cash cannot cover ends the run (R40).
+        const checked = checkCash(current, after);
+        current = checked.state;
+        events.push(...worked.events, ...checked.events);
+        if (current.bank.runEnd !== null) return { state: current, events };
+      }
+    }
     const moved = advanceClock(current.clock, piece, params.clock);
     left -= piece;
     current = { ...current, clock: moved.clock };
