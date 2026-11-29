@@ -664,8 +664,8 @@
         "src/ui/feed.ts",
         "tests/sim/incidents*.test.ts"
       ],
-      "status": "failed",
-      "attempts": 1,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T19",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-25/evidence.json",
