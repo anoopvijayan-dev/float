@@ -97,7 +97,11 @@ export const member = (over: Partial<StaffMember> = {}): StaffMember => ({
   ...over,
 });
 
-/** `state` with its first hire made, unpaid so no payroll posts, so the run can end as it could before hiring existed. */
+/**
+ * `state` with its first hire made, unpaid so no payroll posts, so the run can end as it could before
+ * hiring existed. The hire is an underwriter, whose station has no queue yet, so no staff work changes
+ * the game under test.
+ */
 export function hired(state: GameState, over: Partial<StaffMember> = {}): GameState {
-  return { ...state, staff: { ...state.staff, members: [...state.staff.members, member({ salaryPence: 0, ...over })] } };
+  return { ...state, staff: { ...state.staff, members: [...state.staff.members, member({ salaryPence: 0, role: 'underwriter', ...over })] } };
 }

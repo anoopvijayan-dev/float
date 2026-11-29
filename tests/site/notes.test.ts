@@ -167,6 +167,16 @@ describe('parameter table (P12)', () => {
         'Settlement and reconciliation analyst, at the settlement station; salary £450.00 a pay period at skill 1, plus £150.00 for each skill level above it; 1 item a business day at skill 1, plus 1 for each skill level above it',
       'Staff role: underwriter':
         'Underwriter, at the applications station; salary £500.00 a pay period at skill 1, plus £200.00 for each skill level above it; 2 items a business day at skill 1, plus 1 for each skill level above it',
+      'Rules for each staff member': 'up to 8 rules, in order, then a fallback; the first rule that matches decides',
+      'Conditions in one rule': 'up to 3, joined by AND',
+      'Slip rate at skill 1': '8.00% of the items a rule decides',
+      'Slip rate saved by each skill level': '1.50% less for each skill level above 1',
+      'Slips from overload': '20.00% more for each whole day’s capacity the queue is beyond it; what is not reached waits, and a chargeback whose deadline passes unworked is lost by default',
+      'Highest slip rate': '50.00%',
+      'Wrong judgement calls at skill 1': '30.00% of the items left to their judgement',
+      'Wrong judgement calls saved by each skill level': '6.00% fewer for each skill level above 1',
+      'When a chargeback is worth fighting': 'when the best evidence the merchant can supply gives at least 50.00% to win; a staff member fights with every piece that answers the reason',
+      'Settlement analyst runs the batch': '16:00, once a business day, when something waits for it',
     });
   });
 
@@ -261,6 +271,16 @@ describe('parameter table (P12)', () => {
       'staff.roles.disputesAnalyst',
       'staff.roles.settlementAnalyst',
       'staff.roles.underwriter',
+      'work.maxRules',
+      'work.maxConditions',
+      'work.slipBaseBps',
+      'work.slipPerSkillBps',
+      'work.overloadSlipBps',
+      'work.maxSlipBps',
+      'work.judgementBaseBps',
+      'work.judgementPerSkillBps',
+      'work.fightFromBps',
+      'work.settlementRunMinute',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -290,7 +310,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 9.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 10.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

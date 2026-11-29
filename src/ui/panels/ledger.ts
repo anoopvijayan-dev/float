@@ -168,10 +168,10 @@ function stepText(state: GameState, step: TrailStep, payment: Payment, params: P
         : { title: 'Waiting', when: 'Now', text: 'In the authorisation queue, waiting for a decision.' };
     case 'decided': {
       const d = step.decision;
-      if (d.action === 'approve') return { title: 'Approved', when: at, text: `Approved by ${holderText(d.by)}, and captured at once into the next settlement batch.` };
+      if (d.action === 'approve') return { title: 'Approved', when: at, text: `Approved by ${holderText(d.by, state)}, and captured at once into the next settlement batch.` };
       if (d.reason === 'abandoned') return { title: 'Declined as abandoned', when: at, text: 'It was still held at the cutoff, so it was declined. It earns nothing and moved no money.' };
       if (d.reason === 'merchantStopped') return { title: 'Declined', when: at, text: `${name} stopped taking payments before it was decided. It moved no money.` };
-      return { title: 'Declined', when: at, text: `Declined by ${holderText(d.by)}. It earns nothing and moved no money.` };
+      return { title: 'Declined', when: at, text: `Declined by ${holderText(d.by, state)}. It earns nothing and moved no money.` };
     }
     case 'captured':
       return { title: 'Captured', when: at, text: `The card network owes ${amount}, held as ${name}’s unsettled funds until settlement.` };
@@ -213,15 +213,15 @@ function stepText(state: GameState, step: TrailStep, payment: Payment, params: P
     case 'fought': {
       const r = step.response;
       const evidence = r.evidence.map((k) => inSentence(EVIDENCE_LABELS[k])).join(', ');
-      return { title: 'Fought', when: at, text: `Fought by ${holderText(r.by)} with ${evidence}. It resolves on Day ${r.resolveDay ?? step.day}.` };
+      return { title: 'Fought', when: at, text: `Fought by ${holderText(r.by, state)} with ${evidence}. It resolves on Day ${r.resolveDay ?? step.day}.` };
     }
     case 'chargebackResolved': {
       const c = step.chargeback;
       const o = step.outcome;
       if (o.result === 'won') return { title: 'Chargeback won', when: at, text: `${formatMoney(c.amount)} came back to your cash; the ${formatMoney(c.fee)} fee did not.` };
-      if (o.result === 'accepted') return { title: 'Chargeback accepted', when: at, text: `Accepted by ${holderText(o.heldBy)}: the loss stands.` };
+      if (o.result === 'accepted') return { title: 'Chargeback accepted', when: at, text: `Accepted by ${holderText(o.heldBy, state)}: the loss stands.` };
       if (o.result === 'lost') return { title: 'Fight lost', when: at, text: 'The issuer kept the money: the loss stands.' };
-      return { title: 'Lost by default', when: at, text: `${LOST_BY_DEFAULT_TEXT[0].toUpperCase()}${LOST_BY_DEFAULT_TEXT.slice(1)}, held by ${holderText(o.heldBy)}.` };
+      return { title: 'Lost by default', when: at, text: `${LOST_BY_DEFAULT_TEXT[0].toUpperCase()}${LOST_BY_DEFAULT_TEXT.slice(1)}, held by ${holderText(o.heldBy, state)}.` };
     }
     case 'recovered':
       return { title: 'Recovery', when: at, text: recoveryText(step.chargeback, merchant(step.chargeback.merchantId)) };

@@ -499,6 +499,66 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     simplified: 'Salaries are paid from cash with no tax, pension or national insurance; a payroll cash cannot cover ends the run once you have staff.',
   },
   ...Object.fromEntries(STAFF_ROLES.map((role) => [`staff.roles.${role}`, staffRoleNote(role)])),
+  'work.maxRules': {
+    name: 'Rules for each staff member',
+    show: (v) => `up to ${count(whole(v, 'work.maxRules'), 'rule')}, in order, then a fallback; the first rule that matches decides`,
+    standsFor: 'The written decision rules an operations team gives its analysts: a fraud or disputes playbook.',
+    simplified: 'Rules test only the signals the station shows; OR is written as two rules.',
+  },
+  'work.maxConditions': {
+    name: 'Conditions in one rule',
+    show: (v) => `up to ${whole(v, 'work.maxConditions')}, joined by AND`,
+    standsFor: 'A rule in a playbook combining a few signals.',
+    simplified: 'No OR, no brackets, no scores of your own.',
+  },
+  'work.slipBaseBps': {
+    name: 'Slip rate at skill 1',
+    show: (v) => `${formatBps(v, 'work.slipBaseBps')} of the items a rule decides`,
+    standsFor: 'An analyst misapplying a rule: approving what it declines, accepting what it fights.',
+    simplified: 'One chance per item, the same at every station.',
+  },
+  'work.slipPerSkillBps': {
+    name: 'Slip rate saved by each skill level',
+    show: (v) => `${formatBps(v, 'work.slipPerSkillBps')} less for each skill level above 1`,
+    standsFor: 'Experienced analysts misapplying rules less often.',
+    simplified: 'Skill lowers the rate in equal steps.',
+  },
+  'work.overloadSlipBps': {
+    name: 'Slips from overload',
+    show: (v) => `${formatBps(v, 'work.overloadSlipBps')} more for each whole day’s capacity the queue is beyond it; what is not reached waits, and a chargeback whose deadline passes unworked is lost by default`,
+    standsFor: 'Mistakes and missed deadlines when a team is short-handed.',
+    simplified: 'Overload is the queue against one day’s capacity; there is no overtime.',
+  },
+  'work.maxSlipBps': {
+    name: 'Highest slip rate',
+    show: (v) => formatBps(v, 'work.maxSlipBps'),
+    standsFor: 'However overloaded, most items are still done as the rule says.',
+    simplified: 'A hard cap.',
+  },
+  'work.judgementBaseBps': {
+    name: 'Wrong judgement calls at skill 1',
+    show: (v) => `${formatBps(v, 'work.judgementBaseBps')} of the items left to their judgement`,
+    standsFor: 'An analyst deciding a case no rule covers.',
+    simplified: 'A judgement call is right or wrong at a fixed rate; it does not read the signals.',
+  },
+  'work.judgementPerSkillBps': {
+    name: 'Wrong judgement calls saved by each skill level',
+    show: (v) => `${formatBps(v, 'work.judgementPerSkillBps')} fewer for each skill level above 1`,
+    standsFor: 'Experience improving judgement.',
+    simplified: 'Skill lowers the rate in equal steps.',
+  },
+  'work.fightFromBps': {
+    name: 'When a chargeback is worth fighting',
+    show: (v) => `when the best evidence the merchant can supply gives at least ${formatBps(v, 'work.fightFromBps')} to win; a staff member fights with every piece that answers the reason`,
+    standsFor: 'A disputes team’s threshold for representment.',
+    simplified: 'Accepting a chargeback above it is counted as a costly “your rule” mistake when a rule did it.',
+  },
+  'work.settlementRunMinute': {
+    name: 'Settlement analyst runs the batch',
+    show: (v) => `${formatClockTime(whole(v, 'work.settlementRunMinute'))}, once a business day, when something waits for it`,
+    standsFor: 'The daily settlement run before the network’s cutoff.',
+    simplified: 'One run a day; a slip leaves it unrun, and the cutoff passes.',
+  },
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };
