@@ -729,12 +729,12 @@
         "tests/bot/**",
         "tests/site/notes-params.test.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T21",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-28/evidence.json",
-      "escalation": "attempt 1 of 3 not_proven: R46 not_proven (Median and maximum time to first hire, and time to first report, in a cold human play test meet the targets); reviewer verdict not_proven"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-29/evidence.json",
+      "escalation": "attempt 2 of 3 fail: R46 not_proven (Requirement calls for a cold human play test. Only bot estimates exist (tests/bot/playthrough.test.ts), and the record in tests/bot/cold-play-test.md is blank.); major: R46's time-to-first-hire targets are backed only by bot estimates. No cold human play test is recorded, and the requirement asks for one. at tests/bot/cold-play-test.md:1; reviewer verdict not_proven"
     },
     {
       "id": "T22",
