@@ -1,5 +1,6 @@
-// The pause menu: a modal dialog with Resume, Settings and a link to the model notes (R59), which
-// opens beside the game so the run is kept. Game time stops while it is open (R16):
+// The pause menu: a modal dialog with Resume, Settings, links to the model notes, the build record
+// and the maker's LinkedIn profile (R59, R63), which open beside the game so the run is kept, and
+// Share my result (R63). Game time stops while it is open (R16):
 // the shell holds the 'menu' pause reason from `onOpen` until `onClose`. Esc closes it, as the
 // browser does for any modal dialog, and the page behind it cannot be used while it is open.
 // WebKit before 15.4 has no showModal: there the menu is shown by its open attribute and the shell
@@ -7,7 +8,7 @@
 // fails to open can never leave game time stopped.
 
 import { createSettingsPanel, type SettingsPanelOptions } from './settings.ts';
-import { notesLink } from './title.ts';
+import { createLinks, createShareControl, type ShareDevice } from './share.ts';
 
 export interface PauseMenuOptions {
   readonly onOpen: () => void;
@@ -16,6 +17,12 @@ export interface PauseMenuOptions {
   readonly settings: () => SettingsPanelOptions;
   /** Where the model notes page is, relative to the game page (see notesHref). */
   readonly notesHref: string;
+  /** Where the build record is, relative to the game page (see recordHref). */
+  readonly recordHref: string;
+  /** The text Share my result shares: the run as it stands (see shareText). */
+  readonly shareText: () => string;
+  /** The share sheet and clipboard it uses (see browserDevice). */
+  readonly device: ShareDevice;
 }
 
 export interface PauseMenu {
@@ -49,10 +56,8 @@ export function createPauseMenu(doc: Document, options: PauseMenuOptions): Pause
     actions.className = 'actions';
     const resume = button(doc, 'Resume', close, 'primary');
     actions.append(resume, button(doc, 'Settings', showSettings));
-    const notes = doc.createElement('p');
-    notes.className = 'notes-link';
-    notes.append(notesLink(doc, options.notesHref));
-    body.replaceChildren(actions, notes);
+    const share = createShareControl(doc, { text: options.shareText, device: options.device });
+    body.replaceChildren(actions, createLinks(doc, options), share.element);
     resume.focus();
   };
   const showSettings = () => {

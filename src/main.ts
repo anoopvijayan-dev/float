@@ -26,6 +26,7 @@ import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
+import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
@@ -180,7 +181,14 @@ async function boot(app: HTMLElement): Promise<void> {
   incidentNotice.update(store.state);
   // The first review after the first staff mistake shows the first-review report, which replaces
   // play until the player keeps playing; no game time passes while it shows (R16, R62).
-  const report = createReport(document, PARAMS, { command, dispatch: (c) => void store.dispatch(c), notesHref: notesHref(flags.launch) });
+  const shareDevice = browserDevice(navigator);
+  const report = createReport(document, PARAMS, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    notesHref: notes,
+    recordHref: recordHref(flags.launch),
+    device: shareDevice,
+  });
   const followReport = () => {
     report.update(store.state);
     if (firstReviewOpen(store.state) && store.state.bank.runEnd === null) pause.hold('report');
@@ -207,6 +215,9 @@ async function boot(app: HTMLElement): Promise<void> {
 
   const menu = createPauseMenu(document, {
     notesHref: notes,
+    recordHref: recordHref(flags.launch),
+    shareText: () => shareText(store.state),
+    device: shareDevice,
     onOpen: () => pause.hold('menu'),
     onClose: () => pause.release('menu'),
     settings: () => ({

@@ -2,7 +2,8 @@
 // mistake, a screen that replaces play shows the run as it stood at that review's cutoff: volume
 // settled, margin, losses by cause, the chargeback ratio against the thresholds, reserves and
 // collateral held, and the costliest staff mistake with the rule behind it. It offers to keep
-// playing in the same run, and links to the model notes beside the game, so progress is kept (R59).
+// playing in the same run, and links to the model notes, the build record and the maker's LinkedIn
+// profile beside the game, so progress is kept, with Share my result (R59, R63).
 // Game time stops while it shows (the shell holds its pause). Every figure comes from the report the
 // core kept; everything is shown as text only.
 
@@ -16,7 +17,7 @@ import { formatGameTime, formatMoney } from './format.ts';
 import { reviewText } from './hud.ts';
 import { endSentence, incidentRuleText } from './incident.ts';
 import { holderText } from './panels/disputes.ts';
-import { notesLink } from './title.ts';
+import { createLinks, createShareControl, shareText, type ShareDevice } from './share.ts';
 
 const plural = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -90,6 +91,10 @@ export interface ReportActions {
   readonly dispatch: (command: Command) => void;
   /** Where the model notes page is, relative to the game page (see notesHref). */
   readonly notesHref: string;
+  /** Where the build record is, relative to the game page (see recordHref). */
+  readonly recordHref: string;
+  /** The share sheet and clipboard Share my result uses (see browserDevice). */
+  readonly device: ShareDevice;
 }
 
 export interface ReportScreen {
@@ -116,14 +121,18 @@ export function createReport(doc: Document, params: Params, actions: ReportActio
   const buttons = doc.createElement('p');
   buttons.className = 'actions';
   buttons.append(keep);
-  const notes = doc.createElement('p');
-  notes.className = 'notes-link';
-  notes.append(notesLink(doc, actions.notesHref));
-  element.append(heading, intro, figures, buttons, notes);
+  let latest: GameState | null = null;
+  const share = createShareControl(doc, {
+    // The run as it stands when the player shares it.
+    text: () => (latest === null ? '' : shareText(latest)),
+    device: actions.device,
+  });
+  element.append(heading, intro, figures, buttons, createLinks(doc, actions), share.element);
   let shown: FirstReviewReport | null = null;
   return {
     element,
     update(state) {
+      latest = state;
       const model = reportModel(state, params);
       if (model === null) {
         shown = null;

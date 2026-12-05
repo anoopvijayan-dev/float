@@ -1,0 +1,16 @@
+{
+  "about": "The owner's publish list for the build record at /record/ (R64). Only the files listed here are published, and only from .bridgie/. leaveOut names decisions to leave out by id (question, options and answer) and Markdown sections to leave out by heading; the build fails if their text still appears in the page.",
+  "decisionLog": ".bridgie/decisions/founder.json",
+  "files": [
+    { "title": "The bet", "path": ".bridgie/bets/founder/bet.md", "kind": "markdown" },
+    { "title": "Decision log", "path": ".bridgie/decisions/founder.json", "kind": "decisions" },
+    { "title": "Requirements", "path": ".bridgie/specs/founder/requirements.md", "kind": "markdown" },
+    { "title": "Design", "path": ".bridgie/specs/founder/design.md", "kind": "markdown" },
+    { "title": "Test results", "path": ".bridgie/specs/founder/tasks.json", "kind": "tests" },
+    { "title": "Acceptance", "path": ".bridgie/acceptance/founder.md", "kind": "markdown", "optional": true }
+  ],
+  "leaveOut": {
+    "decisions": ["D14", "D21"],
+    "sections": ["LinkedIn analytics"]
+  }
+}

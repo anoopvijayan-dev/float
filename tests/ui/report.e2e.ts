@@ -51,9 +51,16 @@ async function hireAPaymentsAnalyst(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Close Hiring' }).click();
 }
 
-test('after the first review that follows the first staff mistake, the report shows, stops time, links the notes and lets the player keep playing (R59, R62)', async ({ page }) => {
+test('after the first review that follows the first staff mistake, the report shows, stops time, links the notes, the record and LinkedIn, shares the result and lets the player keep playing (R59, R62, R63)', async ({ page }) => {
   test.setTimeout(600_000);
   const errors = watchErrors(page);
+  // A stand-in clipboard and no share sheet, so the text shared is read back exactly on every engine.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t: string) => (w.__copied.push(t), Promise.resolve()) } });
+  });
   await page.clock.install();
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
@@ -85,6 +92,23 @@ test('after the first review that follows the first staff mistake, the report sh
   expect(new URL(tab.url()).pathname).toBe('/off/notes/');
   await tab.close();
   await expect(report).toBeVisible();
+
+  // The record and the maker's LinkedIn profile open beside the game too (R63).
+  const record = report.getByRole('link', { name: 'Build record: every decision and test behind the game' });
+  await expect(record).toHaveAttribute('href', '../record/');
+  await expect(record).toHaveAttribute('target', '_blank');
+  const linkedIn = report.getByRole('link', { name: 'The maker on LinkedIn' });
+  await expect(linkedIn).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\//);
+  await expect(linkedIn).toHaveAttribute('target', '_blank');
+
+  // Share my result copies the run with the first review, and nothing personal (R63).
+  await report.getByRole('button', { name: 'Share my result' }).click();
+  await expect(report.getByRole('status')).toHaveText('Copied your result. Paste it anywhere.');
+  const copied = await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+  expect(copied).toHaveLength(1);
+  expect(copied[0]).toMatch(
+    /^My payments company reached day \d+ in Fintech founder with −?£[\d,]+\.\d\d in cash and 1 staff\. First sponsor bank review: (passed|a warning|a fine|terminated|termination deferred), (chargeback ratio \d+\.\d\d%|no payments settled)\. Run your own: https:\/\/anoopvijayan-dev\.github\.io\/float\/$/,
+  );
 
   // Keep playing: the same run goes on, and time runs again.
   const keep = report.getByRole('button', { name: 'Keep playing' });
