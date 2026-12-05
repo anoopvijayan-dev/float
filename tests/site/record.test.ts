@@ -293,6 +293,11 @@ describe('leaving out what the list names (R64)', () => {
     expect(text).toBe('| Id | Q |\n|---|---|\n| D15 | phones |');
   });
 
+  it('drops a left-out id’s line inside a code block, and an item’s later paragraphs (hardener sweep, seed 20261206)', () => {
+    expect(leaveOutMarkdown('```\n- D14: fenced\n| D21 | row |\nkept\n```', LIST.leaveOut).text).toBe('```\nkept\n```');
+    expect(leaveOutMarkdown('- D14: q\n\n  later paragraph\n\n  - later item\n\n- D15: k', LIST.leaveOut).text).toBe('\n- D15: k');
+  });
+
   it('does not take D140 for D14', () => {
     const { text } = leaveOutMarkdown('- D140: kept\n- D14: gone', LIST.leaveOut);
     expect(text).toBe('- D140: kept');
@@ -454,5 +459,105 @@ describe('the record from this repository (R64)', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// Seeded sweeps against independent models: the generator's escaping, what it leaves out, and the leak check.
+
+function sweepRng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const LEAVE_SWEEP = { decisions: ['D14', 'D21'], sections: ['LinkedIn analytics'] };
+const TAGS = /<\/?(?:p|h[1-6]|ul|ol|li|strong|code|pre|blockquote|table|thead|tbody|tr|td|th(?: scope="col")?|div(?: class="scroll")?)>/g;
+
+describe('seeded sweeps (hardener)', () => {
+  it('renderMarkdown leaves no raw markup in 3000 random sources (seed 20261205)', () => {
+    const r = sweepRng(20261205);
+    const alpha = 'ab <>&"\'*`|#->[]()\n\n  1.x:';
+    for (let n = 0; n < 3000; n++) {
+      let s = '';
+      const len = Math.floor(r() * 120);
+      for (let i = 0; i < len; i++) s += alpha[Math.floor(r() * alpha.length)];
+      const out = renderMarkdown(s).replace(TAGS, '');
+      if (/[<>"]/.test(out) || /&(?!amp;|lt;|gt;|quot;)/.test(out)) throw new Error(`seed n=${n}: ${JSON.stringify(s)} -> ${JSON.stringify(out)}`);
+    }
+  });
+
+  it('leaves out every D14/D21 item (fenced, nested, later paragraphs), table row and LinkedIn analytics section, and nothing else, in 2000 random files (seed 20261206)', () => {
+    const r = sweepRng(20261206);
+    const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+    const fails: string[] = [];
+    for (let n = 0; n < 2000; n++) {
+      const lines: string[] = [];
+      const secret: string[] = [];
+      const keep: string[] = [];
+      let k = 0;
+      const tok = (kind: 's' | 'k') => { const t = `${kind}tok${n}x${k++}`; (kind === 's' ? secret : keep).push(t); return t; };
+      let scope: number | null = null; // level of the analytics heading we're inside
+      const sections = 1 + Math.floor(r() * 6);
+      for (let s = 0; s < sections; s++) {
+        const level = 1 + Math.floor(r() * 4);
+        if (scope !== null && level <= scope) scope = null;
+        const analytics = r() < 0.35;
+        if (analytics && scope === null) scope = level;
+        const head = analytics ? pick(['LinkedIn analytics', 'linkedin Analytics (D29)', 'Our LinkedIn analytics']) : `Part ${tok(scope !== null ? 's' : 'k')}`;
+        lines.push(`${'#'.repeat(level)} ${head}`, '');
+        const items = Math.floor(r() * 6);
+        for (let i = 0; i < items; i++) {
+          const inside = scope !== null;
+          const roll = r();
+          if (roll < 0.25) {
+            const id = pick(['D14', 'D21']);
+            const lead = pick([`- ${id}: `, `- 2026-11-27 ${id} (question): `, `- [ ] ${id}: `, `1. ${id}: `]);
+            lines.push(lead + tok('s'));
+            if (r() < 0.4) lines.push(`  more ${tok('s')}`);
+            if (r() < 0.4) lines.push(`  - nested ${tok('s')}`);
+            if (r() < 0.3) lines.push('', `  later paragraph ${tok('s')}`);
+          } else if (roll < 0.35) {
+            lines.push('| Id | Q |', '|---|---|', `| ${pick(['D14', 'D21'])} | ${tok('s')} |`, `| D15 | ${tok(inside ? 's' : 'k')} |`, '');
+          } else if (roll < 0.45) {
+            lines.push('```', `# fenced ${tok(inside ? 's' : 'k')}`, `- ${pick(['D14', 'D21'])}: fenced ${tok('s')}`, `| D21 | ${tok('s')} |`, '```');
+          } else if (roll < 0.55) {
+            lines.push(`- D140: ${tok(inside ? 's' : 'k')}`);
+          } else {
+            lines.push(`- plain ${tok(inside ? 's' : 'k')}`);
+          }
+          if (r() < 0.5) lines.push('');
+        }
+        lines.push('');
+      }
+      const src = lines.join('\n');
+      const html = renderMarkdown(leaveOutMarkdown(src, LEAVE_SWEEP).text);
+      for (const t of secret) if (html.includes(t)) fails.push(`n=${n} leaked ${t}\n${src}`);
+      for (const t of keep) if (!html.includes(t)) fails.push(`n=${n} dropped ${t}\n${src}`);
+      if (fails.length > 3) break;
+    }
+    expect(fails.slice(0, 2)).toEqual([]);
+  });
+
+  it('findLeaks catches a run of a left-out text however it is cased, marked up or punctuated, in 2000 cases (seed 20261207)', () => {
+    const r = sweepRng(20261207);
+    const vocab = ['employer', 'policy', 'allowed', 'side', 'projects', 'contract', 'read', 'the', 'text', 'approval', 'posts', 'field', 'manager', 'checked'];
+    const misses: string[] = [];
+    for (let n = 0; n < 2000; n++) {
+      const len = 3 + Math.floor(r() * 20);
+      const w = Array.from({ length: len }, () => vocab[Math.floor(r() * vocab.length)]);
+      const text = w.join(' ');
+      // a run of min(len, 8) words, mangled with case, punctuation and markup
+      const runLen = Math.min(len, 8);
+      const start = Math.floor(r() * (len - runLen + 1));
+      const run = w.slice(start, start + runLen).map((x) => (r() < 0.3 ? x.toUpperCase() : x)).map((x) => (r() < 0.2 ? `<b>${x}</b>` : x));
+      const sep = () => [' ', ', ', '; ', ' — ', '&nbsp;', '\n'][Math.floor(r() * 6)];
+      const html = `<p>intro ${run.reduce((a, x) => a + sep() + x)} outro</p>`;
+      if (findLeaks(html, [{ source: 'D14', text }]).length !== 1) misses.push(`n=${n} ${text} | ${html}`);
+    }
+    expect(misses.slice(0, 3)).toEqual([]);
   });
 });

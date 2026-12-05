@@ -301,3 +301,29 @@ describe('the share control (R63)', () => {
     expect(t.status.textContent).toBe(SHARE_MESSAGES.copied);
   });
 });
+
+describe('share text sweep (hardener, seed 20261208)', () => {
+  it('for 2000 runs the text is one line, carries the name once, the exact cash and the link last', () => {
+    let a = 20261208;
+    const r = () => {
+      a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+      return a / 4294967296;
+    };
+    const outcomes = ['pass', 'warning', 'fine', 'termination', 'terminationDeferred'] as const;
+    for (let n = 0; n < 2000; n++) {
+      const cash = Math.round((r() * 2 - 1) * 10 ** Math.floor(r() * 11));
+      const day = 1 + Math.floor(r() * 999);
+      const name = r() < 0.3 ? '' : `Co ${n} <b>&</b>`;
+      const report = r() < 0.5 ? null : { ...REPORT, review: { ...REVIEW, outcome: outcomes[Math.floor(r() * 5)], ratioBps: r() < 0.2 ? null : Math.floor(r() * 10000) } };
+      const text = shareText(run({ day, cash, staff: Math.floor(r() * 9), name, report }));
+      const pounds = (Math.abs(cash) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      const ctx = `n=${n} ${text}`;
+      expect(text, ctx).not.toMatch(/\n/);
+      expect(text.endsWith(` Run your own: ${GAME_URL}`), ctx).toBe(true);
+      expect(text, ctx).toContain(` reached day ${day} in Fintech founder with ${cash < 0 ? '−' : ''}£${pounds} in cash`);
+      expect(text.startsWith(name === '' ? 'My payments company ' : `${name} `), ctx).toBe(true);
+      if (name !== '') expect(text.split(name), ctx).toHaveLength(2);
+      expect(text.includes('First sponsor bank review:'), ctx).toBe(report !== null);
+    }
+  });
+});

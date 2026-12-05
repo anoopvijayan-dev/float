@@ -296,19 +296,38 @@ export function leaveOutMarkdown(source: string, leaveOut: LeaveOut): LeftOut {
       }
       continue;
     }
-    const item = inFence || idItem === null ? null : idItem.exec(line);
+    const item = idItem === null ? null : idItem.exec(line);
+    // Inside a code block a left-out id's line is still that decision's text: it goes alone
+    // (hardener sweep, seed 20261206).
+    if (item !== null && inFence) {
+      i++;
+      continue;
+    }
     if (item !== null) {
       const indent = item[1].length;
+      const under = (l: string) => (/^\s*/.exec(l) as RegExpExecArray)[0].length > indent;
       i++;
       // The item's continuation lines and nested items go with it.
-      while (i < lines.length && lines[i].trim() !== '') {
-        const nested = LIST_ITEM.exec(lines[i]);
-        if (nested !== null ? nested[1].length <= indent : startsBlock(lines[i])) break;
-        i++;
+      const skipItemLines = () => {
+        // A fence ends it, so the code-block state above stays right.
+        while (i < lines.length && lines[i].trim() !== '' && !FENCE.test(lines[i])) {
+          const nested = LIST_ITEM.exec(lines[i]);
+          if (nested !== null ? nested[1].length <= indent : startsBlock(lines[i]) && !under(lines[i])) break;
+          i++;
+        }
+      };
+      skipItemLines();
+      // So do its later paragraphs and items: after blank lines, anything indented past its marker.
+      for (;;) {
+        let j = i;
+        while (j < lines.length && lines[j].trim() === '') j++;
+        if (j === i || j >= lines.length || FENCE.test(lines[j]) || !under(lines[j])) break;
+        i = j;
+        skipItemLines();
       }
       continue;
     }
-    if (!inFence && idRow !== null && idRow.test(line)) {
+    if (idRow !== null && idRow.test(line)) {
       i++;
       continue;
     }
