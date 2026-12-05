@@ -26,6 +26,8 @@ A player who reads twice as slowly and also loses 30 s finding each job's statio
 | 4 | | | | | | | |
 | 5 | | | | | | | |
 
+Fill a row only with what a real player did; leave unplayed rows blank. Times are decimal minutes (7.5, not 7:30). `npx vitest run tests/bot/cold-play-record.test.ts` then computes the median and longest times and fails if R46 is missed; while fewer than 3 players (3 with a payments background) are recorded it prints `pending`.
+
 Median time to first hire: ____ min · Longest: ____ min · Longest to report: ____ min · R46 met (y/n): ____
 
 If the median misses, the first values to tune are `clock.realMsPerBusinessDay` and `staff.unlockByDay` in `src/params/params.ts`. Re-run `npx vitest run tests/bot` after any change.
