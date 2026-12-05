@@ -729,12 +729,19 @@
         "tests/bot/**",
         "tests/site/notes-params.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 3,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T21",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-29/evidence.json",
-      "escalation": "attempt 2 of 3 fail: R46 not_proven (Requirement calls for a cold human play test. Only bot estimates exist (tests/bot/playthrough.test.ts), and the record in tests/bot/cold-play-test.md is blank.); major: R46's time-to-first-hire targets are backed only by bot estimates. No cold human play test is recorded, and the requirement asks for one. at tests/bot/cold-play-test.md:1; reviewer verdict not_proven | the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-30/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-05T18:40:08.200Z"
+      }
     },
     {
       "id": "T22",
