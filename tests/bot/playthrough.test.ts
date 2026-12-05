@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARGEBACK_REASONS, PARAMS } from '../../src/params/params.ts';
 import { minuteOfDay } from '../../src/sim/clock.ts';
 import { trialBalance } from '../../src/sim/ledger.ts';
+import { COST_KIND } from '../../src/sim/staff/incidents.ts';
 import { median, play, READING_MS, type Playthrough, type Style } from './player.ts';
 
 const SEED = 20261205;
@@ -46,7 +47,19 @@ function booksAt(p: Playthrough) {
   const reserves = upTo.reduce((t, x) => t + x.lines.filter((l) => l.account.endsWith(':reserve')).reduce((a, l) => a - l.amount, 0), 0);
   const settledIds = p.state.settlement.batches.filter((b) => b.day < r.day || (b.day === r.day && b.minute <= r.minute)).flatMap((b) => b.paymentIds);
   const volume = settledIds.reduce((t, id) => t + p.state.payments.items.find((x) => x.id === id)!.signals.amount, 0);
-  return { losses: sum('chargebackLosses') + sum('chargebackFees') + sum('fines'), fines: sum('fines'), margin: 0 - sum('margin'), collateral: sum('collateral'), reserves, settled: settledIds.length, volume };
+  // Each chargeback's own postings (debit, recovery, win) up to then, by its reason.
+  const byReason = Object.fromEntries(CHARGEBACK_REASONS.map((x) => [x, 0])) as Record<(typeof CHARGEBACK_REASONS)[number], number>;
+  for (const c of p.state.disputes.items) {
+    const ids = new Set([c.debitPostingId, c.recovery?.postingId, c.outcome?.returnPostingId].filter((x) => x != null));
+    for (const x of upTo) if (ids.has(x.id)) for (const l of x.lines) if (l.account === 'chargebackLosses' || l.account === 'chargebackFees') byReason[c.reason] += l.amount;
+  }
+  // The incident whose lost and forgone costs up to then were greatest; the earlier on a tie.
+  let costliest: { id: string; cost: number } | null = null;
+  for (const inc of p.state.incidents.items) {
+    const cost = inc.costs.filter((c) => (c.day < r.day || (c.day === r.day && c.minute <= r.minute)) && COST_KIND[c.cause] !== 'delayed').reduce((t, c) => t + c.amount, 0);
+    if (cost > 0 && (costliest === null || cost > costliest.cost)) costliest = { id: inc.id, cost };
+  }
+  return { losses: sum('chargebackLosses') + sum('chargebackFees') + sum('fines'), byReason, costliest: costliest?.id ?? null, fines: sum('fines'), margin: 0 - sum('margin'), collateral: sum('collateral'), reserves, settled: settledIds.length, volume };
 }
 
 describe.each(['prompted', 'diligent'] as const)(`bot playthroughs, %s player (seed ${SEED}, ${GAMES} games)`, (style) => {
@@ -88,7 +101,9 @@ describe.each(['prompted', 'diligent'] as const)(`bot playthroughs, %s player (s
       expect(report.reservesHeld).toBe(books.reserves);
       expect(report.settledPayments).toBe(books.settled);
       expect(report.settledVolume).toBe(books.volume);
+      expect(report.chargebackLosses, `seed ${g.seed}`).toEqual(books.byReason);
       expect(report.costliest).not.toBeNull();
+      expect(report.costliest!.incidentId, `seed ${g.seed}`).toBe(books.costliest);
       for (const r of CHARGEBACK_REASONS) expect(report.chargebackLosses[r]).toBeGreaterThanOrEqual(0);
     }
   });
