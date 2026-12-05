@@ -18,7 +18,7 @@ import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
 import type { RuleSet, RuleStation } from './staff/rules.ts';
 import { msToNextWork, noteMissedDeadlines, parseSetRules, setRules, workStaff, type WorkEvent } from './staff/work.ts';
 import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
-import { noteFirstIncident, stageFirstMistakeChargeback, startFirstMistake, type StoryEvent } from './story.ts';
+import { keepPlaying, keepPlayingError, noteFirstIncident, noteFirstReview, stageFirstMistakeChargeback, startFirstMistake, type StoryEvent } from './story.ts';
 import {
   bringChargebackForward,
   bringsChargebackForward,
@@ -56,6 +56,8 @@ export type CommandPayloads = {
   respondToIncident: { readonly incidentId: string; readonly response: IncidentResponseKind; readonly station?: RuleStation };
   /** A staff member whose queue the player took back works it again. */
   giveQueueBack: { readonly staffId: string };
+  /** Close the first-review report and play on in the same run (R62). */
+  keepPlaying: Readonly<Record<string, never>>;
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -219,6 +221,12 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (error !== null) throw new Rejection(error);
     return giveQueueBack(state, payload.staffId as `staff-${number}`);
   },
+  keepPlaying(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('keeping playing takes no options');
+    const error = keepPlayingError(state);
+    if (error !== null) throw new Rejection(error);
+    return keepPlaying(state);
+  },
 };
 
 // The core job each command does: its tutorial step (R61), and a step towards unlocking hiring (R45).
@@ -317,7 +325,8 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
 }
 
 /**
- * Moves game time on by `ms` real milliseconds of play, until the run ends. Payments arrive as their times pass; at each
+ * Moves game time on by `ms` real milliseconds of play, until the run ends. The first sponsor bank review after the first
+ * staff mistake raises the first-review report; play goes on in the core, and the shell stops time while it shows. Payments arrive as their times pass; at each
  * cutoff the day's held payments are abandoned, a missed settlement delays its payouts,
  * unanswered chargebacks at their deadline are lost by default and a period's end is reviewed; at each open merchants fail or leave, the due payouts and
  * reserve releases are paid, refunds are made, fights resolve, chargebacks arrive and the day's payments are scheduled.
@@ -328,8 +337,10 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
   // A staff decision that cost money in this time raises an incident (R53); the first hire's first meets the guarantee (R52).
   const incidents = noteIncidents(played.state, played.events, params);
   const story = noteFirstIncident(incidents.state, incidents.events);
-  if (incidents.state === played.state) return played;
-  return { state: story.state, events: [...played.events, ...incidents.events, ...story.events] };
+  // The first review after the first staff mistake raises the first-review report (R62).
+  const report = noteFirstReview(story.state);
+  if (report.state === played.state) return played;
+  return { state: report.state, events: [...played.events, ...incidents.events, ...story.events, ...report.events] };
 }
 
 function playTime(state: GameState, ms: number, params: Params): StepResult {

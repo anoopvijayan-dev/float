@@ -130,6 +130,17 @@ a { color: var(--amber); }
 .gameover h2:focus { outline: none; }
 .gameover .chain { padding-left: 20px; overflow-wrap: anywhere; }
 .gameover .chain li { margin: 4px 0; }
+/* The first-review report (R62) replaces play: it covers the view, under the pause menu, and scrolls on a phone. */
+.report { position: fixed; inset: 0; z-index: 8; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: #1d2430; }
+.report[hidden] { display: none; }
+.report h2 { margin: 0 0 8px; font-size: 22px; }
+.report h2:focus { outline: none; }
+.report dl { margin: 12px 0; }
+.report dt { margin-top: 12px; color: var(--muted); }
+.report dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.report dd ul { margin: 4px 0 0; padding-left: 20px; }
+.report .actions button { min-height: 44px; min-width: 44px; }
+.report .notes-link a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* The 3D garage (R4, R8): the canvas fills the window behind the page; the HUD and the station
    list sit at the left over it, and an open station panel is a sheet over the view. Only the HUD,
