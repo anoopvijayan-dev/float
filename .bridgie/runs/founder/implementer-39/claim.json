@@ -1,0 +1,38 @@
+{
+  "task": "T21",
+  "claims": [
+    {
+      "text": "P13 over 1500 seeds per bot style (3000 games) in the committed test that npm run test:unit runs, not a deleted temporary file. For every seed the bot is offered the first hire by day 3, sees the first mistake within 2 business days of the hire, reaches the first-review report with figures that match an independent read of the books, and keeps playing.",
+      "proof_cmd": "npx vitest run tests/bot --reporter=verbose 2>&1 | grep -E '1500 games|Tests '",
+      "proof_output": "✓ ... bot playthroughs, prompted player (seed 20261205, 1500 games) > is offered the first hire by the end of business day 3, for every seed (R45, P13)\n✓ ... sees the first staff mistake within 2 business days of the hire, for every seed (R52, P13)\n✓ ... reaches the first-review report, raised by the first review on or after the first mistake’s day, for every seed (R62, P13)\n✓ ... reports figures that agree with an independent read of the books at the review\n✓ ... keeps playing in the same run after the report\n(the same five pass for the diligent player, 1500 games)\nTests  15 passed (15)"
+    },
+    {
+      "text": "R46 bot estimate (not proof): at the stated reading estimates, the first hire takes a median of 4.67 min and at most 8.33, and the report at most 15.67. A new test doubles every reading time and the targets still hold: median 7.33, max 10.67, report max 19.33.",
+      "proof_cmd": "npx vitest run tests/bot --reporter=verbose 2>&1 | grep -E 'first hire median|slow readers'",
+      "proof_output": "bot balance (prompted): first hire median 4.67 min, max 8.33; report median 9.67 min, max 15.67; days played 6–9; ...\nbot balance (diligent): first hire median 4.67 min, max 4.67; report median 9.67 min, max 9.67; days played 6–6; ...\nslow readers: first hire median 7.33 min, max 10.67; report max 19.33"
+    },
+    {
+      "text": "Lint, typecheck, unit and contracts pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit -p tsconfig.json (no errors)\nTest Files  84 passed (84)\n     Tests  1400 passed (1400)\ncontracts: passWithNoTests, exit 0"
+    }
+  ],
+  "files_changed": [
+    "tests/bot/playthrough.test.ts",
+    "tests/bot/player.ts",
+    "tests/bot/cold-play-test.md"
+  ],
+  "dispositions": [
+    {
+      "finding": "The R46 timing targets are checked against bots using estimated reading times, not a cold human play test; the bot result stands in for real players but does not prove the requirement",
+      "disposition": "reproduced",
+      "evidence": "Correct, and an agent cannot fix this: R46 is about real people, and the design says 'only the play test proves it'. What changed: play() now takes the reading times as a parameter. A new test, 'still meets the R46 targets when every screen takes twice as long to read', shows the bot estimate still meets the targets with every reading time doubled (median 7.33 min, max 10.67, report max 19.33). tests/bot/cold-play-test.md is the protocol and record sheet the owner fills in during the stage-3 cold play test. R46 stays not proven until that record exists."
+    },
+    {
+      "finding": "The claim mentions a 3000-seed sweep run from a temporary file that was later deleted; the runner never produced it, so only the 60-seeds-per-style test is verified",
+      "disposition": "reproduced",
+      "evidence": "The sweep is now committed: GAMES in tests/bot/playthrough.test.ts went from 60 to 1500 per style, which is 3000 games. npm run test:unit runs it in about 12 s, so the runner reproduces it. All 15 bot tests pass; the full unit suite is 84 files and 1400 tests passing."
+    }
+  ],
+  "notes": "R46 cannot be proven by any automated tier. It needs the owner's cold play test with real people (design: Rollout stage 3, and the requirement map: 'only the play test proves it'). The protocol and record sheet are in tests/bot/cold-play-test.md. Honest risk for the owner: when I tried a harsher reader, twice the reading time plus 30 s finding each job's station, the median time to first hire was 9.33 min, which misses the 8-minute target. That test was dropped and is not committed. The slack is small because, for the prompted bot, about 2.7 of the 4.67 minutes are reading. If the play test misses, tune clock.realMsPerBusinessDay or staff.unlockByDay in src/params/params.ts. No src/ changes this attempt. e2e was not re-run because only tests/bot changed, and the e2e suite does not import it."
+}
