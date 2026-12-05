@@ -17,7 +17,7 @@ import { COST_KIND } from '../../src/sim/staff/incidents.ts';
 import { median, play, READING_MS, type Playthrough, type Style } from './player.ts';
 
 const SEED = 20261205;
-const GAMES = 60;
+const GAMES = 1500;
 const P = PARAMS;
 const MINUTE = 60_000;
 
@@ -144,6 +144,22 @@ describe('how the bots measure time', () => {
     expect(reading).toBeGreaterThanOrEqual(READING_MS.title + READING_MS.hiring);
     expect(reading).toBeLessThanOrEqual(READING_MS.title + 4 * READING_MS.prompt + READING_MS.hiring + P.clock.realMsPerBusinessDay / (P.clock.cutoffMinute - P.clock.openMinute));
     expect(minuteOfDay({ day: hire.hiredDay, msIntoDay: 0 }, P.clock)).toBe(P.clock.openMinute);
+  });
+
+  // The reading times are estimates, and a cold human may read slower than they say. These bots take
+  // twice as long on every screen that stops the clock, and must still meet the targets. Only the
+  // owner's cold play test proves R46; this is the margin it starts with.
+  it('still meets the R46 targets when every screen takes twice as long to read', () => {
+    const slow = { title: 2 * READING_MS.title, prompt: 2 * READING_MS.prompt, hiring: 2 * READING_MS.hiring, report: 2 * READING_MS.report };
+    const runs = seeds.slice(0, 200).flatMap((s) => [play(s, 'prompted', P, 20, slow), play(s, 'diligent', P, 20, slow)]);
+    const hires = runs.map((g) => g.hireMs!);
+    const reports = runs.map((g) => g.reportMs!);
+    console.log(`slow readers: first hire median ${(median(hires) / MINUTE).toFixed(2)} min, max ${(Math.max(...hires) / MINUTE).toFixed(2)}; report max ${(Math.max(...reports) / MINUTE).toFixed(2)}`);
+    expect(median(hires)).toBeLessThanOrEqual(8 * MINUTE);
+    expect(Math.max(...hires)).toBeLessThanOrEqual(12 * MINUTE);
+    expect(Math.max(...reports)).toBeLessThanOrEqual(25 * MINUTE);
+    // The slow readers are slower than the stated estimates by exactly the extra reading time.
+    expect(play(seeds[0], 'prompted', P, 20, slow).hireMs! - games.prompted[0].hireMs!).toBeGreaterThanOrEqual(READING_MS.title + READING_MS.hiring);
   });
 
   it('would miss the target if a business day were much longer: the timing follows the parameters', () => {

@@ -63,8 +63,8 @@ export function gameMs(state: GameState, params: Params): number {
   return (state.clock.day - 1) * params.clock.realMsPerBusinessDay + state.clock.msIntoDay;
 }
 
-/** A player plays `seed` until `stopDay`'s cutoff, the run ends, or (by default) a business day after the report. */
-export function play(seed: number, style: Style, params: Params, stopDay = 20): Playthrough {
+/** A player plays `seed` until `stopDay`'s cutoff, the run ends, or (by default) a business day after the report, reading each screen for `readingMs`. */
+export function play(seed: number, style: Style, params: Params, stopDay = 20, readingMs: Readonly<Record<keyof typeof READING_MS, number>> = READING_MS): Playthrough {
   let state = createInitialState(seed, params, { tutorial: true });
   let n = 0;
   const events: SimEvent[] = [];
@@ -74,7 +74,7 @@ export function play(seed: number, style: Style, params: Params, stopDay = 20): 
     state = out.state;
     return !out.events.some((e) => e.type === 'commandRejected');
   };
-  let reading = READING_MS.title;
+  let reading = readingMs.title;
   const clockMs = () => reading + gameMs(state, params);
   let hireMs: number | null = null;
   let reportMs: number | null = null;
@@ -93,7 +93,7 @@ export function play(seed: number, style: Style, params: Params, stopDay = 20): 
     // Screens that stop the clock first.
     const prompt = state.tutorial.prompt;
     if (prompt !== null) {
-      reading += READING_MS.prompt;
+      reading += readingMs.prompt;
       if (prompt === 'welcome') run('dismissTutorialPrompt', { step: 'welcome' });
       else if (prompt === 'reviewPayment') {
         const p = authorisationQueue(state)[0];
@@ -105,13 +105,13 @@ export function play(seed: number, style: Style, params: Params, stopDay = 20): 
       continue;
     }
     if (state.staff.prompt && state.staff.members.length === 0) {
-      reading += READING_MS.hiring;
+      reading += readingMs.hiring;
       run('hire', { candidateId: state.staff.candidates[0].id });
       hireMs = clockMs();
       continue;
     }
     if (firstReviewOpen(state)) {
-      reading += READING_MS.report;
+      reading += readingMs.report;
       reportMs = clockMs();
       reportDay = state.clock.day;
       run('keepPlaying', {});
