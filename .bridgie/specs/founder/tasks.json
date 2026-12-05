@@ -763,12 +763,12 @@
         "src/ui/share.ts",
         "tests/site/record.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T22",
       "evidence": null,
-      "escalation": null
+      "escalation": "attempt 1 of 3 failed: hardener run failed (see .bridgie/runs/founder)"
     },
     {
       "id": "T23",
