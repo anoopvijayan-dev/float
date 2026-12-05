@@ -23,9 +23,21 @@
 //
 // Like the tutorial's chargeback, this sets an item's hidden truth (whether a payment is fraud, what
 // evidence the merchant can supply); the signals the player and the rules see are left unchanged.
+//
+// The first-review report (R62, P13). When the first sponsor bank review after the first staff
+// mistake ends (the first review held at or after the cutoff of the day the first incident was
+// raised), the game keeps a report of the run as it stood at that review's cutoff: volume settled,
+// margin, losses by cause, the chargeback ratio, reserves and collateral held, and the costliest
+// staff mistake with the rule behind it. Its figures come from the ledger's postings up to the
+// review, so they do not depend on how finely time was played past it. The report stays open until
+// the player keeps playing; a review that ends the run raises none.
 
-import { EVIDENCE_KINDS, NON_FRAUD_REASONS, type EvidenceKind, type NonFraudReason, type Params } from '../params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, NON_FRAUD_REASONS, type ChargebackReason, type EvidenceKind, type NonFraudReason, type Params } from '../params/params.ts';
+import type { BankReview } from './bank.ts';
 import type { Chargeback, ScheduledChargeback, StaffHolder } from './disputes.ts';
+import { balance, type LedgerState, type Posting } from './ledger.ts';
+import type { Pence } from './money.ts';
+import { COST_KIND, type Incident } from './staff/incidents.ts';
 import type { GameState } from './state.ts';
 import type { StaffMember } from './staff/hiring.ts';
 import type { DoneAction } from './staff/mistakes.ts';
@@ -45,13 +57,58 @@ export interface FirstMistake {
   readonly incidentDay: number | null;
 }
 
-export interface StoryState {
-  readonly firstMistake: FirstMistake | null;
+/** What the chargebacks of one reason category have cost your books, net of recoveries and wins. */
+export type LossesByReason = { readonly [R in ChargebackReason]: Pence };
+
+/** The staff mistake that cost the most by the review, and what it cost by then. */
+export interface CostliestMistake {
+  readonly incidentId: string;
+  /** Money its costs moved out of your cash or the merchant's funds. */
+  readonly lost: Pence;
+  /** Margin it forwent. */
+  readonly forgone: Pence;
 }
 
-export const STORY_START: StoryState = Object.freeze({ firstMistake: null });
+/** The run as it stood at the cutoff of the first review after the first staff mistake (R62). */
+export interface FirstReviewReport {
+  /** The review: its period, the chargeback ratio and the thresholds it was judged by, and its outcome. */
+  readonly review: BankReview;
+  /** The first incident: the first staff mistake that cost money. */
+  readonly firstIncidentId: string;
+  /** Payments settled in every batch run by the review, and their value. */
+  readonly settledPayments: number;
+  readonly settledVolume: Pence;
+  /** The processor's margin earned by the review. */
+  readonly margin: Pence;
+  /** Chargeback amounts and fees still out of your books, by reason category. */
+  readonly chargebackLosses: LossesByReason;
+  /** Sponsor bank fines paid. */
+  readonly fines: Pence;
+  /** Every loss: the chargebacks' and the fines. */
+  readonly totalLosses: Pence;
+  /** Merchant reserves you held. */
+  readonly reservesHeld: Pence;
+  /** Collateral the sponsor bank held, and what it required at the last settlement (null before any). */
+  readonly collateralHeld: Pence;
+  readonly collateralRequired: Pence | null;
+  /** Null when no mistake had cost anything by the review. */
+  readonly costliest: CostliestMistake | null;
+  /** Shown until the player keeps playing. */
+  readonly open: boolean;
+}
 
-export type StoryEvent = { readonly type: 'firstMistakeMet'; readonly staffId: StaffHolder; readonly incidentId: string; readonly forced: boolean };
+export interface StoryState {
+  readonly firstMistake: FirstMistake | null;
+  /** The first-review report, once raised; absent or null before. */
+  readonly firstReview?: FirstReviewReport | null;
+}
+
+export const STORY_START: StoryState = Object.freeze({ firstMistake: null, firstReview: null });
+
+export type StoryEvent =
+  | { readonly type: 'firstMistakeMet'; readonly staffId: StaffHolder; readonly incidentId: string; readonly forced: boolean }
+  | { readonly type: 'firstReviewReported'; readonly period: number; readonly incidentId: string }
+  | { readonly type: 'firstReviewClosed'; readonly period: number };
 
 /** The first hire starts work: the guarantee begins. No change for any later hire. */
 export function startFirstMistake(state: GameState, member: StaffMember): GameState {
@@ -189,4 +246,123 @@ export function noteFirstIncident(state: GameState, raised: readonly { readonly 
   const incident = state.incidents.items.find((i) => i.id === incidentId);
   const met: FirstMistake = { ...f, status: 'met', incidentId, incidentDay: incident?.day ?? state.clock.day };
   return { state: { ...state, story: { ...state.story, firstMistake: met } }, events: [{ type: 'firstMistakeMet', staffId: f.staffId, incidentId, forced: f.decisionId !== null }] };
+}
+
+/** Whether something at (`day`, `minute`) came at or before (`atDay`, `atMinute`). */
+const atOrBefore = (day: number, minute: number, atDay: number, atMinute: number) => day < atDay || (day === atDay && minute <= atMinute);
+
+/** The ledger as it stood at (`day`, `minute`): its postings up to then. */
+function ledgerAt(ledger: LedgerState, day: number, minute: number): LedgerState {
+  return { ...ledger, postings: ledger.postings.filter((p) => atOrBefore(p.day, p.minute, day, minute)) };
+}
+
+/** Each chargeback's postings (its debit, its recovery, its win) by posting id. */
+function chargebackPostings(state: GameState): Map<string, Chargeback> {
+  const of = new Map<string, Chargeback>();
+  for (const c of state.disputes.items) {
+    of.set(c.debitPostingId, c);
+    if (c.recovery?.postingId != null) of.set(c.recovery.postingId, c);
+    if (c.outcome?.returnPostingId != null) of.set(c.outcome.returnPostingId, c);
+  }
+  return of;
+}
+
+/** What the chargebacks of each reason cost the books in these postings: the amount and fee lines, net. */
+export function lossesByReason(state: GameState, postings: readonly Posting[]): LossesByReason {
+  const totals = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0])) as Record<ChargebackReason, Pence>;
+  const of = chargebackPostings(state);
+  for (const posting of postings) {
+    const lines = posting.lines.filter((l) => l.account === 'chargebackLosses' || l.account === 'chargebackFees');
+    if (lines.length === 0) continue;
+    const c = of.get(posting.id);
+    if (c === undefined) throw new RangeError(`posting ${posting.id} moves chargeback losses for no chargeback`);
+    for (const l of lines) totals[c.reason] += l.amount;
+  }
+  return totals;
+}
+
+/** The incident whose costs up to (`day`, `minute`) lost and forwent the most; the earlier on a tie. Null when none cost anything. */
+export function costliestMistake(incidents: readonly Incident[], day: number, minute: number): CostliestMistake | null {
+  let best: CostliestMistake | null = null;
+  for (const incident of incidents) {
+    let lost = 0;
+    let forgone = 0;
+    for (const c of incident.costs) {
+      if (!atOrBefore(c.day, c.minute, day, minute)) continue;
+      const kind = COST_KIND[c.cause];
+      if (kind === 'lost') lost += c.amount;
+      else if (kind === 'forgone') forgone += c.amount;
+    }
+    if (lost + forgone > 0 && (best === null || lost + forgone > best.lost + best.forgone)) best = { incidentId: incident.id, lost, forgone };
+  }
+  return best;
+}
+
+/** The report of the run as it stood at the cutoff of `review`. */
+export function firstReviewReport(state: GameState, review: BankReview, firstIncidentId: string): FirstReviewReport {
+  const ledger = ledgerAt(state.ledger, review.day, review.minute);
+  const at = (day: number, minute: number) => atOrBefore(day, minute, review.day, review.minute);
+  const batches = state.settlement.batches.filter((b) => at(b.day, b.minute));
+  const amountOf = new Map(state.payments.items.map((p) => [p.id, p.signals.amount]));
+  let settledPayments = 0;
+  let settledVolume = 0;
+  for (const b of batches) {
+    for (const id of b.paymentIds) {
+      settledPayments += 1;
+      settledVolume += amountOf.get(id) ?? 0;
+    }
+  }
+  const chargebackLosses = lossesByReason(state, ledger.postings);
+  const fines = balance(ledger, 'fines');
+  const totalLosses = CHARGEBACK_REASONS.reduce((sum, r) => sum + chargebackLosses[r], fines);
+  // Reserves are credit balances: the merchants' money you hold.
+  let reservesHeld = 0;
+  for (const m of state.merchants) reservesHeld -= balance(ledger, `merchant:${m.id}:reserve`);
+  const assessment = state.bank.assessments.findLast((a) => at(a.day, a.minute));
+  return {
+    review,
+    firstIncidentId,
+    settledPayments,
+    settledVolume,
+    margin: 0 - balance(ledger, 'margin'),
+    chargebackLosses,
+    fines,
+    totalLosses,
+    reservesHeld,
+    collateralHeld: balance(ledger, 'collateral'),
+    collateralRequired: assessment === undefined ? null : assessment.required,
+    costliest: costliestMistake(state.incidents.items, review.day, review.minute),
+    open: true,
+  };
+}
+
+/**
+ * After time has played: once a staff mistake has cost money (the first incident), the first
+ * sponsor bank review held at or after the cutoff of that incident's day raises the first-review
+ * report (R62). It is raised once; none while the run has ended.
+ */
+export function noteFirstReview(state: GameState): { state: GameState; events: StoryEvent[] } {
+  if ((state.story.firstReview ?? null) !== null || state.bank.runEnd !== null) return { state, events: [] };
+  const first = state.incidents.items[0];
+  if (first === undefined) return { state, events: [] };
+  const review = state.bank.reviews.find((r) => r.day >= first.day);
+  if (review === undefined) return { state, events: [] };
+  const report = firstReviewReport(state, review, first.id);
+  return { state: { ...state, story: { ...state.story, firstReview: report } }, events: [{ type: 'firstReviewReported', period: review.period, incidentId: first.id }] };
+}
+
+/** Whether the first-review report is showing: raised, and the player has not yet chosen to keep playing. */
+export function firstReviewOpen(state: GameState): boolean {
+  return state.story.firstReview?.open === true;
+}
+
+/** Why the player cannot keep playing from the report now, or null when they can. */
+export function keepPlayingError(state: GameState): string | null {
+  return firstReviewOpen(state) ? null : 'no first-review report is showing';
+}
+
+/** The player keeps playing in the same run: the report closes and stays on record. */
+export function keepPlaying(state: GameState): { state: GameState; events: StoryEvent[] } {
+  const report = state.story.firstReview as FirstReviewReport;
+  return { state: { ...state, story: { ...state.story, firstReview: { ...report, open: false } } }, events: [{ type: 'firstReviewClosed', period: report.review.period }] };
 }

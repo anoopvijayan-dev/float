@@ -3,7 +3,7 @@
 // coming back into view does not restart a game whose menu is still open. The shell starts and
 // stops the fixed-step loop from `onChange`; a stopped loop counts no time at all.
 
-export const PAUSE_REASONS = ['title', 'menu', 'hidden', 'tutorial', 'hiring', 'rules'] as const;
+export const PAUSE_REASONS = ['title', 'menu', 'hidden', 'tutorial', 'hiring', 'rules', 'report'] as const;
 
 export type PauseReason = (typeof PAUSE_REASONS)[number];
 
@@ -14,6 +14,7 @@ const LABELS: { readonly [R in PauseReason]: string } = {
   tutorial: 'tutorial prompt',
   hiring: 'hiring screen',
   rules: 'rules builder',
+  report: 'first-review report',
 };
 
 function check(reason: PauseReason): void {

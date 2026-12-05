@@ -18,12 +18,14 @@ import {
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
+import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
 import { createPauseMenu } from './ui/menu.ts';
+import { createReport } from './ui/report.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
@@ -176,6 +178,16 @@ async function boot(app: HTMLElement): Promise<void> {
   const incidentNotice = createIncidentNotice(document, PARAMS, { openIncidents: () => desk.openIncidents() });
   store.subscribe((state) => incidentNotice.update(state));
   incidentNotice.update(store.state);
+  // The first review after the first staff mistake shows the first-review report, which replaces
+  // play until the player keeps playing; no game time passes while it shows (R16, R62).
+  const report = createReport(document, PARAMS, { command, dispatch: (c) => void store.dispatch(c), notesHref: notesHref(flags.launch) });
+  const followReport = () => {
+    report.update(store.state);
+    if (firstReviewOpen(store.state) && store.state.bank.runEnd === null) pause.hold('report');
+    else pause.release('report');
+  };
+  store.subscribe(followReport);
+  followReport();
   // While a tutorial prompt shows, the core plays no time and the loop stops (R16).
   const tutorial = createTutorialCard(document, {
     command,
@@ -287,7 +299,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

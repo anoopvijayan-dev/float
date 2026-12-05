@@ -9,7 +9,7 @@ function setup(initial: Parameters<typeof PauseController.prototype.hold>[0][] =
 
 describe('pause rules (R16)', () => {
   it('knows every reason game time stops', () => {
-    expect(PAUSE_REASONS).toEqual(['title', 'menu', 'hidden', 'tutorial', 'hiring', 'rules']);
+    expect(PAUSE_REASONS).toEqual(['title', 'menu', 'hidden', 'tutorial', 'hiring', 'rules', 'report']);
   });
 
   it('runs when nothing holds it', () => {
@@ -40,8 +40,8 @@ describe('pause rules (R16)', () => {
     expect(changes).toEqual([false, true]);
   });
 
-  it('stops for each modal: a menu, a tutorial prompt, the hiring screen and the rules builder', () => {
-    for (const reason of ['menu', 'tutorial', 'hiring', 'rules'] as const) {
+  it('stops for each modal: a menu, a tutorial prompt, the hiring screen, the rules builder and the first-review report', () => {
+    for (const reason of ['menu', 'tutorial', 'hiring', 'rules', 'report'] as const) {
       const { pause, changes } = setup();
       pause.hold(reason);
       expect(pause.running, reason).toBe(false);
