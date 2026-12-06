@@ -106,7 +106,8 @@ describe('P9 over many games: an older save loads migrated, with everything it h
       expect(s.writes).toEqual([]);
 
       // Saves that fail leave the original as stored; the first that succeeds writes the other slot.
-      const saver = createSaver(s, 'now', loaded.position);
+      // The saver of the test format 3 build, which writes format 3 (the text says format 1: fiction).
+      const saver = createSaver(s, 'now', loaded.position, MAIN_KEYS, V3.version);
       const failures = Math.floor(r() * 3);
       for (let i = 0; i < failures; i++) {
         s.writesLeft = Math.floor(r() * 2);

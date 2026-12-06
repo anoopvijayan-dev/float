@@ -10,7 +10,8 @@
 // a separate set of keys for its own format, which the newer build never reads as its own.
 
 import type { GameState } from '../sim/state.ts';
-import { readHeader, serialiseSave } from './serialise.ts';
+import { statedVersion } from './migrate.ts';
+import { SAVE_VERSION, readHeader, serialiseSave } from './serialise.ts';
 import { META_KEY, SLOT_KEYS, otherSlot, readKey, writeKey, type SaveStorage, type SlotName } from './storage.ts';
 
 /** The storage keys of one set of save slots: two slots and the meta record that points at one. */
@@ -88,6 +89,19 @@ export function metaStatedVersion(raw: string | null): number | null {
   }
 }
 
+/**
+ * Whether a newer build wrote any of one set of slots (R70): a slot whose first line states a save
+ * format above `version`, or a meta record above META_VERSION. Returns the newest save format
+ * stated, null for a newer meta record alone, and undefined when nothing in it is newer. Loading
+ * and saving both use this one rule, so this build never writes into slots it would not load.
+ */
+export function newerStated(a: string | null, b: string | null, meta: string | null, version: number): number | null | undefined {
+  const versions = [statedVersion(a), statedVersion(b)].filter((v): v is number => v !== null && v > version);
+  if (versions.length > 0) return Math.max(...versions);
+  const m = metaStatedVersion(meta);
+  return m !== null && m > META_VERSION ? null : undefined;
+}
+
 /** Where the last good save is: its slot and generation. */
 export interface SavePosition {
   readonly slot: SlotName;
@@ -123,8 +137,13 @@ export interface Saver {
  * each save goes to the other slot, so a good save is never overwritten by the next one. With
  * nothing known, the slots are looked at for where to start. `keys` are the slots to save in: the
  * main ones, or the separate ones when a newer build's save is in the main ones (R70).
+ *
+ * Before each save the slots are looked at again: a newer build in another tab may have saved into
+ * them since this one loaded (a tab left open across a deploy). If anything in them now states a
+ * newer version, the save is refused and nothing is written, so the newer save stays untouched (R70).
+ * `version` is the save format this build writes.
  */
-export function createSaver(storage: SaveStorage, build: string, from: SavePosition | null, keys: SaveKeys = MAIN_KEYS): Saver {
+export function createSaver(storage: SaveStorage, build: string, from: SavePosition | null, keys: SaveKeys = MAIN_KEYS, version: number = SAVE_VERSION): Saver {
   let last = from;
   // With no good save known, where to start is worked out once and kept until a save succeeds, so
   // a save that fails after its slot write (a torn save) is retried into the same slot, never the
@@ -132,6 +151,11 @@ export function createSaver(storage: SaveStorage, build: string, from: SavePosit
   let fresh: SavePosition | null = null;
   return {
     save(state) {
+      const raw = (key: string) => {
+        const r = readKey(storage, key);
+        return r.ok ? r.value : null;
+      };
+      if (newerStated(raw(keys.a), raw(keys.b), raw(keys.meta), version) !== undefined) return false;
       const before = last ?? (fresh ??= freshPosition(storage, keys));
       const slot = otherSlot(before.slot);
       const generation = before.generation + 1;

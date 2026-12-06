@@ -7,9 +7,9 @@
 // migrated save has been written, and a newer build's save (R70) is never written over at all.
 
 import type { GameState } from '../sim/state.ts';
-import { CURRENT_VERSIONING, readStoredSave, statedVersion, type StoredFailure, type StoredRead, type Versioning } from './migrate.ts';
+import { CURRENT_VERSIONING, readStoredSave, type StoredFailure, type StoredRead, type Versioning } from './migrate.ts';
 import type { SaveHeader } from './serialise.ts';
-import { MAIN_KEYS, META_VERSION, metaStatedVersion, parseMeta, separateKeys, type SaveKeys, type SavePosition } from './slots.ts';
+import { MAIN_KEYS, newerStated, parseMeta, separateKeys, type SaveKeys, type SavePosition } from './slots.ts';
 import { otherSlot, readKey, type SaveStorage, type SlotName } from './storage.ts';
 
 export type FoundGame =
@@ -87,18 +87,6 @@ function readRaw(storage: SaveStorage, keys: SaveKeys): Raw | null {
   return { meta, a, b };
 }
 
-/**
- * Whether a newer build wrote any of `raw` (R70): a slot whose header states a newer save format, or
- * a meta record with a newer version. Returns the newest save format stated, or null for a newer meta
- * record alone; undefined when nothing in it is newer.
- */
-function newerIn(raw: Raw, versioning: Versioning): number | null | undefined {
-  const versions = [statedVersion(raw.a), statedVersion(raw.b)].filter((v): v is number => v !== null && v > versioning.version);
-  if (versions.length > 0) return Math.max(...versions);
-  const meta = metaStatedVersion(raw.meta);
-  return meta !== null && meta > META_VERSION ? null : undefined;
-}
-
 /** The game in one set of slots: the current save, else the backup, else the data as a code. */
 function loadFrom(raw: Raw, versioning: Versioning): FoundGame {
   if (raw.meta === null && raw.a === null && raw.b === null) return { kind: 'none' };
@@ -138,7 +126,7 @@ export function loadGame(storage: SaveStorage | null, versioning: Versioning = C
   const main = readRaw(storage, MAIN_KEYS);
   // Storage that refuses to be read is the same as none to load from (R71 says more).
   if (main === null) return { kind: 'none' };
-  const newer = newerIn(main, versioning);
+  const newer = newerStated(main.a, main.b, main.meta, versioning.version);
   if (newer === undefined) return loadFrom(main, versioning);
   const keys = separateKeys(versioning.version);
   const separate = readRaw(storage, keys);
