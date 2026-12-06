@@ -763,8 +763,8 @@
         "src/ui/share.ts",
         "tests/site/record.test.ts"
       ],
-      "status": "failed",
-      "attempts": 2,
+      "status": "verify",
+      "attempts": 3,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T22",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-31/evidence.json",

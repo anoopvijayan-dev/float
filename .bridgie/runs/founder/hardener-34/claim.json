@@ -1,0 +1,49 @@
+{
+  "task": "T22",
+  "claims": [
+    {
+      "text": "R63 (fixes the attempt-2 finding): the 'The maker on LinkedIn' link on the first-review report and the pause menu goes to the owner's profile, https://www.linkedin.com/in/anoop-vijayan-580362128, as given in the 2026-12-06 gotcha. It is not LinkedIn's home page. The unit test and both e2e tests check this exact address, and no other LinkedIn address is left in src/ or the tests apart from an unrelated link-audit fixture.",
+      "proof_cmd": "grep -n 'MAKER_LINKEDIN_URL =' src/ui/share.ts; grep -rn 'linkedin.com' src tests --include=*.ts | grep -v anoop-vijayan-580362128; grep -c anoop-vijayan-580362128 docs/play/assets/*.js",
+      "proof_output": "17:export const MAKER_LINKEDIN_URL = 'https://www.linkedin.com/in/anoop-vijayan-580362128';\ntests/build/audit.test.ts:76:      '<a href=\"https://www.linkedin.com/\">profile</a>',   (a fixture for the outbound-link audit, not the maker link)\ndocs/play/assets/index-*.js: 1"
+    },
+    {
+      "text": "R63 in real browsers: the pause menu and the report link the notes, the record and the LinkedIn profile, each in a new tab so the run is kept. Each control is at least 44 px. Share my result uses the share sheet first, then the clipboard, then a text box to copy from by hand. The shared text holds only the company name the player typed and the game's link. Passed on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/site/record.e2e.ts tests/ui/report.e2e.ts --reporter=line",
+      "proof_output": "24 passed (36.6s) — record.e2e.ts:59 (x2), 82, 107, 116, 129, 144 and report.e2e.ts:54 on [desktop], [phone] and [iphone-webkit]"
+    },
+    {
+      "text": "R64 unit tier: the publish list rejects unknown keys and any path outside .bridgie/. D14, D21 and LinkedIn analytics sections are left out. The build fails if their text appears in the page, whole or cut short. Earlier hardener sweeps with fixed seeds still pass: 20261205 (3,000 random Markdown sources, no raw markup), 20261206 (2,000 random files, every secret removed and every kept line kept), 20261207 (2,000 leak-check cases) and 20261208 (2,000 share texts).",
+      "proof_cmd": "npx vitest run tests/site/record.test.ts tests/ui/share.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n     Tests  58 passed (58)"
+    },
+    {
+      "text": "Idempotent build: a fresh build reproduces exactly the committed docs/ output, including docs/record/index.html. All four built pages pass the CSP audit.",
+      "proof_cmd": "npm run build && git status --short",
+      "proof_output": "CSP ok  play/index.html / index.html / notes/index.html / record/index.html; git status --short: (empty)"
+    },
+    {
+      "text": "Two writers, run for real: two builds started at once in two processes. The second is refused by the build lock with a clear message, the first finishes, and docs/ is intact and unchanged.",
+      "proof_cmd": "(node scripts/build.ts >/tmp/b1.log 2>&1; echo b1=$?) & (node scripts/build.ts >/tmp/b2.log 2>&1; echo b2=$?); wait; tail -n 3 /tmp/b1.log /tmp/b2.log; git status --short",
+      "proof_output": "b1=1 'Another build is writing .../docs (lock .build.lock, pid 3654)...'; b2=0 'CSP ok record/index.html'; git status: (empty)"
+    },
+    {
+      "text": "Mechanical, unit and contract tiers pass across the whole repository.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit; npm run test:contracts",
+      "proof_output": "lint ok; typecheck ok; Test Files 87 passed (87), Tests 1469 passed (1469); test:contracts exit=0"
+    },
+    {
+      "text": "Rollback, not applicable items, and authz. Rollback: reverting the T22 commit and rebuilding removes /record/ and the links; no save format or setting changed. Migration: not applicable, because no data or schema changed. Authz: not applicable, because the site is static with no server or entry points; the only new input is the build-time publish list, which is checked against an allowlist.",
+      "proof_cmd": "git show --stat HEAD~0 -- src/save 2>/dev/null | wc -l; grep -n 'object(raw' scripts/build-record.ts",
+      "proof_output": "0 save-module changes; parsePublishList uses object(raw, '', ['about','decisionLog','files','leaveOut']) (unknown keys rejected)"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "major (attempt 2): R63 requires a link to the maker's LinkedIn profile, but MAKER_LINKEDIN_URL was 'https://www.linkedin.com/' (src/ui/share.ts:20)",
+      "disposition": "not_reproduced",
+      "evidence": "src/ui/share.ts:17 now holds https://www.linkedin.com/in/anoop-vijayan-580362128, the owner-provided URL in the 2026-12-06 gotcha. tests/ui/share.test.ts and both e2e tests check the exact href (not a prefix), and all pass on desktop, phone and iphone-webkit."
+    }
+  ],
+  "notes": "No gaps need the owner. The share text names the site root GAME_URL (https://anoopvijayan-dev.github.io/float/), which serves the holding page until launch, as the design intends. The record's Test results section is regenerated from tasks.json on every build, so docs/record/ changes in each later task's build commit; this is expected and is not drift. The full npm run test:e2e was not re-run here; only the R63 and R64 specs were. Verify runs the full suite."
+}
