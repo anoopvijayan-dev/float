@@ -83,7 +83,7 @@ output { color: var(--amber); }
 a { color: var(--amber); }
 .notes-link { margin: 16px 0 0; }
 .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
-.notice, .switch-notice, .save-notice, .unreadable-save, .tutorial, .hire-prompt, .incident-notice {
+.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice {
   margin: 0 0 16px;
   padding: 12px 16px;
   background: #151a21;
@@ -92,8 +92,8 @@ a { color: var(--amber); }
   border-radius: 8px;
 }
 .notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden] { display: none; }
-.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .save-notice h2, .unreadable-save h2 { margin: 0 0 8px; font-size: 18px; }
-.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .save-notice p, .unreadable-save p { margin: 0; color: var(--text); }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
 .notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
 .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
 
@@ -154,7 +154,7 @@ a { color: var(--amber); }
 /* Saving (R65, R68): the saved game the title screen offers to continue, and the copy of saved data
    that could not be read, as a save code in a box to copy from. */
 .continue-detail { margin: 12px 0 0; color: var(--muted); }
-.unreadable-save { margin-top: 24px; }
+.unreadable-save, .newer-save { margin-top: 24px; }
 .unreadable-save textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
 .unreadable-save textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .unreadable-save button { min-height: 44px; min-width: 44px; }

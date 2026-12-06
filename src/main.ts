@@ -19,13 +19,13 @@ import {
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
-import { loadGame } from './save/load.ts';
+import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
 import { BUILD_ID } from './save/serialise.ts';
 import { createSaver } from './save/slots.ts';
 import { exportCode, importCode } from './save/code.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
-import { createContinueDetail, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
+import { createContinueDetail, createNewerSave, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
@@ -138,8 +138,11 @@ async function boot(app: HTMLElement): Promise<void> {
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
   // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
-  const saved = loadGame(storage);
-  const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null);
+  // An older save is migrated in memory and its original kept until the next save (R69). A newer
+  // build's save is left untouched, and this build plays and saves in its separate slots (R70).
+  const found = loadGame(storage);
+  const saved = gameOf(found);
+  const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null, saveKeysFor(found));
   const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
   const saveNotice = createSaveNotice(document, PARAMS);
   const gameOver = createGameOver(document, runEnd);
@@ -386,6 +389,7 @@ async function boot(app: HTMLElement): Promise<void> {
     },
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+  if (found.kind === 'newer') title.element.append(createNewerSave(document));
   if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
   // Carry on here a game copied as a save code in another browser (R66).
   title.element.append(
