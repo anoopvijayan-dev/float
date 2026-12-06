@@ -2,11 +2,12 @@
 // checksum. A save is one line of header (JSON) and, after a newline, the body: the game state as
 // JSON. JSON never writes a raw newline, so the first newline always ends the header. The checksum
 // is over the body and catches a torn or damaged write; it is not a seal against someone who edits
-// the save on purpose, which the shape checks here (and the full schema, T24) are for. What is read
+// the save on purpose, which the full schema of the state (schema/state.ts) is for. What is read
 // back is untrusted: nothing in it is ever run as code or inserted as markup (R67).
 
 import { PARAMS_VERSION } from '../params/params.ts';
 import { STATE_VERSION, type GameState } from '../sim/state.ts';
+import { parseBody, validateState } from './validate.ts';
 
 export const SAVE_FORMAT = 'float.founder.save';
 /** The save format's version. A later format migrates from every released one (R69). */
@@ -29,33 +30,6 @@ export interface SaveHeader {
 }
 
 const HEADER_KEYS = ['format', 'version', 'build', 'generation', 'day', 'checksum'] as const;
-
-// Every top-level field of GameState; TypeScript fails the build if one is added and not listed.
-const STATE_FIELDS: { readonly [K in keyof GameState]-?: true } = {
-  stateVersion: true,
-  paramsVersion: true,
-  seed: true,
-  rng: true,
-  clock: true,
-  ledger: true,
-  merchants: true,
-  merchantRng: true,
-  payments: true,
-  settlement: true,
-  reserves: true,
-  disputes: true,
-  refunds: true,
-  bank: true,
-  tutorial: true,
-  staff: true,
-  payroll: true,
-  work: true,
-  incidents: true,
-  story: true,
-  appliedCommandIds: true,
-  companyName: true,
-};
-const STATE_KEYS = Object.keys(STATE_FIELDS);
 
 /** FNV-1a, 32 bits, over the string's UTF-16 code units: 8 lowercase hex digits. */
 export function checksum(text: string): string {
@@ -125,17 +99,6 @@ export function readHeader(raw: string | null): SaveHeader | null {
   return at < 0 ? null : parseHeader(raw.slice(0, at));
 }
 
-// Keys that would reach an object's prototype if the parsed data were ever merged into another object.
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-function shapeOk(value: unknown): value is GameState {
-  if (!isPlainObject(value) || !hasExactly(value, STATE_KEYS)) return false;
-  if (value.stateVersion !== STATE_VERSION || !isCount(value.seed, 0) || typeof value.companyName !== 'string') return false;
-  const clock = value.clock;
-  if (!isPlainObject(clock) || !isCount(clock.day, 1) || !isCount(clock.msIntoDay, 0)) return false;
-  return Array.isArray(value.merchants) && Array.isArray(value.appliedCommandIds) && isPlainObject(value.ledger);
-}
-
 /** Reads a stored save. Never throws: anything it cannot read gives the reason. */
 export function readSave(raw: string | null): ReadResult {
   if (raw === null) return { ok: false, reason: 'missing', header: null };
@@ -146,15 +109,10 @@ export function readSave(raw: string | null): ReadResult {
   if (header.version !== SAVE_VERSION) return { ok: false, reason: 'unsupported version', header };
   const body = raw.slice(at + 1);
   if (checksum(body) !== header.checksum) return { ok: false, reason: 'checksum mismatch', header };
-  let state: unknown;
-  try {
-    state = JSON.parse(body, (key, v: unknown) => {
-      if (FORBIDDEN_KEYS.has(key)) throw new SyntaxError(`forbidden key ${key}`);
-      return v;
-    });
-  } catch {
-    return { ok: false, reason: 'damaged body', header };
-  }
-  if (!shapeOk(state) || state.clock.day !== header.day) return { ok: false, reason: 'wrong shape', header };
-  return { ok: true, header, state };
+  const parsed = parseBody(body);
+  if (!parsed.ok) return { ok: false, reason: 'damaged body', header };
+  // The full schema (T24): unknown and prototype keys, missing fields and wrong kinds are all refused.
+  const valid = validateState(parsed.value);
+  if (!valid.ok || valid.state.clock.day !== header.day) return { ok: false, reason: 'wrong shape', header };
+  return { ok: true, header, state: valid.state };
 }

@@ -22,6 +22,7 @@ import { createInitialState } from './sim/state.ts';
 import { loadGame } from './save/load.ts';
 import { BUILD_ID } from './save/serialise.ts';
 import { createSaver } from './save/slots.ts';
+import { exportCode, importCode } from './save/code.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
 import { createContinueDetail, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
@@ -31,6 +32,7 @@ import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
+import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
 import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -53,7 +55,9 @@ import type { GameState } from './sim/state.ts';
 // garage (R45, R47).
 // The game saves itself in this browser and offers to continue it on the next visit (R65); a
 // current save that cannot be read gives way to its backup, said so, and when neither can be read
-// the title screen offers a new game and the unreadable data as a save code (R68).
+// the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
+// gives the game as a save code and loads one, and the title screen loads one too, so a game moves
+// to another browser or device; a code that fails any check changes nothing (R66, R67).
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -230,7 +234,18 @@ async function boot(app: HTMLElement): Promise<void> {
   store.subscribe(followTutorial);
   followTutorial();
 
+  // Defined with the bar below: a loaded save code's game goes into play with its company name.
+  let loadCode: (state: GameState) => void = () => {};
   const menu = createPauseMenu(document, {
+    saveCode: () =>
+      createSaveCodePanel(document, {
+        exportCode: () => exportCode(store.state),
+        importCode,
+        onLoad: (state) => loadCode(state),
+        device: shareDevice,
+        inPlay: true,
+        idPrefix: 'menu-save-code',
+      }),
     notesHref: notes,
     recordHref: recordHref(flags.launch),
     shareText: () => shareText(store.state),
@@ -318,6 +333,15 @@ async function boot(app: HTMLElement): Promise<void> {
   bar.className = 'bar';
   bar.append(company, pauseButton);
 
+  // A game from a save code replaces the one in play, and is saved at once so the next visit
+  // continues it; storage that refuses leaves it playable in memory all the same.
+  loadCode = (state) => {
+    runEnd.restart(state);
+    company.textContent = state.companyName;
+    saver?.save(state);
+    menu.close();
+  };
+
   // Returns why the name was refused, and then play does not start.
   const play = (companyName: string): string | null => {
     if (companyName !== '') {
@@ -363,6 +387,18 @@ async function boot(app: HTMLElement): Promise<void> {
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
   if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
+  // Carry on here a game copied as a save code in another browser (R66).
+  title.element.append(
+    createTitleSaveCode(document, {
+      importCode,
+      onLoad: (state) => {
+        loadCode(state);
+        void play('');
+      },
+      device: shareDevice,
+      idPrefix: 'title-save-code',
+    }),
+  );
   app.replaceChildren(title.element);
   // After the title screen is drawn, so the 3D set-up never delays it (R3).
   window.setTimeout(() => syncView(), 0);
