@@ -1,0 +1,66 @@
+{
+  "task": "T24",
+  "claims": [
+    {
+      "text": "security (R67, P10): the schema let through values the game core then refused by throwing on its first tick. A seeded sweep (seed 20261206, 1500 single-number changes to played games, 876 passed the schema) found 10: merchant or reserve rates outside 0-10000 bps, a staff skill of 2^31, msIntoDay past the end of the day, and amounts near 2^53. Because loadCode saves the loaded game at once, a crafted shared code would have replaced the player's save and crashed on every visit. Fixed in src/save/schema/state.ts: rates are 0-10000 bps, skill is 1 to PARAMS.staff.maxSkill, msIntoDay is below realMsPerBusinessDay, every amount is within ±MAX_AMOUNT_PENCE (£100m), amounts that are never negative are 0 or more, and a payment is at least 1p. Re-run: 0 problems. Kept as a test with the seed.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code.crafted.test.ts",
+      "proof_output": "Before the fix (temporary probe, seed 20261206): 'accepted 876 problems 10', e.g. 'merchants.[].profile.fraudBps=1000000000 -> THROW RangeError: bps must be an integer from 0 to 10000', 'clock.msIntoDay=1000000 -> THROW RangeError: elapsed time must be whole milliseconds, 0 or more (got -880000)', 'payments.items.[].signals.amount=9007199254740991 -> THROW RangeError: value must be a whole number of pence'. After: 'accepted 717 problems 0'. The kept test passes: Test Files 1 passed, Tests 15 passed."
+    },
+    {
+      "text": "failure modes (R67): the schema cannot see links between records. A second seeded sweep (seed 20261207: ids swapped, list items removed or repeated, numbers set to edge values; 3000 cases, 1322 passed the schema) found 5 states that crash the core: a payment naming no merchant, a merchant removed, a payment listed twice, a hold for an unknown merchant, and a payment of £0. Added trialRun in src/save/validate.ts. It plays a copy of the loaded game on for TRIAL_DAYS=3 business days, with the tutorial off, and importCode refuses with 'invalid' if the core throws. Re-run with 4000 cases and 10 days of play after each accepted state: 1730 accepted, 0 problems. The kept test covers 2000 cases with 10 days of play each, plus 10 named regression codes, each refused as 'invalid'.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code.crafted.test.ts",
+      "proof_output": "Before (probe, seed 20261207): 'tried 3000 accepted 1322 problems 5': 'del merchants -> THROW RangeError: no merchant m1', 'dup payments.scheduled -> THROW RangeError: payment pay-45 is already decided', 'num payments.scheduled.[].signals.amount=0 -> THROW LedgerError: zero line on networkSettlement', 'str payments.scheduled.[].merchantId -> THROW RangeError: no merchant rolling', 'str reserves.holds.[].merchantId -> THROW RangeError: hold hold-10 is for unknown merchant p55'. After: 'tried 4000 accepted 1730 problems 0'. Tests 15 passed."
+    },
+    {
+      "text": "data (P10 round trip): the tighter schema and the trial run never refuse a game the game made. Checked on 60 bot-played games (seed 20261208), each exported, imported and compared with toStrictEqual. Also checked: a new game with the tutorial running; trialRun leaves its input unchanged; the existing P10 properties over 26 states with both methods; and core.sweep's 200 bot seeds through readSave, which now uses the stricter schema.",
+      "proof_cmd": "npm run test:unit && npm run test:contracts",
+      "proof_output": "test:unit: Test Files 97 passed (97), Tests 1583 passed (1583). test:contracts: Test Files 1 passed (1), Tests 4 passed (4)."
+    },
+    {
+      "text": "performance: timings for importCode in Node with the trial run in place. A real code (11,730 characters) imports in 15 ms. 2 MB of junk with a valid form is refused in 13 ms ('damaged'). A deflate bomb that unpacks to 200 MB (a 271,808-character code) stops at MAX_UNPACKED_BYTES in 29 ms ('too long'). 4 MB of nested '[' is refused in 350 ms. A 4 MB flat array is refused in 1407 ms, which includes packing it; this is the worst case. The panel keeps Load disabled and shows 'Checking the save code…' meanwhile, so nothing is applied twice.",
+      "proof_cmd": "temporary vitest probe tests/save/zz-perf.test.ts (removed after the run), output in /tmp/probe/perf.txt",
+      "proof_output": "import 120-day code: 15 ms -> true | 2MB junk: 13 ms -> \"damaged\" | 200MB deflate bomb: 29 ms -> \"too long\" | 4MB nesting: 350 ms -> \"invalid\" | 4MB wide array: 1407 ms -> \"invalid\""
+    },
+    {
+      "text": "shared state, two writers (R66, R72): run for real with two pages in one browser context sharing localStorage. Tab A plays and saves (generation 1, slot a). Tab B loads a save code and saves it (generation 2, slot b). Tab A then saves on pagehide into slot b under the same generation number, so the next visit continues Tab A's game and the loaded code's game is lost without a word. This is the two-tab coordination T26 owns, so it is not fixed here. Kept as test.fixme in tests/save/code.twotab.e2e.ts, stating what R72 asks for.",
+      "proof_cmd": "npx playwright test tests/save/code.twotab.e2e.ts --project desktop (as a normal test before it was marked fixme; output in /tmp/probe/twotab.txt)",
+      "proof_output": "beforeB {\"generation\":1,\"current\":\"a\"} | afterImport {\"generation\":2,\"current\":\"b\"} | afterA {\"generation\":2,\"current\":\"b\"} | next visit: Saved in this browser: Tab A, Day 1 · 09:04 (the code's game 'Code Co' is gone). Now marked fixme: the run shows 3 skipped, 12 passed alongside code.e2e.ts."
+    },
+    {
+      "text": "security, text only (R67, R77): not changed here. It is proven by the existing tests: code.panel.test.ts scans every src file for innerHTML, outerHTML, insertAdjacentHTML, eval, new Function, DOMParser and string timers, and finds none. code.e2e.ts loads a company name of '<img src=x onerror=alert(1)>', shows it as text with no img element and no dialog, and refuses a __proto__ code without polluting Object.prototype, on desktop, phone and iphone-webkit. The build's CSP check passes on every page.",
+      "proof_cmd": "npm run build && npm run test:e2e",
+      "proof_output": "build: 'CSP ok play/index.html', 'CSP ok index.html', 'CSP ok notes/index.html', 'CSP ok record/index.html'. test:e2e: 244 passed, 44 skipped (22.5m), EXIT 0. Log: .bridgie/runs/founder/hardener-36/e2e.log."
+    },
+    {
+      "text": "idempotency: a double tap on Load loads once, because Load stays disabled after a successful load (code.panel.test.ts and code.properties.test.ts). A refused code changes neither the game nor the save slots (code.e2e.ts, in-play test). Authorisation on new entry points does not apply: the game has no server, accounts or API (design: Security notes), and the only new entry point is a code pasted on the player's own device, which is validated as above.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Tests 1583 passed, including code.panel.test.ts ('Loaded: Load stays off, so a second tap does nothing') and code.properties.test.ts ('A double tap loads once')."
+    },
+    {
+      "text": "data, migration and rollback: the save format is unchanged (SAVE_VERSION 1, code version 1). Only validation got stricter, and the sweeps above show no genuine state is refused. Rollback is a revert of this commit. No storage key or setting changed, so nothing needs repair.",
+      "proof_cmd": "git diff --stat src/",
+      "proof_output": "src/save/code.ts, src/save/schema/state.ts, src/save/validate.ts only; serialise.ts SAVE_VERSION untouched."
+    },
+    {
+      "text": "observability: there is no telemetry by design (D28, design: Observability), so nothing is sent. Each refusal reason has its own plain message (IMPORT_MESSAGES, 8 distinct sentences, checked in code.test.ts), so a player can report which check failed. No alert can be added without a service.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code.test.ts",
+      "proof_output": "passes within test:unit (97 files, 1583 tests)."
+    },
+    {
+      "text": "docs: the comment at the top of code.ts now lists the trial run in the order of checks. validate.ts documents trialRun and why it exists. state.ts documents each new bound (MAX_AMOUNT_PENCE and why it keeps sums safe; bps, ratio, skill, msIntoDay). code.crafted.test.ts and code.twotab.e2e.ts carry the seeds and what was found in their header comments.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "eslint . (no output), tsc --noEmit (no output): both clean."
+    }
+  ],
+  "files_changed": [
+    "src/save/schema/state.ts",
+    "src/save/validate.ts",
+    "src/save/code.ts",
+    "tests/save/code.crafted.test.ts",
+    "tests/save/code.twotab.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CvdJaS0Q.js",
+    "docs/play/assets/index-TuaDt_U_.js (deleted, rebuilt)"
+  ],
+  "notes": "Gaps for the owner. (1) Two tabs, found and reproduced: a save code loaded in one tab is overwritten by another tab still playing its own game, because the saver keeps its slot and generation in memory and does not re-read the meta record. This belongs to T26 (R72, generation counter); tests/save/code.twotab.e2e.ts is test.fixme and should be un-fixme'd by T26. (2) The trial run guards save codes only, not stored saves: readSave still accepts a hand-edited stored save whose records point at each other inconsistently, and it would then crash on every load (R83 recovery reloads the same save). Running trialRun in loadGame, or checking references between records in the schema, is a design choice for T25/T26 or the owner. (3) The trial covers 3 business days. A crafted inconsistency that only matters later (a chargeback scheduled 5+ days out on a payment that does not exist) is not proven absent; the 10-day sweeps found none, but a full check of references between records would need design. (4) The msIntoDay and skill bounds read PARAMS. If a later params version shortens the day or lowers maxSkill, older saves would be refused unless T25's migrations convert them. (5) Worst-case import time is about 1.4 s on Node for a crafted 4 MB code; a phone may take several seconds. The Load button stays disabled meanwhile, but there is no cancel. (6) The inputs listed the lane checklists as missing, so the checklist lines here follow the lane checklist names: failure modes, data, security, performance, observability, operability and docs. Nothing is committed; the changes are in the worktree."
+}
