@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "lens-offer",
+      "adapter": "claude-code",
+      "model": "opus",
+      "started_at": "2026-11-27T22:05:24Z",
+      "duration_s": 177,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 4,
+      "tokens_out": 19165,
+      "tokens_cache_read": 88220,
+      "tokens_cache_write": 43182,
+      "tokens_total": 150571,
+      "usd": 0.746416
+    }
+  ]
+}

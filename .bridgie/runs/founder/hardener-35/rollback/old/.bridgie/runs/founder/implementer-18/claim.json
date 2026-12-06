@@ -1,0 +1,61 @@
+{
+  "task": "T12",
+  "claims": [
+    {
+      "text": "On a touch device (Pixel 7 Chromium and iPhone 13 WebKit), an on-screen 'Walk stick' walks the player in portrait and landscape: pushed up walks forward, pulled back walks back, sideways strafes, and let go the player stands still.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=list -g 'stick that walks'",
+      "proof_output": "✓ [phone] portrait (R6) › shows a stick that walks, with no keys and no prompt to rotate\n✓ [phone] landscape (R6) › shows a stick that walks ...\n✓ [iphone-webkit] portrait (R6) › shows a stick that walks ...\n✓ [iphone-webkit] landscape (R6) › shows a stick that walks ..."
+    },
+    {
+      "text": "Dragging anywhere on the view off the stick looks around (turns a station out of view and back), does not open a station or capture a pointer, and works while the other thumb holds the stick.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=list -g 'looks around by dragging'",
+      "proof_output": "✓ [phone] portrait (R6) › looks around by dragging anywhere off the stick, while the stick walks\n✓ [phone] landscape ...\n✓ [iphone-webkit] portrait ...\n✓ [iphone-webkit] landscape ..."
+    },
+    {
+      "text": "Tapping a station on the view moves the player there and opens its panel (R7); the stick hides while a panel is open and comes back when it closes; a tap on bare garage opens nothing and takes no pointer lock (the tap's click is not taken for a mouse click).",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=list -g 'a tap on a station'",
+      "proof_output": "✓ [phone] portrait (R6) › a tap on a station goes there and opens it; the stick is put away until it closes (R7)\n✓ [phone] landscape ...\n✓ [iphone-webkit] portrait ...\n✓ [iphone-webkit] landscape ..."
+    },
+    {
+      "text": "Every visible control (buttons, links, inputs, selects, checkbox labels, the stick) is at least 44 × 44 CSS px in portrait and landscape, with no panel, each of the four panels open, the pause menu and settings; no horizontal scroll.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=list -g 'every touch target'",
+      "proof_output": "✓ [phone] portrait (R6) › every touch target is at least 44 × 44 CSS px, with each panel open or none\n✓ [phone] landscape ...\n✓ [iphone-webkit] portrait ...\n✓ [iphone-webkit] landscape ..."
+    },
+    {
+      "text": "Turning the phone mid-game keeps the same game running in both orientations with no text asking to rotate, the stick stays visible and never overlaps the station list or the Pause button.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=list -g 'turning the phone'",
+      "proof_output": "✓ [phone] › turning the phone mid-game keeps playing in both orientations, with no prompt to rotate (R6)\n✓ [iphone-webkit] › turning the phone mid-game keeps playing in both orientations, with no prompt to rotate (R6)"
+    },
+    {
+      "text": "The whole touch spec passes, and passes twice over (repeat-each=2), on both phone projects; desktop is skipped there (covered by desktop-3d.spec.ts).",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --reporter=line --repeat-each=2",
+      "proof_output": "36 passed (2.2m)"
+    },
+    {
+      "text": "Unit tests pin the stick maths (dead-zone edge on both sides, rim, speed scaling, knob clamped to the rim), the tap threshold on both sides of 10 px and 500 ms, touch-device detection, drag sensitivity, and the touch prompt wording.",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/touch.test.ts tests/view3d/overlay.test.ts",
+      "proof_output": "Tests  13 passed (13)"
+    },
+    {
+      "text": "All verify scripts pass: lint, typecheck, unit, contracts, build and the full e2e suite (desktop 3D keyboard/mouse tests unchanged and passing).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "lint=0 tc=0; unit: Test Files 51 passed (51), Tests 570 passed (570); build: CSP ok play/index.html, index.html, notes/index.html; e2e: 23 skipped, 151 passed (3.9m)"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/input/touch.ts",
+    "src/ui/styles/touch.css",
+    "tests/e2e/touch.spec.ts",
+    "tests/view3d/touch.test.ts",
+    "src/view3d/scene.ts",
+    "src/view3d/input/keyboard-mouse.ts",
+    "src/ui/overlay.ts",
+    "src/main.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CVeM2wpD.css",
+    "docs/play/assets/index-VSOP_p44.js",
+    "docs/play/assets/index-BHlaYs8_.js (deleted)",
+    "docs/play/assets/index-DBdSVUnY.css (deleted)"
+  ],
+  "notes": "Beyond the three listed files, wiring needed small edits: scene.ts creates TouchControls when the device is touch (stick walk at analogue speed, drag-look at TOUCH_LOOK_SENSITIVITY, tap = raycast pick or close panels; clickAt refactored into a shared stationAt); main.ts detects touch (maxTouchPoints > 0 or any-pointer: coarse; WebKit's iPhone profile reports 0 touch points but a coarse pointer), sets data-touch on <html> and imports touch.css; overlay.ts gains an optional `touch` field for touch wording; keyboard-mouse.ts ignores a click whose pointerType is touch/pen so a tap never requests pointer lock (touch.ts also cancels a cancelable touchend). docs/play is the rebuilt preview, as earlier tasks committed it. No shared contract changed. Layout: the stick is bottom-right in both orientations; in portrait the page column stops 168 px above the bottom (whole height while a panel is open, when the stick is hidden), in landscape the column is on the left. Test notes: WebKit drags are touch PointerEvents dispatched at elementFromPoint, since Playwright has no moving-touch API for WebKit; Chromium uses CDP Input.dispatchTouchEvent (real touches). Playwright's WebKit screenshots inject a stylesheet the page's CSP refuses; the spec ignores that exact console message only while a screenshot is being taken. Looking is ignored during the 600 ms glide (as with the mouse), so the tap test waits GLIDE_MS + 200 before dragging. Not covered end to end: a tap on empty view while a panel is open closes it — on phone sizes the open panel leaves no reachable canvas, so the panel's Close button is the path tested. Nothing committed; the runner owns that."
+}

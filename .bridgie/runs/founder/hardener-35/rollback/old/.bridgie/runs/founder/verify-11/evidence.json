@@ -1,0 +1,107 @@
+{
+  "task": "T09",
+  "criteria": [
+    {
+      "id": "R32",
+      "tier": "adversarial",
+      "check": "Failure draw at open from its own stream (src/sim/merchants.ts:159-187), undecided payments withdrawn (src/sim/payments.ts withdrawPayments; src/sim/core.ts:167-169), no new payments (scheduleDay skips non-active), payouts withheld (src/sim/settlement.ts payDuePayouts failed branch; merchantSettlement failed => reserveHold 0, payout 0), refunds stopped (src/sim/refunds.ts:124), chargebacks still arrive and recover via R31 waterfall. Reserve kept only until failedDay + failedReleaseAfterDays (src/sim/reserves.ts:144, params.ts:288 = 12). That day comes before chargebacks that arrived within the window are resolved, so the reserve is released while chargebacks against it are still open (see finding).",
+      "result": "fail",
+      "artifact": null
+    },
+    {
+      "id": "R43",
+      "tier": "adversarial",
+      "check": "satisfaction < leaveBelowSatisfaction (30) leaves at the next open (src/sim/merchants.ts:179-182); payments withdrawn without a satisfaction penalty (payments.ts decline, reason merchantStopped); still paid what it is owed; rolling holds release at their own day and fixed holds at leftDay + fixedReleaseAfterDays (reserves.ts:145-146); chargebacks keep arriving (arriveChargebacks ignores status). Covered by tests/sim/merchants.test.ts 'merchant churn' block and merchants.sweep, which ran in the passing test:unit row (41 files, 447 tests, include tests/**/*.test.ts).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "P4",
+      "tier": "adversarial",
+      "check": "recoverChargeback splits via splitRecovery (unsettled funds total, then reserveHeld, then cash); after a failure, withheld lines get paidDay set so they count as next-batch unsettled funds and stay recoverable. At each cash recovery the reserve balance is 0 and unsettled funds are 0, checked by merchants.sweep (unsettledFunds/reserveHeld after the step) and merchants.probe (raw ledger at the posting); both ran in the passing test:unit row. P4 holds as written. The early release in the R32 finding empties the reserve by paying it out, not by using it, so P4 is not broken in letter, but cash covers what the reserve should have covered.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-11/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/sim/reserves.ts",
+      "line": 144,
+      "criterion": "R32",
+      "claim": "A failed merchant's whole reserve is released on failedDay + failedReleaseAfterDays (12), the same length as the chargeback window. Chargebacks that arrive up to that day are still open: there is an evidence period of 3 days and fights take 2 to 4 days. So the reserve goes back to the merchant (posting reserve -> cash) while its chargebacks are unresolved, and when they are lost the reserve part falls on the player's cash. R32 says to keep the reserve and recover chargebacks on past payments from it before cash. releaseDueHolds also runs before resolveFights and endDisputesDay, which makes this worse at the open on the release day.",
+      "repro": "Use the game() helper in tests/sim/merchants.test.ts with m2 failureBps 10000 and params nonFraudDelayDays {12,12}. Approve a £300.00 disputed (non-fraud) payment at m2 on day 1 and settle: the reserve holds £29.28 and the £263.52 payout is withheld when m2 fails at the open of day 2. The chargeback arrives on day 13 (1+12), deadline day 16. At the open of day 14 (2+12) reserveReleased pays out the £29.28. Leave it unanswered: on day 16 it is lost by default and recovered £263.52 from unsettled, £0.00 from reserve and £56.48 from cash. Had the reserve been kept, cash would have covered only £27.20. Fix: release no earlier than the resolution of every chargeback on the merchant (or failedDay + windowDays + evidenceDays + max fightResolveDays), or defer release while any of its disputes are open/fighting."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 374,
+      "criterion": "R32",
+      "claim": "When settlement misses the cutoff, endSettlementDay still lists a failed merchant with captures as 'delayed' with a £0.00 payout, and takes latePayoutPenalty off its satisfaction, although it is paid nothing. The player is told a failed merchant's payout was delayed.",
+      "repro": "Approve a payment at m2 on day 1, do not settle; m2 fails at the open of day 2. Do not settle on day 2 either. At the day-2 cutoff, payoutsDelayed lists {merchantId:'m2', payout:0} and merchantSatisfactionChanged cause latePayout fires for m2."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 341,
+      "criterion": "R32",
+      "claim": "payDuePayouts sets paidDay on a batch even when a failed merchant's line in it is withheld. The settlement panel's batch summary adds up line.payout, so it reads 'payouts £X paid on Day N' with the withheld amount counted as paid.",
+      "repro": "Approve £100.00 at m2 (failure 100%) on day 1 and settle. Open day 2: payoutWithheld fires for £87.84, but the settlement panel's 'Batches run' line for batch-1 says 'payouts £87.84 paid on Day 2'."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

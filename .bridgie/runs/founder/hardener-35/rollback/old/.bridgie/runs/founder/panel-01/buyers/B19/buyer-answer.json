@@ -1,0 +1,15 @@
+{
+  "card": "B19",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "It's free and I talk to payments people all week without really understanding chargebacks or reserves, so I'll play it quietly on my phone. I'll read the decision record before I trust anything it teaches me.",
+  "objection": "I can't tell from the pitch how close 'modelled on' is to real life. Are chargeback windows, settlement timing and reserve holds realistic, or simplified so the game stays fun? I don't want to repeat a toy version in a meeting with someone who actually works in payments.",
+  "would_flip": "If the decision record shows big simplifications that aren't flagged, or payments people in the comments say it's wrong, I stop using it and never share it.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 8,
+    "too_expensive": 15
+  }
+}

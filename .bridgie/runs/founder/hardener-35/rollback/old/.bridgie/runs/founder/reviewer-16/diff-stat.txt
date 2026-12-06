@@ -1,0 +1,13 @@
+ .../{index-DBdSVUnY.css => index-CVeM2wpD.css}     |   2 +-
+ .../{index-BHlaYs8_.js => index-VSOP_p44.js}       |  66 ++--
+ docs/play/index.html                               |   4 +-
+ src/main.ts                                        |   6 +
+ src/ui/overlay.ts                                  |  16 +-
+ src/ui/styles/touch.css                            |  56 +++
+ src/view3d/input/keyboard-mouse.ts                 |   3 +
+ src/view3d/input/touch.ts                          | 190 ++++++++++
+ src/view3d/scene.ts                                |  50 ++-
+ tests/e2e/touch.spec.ts                            | 382 +++++++++++++++++++++
+ tests/view3d/touch.property.test.ts                |  91 +++++
+ tests/view3d/touch.test.ts                         | 112 ++++++
+ 12 files changed, 929 insertions(+), 49 deletions(-)

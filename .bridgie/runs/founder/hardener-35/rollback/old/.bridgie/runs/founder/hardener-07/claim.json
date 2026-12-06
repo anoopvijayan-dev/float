@@ -1,0 +1,69 @@
+{
+  "task": "T05",
+  "claims": [
+    {
+      "text": "Money arithmetic (data): the approve margin shown is the merchant service charge minus interchange and scheme fees, each rounded half-up on its own, for any amount. Seeded sweep, seed 20261128, 3000 cases across all three merchant types: 1p to £2, amounts ending in 500 pence (exact half-penny fees at both 0.90% and 1.50%), everyday amounts and amounts up to 2^40 pence. Checked against an independent formula, floor((2·a·bps + 10000) / 20000), plus risk-if-fraud = amount + £20 fee. A mutation check that floors the merchant charge instead fails the sweep. Kept as tests/sim/payments.sweep.test.ts.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.sweep.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 6 passed (6). With the margin mutated to Math.floor: '× equals the merchant service charge minus the fees, each rounded half-up on its own', Tests 2 failed | 4 passed."
+    },
+    {
+      "text": "Determinism (failure-modes, R20): the same time gives the same game however it is cut into ticks. 300 random seeds, totals up to 4 business days, pieces of 0–7 ms, 0–997 ms, 0–30 s or up to 2 days, compared by JSON with a single tick: same state and same event list. Plus 100 seeds × 40-step decision scripts played with whole and with randomly cut ticks give identical state.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.sweep.test.ts -t 'tick cutting'",
+      "proof_output": "2 tests pass, failures list [] for seeds drawn from seed 20261129 and 20261130 (300 and 100 runs)."
+    },
+    {
+      "text": "Ledger, idempotency and satisfaction under random play (data, R21, R23, P1, P8): 200 seeded runs (seed 20261131), 2–6 business days each, random ticks and decisions, 20% of them repeated command ids (double taps). An events-only book (captures per merchant, satisfaction −5 per decline of a genuine payment, floor 0) matches the state exactly. The trial balance is 0, network settlement = sum of captures, each merchant's unsettled = −its captures, one posting per captured payment and none for others, no held payment survives a cutoff. Generation stays in range: sequential ids without gaps, arrival 0 ≤ t < day length, daily count per merchant within half to 1.5× its average, risk score 0–99, no disputed fraud.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.sweep.test.ts -t 'independent book'",
+      "proof_output": "1 test passes; failures []."
+    },
+    {
+      "text": "Security, input bounds (R67, R77 groundwork): a decision's payment id was echoed whole into the commandRejected reason. Probe: a 100,000-character id produced a 100,024-character reason. Fixed: decisionError refuses ids that are empty or over MAX_PAYMENT_ID_LENGTH (32) before any lookup or echo, leaving state unchanged. Kept as a test.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.sweep.test.ts -t 'echoed'",
+      "proof_output": "Before the fix (probe): 'reason length 100024'. After: test passes, reason 'payment id must be 1 to 32 characters', state identical (toBe)."
+    },
+    {
+      "text": "Performance: the queue panel rebuilt every row on every animation frame, even with the panel closed. Probe after 60 idle business days (602 queued payments): authQueueModel took 217.9 ms over 60 frames, about 3.6 ms a frame on a desktop CPU and more on a phone. Fixed: the panel redraws only when state.payments or state.merchants changes (queueInputsChanged), which is the only input to its rows. A tick that moves only the clock keeps both references, so a redraw happens once per arrival or decision. Unit test for the predicate. The e2e queue tests still pass on all projects.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.sweep.test.ts -t 'redraws'; npm run test:e2e",
+      "proof_output": "Unit test passes (clock-only tick → false; arrival → true; decline → true). e2e: 114 passed (1.7m), including [iphone-webkit] payments.e2e.ts 'A and D act on the selected payment while the panel is open, and not once it is closed'."
+    },
+    {
+      "text": "Two writers / shared state: not applicable, with proof. T05 adds no file, storage, lock or cache writes. The sim is pure (the purity test covers payments.ts, merchants.ts and names.ts), and the panel only dispatches commands. There is no localStorage, sessionStorage, Math.random or Date.now in src/sim, src/ui/panels or src/ui/desk.ts. Two tabs saving is the save task's (R72).",
+      "proof_cmd": "grep -rn 'innerHTML|insertAdjacentHTML|outerHTML|localStorage|sessionStorage|Math.random|Date.now' src/sim src/ui/panels src/ui/desk.ts; npx vitest run --project unit tests/sim/purity.test.ts",
+      "proof_output": "Only two comment lines (core.ts:3, rng.ts:1) saying the core never calls Math.random; purity Tests 10 passed."
+    },
+    {
+      "text": "Security, text rendering and fictional data (R76, R67): the panel builds every node with textContent and uses no innerHTML. The card shows only last4. Merchant names come from made-up word pairs (names.ts), checked by an existing test.",
+      "proof_cmd": "grep -n innerHTML src/ui/panels/auth.ts; npx vitest run --project unit tests/sim/payments.test.ts -t 'distinct fictional names'",
+      "proof_output": "no innerHTML matches; test passes."
+    },
+    {
+      "text": "Authz on new entry points: three new commands (approvePayment, declinePayment, holdPayment) and no network endpoint. Every one goes through applyCommand: id length check, duplicate-id ignore, an own-property handler lookup that refuses prototype keys, a plain-object payload check, an id length check, and state checks (in the queue, not already decided, not held twice). Existing tests cover a non-text id, a null payload, an unknown or unarrived id, a decided payment and a double hold, and say the command is rejected without recording its id.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/payments.test.ts -t 'refuses a decision'",
+      "proof_output": "test passes."
+    },
+    {
+      "text": "Idempotency, migration and rollback on this data path. Idempotent: a repeated command id applies once, by the existing R21 tests plus the 20% double-tap sweep above. The panel reuses one command per (action, payment), so a double press carries one id. Migrations: no save module or released save exists yet (src/ has no save/), so there is nothing to migrate. PARAMS_VERSION moves 1→2 and the notes page shows version 2. Rollback: revert the T05 commit and rebuild. The build is idempotent: a second npm run build leaves docs/ unchanged, and committed docs/play matches the source after this run's rebuild.",
+      "proof_cmd": "npm run build && npm run build && git status --short docs",
+      "proof_output": "CSP ok on play/index.html, index.html, notes/index.html; after the second build git status docs shows only this run's rebuild (D index-Xct0IRQm.js, M play/index.html, ?? index-DINAmBle.js), with no further change."
+    },
+    {
+      "text": "The verify scripts pass after hardening.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint clean; typecheck clean; unit Test Files 27 passed, Tests 292 passed; contracts no test files (passWithNoTests); e2e 114 passed."
+    },
+    {
+      "text": "Observability and docs: a cause event marks each outcome (paymentArrived, paymentHeld, paymentCaptured with its postingId, paymentDeclined with reason decided or abandoned, merchantSatisfactionChanged with cause falseDecline and paymentId), ready for the explain feed. Every new parameter has a row on the notes page (P12), checked by notes.test.ts, and the build fails on any parameter without a note.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes.test.ts",
+      "proof_output": "tests pass (part of the 292)."
+    }
+  ],
+  "files_changed": [
+    "src/sim/payments.ts",
+    "src/ui/panels/auth.ts",
+    "tests/sim/payments.sweep.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-Xct0IRQm.js",
+    "docs/play/assets/index-DINAmBle.js"
+  ],
+  "notes": "Gaps for the owner (not fixed, since each needs design or another task):\n(1) Save size against R73. A 180-day approve-all probe holds 1,824 payments and 1,825 postings, about 1,121 KB of state JSON, over the 512 KB limit. Payments stay in state.payments.items for ever, with truth and signals. The design's folding of closed-window payments into daily totals belongs to the settlement and save tasks, and must keep fields chargebacks need (truth.disputed, amount, capture posting).\n(2) The undecided queue grows without bound. Unheld undecided payments stay in the queue across days (as R23 is written), so an idle player builds up about 10 a day: 602 after 60 days, each a DOM card. The redraw is now once per change, but the requirement may want a real-world auth expiry (the authorisation lapses, so it is not captured). That is a requirements call.\n(3) A params-only failure. scheduleDay throws 'n must be an integer from 1 to 2^32 (got 0)' if a day has more payments than real milliseconds in it (for example realMsPerBusinessDay 5). Generation also needs highVelocityFrom ≥ 2, newCardDays ≥ 1 and an average ticket of at least 1p. The shipped params are far from these limits, and there is no params-validation contract yet. Worth a tests/contracts params check when that suite starts.\n(4) STATE_VERSION stays 1 though GameState gained merchants and payments. That is harmless only because no save format has shipped. The save task must define v1 to include them.\n(5) A rejected command's id is not recorded (an existing T03 choice), so an id rejected early (a payment not yet arrived) would apply if resent later. The UI never does this, but save-code replay should not depend on it.\n(6) formatBps in scripts/build-notes.ts misformats negative values. No param is negative today."
+}

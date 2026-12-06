@@ -1,0 +1,49 @@
+business: "Founder: a free first-person 3D browser game where you start a payments company in a garage, do every job yourself, then hire staff who run your rules. It is a LinkedIn showcase for the owner's payments back-end and platform work."
+target: "Payments and fintech people in the owner's UK/EU LinkedIn network: peers and hiring managers. The action that counts is to follow, comment, refer or message (D10, D17). Tycoon gamers with no payments background are a non-goal (D17). Price is free, so 'buying' means clicking through, playing to the first hire and then engaging with the post or profile."
+segments:
+  - name: "Junior payments-ops, risk or disputes analyst (6-18 months in a role)"
+    share: 0.35
+    income: [28000, 45000]
+  - name: "Mid or senior payments engineer, product or ops peer"
+    share: 0.30
+    income: [55000, 110000]
+  - name: "Hiring manager or head of payments, engineering or platform (possible client for consulting)"
+    share: 0.20
+    income: [90000, 170000]
+  - name: "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments"
+    share: 0.15
+    income: [35000, 90000]
+behaviours:
+  - name: "Feed skimmer"
+    share: 0.30
+    how: "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds."
+  - name: "Insider sceptic"
+    share: 0.15
+    how: "Opens the game to check whether the model is right. Plays far enough to test chargeback windows or reserves, then comments with a correction or 'this is actually right'."
+  - name: "Phone clicker who bounces"
+    share: 0.20
+    how: "Taps the link inside LinkedIn's in-app browser. Leaves if the first screen loads slowly, the touch controls are awkward or there is a sign-up wall."
+  - name: "Lunch-break player"
+    share: 0.10
+    how: "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved."
+  - name: "Team sharer"
+    share: 0.10
+    how: "Forwards the link to their team chat or to a new joiner as 'this explains settlement better than our wiki'. Rarely comments in public."
+  - name: "Quiet evaluator"
+    share: 0.15
+    how: "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all."
+objections:
+  - "Payments-themed games read as vendor promotion (research: Fraud Tycoon called a 'promotional tie-in'). Is this just an ad for Bridgie or an employer?"
+  - "'I built a game with AI' is a common post by 2026, so why should I click this one?"
+  - "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+  - "It will not work properly on my phone inside the LinkedIn app."
+  - "I don't have time for a management game. How long until something interesting happens?"
+  - "Tycoon games turn repetitive after the first hour (research: Startup Company complaints)."
+  - "A browser game shows front-end and game work, not the back-end payments skill I would hire for (D11)."
+  - "Does it need an account, or does it track me?"
+habits:
+  - "Checks LinkedIn on the commute and at lunch, mostly on a phone."
+  - "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team."
+  - "Shares useful explainers in team Slack or Teams rather than reposting in public."
+  - "Comments in public mainly to correct or add expertise, not to praise."
+notes: "Every segment share, income range, behaviour share and habit is a guess. No reader data was used. Income ranges are rough UK/EU annual base pay in GBP, assumed for D7 (UK/EU). The research found no complaints from payments staff in their own words, so objections 1 and 6 come from game reviews and the rest are inferred from the decision log (D11, D12, D15). Replace the segment shares with the job-title and industry breakdown from LinkedIn analytics for the owner's recent posts (D10) before dealing buyers."

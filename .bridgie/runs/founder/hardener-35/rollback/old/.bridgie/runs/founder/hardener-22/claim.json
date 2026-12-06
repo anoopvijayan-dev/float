@@ -1,0 +1,49 @@
+{
+  "task": "T16",
+  "claims": [
+    {
+      "text": "Seeded sweep (seed 30486, 300 games x 160 random steps of ticks, decisions, settlement, accept, fight, dismiss and skip): R16 no game time while a prompt shows and ticks stop short only when a prompt appears; R61 each job prompted at most once and the brought-forward chargeback arrives exactly chargebackDelayDays after approval; P3 holds; the ledger balances to zero. Kept as tests/sim/tutorial.sweep.test.ts.",
+      "proof_cmd": "npx vitest run tests/sim/tutorial.sweep.test.ts --reporter=verbose",
+      "proof_output": "tutorial sweep: 562 prompts, 285 brought forward, 43 skipped; ✓ tutorial sweep (seed 30486, 300 games × 160 steps) > holds R16, R61 and P3 for random players; Tests 1 passed"
+    },
+    {
+      "text": "Failure mode found by inspection: a command unrelated to the shown prompt can end the run, after which every command (dismiss, skip) is rejected, so the card stayed up with buttons that did nothing. promptModel now returns null once the run has ended; a unit test covers it.",
+      "proof_cmd": "npx vitest run tests/sim/tutorial-prompt.test.ts",
+      "proof_output": "Tests 4 passed (includes 'shows nothing once the run has ended, when no command could close the prompt')"
+    },
+    {
+      "text": "Lint, typecheck, unit and contract suites pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint clean; tsc clean; Test Files 63 passed, Tests 744 passed; contracts: no test files, exit 0"
+    },
+    {
+      "text": "Full browser suite passes on desktop, Pixel 7 and iPhone WebKit, including tutorial.e2e.ts (welcome and review prompt freeze the clock, Show me opens the queue, Skip ends it, buttons at least 44 px) and every existing spec that now skips the tutorial after Start.",
+      "proof_cmd": "npm run test:e2e -- --reporter=dot",
+      "proof_output": "Running 219 tests using 2 workers ... 39 skipped, 180 passed (6.7m)"
+    },
+    {
+      "text": "Build regenerated after the fix: docs/play matches src, and the CSP check passes.",
+      "proof_cmd": "npm run build",
+      "proof_output": "launch off: game at play/; CSP ok play/index.html; CSP ok index.html; CSP ok notes/index.html"
+    },
+    {
+      "text": "Security, input validation and idempotency: the new commands dismissTutorialPrompt and skipTutorial check their payload (a plain object, a step from the TUTORIAL_PROMPTS allowlist, empty options for skip) and are rejected otherwise. Command ids make a double tap apply once (R21, unit-tested). All text is set through textContent, with no HTML sinks. No dependency or lockfile change.",
+      "proof_cmd": "grep -nE 'innerHTML|insertAdjacentHTML|outerHTML' src/ui/tutorial.ts src/sim/tutorial.ts; git diff 2ac4864 --stat -- package.json package-lock.json",
+      "proof_output": "no matches; no package changes"
+    },
+    {
+      "text": "Not applicable, with reasons: migrations and save rollback (no save module exists yet; no server data); authz (no server or accounts); two writers (the tutorial lives only in in-memory GameState, with no storage key); alerts, telemetry and dashboards (the design has no telemetry, D28); feature flag (the tutorial is core path, which has no flag, R81; rollback is a revert of the T16 commits); queries and pagination (none). Docs: the model notes page lists both tutorial params (version 8), generated from params.",
+      "proof_cmd": "ls src/save; grep -n 'Tutorial:' docs/notes/index.html | head -2",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory; two Tutorial rows in the notes table"
+    }
+  ],
+  "files_changed": [
+    "src/ui/tutorial.ts",
+    "tests/sim/tutorial-prompt.test.ts",
+    "tests/sim/tutorial.sweep.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CNQq2zi_.js",
+    "docs/play/assets/index-BYsKo4MD.js"
+  ],
+  "notes": "Gaps for the owner: (1) STATE_VERSION stays 1 although GameState gained 'tutorial'. Since nothing has been saved yet, the save work later must include tutorial in the v1 save format and its schema. (2) A skipped tutorial cannot be restarted except by a new game; no replay option exists. (3) No CHANGELOG exists in the repo, so no release note was written. (4) The disputes random stream shifts once per game when the tutorial turns a genuine payment into a disputed one. Replays stay deterministic, but runs with and without the tutorial draw different chargeback reasons afterwards. (5) The run-end stuck-prompt fix was proven by a unit test on a constructed state, not by an end-to-end path that ends the run while a prompt shows."
+}

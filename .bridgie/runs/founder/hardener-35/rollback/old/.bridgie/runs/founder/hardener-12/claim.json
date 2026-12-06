@@ -1,0 +1,54 @@
+{
+  "task": "T09",
+  "claims": [
+    {
+      "text": "Review finding (reserve released at failedDay+12 while chargebacks still open) is fixed: releaseDueHolds keeps every hold of a failed merchant, and a fixed hold after leaving, while the merchant has a chargeback open or being fought. A new seeded sweep (seed 20261128, 250 games) pushes chargebacks to the end of the window and makes fights slow. It checks in event order that no such hold is released with a chargeback unresolved, that no chargeback arrives or takes cash after a failed merchant's reserve was released, and that P4 holds. It reached 44 waited releases (the existing sweeps reached 0).",
+      "proof_cmd": "npx vitest run tests/sim/merchants.late.sweep.test.ts --silent=false | grep -E 'late merchant|Tests'",
+      "proof_output": "late merchant sweep seed 20261128: {\"failed\":210,\"left\":290,\"failedReleases\":116,\"fixedLeftReleases\":31,\"waited\":44,\"lateArrivals\":379,\"cashAfterFailure\":180}\n      Tests  1 passed (1)"
+    },
+    {
+      "text": "The new sweep detects the original bug. With the guard line `if (disputed.has(merchant.id) && holdWaitsForChargebacks(hold, merchant)) return hold;` removed from src/sim/reserves.ts, it fails on real seeds. The file was then restored (git diff is empty).",
+      "proof_cmd": "sed -i 's/^    if (disputed.has(merchant.id) && holdWaitsForChargebacks(hold, merchant)) return hold;$/    \\/\\/ guard removed/' src/sim/reserves.ts && npx vitest run tests/sim/merchants.late.sweep.test.ts; cp <backup> src/sim/reserves.ts; git diff --stat src/sim/reserves.ts",
+      "proof_output": "seed 1405923053: hold-1 of failed m2 released with a chargeback unresolved\nseed 1405923053: cb-1 took 3888 from cash after m2's reserve was released\nseed 1398122851: hold-1 of failed m2 released with a chargeback unresolved\nseed 3390735945: hold-1 of failed m1 released with a chargeback unresolved\n(git diff --stat after restore: empty)"
+    },
+    {
+      "text": "Ordering at the open (releaseDueHolds runs before resolveFights and arriveChargebacks) cannot release early. A failed merchant's last capture is on failedDay-1, because its undecided payments are withdrawn at the failedDay open and none are scheduled after that. So its last chargeback arrives by failedDay-1+windowDays = failedDay+11, before the release day failedDay+12. A fight that resolves on day D still counts as open when releases run at D, so the release moves to D+1. That is conservative, and the example test 'keeps its reserve while a chargeback is being fought...' covers it. The sweep's 'arrived after its reserve was released' check found 0 cases in 250 games.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts tests/sim/merchants.late.sweep.test.ts",
+      "proof_output": "all passed; late sweep reports no 'arrived ... after its reserve was released' failure"
+    },
+    {
+      "text": "Idempotency (P8): applied commands sent again after failure or churn are ignored with no state change. Replay (P7) is deterministic. Both are covered by the existing probe: seed 20261128, 1057 duplicate commands, 101 replays.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.probe.test.ts --silent=false | grep 'merchant probe'",
+      "proof_output": "merchant probe seed 20261128: ... total {\"merchantFailed\":277,\"merchantLeft\":518,\"recoveries\":460,\"cashRecoveries\":257,\"cashAfterFailure\":54,\"failedReleases\":69,\"waitedReleases\":0,\"dupes\":1057,\"replays\":101}"
+    },
+    {
+      "text": "Authz on new entry points: no new command types are added, and the core has no server. setReserve refuses a failed merchant ('<name> has failed'), and commands aimed at withdrawn payments are rejected under any id. Both are covered by tests.",
+      "proof_cmd": "npx vitest run tests/sim/merchants.test.ts tests/sim/merchants.probe.test.ts",
+      "proof_output": "passed (tests 'refuses a reserve change for a failed merchant', 'rejects every command aimed at a failed merchant’s withdrawn payment, by any id')"
+    },
+    {
+      "text": "Two-writers / shared state: not applicable. T09 touches only the pure sim core (no files, locks, storage or caches), and saves do not exist yet (no src/save).",
+      "proof_cmd": "ls src/save",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory"
+    },
+    {
+      "text": "Reversible migration / rollback: no save format exists yet, so there is nothing to migrate. The params bump 5->6 is reverted by reverting the T09 commits. The rebuilt docs/play bundle matches the committed one: npm run build leaves no diff.",
+      "proof_cmd": "npm run build && git status --short",
+      "proof_output": "✓ built in 114ms\n?? tests/sim/merchants.late.sweep.test.ts (only the new test; no docs/ changes)"
+    },
+    {
+      "text": "Full gate passes: lint, typecheck, unit (42 files, 456 tests), contracts, build, e2e (123).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "Test Files 42 passed (42); Tests 456 passed (456); ✓ built in 114ms; 123 passed (1.9m)"
+    }
+  ],
+  "files_changed": ["tests/sim/merchants.late.sweep.test.ts"],
+  "dispositions": [
+    {
+      "finding": "A failed merchant's whole reserve is released on failedDay + failedReleaseAfterDays (12) while chargebacks that arrived up to that day are still open; when lost, the reserve part falls on the player's cash (src/sim/reserves.ts:144).",
+      "disposition": "reproduced",
+      "evidence": "With the implementer's guard removed, tests/sim/merchants.late.sweep.test.ts (seed 20261128) fails. Example: seed 1405923053, 'hold-1 of failed m2 released with a chargeback unresolved' and 'cb-1 took 3888 from cash after m2's reserve was released'. With the guard in place (current HEAD bb00003), it passes over 250 games with 44 releases that waited."
+    }
+  ],
+  "notes": "Gaps for the owner. (1) A failed merchant's withheld payouts are never paid out. Only the reserve goes back (to the 'administrator') after the window, and the withheld unsettled funds stay with the facilitator for good. The notes page states this as a simplification, but it is a modelling choice on a money path that the owner should confirm, or route to the administrator together with the reserve. (2) GameState gains merchantRng and Merchant.failedDay while stateVersion stays 1. That is fine now because no save module exists, but the save task must include these fields in format v1. (3) A release that waits for a fight goes at the open after the fight resolves, one day later than it strictly needs to, because releases run before resolveFights. This is conservative and not wrong, but it could be reordered later. (4) Pre-arbitration (a later task) will reopen won or lost chargebacks. holdWaitsForChargebacks only checks the open/fighting statuses, so it must be extended when pre-arbitration lands."
+}

@@ -1,0 +1,1 @@
+{"prompt_file":"/home/user/float/.bridgie/runs/founder/hardener-13/prompt.md","inputs":["task","design","diff","gotchas"],"missing":["lane_checklist:failure-modes","lane_checklist:data","lane_checklist:security","lane_checklist:performance","lane_checklist:observability","lane_checklist:operability","lane_checklist:docs"]}

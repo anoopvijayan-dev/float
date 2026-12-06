@@ -1,0 +1,54 @@
+{
+  "task": "T10",
+  "claims": [
+    {
+      "text": "Failure modes / R40: the run now ends when a debit it has to pay takes cash below zero at any posting in a step, even if a later posting in the same step (a chargeback won at the same open) brings cash back. Reproduced in real play (seed 5) before fixing; both regression tests fail on the old bank.ts and pass on the new one.",
+      "proof_cmd": "git show HEAD~1:src/sim/bank.ts > src/sim/bank.ts && npx vitest run tests/sim/bank.test.ts; git checkout HEAD -- src/sim/bank.ts && npx vitest run tests/sim/bank.test.ts",
+      "proof_output": "old code: '× ends the run on a debit cash cannot cover even when a later posting in the same step brings cash back', '× ends the run in play when the open pays out more than cash before a won fight refills it (seed 5, found by a sweep)', Tests 2 failed | 31 passed. Fixed code: all bank.test.ts pass. Pre-fix probe: {seed:5, day:5, payouts:86179, wins:2149, cashAfter:2148, minRunning:-1, runEnd:null}"
+    },
+    {
+      "text": "Data / R37-R40, P11: the seeded sweep (seed 20261128, 150 games) checks the ratio, top-ups and reviews against an independent book, and now also checks that cash stays at or above zero after every posting a step makes while the run goes on.",
+      "proof_cmd": "npx vitest run tests/sim/bank.properties.test.ts",
+      "proof_output": "Test Files 1 passed (1), Tests 1 passed (1)"
+    },
+    {
+      "text": "Idempotency / R21: the same runSettlement command id sent twice is ignored the second time; collateral stays at £500.00 with a single assessment.",
+      "proof_cmd": "npx vitest run tests/sim/bank.test.ts -t 'takes the top-up once'",
+      "proof_output": "passes: second apply returns the identical state and [{type:'commandIgnored', id:'dup-1', reason:'already applied'}]"
+    },
+    {
+      "text": "Rewind / R40: in 300 seeded games (seed 20261128, half with hot merchant profiles, ≤25 days, 50 ms steps), all 35 ended runs (27 termination, 1 fine shortfall, 7 posted-debit shortfall) had a rewind target at the previous day's open with no time into the day and the run still going; 0 runs had cash below zero while live.",
+      "proof_cmd": "node --experimental-strip-types --no-warnings <scratchpad>/probe.ts 300",
+      "proof_output": "{\"games\":300,\"ended\":35,\"transientMissed\":0,\"rewindOk\":35,\"rewindNull\":0,\"negWhileLive\":0,\"cause\":{\"terminated:-\":27,\"cashShortfall:fine\":1,\"cashShortfall:posting\":7}}"
+    },
+    {
+      "text": "Performance: hudModel plus bankNote cost about 0.13 ms per frame in a 180-day game and about 1.9 ms with 20,000 postings; checkCash costs about 0.5 ms at 20,000 postings (desktop Node).",
+      "proof_cmd": "node --experimental-strip-types --no-warnings <scratchpad>/perf.ts 180; ... perf.ts 30",
+      "proof_output": "hudModel+bankNote ms/frame 0.133 checkCash ms/call 0.026; 20k postings hud ms 1.938; 20k postings checkCash ms 0.497"
+    },
+    {
+      "text": "Shared state / two writers: not applicable. The day-start history is in memory only and no T10 module touches storage, so there is nothing for a second tab to race.",
+      "proof_cmd": "grep -rn 'localStorage\\|sessionStorage\\|indexedDB' src/app/rewind.ts src/sim/bank.ts src/ui/gameover.ts src/ui/hud.ts; echo rc=$?",
+      "proof_output": "rc=1 (no matches)"
+    },
+    {
+      "text": "Security: run-end memos, which carry merchant names, and the company name are rendered with textContent only; once the run has ended, commands are rejected with 'the run has ended' and tick returns the same state (tested in bank.test.ts). There is no new command type and no new external entry point.",
+      "proof_cmd": "grep -n 'textContent\\|innerHTML' src/ui/gameover.ts; npx vitest run tests/sim/bank.test.ts -t 'stops time and commands'",
+      "proof_output": "gameover.ts sets textContent only (no innerHTML); test passes"
+    },
+    {
+      "text": "Operability / rollback: the whole change is one revertable commit pair with no saves or server data; the built preview bundle (docs/play) was rebuilt to match src and passes the bank end-to-end test in all three browsers.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run build && npx playwright test tests/sim/bank.e2e.ts",
+      "proof_output": "Test Files 45 passed, Tests 512 passed; built in 121ms; bank.e2e 3 passed (chromium desktop, phone, iphone-webkit). Full e2e before the fix: 126 passed."
+    }
+  ],
+  "files_changed": [
+    "src/sim/bank.ts",
+    "tests/sim/bank.test.ts",
+    "tests/sim/bank.properties.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-D508DWqI.js",
+    "docs/play/assets/index-BlD6NYl2.js"
+  ],
+  "notes": "Gaps for the owner: (1) R41 conflict: T10 ends the run on a cash shortfall or termination from day 1, but R41 forbids ending the run before the first hire (founder loan, deferred termination). T17 must gate the run end in bank.ts or the run end in core.ts before players see this. (2) Save format: GameState gained `bank` and PARAMS_VERSION went from 6 to 7 while STATE_VERSION stays 1. No save module or released saves exist yet, so no migration is needed now; the save task should treat this shape as v1. (3) The end-of-run screen and the rewind button are not driven in a browser (reaching an end takes days of play and production has no test hooks per R78); they are covered only by model tests in bank.hud.test.ts. A dev-mode debug path or the save-code import could enable a browser test later. (4) Performance: the HUD re-sums the ledger every frame (about 1.9 ms at 20,000 postings on desktop, likely several times that on a phone); it depends on R73 ledger compaction in the save task. (5) A run that ends on day 1 rewinds to the start of day 1 (rewindDay clamps to 1), not a previous day. Lane checklists (failure-modes, data, security, performance, observability, operability, docs) were missing from inputs, so I worked from the role's categories. Observability: nothing is sent from the page by design; the run end record carries its own cause chain."
+}

@@ -1,0 +1,17 @@
+src/app/autosave.ts
+src/app/rewind.ts
+src/main.ts
+src/save/load.ts
+src/save/serialise.ts
+src/save/slots.ts
+src/save/storage.ts
+src/style.css
+src/ui/continue.ts
+tests/app/title-pause.e2e.ts
+tests/e2e/motion.spec.ts
+tests/save/core.autosave.test.ts
+tests/save/core.e2e.ts
+tests/save/core.properties.test.ts
+tests/save/core.serialise.test.ts
+tests/save/core.slots.test.ts
+tests/save/memory-storage.ts

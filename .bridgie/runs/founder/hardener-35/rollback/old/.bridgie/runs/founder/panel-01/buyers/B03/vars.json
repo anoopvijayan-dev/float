@@ -1,0 +1,11 @@
+{
+  "id": "B03",
+  "name": "Chen",
+  "age": 28,
+  "segment": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+  "income": 36300,
+  "behaviour": "Insider sceptic",
+  "how": "Opens the game to check whether the model is right. Plays far enough to test chargeback windows or reserves, then comments with a correction or 'this is actually right'.",
+  "habit": "Checks LinkedIn on the commute and at lunch, mostly on a phone.",
+  "objection": "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+}

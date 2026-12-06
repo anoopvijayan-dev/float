@@ -1,0 +1,40 @@
+{
+  "task": "T17",
+  "claims": [
+    {
+      "text": "Hiring unlocks once the player has reviewed a payment, responded to a chargeback and run a settlement (any order, once each), or at the cutoff of business day 3 (params.staff.unlockByDay) at the latest, and then prompts the first hire (R45). Each open role offers 2-3 seeded fictional candidates with skill 1-5, salary and daily capacity; hiring moves them to staff at their station and redraws that role's slate; a repeated command id hires once (R47, R21). Payroll is paid from cash to salaries at the cutoff of every 3rd business day, pro rata for days on the books, rounded half-up per line; a penny short ends the run after the first hire (R40).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.test.ts tests/sim/hiring.founder.test.ts tests/sim/hiring.sweep.test.ts tests/sim/hiring.panel.test.ts tests/view3d/staff.test.ts",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  64 passed (64)"
+    },
+    {
+      "text": "Before the first hire the run cannot end (R41, P14): any cash shortfall (a posted debit, a collateral top-up, a fine) is covered by a founder loan posted from the founderLoan account to cash, shown in the ledger and the event feed. A termination is deferred (outcome terminationDeferred, no fine) and is carried out by the first review after the hire that does not pass; a pass clears it. A seeded sweep over random play checks the run never ends before the first hire, hiring unlocks by day 3, and payroll is exact to the penny.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.founder.test.ts tests/sim/hiring.sweep.test.ts (included in the run above)",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  64 passed (64)"
+    },
+    {
+      "text": "Whole unit and property suite, lint, typecheck and build pass with the change.",
+      "proof_cmd": "npm run -s lint; npm run -s typecheck; npm run -s test:unit; npm run -s build",
+      "proof_output": "LINT=0 (no output from lint or typecheck)\n Test Files  68 passed (68)\n      Tests  808 passed (808)\n✓ built in 473ms\nlaunch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html"
+    },
+    {
+      "text": "In a real browser on desktop, Pixel 7 and iPhone WebKit: the station list says hiring is not open, the hiring screen says what unlocks it and stops the clock (R16), doing the last core job raises the 'Make your first hire' prompt with 44 px buttons, 'Choose a hire' opens the screen listing 2-3 candidates per open role with Skill/Salary/Capacity, a double-click hires once, the staff list and next payday update, and closing the screen lets time run.",
+      "proof_cmd": "npx playwright test tests/sim/hiring.e2e.ts tests/view3d",
+      "proof_output": "✓ [desktop] › tests/sim/hiring.e2e.ts:28:1 › doing each core job unlocks hiring and prompts the first hire; the hiring screen stops the clock and hires (2.1m)\n✓ [phone] › tests/sim/hiring.e2e.ts:28:1 › ... (2.1m)\n✓ [iphone-webkit] › tests/sim/hiring.e2e.ts:28:1 › ... (2.1m)\n3 passed (4.2m)"
+    },
+    {
+      "text": "Full e2e suite: 182 passed, 1 failed under full-suite load, 39 skipped. The one failure (WebKit touch walk to the Authorisation queue, no staff involved) passed 6 of 6 when rerun alone.",
+      "proof_cmd": "npx playwright test; then npx playwright test tests/e2e/touch.spec.ts --project iphone-webkit --repeat-each 3 -g \"shows a stick that walks\"",
+      "proof_output": "1 failed [iphone-webkit] › tests/e2e/touch.spec.ts:224:5 › portrait (R6) › shows a stick that walks (prompt went Disputes -> walking prompt; walked past the target under load)\n39 skipped\n182 passed (9.7m)\n--- rerun ---\n6 passed (28.1s)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/staff/hiring.ts", "src/sim/staff/payroll.ts", "src/sim/bank.ts", "src/sim/state.ts", "src/sim/core.ts", "src/sim/explain.ts", "src/sim/names.ts",
+    "src/params/params.ts", "src/ui/hiring.ts", "src/ui/desk.ts", "src/ui/feed.ts", "src/ui/gameover.ts", "src/ui/hud.ts", "src/style.css", "src/main.ts",
+    "src/view3d/staff.ts", "src/view3d/scene.ts", "scripts/build-notes.ts",
+    "docs/notes/index.html", "docs/play/index.html", "docs/play/assets/index-BXf8AzHA.js", "docs/play/assets/index-C5QGIhNw.css",
+    "tests/sim/hiring.test.ts", "tests/sim/hiring.founder.test.ts", "tests/sim/hiring.sweep.test.ts", "tests/sim/hiring.panel.test.ts", "tests/sim/hiring.e2e.ts", "tests/view3d/staff.test.ts",
+    "tests/sim/bank.cash.sweep.test.ts", "tests/sim/bank.fixtures.ts", "tests/sim/bank.gameover.test.ts", "tests/sim/bank.hud.test.ts", "tests/sim/bank.properties.test.ts", "tests/sim/bank.test.ts",
+    "tests/sim/core.test.ts", "tests/sim/explain.sweep.test.ts", "tests/sim/params.test.ts", "tests/sim/settlement.sweep.test.ts", "tests/site/notes.sweep.test.ts", "tests/site/notes.test.ts"
+  ],
+  "notes": "Committed as 401834c on the task branch. Most of the code came from the interrupted earlier attempts, which left it uncommitted in the worktree. This attempt reviewed it, ran every check and committed it. Files outside the 'touches' list: src/sim/core.ts adds the hire and dismissHirePrompt commands and the core-job hook; desk, feed, hud, gameover, main, scene, explain and build-notes wire the screen, the loan and the deferral into the existing UI and notes. This is internal wiring, not a shared contract change. Interpretation of R41's 'defer any termination to the first review after the hire': at that review the bank terminates unless the period passes; a pass clears the deferral. The HUD and the notes page say so. Out of scope here: the underwriter role is listed but cannot be hired until merchant applications have a queue (T29). Staff do not yet work their queue: the rules engine, capacity use and mistakes come with T18/T19. The hire prompt and hiring screen are placed the way the T16 tutorial card is, because the compact layout unit (T40) is not built yet. They will need to move into the notice slot and a sheet when it lands. PARAMS_VERSION is now 9. The save format does not exist yet, so no migration was needed."
+}

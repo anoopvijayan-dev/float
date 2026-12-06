@@ -1,0 +1,10 @@
+{
+  "inputs": [
+    "bet",
+    "panel",
+    "gotchas"
+  ],
+  "missing": [
+    "evidence_material"
+  ]
+}

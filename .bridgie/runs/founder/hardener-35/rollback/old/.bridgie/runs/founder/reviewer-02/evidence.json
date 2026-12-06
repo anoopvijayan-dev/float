@@ -1,0 +1,43 @@
+{
+  "task": "T01",
+  "criteria": [
+    {
+      "id": "R77",
+      "tier": "adversarial",
+      "check": "The CSP at scripts/csp.ts:4-14 allows only 'self' for default, script, style, img, font and connect, sets object-src 'none', and has no unsafe-inline or unsafe-eval. vite.config.ts:8-27 adds the meta right after the charset on the game page. With launch off (the default, src/params/flags.ts:19), scripts/build.ts:283-285 now rewrites the root holding page under the CSP through transformHoldingPage (scripts/build.ts:160-176). The committed docs/index.html:5 has the CSP meta and links holding.css (line 17), with no inline <style>. docs/ holds exactly two HTML pages, docs/index.html and docs/play/index.html, and the build audits both (scripts/build.ts:284, 292-298). The runner's build log shows 'CSP ok' for both. A clean build leaves git status for docs empty, so the committed pages are the build output. behavioural-7 passes on desktop and phone: 'the CSP blocks inline script on the holding page at the root' and 'the CSP blocks inline script, eval and other origins on /play/'. With launch on, build.test.ts covers /holding/ and the e2e test at site.e2e.ts:112 checks it. The previous review's finding (no CSP on the root while launch is off) is fixed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-02/behavioural-7.log"
+    },
+    {
+      "id": "R80",
+      "tier": "adversarial",
+      "check": "Launch off: the game is built to docs/play/ with a robots noindex, nofollow meta (vite.config.ts:13; docs/play/index.html:7), and the holding page stays at the root. Launch on: the game takes the root without noindex, the holding page is kept at docs/holding/ (scripts/build.ts:262-275, keepHoldingPage), and /play/ is removed. Rollback restores the holding page (restoreHoldingPage). Every branch is covered by build.test.ts (specified-5: 77 tests in 5 files) and by e2e: '/on/' is indexable, '/on/holding/' renders, '/on/play/' returns 404, and '/off/play/' is noindex (behavioural-7, desktop and phone). /play/ is not linked from the holding page, so it is unlisted. The flag file src/params/flags.ts has launch plus one flag per non-core system. A build lock prevents interleaved writers.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-02/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".bridgie/specs/founder/design.md",
+      "line": 61,
+      "criterion": "R77",
+      "claim": "The design says the holding page is 'kept as it is', but this commit rewrites the live root page: the CSP meta is added and the inline styles move to docs/holding.css. The rendered content is unchanged. The design is not updated, so the spec and the code disagree until the owner accepts the change. The producer's note (1) raises this.",
+      "repro": "git diff 6bd65d9 -- docs/index.html shows the CSP meta added and the <style> block replaced by <link rel=stylesheet href=holding.css>, while design.md:61 still says the page is kept as it is."
+    },
+    {
+      "severity": "minor",
+      "file": "scripts/csp.ts",
+      "line": 1,
+      "criterion": null,
+      "claim": "Several files the diff changes are not on the task's touches list: docs/holding.css, docs/index.html, docs/play/**, scripts/csp.ts, eslint.config.js, src/style.css, src/icon.svg and tests/build/fixtures. They are needed for the requirements, but the scope list is stale.",
+      "repro": "Compare git diff --stat against task.touches."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

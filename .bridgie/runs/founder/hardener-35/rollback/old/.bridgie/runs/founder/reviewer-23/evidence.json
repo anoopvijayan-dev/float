@@ -1,0 +1,50 @@
+{
+  "task": "T17",
+  "criteria": [
+    {
+      "id": "R41",
+      "tier": "adversarial",
+      "check": "Before the first hire the run cannot end. endRun throws unless firstHireMade (src/sim/bank.ts:542). checkCash covers any posted shortfall with a founder loan that is on the books: it posts cash against founderLoan (bank.ts:469, 487-531). Refused debits (collateral, fine) are covered before the cash test (bank.ts:313, 390). A review that would terminate becomes 'terminationDeferred' and is carried out at the first review after the hire that does not pass (bank.ts:350-357). The founder-loan ledger account is labelled 'Founder loan', and the feed explains each loan. Proven by tests/sim/hiring.founder.test.ts and the hiring sweeps, which ran in the passing unit tier.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R45",
+      "tier": "adversarial",
+      "check": "Every core job command reaches noteJob through JOB_OF/followTutorial (src/sim/core.ts:186-201), and only after the handler succeeds. The last of the three unlocks hiring and sets prompt=true (src/sim/staff/hiring.ts:144-157). unlockAtDayEnd unlocks at the day-3 cutoff (hiring.ts:160-163, called from core.ts endDay). The prompt card is createHirePrompt (src/ui/hiring.ts). Proven by tests/sim/hiring.test.ts (unit tier) and tests/sim/hiring.e2e.ts, which passed in all three browser projects in behavioural:7.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "P14",
+      "tier": "adversarial",
+      "check": "For any seed and commands, the run does not end before the first hire. This is structural: endRun guards it (bank.ts:542), and every caller of endRun either is post-hire only (payroll, which needs members) or is gated through coverDebit or coverShortfall. It is checked by random play (tests/sim/hiring.sweep.test.ts, seed 20261129, 160 games) and a garbage-command sweep (tests/sim/hiring.harden.test.ts, seed 20261131, 200 games). Both are in the passing unit tier: 69 files and 814 tests, matching the claim.",
+      "result": "pass",
+      "artifact": null
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/bank.ts",
+      "line": 357,
+      "criterion": "R41",
+      "claim": "A deferred termination is cleared by any passing review, including one held before the first hire. R41 says to defer the termination to the first review after the hire, and the notes page says it 'waits for the first review after the hire'. Under this code it can vanish without that review ever being held.",
+      "repro": "With no hire, two excessive periods give review 2 outcome terminationDeferred (deferredTermination=2). Period 3 then passes, still with no hire, and deferredTermination becomes null. The player hires and period 4 is early-warning: the outcome is a warning, not a termination (see the 'clears the deferral ... before' case in tests/sim/hiring.founder.test.ts)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/bank.ts",
+      "line": 356,
+      "criterion": "R41",
+      "claim": "After the hire, a review whose own figures judge 'termination' while an earlier termination is still pending records deferredFrom=null. The run-end explanation therefore gives the new termination as the cause and never mentions the deferred one. The producer noted this.",
+      "repro": "With no hire, periods 1 and 2 are excessive and review 2 is terminationDeferred. Hire, then make period 3 excessive. Review 3 is outcome 'termination' with deferredFrom null, and causeText names only the excessive periods in a row."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "card": "B17",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "A chargeback game is close enough to my day job that I'd stop on it, but I don't open links from the feed on the train, and 'built by a payments engineer' doesn't tell me whose engineer. Free with nothing to buy usually means somebody's marketing budget, so I'd scroll past.",
+  "objection": "The post never says who is behind it. A payments engineer at which company? With no name and a free game, I read it as a vendor or employer promo dressed up as a hobby project.",
+  "would_flip": "A screenshot in the post showing a real chargeback-window decision, and a plain line saying it's a personal project with no company behind it, so I could tell it wasn't an ad without leaving the feed.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 2,
+    "getting_expensive": 5,
+    "too_expensive": 10
+  }
+}

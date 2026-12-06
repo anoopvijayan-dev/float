@@ -1,0 +1,92 @@
+{
+  "task": "T14",
+  "criteria": [
+    {
+      "id": "R10",
+      "tier": "adversarial",
+      "check": "Governor src/view3d/quality.ts:72-128 steps effects -> shadows -> resolution on median >28 ms over 30 drawn frames; scene.ts samples only drawn frames and applyQuality applies pixel ratio, shadows, tone mapping, fog. Game time stays on FixedStepLoop (src/app/loop.ts has no imports; main.ts:111), so frame rate cannot change clock rate (governance.sweep 2,000 runs; motion.spec slow-profile test shows the HUD clock at 2 real min/day while quality drops). Runner logs: unit 57 files passed (vitest includes tests/**), e2e desktop motion.spec R10 tests passed. Not proven: the requirement's measurable part, median >=30 fps on the reference phone (Lighthouse mobile throttling, 4x CPU). The e2e proves only that the rung is lowered on SwiftShader, not that the resulting median is >=30 fps; no tier measures fps on the reference profile. A frame-rate measurement on the reference phone profile, or a real-device check, would prove it.",
+      "result": "not_proven",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-18/behavioural-7.log"
+    },
+    {
+      "id": "R11",
+      "tier": "adversarial",
+      "check": "Reduced motion: Travel cuts when options.reducedMotion() (scene.ts pick); CameraMotion.update(reduced) zeroes bob and shake (motion.ts:77-82), shake() refuses under reduced, and draw() uses NO_OFFSET whenever reduced is on, reading the device preference live via effectiveReducedMotion(settings, motionQuery.matches) in main.ts. The FOV slider in settings.ts feeds view.setFov (main.ts). e2e desktop: device-reduced and settings-reduced cut tests, the full-motion glide/bob test and the FOV test all passed (behavioural-7.log lines 60-63); unit motion.test.ts and the sweep passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-18/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-18/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/view3d/quality.ts",
+      "line": 108,
+      "criterion": "R10",
+      "claim": "The automatic governor never steps back up, so a transient run of slow frames (a station panel opening mid-glide, a GC pause, a shader recompile after the 3 settle frames) permanently lowers quality for the rest of the page, even on a device that holds 60 fps afterwards.",
+      "repro": "On a fast device with quality Automatic, produce about 16 frames over 28 ms within a 30-frame window (for example, open a heavy panel while gliding to a station); the rung drops and stays down after frames return to 16 ms. The unit test 'never steps back up' confirms this is the behaviour."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 101,
+      "criterion": "R11",
+      "claim": "Shakes queue into CameraMotion while the 3D view is not running (paused, or in 2D desk mode), because motion.update only runs inside the running frame loop. On returning to 3D the view is first drawn (canvas.hidden && d.draw()) with the stale shake offset, and the shake then plays out long after the event that caused it.",
+      "repro": "With full motion, turn on 2D desk mode, let a chargeback arrive (chargebackArrived calls view.shake(0.4)), then turn 2D mode off: the first 3D frame is drawn tilted and shakes for up to about 0.3 s although no event just happened."
+    }
+  ],
+  "verdict": "not_proven",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

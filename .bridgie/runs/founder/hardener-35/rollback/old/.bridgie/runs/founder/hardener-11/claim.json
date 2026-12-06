@@ -1,0 +1,84 @@
+{
+  "task": "T09",
+  "claims": [
+    {
+      "text": "Failure modes / idempotency: no new command was added. Failure and churn run once per open, and a stopped merchant is never stopped again (status guard). Re-sent applied commands stay no-ops after failures: in a seeded probe (seed 20261128, 400 games: 150 on shipped PARAMS, 250 stressed), 1057 re-sent commands each returned only commandIgnored with the state unchanged. Every approve, decline or hold sent to a withdrawn payment is rejected without changing state.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.probe.test.ts --silent=false",
+      "proof_output": "merchant probe seed 20261128: shipped {\"merchantFailed\":6,\"merchantLeft\":289,\"recoveries\":138,\"cashRecoveries\":70,\"cashAfterFailure\":2,\"failedReleases\":4,\"dupes\":402,\"replays\":38}; total {\"merchantFailed\":277,\"merchantLeft\":518,\"recoveries\":460,\"cashRecoveries\":257,\"cashAfterFailure\":54,\"failedReleases\":69,\"dupes\":1057,\"replays\":101}; Tests 2 passed (2)"
+    },
+    {
+      "text": "Failure modes / partial failure and determinism: the core stays pure. Failures draw from their own merchantRng stream, so 101 games replayed from seed and inputs gave byte-identical JSON state (P7). This includes ticks that cross up to 4 opens at once.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.probe.test.ts",
+      "proof_output": "Tests 2 passed (2) ('replay differs' never raised; replays: 101)"
+    },
+    {
+      "text": "Failure modes / external calls, retries, dead letters: not applicable. Failure and churn live in the pure sim core, which makes no I/O.",
+      "proof_cmd": "npm run -s test:unit",
+      "proof_output": "Test Files 41 passed (41); Tests 447 passed (447)"
+    },
+    {
+      "text": "R32 / P4, probed independently: for every recovery that took cash, the merchant's reserve was zero and its unsettled funds, less the service charge due on captures not yet batched, were zero. Both were read from raw ledger lines at the exact posting of the recovery, not after the step. 257 cash recoveries were checked, 54 of them after a failure. The first run raised 5 'payout to failed' hits. Each one was my check reading end-of-step status across a multi-day tick: the payout came before the failure. With the check fixed to follow event order, there were 0 hits.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.probe.test.ts --silent=false",
+      "proof_output": "cashRecoveries 257, cashAfterFailure 54, failures []; Tests 2 passed (2)"
+    },
+    {
+      "text": "The probe catches real breaks (mutation check). Removing the failed-merchant guard in payDuePayouts makes it fail ('shipped seed 2634785169: payout to failed m2'). Removing the failed branch of holdReleaseDay makes it fail ('hold-2 of failed m2 released on day 14'). Both mutations were reverted, and git diff on src/ is empty.",
+      "proof_cmd": "sed -i \"s/if (merchant.status === 'failed') {/if (false) {/\" src/sim/settlement.ts && npx vitest run --project unit tests/sim/merchants.probe.test.ts; (restore); sed out the failedDay line in src/sim/reserves.ts && rerun; (restore); git diff --stat src",
+      "proof_output": "\"shipped seed 2634785169: payout to failed m2\" / \"shipped seed 2634785169: hold-2 of failed m2 released on day 14\"; git diff --stat src: empty"
+    },
+    {
+      "text": "P1 and P5 under failure and churn: the ledger balances after every step, no reserve goes below zero, and no release posting is shared by two holds. Every failed merchant's hold is released exactly on failedDay + failedReleaseAfterDays: 69 such releases across 400 games. The implementer's sweep (seed 20261209, 200 games) also keeps P2 to the penny and checks release days for departed merchants.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.probe.test.ts tests/sim/merchants.sweep.test.ts",
+      "proof_output": "Test Files 2 passed; Tests 3 passed"
+    },
+    {
+      "text": "Data / migrations: not applicable yet. No save module exists (src/save is absent), so nothing is persisted or migrated. GameState gains merchantRng, and Merchant gains failedDay, with STATE_VERSION still 1. This is a gap for the save task (see notes). Params went from v5 to v6 additively (leaveBelowSatisfaction, failedReleaseAfterDays), and the notes page reads both.",
+      "proof_cmd": "ls src/save; grep -n STATE_VERSION src/sim/state.ts; npx vitest run --project unit tests/site/notes.test.ts tests/sim/params.test.ts",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory; src/sim/state.ts:15:export const STATE_VERSION = 1; tests passed"
+    },
+    {
+      "text": "Data / PII: not applicable. The change adds no personal data. Merchant names are generated and fictional.",
+      "proof_cmd": "git diff HEAD~1 -- src | grep -iE 'email|phone|address' || echo none",
+      "proof_output": "none"
+    },
+    {
+      "text": "Security / authz and input: not applicable as a new entry point. No command or URL parameter was added, and the design has no authz (static page, no server). Existing boundary validation still applies: setReserve on a failed merchant is rejected with '<name> has failed', and withdrawn payments reject every decision.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts -t 'refuses a reserve change'; npx vitest run --project unit tests/sim/merchants.probe.test.ts -t 'rejects every command'",
+      "proof_output": "Tests 1 passed / Tests 1 passed"
+    },
+    {
+      "text": "Security / secrets and dependencies: no secrets and no new dependencies. package.json and the lockfile are unchanged. The build still passes its CSP check.",
+      "proof_cmd": "git diff HEAD~1 --stat -- package.json package-lock.json; npm run -s build",
+      "proof_output": "(no output for package files); CSP ok play/index.html, CSP ok index.html, CSP ok notes/index.html"
+    },
+    {
+      "text": "Performance: the open-of-day hot path was measured before (HEAD~1, from git archive) and after. 20 games of 40 days, approving everything and settling daily, gave a median of 313 ms before and 313 ms after over 5 runs. The added work per open is one RNG draw per active merchant, plus one ledger scan per merchant that fails. There are no queries or endpoints, so N+1 and pagination checks do not apply.",
+      "proof_cmd": "node --experimental-strip-types $SCRATCH/bench.mjs $SCRATCH/before; node --experimental-strip-types $SCRATCH/bench.mjs $PWD",
+      "proof_output": "before median ms for 20 games x 40 days: 313 / T09 median ms for 20 games x 40 days: 313"
+    },
+    {
+      "text": "Observability / proof the behaviour ran: the core emits merchantFailed (merchantId, day, withheld, reserveHeld, reserveReleaseDay), merchantLeft (merchantId, day, satisfaction, threshold), payoutWithheld (batchId, merchantId, amount) and paymentDeclined with reason merchantStopped. The merchants panel shows status, payouts withheld and release days. Alert and dashboard: gap (nothing runs in the page by design; see notes).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/merchants.test.ts",
+      "proof_output": "Tests passed (event shapes asserted with toEqual, e.g. merchantFailed {merchantId:'m2', day:2, withheld:0, reserveHeld:0, reserveReleaseDay:14})"
+    },
+    {
+      "text": "Operability / rollback: the static build changes, with no server data. Rollback is reverting the T09 commit and redeploying. The rebuilt docs/ matches the committed build exactly, so a revert restores byte-for-byte output. Flag: gap. Failure and churn have no flag, and the design's flag list does not name them (see notes).",
+      "proof_cmd": "npm run -s build && git status --short",
+      "proof_output": "launch off: game at play/; CSP ok ...; git status: only '?? tests/sim/merchants.probe.test.ts'"
+    },
+    {
+      "text": "Full gates pass in the worktree: lint, typecheck, build, unit (447 tests), contracts (no files, passWithNoTests) and e2e (123 Playwright tests across desktop, phone and WebKit iPhone).",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && npm run -s build && npm run -s test:unit && npm run -s test:contracts && npm run -s test:e2e",
+      "proof_output": "LT_OK; Test Files 41 passed (41) Tests 447 passed (447); contracts: no test files (passWithNoTests); 123 passed (1.8m)"
+    },
+    {
+      "text": "Docs: the notes page (generated from params) gains rows for the leave threshold and for the reserve release after failure, and the param-version line says 6. Both are asserted in tests/site/notes.test.ts. Design consequences and changelog: gap (see notes).",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes.test.ts",
+      "proof_output": "Tests passed"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/merchants.probe.test.ts"
+  ],
+  "notes": "No code defect was found. The probe (seed 20261128) is kept as a regression test, and mutation checks show it catches a payout to a failed merchant and an early release of a failed merchant's reserve. Gaps for the owner: (1) Save (R65–R73): GameState.merchantRng and Merchant.failedDay are new while STATE_VERSION stays 1. The save task must put them in the v1 schema. (2) Money left on the books after a failure. A failed merchant's withheld payouts stay forever as a liability in its unsettled account; the notes say they are never paid. If a merchant fails while owing money (negative unsettled, e.g. after a refund since its last payout), that debt is never recovered and never booked as a loss. P2 still holds as an identity, but the loss is invisible. This is a modelling decision: write the debt off to a loss account, or document it. (3) Nit: 'Payouts withheld' on the panel and merchantFailed.withheld show the raw unsettled balance. Before settlement runs, that includes the service charge not yet taken on unbatched captures, so it is overstated by that charge. (4) Spec wording: R32 says to recover 'from its reserve and then from the player's cash'. The code takes the withheld unsettled funds first (the R31 waterfall), which agrees with P4. Suggest aligning R32's text. (5) Ordering, existing before T09: at an open, reserve releases run before fights resolve. A fight lost on a hold's release day is therefore charged to cash after the reserve has gone. P4 still holds, but it may surprise a payments reader. (6) Balance: under shipped params with ~25% random declines, merchants left 289 times in 150 games (threshold 30, from 80, is 10 false declines). A declining player can lose both starting merchants before the first hire, and with onboarding not built that leaves no payments. The bot balance report should check this. (7) No flag covers failure or churn. The design's flag list names only onboarding, reconciliation breaks, pre-arbitration, the office move and sound, so rollback is a revert. Decide whether churn needs a flag. (8) There is no in-page alert by design. Add a P2/P4 check to the planned bot balance report or the synthetic check. There is no changelog file, and design.md consequences were not updated. (9) Existing sweeps (payments, disputes, settlement, reserves) now run under steady() with failure and churn off. Coverage of failure and churn comes from merchants.sweep and merchants.probe instead."
+}

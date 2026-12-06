@@ -1,0 +1,101 @@
+{
+  "task": "T19",
+  "criteria": [
+    {
+      "id": "R52",
+      "tier": "adversarial",
+      "check": "startFirstMistake on the first hire command (src/sim/core.ts hire handler); forceFirstMistake in decideItem (src/sim/staff/work.ts) makes the first workable item a costly mistake of the kind the setup allows (yourRule/slip/judgement, src/sim/story.ts forceFirstMistake); approvals charged back after firstMistakeChargebackDays (firstMistakeMade); disputes analyst fix: stageFirstMistakeChargeback at each open brings a genuine capture's chargeback forward (story.ts, called in core.ts startDay); noteFirstIncident marks it met. Sweep now asserts zero misses for all three roles (tests/sim/incidents.sweep.test.ts), with per-role tests in incidents.story.test.ts; runner test:unit (78 files, 917 tests) and e2e incidents.e2e.ts on desktop/phone/iphone-webkit passed. Last round's disputes-analyst gap is closed.",
+      "result": "pass",
+      "artifact": "specified-5.log; behavioural-7.log"
+    },
+    {
+      "id": "R53",
+      "tier": "adversarial",
+      "check": "noteIncidents (src/sim/staff/incidents.ts) raises incidents from staffDecided/chargebackArrived/chargebackRecovered/chargebackWon/payoutsDelayed with decision id, staff id, rule/fallback source and posting ids; respond implements editRule, coach (cash posting, then finishCoaching raises skill by 1 at the skillDay open), move, takeBack (benched; skipped by membersAt and workStaff), hire, letGo (final-pay posting, member moved to former staff). UI trace and buttons in src/ui/incident.ts, wired in desk.ts and main.ts. incidents.test.ts and incidents.feed.test.ts ran under test:unit, which passed (log shows the file count, not test names); incidents.e2e.ts passed on desktop, phone and iphone-webkit.",
+      "result": "pass",
+      "artifact": "specified-5.log; behavioural-7.log"
+    },
+    {
+      "id": "R57",
+      "tier": "adversarial",
+      "check": "moneyCauses (src/sim/explain.ts) adds staffMistake, staffApproved and staffSettlement causes alongside the existing chargeback/recovery/reserve/refund/collateral/fine/loan/payroll/payoutsDelayed ones; feed.ts words() names the cause, the decision, who made it, the amounts and the accounts (accountLines sums multi-posting entries); the collateral top-up entry now names the staff member who ran the batch. incidents.feed.test.ts ran under test:unit, which passed.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-26/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/story.ts",
+      "line": 1,
+      "criterion": "R52",
+      "claim": "The guarantee cannot fire when the player declined everything before the first hire: every merchant leaves on false declines by day 3-4, so no item ever reaches the hire (producer's own 40-seed probe: payments 22/40, disputes 40/40, settlement 40/40 missed). The design's failure-mode table for this case cites only R41/R45, and with no merchants the player's setup makes no kind of mistake possible, so this needs an owner decision and does not fail the row.",
+      "repro": "Decline every payment until hiring unlocks, then hire any role and play to the cutoff of hiredDay+2: story.firstMistake stays 'waiting' and no incident is raised.",
+      "disposition": null
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/story.ts",
+      "line": 103,
+      "criterion": "R52",
+      "claim": "For disputes, forceFirstMistake adds evidence to the chargeback's `available` list after the rule was evaluated. `available` is visible: it drives the winChance and threeDsEvidence signals and the evidence checklist in the Disputes panel. So a rule like 'if win chance < 50% accept' can be scored as a costly 'your rule' mistake on a chargeback whose win chance was below 50% when it decided. The header comment says the signals the rules see are left unchanged, and that is not true for disputes.",
+      "repro": "Disputes analyst first hire with a rule 'winChance lt 5000 → accept' and a goodsNotReceived chargeback with no evidence: the rule matches at 10%, then forceFirstMistake sets available=[proofOfDelivery] (70%) and the incident says it was 'accepted though the merchant’s evidence would likely have won it'.",
+      "disposition": null
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

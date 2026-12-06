@@ -1,0 +1,51 @@
+{
+  "task": "T18",
+  "claims": [
+    {
+      "text": "R48 done: the rules are data. A rule set holds at most maxRules=8 rules, each with 1 to maxConditions=3 conditions joined by AND, plus a fallback. parseRuleSet refuses unknown or missing keys, prototype keys, and any signal, comparison, value or action the station does not offer. Rules read as sentences. The builder's text fields turn pounds into whole pence and percentages into basis points. A new seeded sweep checks those fields against an independent BigInt decimal reader: seed 20261129, 3000 round-trips, plus seed 20261130 with 5000 typed inputs. It found no bug.",
+      "proof_cmd": "npx vitest run tests/sim/rules.test.ts tests/sim/rules-builder.test.ts tests/sim/rules.sweep.test.ts",
+      "proof_output": "All pass. This is part of the 'npx vitest run tests/sim/rules' run: Test Files 5 passed (5), Tests 54 passed (54)."
+    },
+    {
+      "text": "R49 done: the first matching rule decides, otherwise the fallback. Payments, disputes and settlement analysts each work their own queue by their rules, up to floor(capacity*ms/dayMs). Seed 20261131 checks evaluate against a brute-force first match over 3000 random rule sets. Seed 20261134 checks allowanceAt against BigInt floor over 3000 cases.",
+      "proof_cmd": "npx vitest run tests/sim/rules.work.test.ts tests/sim/rules.sweep.test.ts",
+      "proof_output": "All pass; included in 'Tests 54 passed (54)'."
+    },
+    {
+      "text": "R50 done: there are three mistake kinds (yourRule, slip, judgement). The slip rate is 800-150*(skill-1) bps and the judgement error rate is 3000-600*(skill-1) bps. A slip turns a rule's action into its opposite, or leaves the settlement batch unrun; an escalation never slips. Seed 20261132 checks slipBps and judgementBps against an independent BigInt half-up formula over 3000 cases.",
+      "proof_cmd": "npx vitest run tests/sim/rules.test.ts tests/sim/rules.work.test.ts tests/sim/rules.sweep.test.ts",
+      "proof_output": "All pass; included in 'Tests 54 passed (54)'."
+    },
+    {
+      "text": "R51 done: the slip rate rises with overload as overload*overloadSlipBps/capacity, rounded half up and capped at maxSlipBps=5000. It never falls as the queue grows: seed 20261133 checks 2000 pairs. When staff miss a chargeback deadline, the case is lost by default in their name and recorded as a slip (rules.work.test.ts). I corrected the mistakes.ts header comment, which said the rate rose per whole capacity; it is proportional.",
+      "proof_cmd": "npx vitest run tests/sim/rules.work.test.ts tests/sim/rules.sweep.test.ts",
+      "proof_output": "All pass; included in 'Tests 54 passed (54)'."
+    },
+    {
+      "text": "R54 done: an escalated payment, chargeback or settlement batch goes into the player's queue with its deadline, and staff leave it alone. A chargeback the player answers is handed back. The escalations panel shows who escalated each item, under which rule, its deadline, and what happens if it is left.",
+      "proof_cmd": "npx vitest run tests/sim/rules.work.test.ts tests/sim/rules-builder.test.ts && PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run test:e2e",
+      "proof_output": "Unit tests pass. e2e: 186 passed, 39 skipped (12.9m), exit code 0."
+    },
+    {
+      "text": "P6 done: every staff decision records its rule index or the fallback, and follows it unless the decision is recorded as a mistake. This holds over 30 seeded games of 6 days each, with the rules changed half-way through. That mid-game change exercises the two writers on the work state, the player's setRules command and the staff work loop, interleaved in the same game.",
+      "proof_cmd": "npx vitest run tests/sim/rules.properties.test.ts",
+      "proof_output": "Passes; included in 'Tests 54 passed (54)'."
+    },
+    {
+      "text": "Idempotency done: a setRules command whose id was already applied returns the same state object and the event commandIgnored 'already applied' (R21).",
+      "proof_cmd": "npx vitest run tests/sim/rules.work.test.ts -t 'applies a repeated command once'",
+      "proof_output": "Passes: expect(twice.state).toBe(once) and the events equal [{type:'commandIgnored',id:'rules-once',reason:'already applied'}]."
+    },
+    {
+      "text": "Full verify set is green: lint, typecheck, build, test:unit, test:contracts and test:e2e.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run test:e2e",
+      "proof_output": "lint clean; tsc clean; build printed 'CSP ok' for all 3 pages; unit: Test Files 74 passed (74), Tests 868 passed (868); contracts: no tests, exit 0 (--passWithNoTests); e2e: 186 passed, 39 skipped, exit 0."
+    }
+  ],
+  "files_changed": [
+    "tests/sim/rules.sweep.test.ts",
+    "src/sim/staff/mistakes.ts"
+  ],
+  "dispositions": [],
+  "notes": "Checklist:\n- Authz on the new setRules entry point: done in the form it can take here. There is no server or user identity. The only entry point is applyCommand, which runs parseSetRules: the staff id must exist and have a station, and the rules go through parseRuleSet, a strict allowlist that refuses prototype keys.\n- Rollback: revert commit T18. PARAMS_VERSION moves to 10, and nothing persists game state yet.\n- Reversible migration: gap, needs design. GameState gains `work` (rules, decisions, escalations, the rng state), but no save format exists yet (main.ts: 'Later tasks add saving and continuing'). When the save task lands it must handle the version and migrate `work`, rerunning parseRuleSet on stored rules. Today only settings are stored, and T18 does not change them.\n- Two writers on shared storage: not applicable. Game state is in memory in one tab, reduced by pure functions, and no T18 code writes to storage. The in-game interleaving of the player's setRules and the staff work loop is run for real in the P6 sweep.\n- Minor: a rules.test.ts test name says 'with each whole capacity of overload'. Its assertions hold, because whole capacities agree with the proportional formula, but the name undersells the behaviour. I left it as is.\n- The sweeps found no bugs, so the new sweep file is kept as a regression guard with its seeds and case counts."
+}

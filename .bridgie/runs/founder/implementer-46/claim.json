@@ -1,0 +1,60 @@
+{
+  "task": "T23",
+  "claims": [
+    {
+      "text": "Save format: a versioned snapshot (header line with format, version 1, build id, generation, day and an FNV-1a checksum, then the state as JSON). readSave refuses missing, too-long, non-save, unsupported-version, checksum-mismatch, damaged-body (including __proto__/constructor/prototype keys) and wrong-shape data with the reason, and never throws. Game state round-trips exactly (toStrictEqual), including multi-day bot games.",
+      "proof_cmd": "npx vitest run --project unit tests/save/core.serialise.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 13 passed (13)"
+    },
+    {
+      "text": "Current and backup slots with a meta record: each save writes the slot that does not hold the last good save, then a meta record {version, build, generation, current, day} pointing at it. A failed slot write changes nothing. A save torn between the slot and meta writes leaves the last good save current. After the backup is loaded, the next save goes into the unreadable slot and the good one is kept. (R65, R68)",
+      "proof_cmd": "npx vitest run --project unit tests/save/core.slots.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 15 passed (15)"
+    },
+    {
+      "text": "Loading: an unreadable or missing current save falls back to the backup made at the previous successful save, and gives the reason. If there is no meta record, the newest readable slot loads as a backup. If nothing is readable, it returns a founder-unreadable-1.<base64url> save code that carries the meta and both slots exactly. Storage that is missing or refuses means a new game. Loading never writes. (R68)",
+      "proof_cmd": "npx vitest run --project unit tests/save --reporter verbose | grep loadGame",
+      "proof_output": "✓ loadGame > nothing saved, or no storage, is a new game; ✓ loads the current save, exactly as saved; ✓ loads the backup made at the previous save when the current one cannot be read, and says why; ✓ loads the backup when the current slot is missing; ✓ with no readable meta record, loads the newest readable slot and calls it the backup; ✓ when neither can be read, offers the data as a save code that carries it exactly; ✓ save codes for unreadable data keep any text, and other text is not one"
+    },
+    {
+      "text": "Autosave (src/app/autosave.ts) saves only while a game is played: on dayEnded, on page hide (visibilitychange hidden and pagehide), and once 60 s of game-time play have passed since the last save (59,999 ms does not save; 60,000 ms does). A second save with nothing changed writes nothing, so the backup is not overwritten by an identical copy on unload. A clock put back (rewind or new game) restarts the count. A failed save waits 60 s before trying again. (R65)",
+      "proof_cmd": "npx vitest run --project unit tests/save/core.autosave.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 13 passed (13)"
+    },
+    {
+      "text": "P7: for 8 seeds × 1,500 inputs from a seeded random player (tutorial, approve/decline/hold, fight/accept, settlement, repeated ids, hire, keep playing, ticks), two runs give identical state. A run saved and reloaded through the real slots and loadGame at 8 points, then continued, toStrictEqual's the uninterrupted run. A run continued from the backup plays on to the same state.",
+      "proof_cmd": "npx vitest run --project unit tests/save/core.properties.test.ts",
+      "proof_output": "✓ the random player reaches the interesting parts of a run; ✓ two runs of the same seed and commands give identical state; ✓ a run saved, reloaded and continued at any point reaches the uninterrupted state; ✓ a run continued from the backup reaches the state the uninterrupted run had at that save, and plays on the same — Tests 4 passed"
+    },
+    {
+      "text": "In the browser, on desktop, phone and iphone-webkit: hiding the page saves. The next visit shows Continue with 'Saved in this browser: <company>, Day N · HH:MM' beside New game, and continues that game. A damaged current save loads the backup, with a 'Loaded your backup save' status notice naming its time. When nothing is readable, the title offers Start plus the 'Unreadable save data' code box and a 'Copy save code' button, and nothing from the data is turned into markup. (R65, R68)",
+      "proof_cmd": "npx playwright test tests/save",
+      "proof_output": "15 passed (16.6s) — 5 tests × desktop, phone, iphone-webkit"
+    },
+    {
+      "text": "Full gates pass: lint, typecheck, build, unit, contracts and the full e2e suite. The two existing e2e helpers that reload and click Start now accept 'New game', and the title touch-target test also checks Continue on its second pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint clean; tsc clean; Test Files 91 passed (91), Tests 1514 passed (1514); contracts: no test files (passWithNoTests); e2e: 41 skipped, 232 passed (21.1m), exit=0"
+    }
+  ],
+  "files_changed": [
+    "src/save/serialise.ts",
+    "src/save/storage.ts",
+    "src/save/slots.ts",
+    "src/save/load.ts",
+    "src/app/autosave.ts",
+    "src/ui/continue.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/save/memory-storage.ts",
+    "tests/save/core.serialise.test.ts",
+    "tests/save/core.slots.test.ts",
+    "tests/save/core.autosave.test.ts",
+    "tests/save/core.properties.test.ts",
+    "tests/save/core.e2e.ts",
+    "tests/app/title-pause.e2e.ts",
+    "tests/e2e/motion.spec.ts"
+  ],
+  "notes": "Outside the touches list: (1) src/app/rewind.ts gains RunEndControls.restart(state). On Continue, the rewind memory has to forget the boot-time new game's day starts; otherwise a run ended on day 2 of a continued game could rewind into a different seed's day 1. (2) src/style.css styles the save notice and the unreadable-save box with the existing notice styles. (3) Three existing e2e tests reload or re-open the page after playing. A save now exists then, so the title shows Continue/New game instead of Start, and the tests accept either name. Scope left to later tasks: the full save-code schema is T24 (here readSave checks format, version, checksum, size, prototype keys, the exact top-level GameState keys and a few field types). The unreadable-data code is a simple founder-unreadable-1.<base64url> of the raw stored strings; T24 may fold it into its save-code format. A save from a newer version currently counts as unreadable ('unsupported version') and falls back to the backup; R70's leave-it-untouched handling is T25. R71 (storage unavailable/full warning) and R72 (two tabs) are T26; the saver already returns false on refusal, and the meta generation counter exists. Compaction is T27: an uncompacted state is about 65 KB at day 6, so MAX_SAVE_LENGTH is 4 MiB for now. The backup notice is a non-modal status like the 2D switch notice; when the compact-layout notice slot exists it should move there. The build id is params-<PARAMS_VERSION>.state-<STATE_VERSION>, since the repo has no other build id. Nothing is committed; docs/ build output was restored after `npm run build`."
+}

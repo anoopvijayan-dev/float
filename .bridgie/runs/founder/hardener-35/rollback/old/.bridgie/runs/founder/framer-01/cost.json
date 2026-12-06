@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "framer",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-27T21:53:44Z",
+      "duration_s": 45,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 2,
+      "tokens_out": 3861,
+      "tokens_cache_read": 27518,
+      "tokens_cache_write": 23853,
+      "tokens_total": 55234,
+      "usd": 0.2735556
+    }
+  ]
+}

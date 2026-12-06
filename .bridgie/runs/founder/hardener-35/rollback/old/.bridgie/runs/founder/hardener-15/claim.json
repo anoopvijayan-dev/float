@@ -1,0 +1,65 @@
+{
+  "task": "T11",
+  "claims": [
+    {
+      "text": "Lint, typecheck, unit tests, contracts and build pass on the hardened branch.",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && npm run -s test:unit && npm run -s test:contracts && npm run -s build",
+      "proof_output": "lint OK; typecheck OK; Test Files 50 passed, Tests 555 passed; contracts exit 0; build: CSP ok play/index.html, index.html, notes/index.html"
+    },
+    {
+      "text": "R4/R5/R7/R8 desktop e2e passes (SwiftShader WebGL2): 3D render changes as player walks, WASD+arrows, pointer lock + mouse look, Esc releases pointer and freezes game clock, E/click opens station in view, A/D act as panel shortcuts while open and S/ArrowDown do not walk, number keys 1-4 and station list travel and open panel, 2D desk mode toggles view off/on; zero console errors.",
+      "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project=desktop --reporter=line",
+      "proof_output": "7 passed (22.6s)"
+    },
+    {
+      "text": "Full e2e suite (including the existing 2D desk, network/cookie audit and budget tests) passes with the 3D view added, i.e. no regression. Run before the collision fix; after it only the desktop 3D spec was re-run.",
+      "proof_cmd": "npm run -s test:e2e -- --reporter=line",
+      "proof_output": "14 skipped, 133 passed (2.7m)"
+    },
+    {
+      "text": "Failure mode found by seeded sweep and fixed: resolveCollision pushed a point inside a wall-side desk toward the wall gap, where the room clamp put it back inside the desk ((2.8,0.2) -> (2.7,0.2), inside settlement desk). Now only pushes toward sides that return into the room. Regression test kept.",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/view3d.property.test.ts",
+      "proof_output": "before fix: × 2,000 random walks ... never leave the room or enter a desk; × 5,000 random points: resolveCollision returns a legal point (seed 0x7e11 = 32273); after fix: Tests 7 passed (37 passed across tests/view3d)"
+    },
+    {
+      "text": "Seeded property sweeps (seed 0x7e11): 2,000 walks x 40 steps (80,000 steps, frames 0-100ms and 5s) stay legal with yaw in [-pi,pi] and |pitch|<=limit; 5,000 collision points; 5,000 stationInView poses agree with an independent brute-force reach/cone check; 2,000 glides/cuts end exactly on target with |turn|<=pi; 5,000 wrapAngle values incl. 1e6; all 256 subsets of walking keys sum correctly.",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/",
+      "proof_output": "Tests 37 passed (37)"
+    },
+    {
+      "text": "Performance (R3 budget): game bundle with three.js is 164 KB gzip, under the 1 MB compressed transfer budget; build output reproducible.",
+      "proof_cmd": "gzip -9c docs/play/assets/index-BHlaYs8_.js | wc -c",
+      "proof_output": "163987"
+    },
+    {
+      "text": "Security / supply chain: three and @types/three pinned exactly (were ^0.187.0) in package.json and lockfile, MIT licensed; npm ci succeeds; bundle references no third-party origin (only XHTML namespace string); CSP check passes; no new URL params, storage keys or secrets.",
+      "proof_cmd": "npm ci --ignore-scripts && npm ls three @types/three; grep -oE 'https?://[a-zA-Z0-9./_-]+' docs/play/assets/index-BHlaYs8_.js | sort -u",
+      "proof_output": "CI_OK; @types/three@0.187.0, three@0.187.0; http://www.w3.org/1999/xhtml"
+    },
+    {
+      "text": "Data checklist: not applicable — no save format, migration, ledger or PII change; settings record unchanged (3D reads existing desk2d/fov/reducedMotion).",
+      "proof_cmd": "git diff e14e03c --stat -- src/save src/sim src/params src/app/settings.ts",
+      "proof_output": "(no changes)"
+    },
+    {
+      "text": "Failure modes: no external calls. No WebGL2 or renderer construction failure returns null and the game stays on the 2D desk; pointer-lock request failure is caught and leaves the pointer free; Esc swallowed by the browser during pointer lock still pauses via unexpectedUnlock; frame step capped at 100ms so a stalled tab cannot leap the player. Idempotency of commands unchanged (panel commands keep their cached ids).",
+      "proof_cmd": "grep -n 'return null\\|catch\\|MAX_FRAME_MS\\|unexpectedUnlock' src/view3d/scene.ts src/view3d/input/keyboard-mouse.ts",
+      "proof_output": "scene.ts: webgl2Context catch -> null; createView3d returns null on no context / renderer throw; MAX_FRAME_MS = 100; keyboard-mouse.ts: requestPointerLock try/catch + promise catch; unexpectedUnlock on unexpected pointerlockchange"
+    },
+    {
+      "text": "Observability/operability: no in-page telemetry by design; e2e asserts zero console/page errors. Rollback: revert commit; runtime fallback via 2D desk mode setting and automatic 2D when no WebGL2 (e2e '2D desk mode turns the 3D view off' passes).",
+      "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project=desktop -g '2D desk mode'",
+      "proof_output": "passed (part of 7 passed)"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/camera.ts",
+    "tests/view3d/view3d.property.test.ts",
+    "package.json",
+    "package-lock.json",
+    "docs/play/index.html",
+    "docs/play/assets/index-BHlaYs8_.js",
+    "docs/play/assets/index-DO7aN6SH.js"
+  ],
+  "notes": "Gaps for the owner: (1) On a touch phone with WebGL2 the 3D view shows but there are no touch controls yet (R6, another task); players can still reach every station from the station list. If R6 lands later, consider defaulting phones to the 2D desk until then. (2) WebGL context loss/restore and the 3 s switch to 2D with an explanation (R9) are not handled yet: a lost context leaves the 3D canvas blank. This is in the design's failure modes but not in T11's scope. (3) The 3D view has no build-time flag; rollback is a revert plus the existing 2D desk setting and WebGL2 fallback. (4) The repo has no changelog, so no release note was written. (5) The 3D e2e tests run only on desktop Chromium/SwiftShader and are skipped on the phone and iPhone-WebKit profiles. (6) No shared files, locks or caches are touched, so no two-writers test was run. Committed as c5468cf."
+}

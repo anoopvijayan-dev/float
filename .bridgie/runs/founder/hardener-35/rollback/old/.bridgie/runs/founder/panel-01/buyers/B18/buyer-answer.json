@@ -1,0 +1,15 @@
+{
+  "card": "B18",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "other",
+  "reason": "Most 'I built a game with AI' posts I scroll past, but this one says it models chargeback windows, settlement and reserves, and dares me to say where it's wrong. That's the one thing that gets me to tap: I'll give it one go on my phone to see if the reserve logic holds up.",
+  "objection": "It doesn't say there's no sign-up or how it plays on a phone in the LinkedIn browser. If the first screen is slow, the controls are fiddly or it asks for an email, I'm gone in five seconds and won't come back.",
+  "would_flip": "If it loaded slowly or put up a login wall, I'd stop. A line saying 'no sign-up, playable in 10 seconds on mobile' would make me sure to tap.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 2,
+    "getting_expensive": 6,
+    "too_expensive": 12
+  }
+}

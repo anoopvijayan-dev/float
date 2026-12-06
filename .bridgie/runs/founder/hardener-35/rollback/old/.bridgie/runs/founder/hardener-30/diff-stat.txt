@@ -1,0 +1,21 @@
+ docs/play/assets/index-DE97fQxR.js                 | 4225 ++++++++++++++++++++
+ .../{index-BDJQQ5jS.css => index-DPi1CDLJ.css}     |    2 +-
+ docs/play/assets/index-DjG790DH.js                 | 4225 --------------------
+ docs/play/index.html                               |    4 +-
+ src/app/pause.ts                                   |    3 +-
+ src/main.ts                                        |   14 +-
+ src/sim/core.ts                                    |   19 +-
+ src/sim/story.ts                                   |  182 +-
+ src/style.css                                      |   11 +
+ src/ui/report.ts                                   |  161 +
+ tests/app/pause.test.ts                            |    6 +-
+ tests/bot/cold-play-record.test.ts                 |   77 +
+ tests/bot/cold-play-record.ts                      |   55 +
+ tests/bot/cold-play-test.md                        |   33 +
+ tests/bot/player.ts                                |  158 +
+ tests/bot/playthrough.test.ts                      |  170 +
+ tests/sim/first-review.test.ts                     |  282 ++
+ tests/site/notes-params.test.ts                    |  120 +
+ tests/ui/report.e2e.ts                             |   98 +
+ tests/ui/report.test.ts                            |  129 +
+ 20 files changed, 5734 insertions(+), 4240 deletions(-)

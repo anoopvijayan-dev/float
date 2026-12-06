@@ -1,0 +1,5 @@
+PROBE day 6: 67 KiB chars, save 0.68 ms, read 3.03 ms
+PROBE day 6: 67 KiB chars, save 0.59 ms, read 2.88 ms
+PROBE day 6: 67 KiB chars, save 0.60 ms, read 2.90 ms
+PROBE hand-edited nested save accepted: true
+PROBE tick throws: Cannot read properties of null (reading 'id')

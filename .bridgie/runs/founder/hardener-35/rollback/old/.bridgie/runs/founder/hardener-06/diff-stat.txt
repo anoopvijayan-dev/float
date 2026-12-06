@@ -1,0 +1,21 @@
+ docs/notes/icon.svg                                |   1 +
+ docs/notes/index.html                              |  73 +++++++
+ docs/notes/notes.css                               |  42 ++++
+ docs/play/assets/index-B7I6UQMM.js                 |   1 +
+ docs/play/assets/index-CuF9xwi0.js                 |   1 -
+ .../{index-BHDW12q3.css => index-s99ZZ0ec.css}     |   2 +-
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             | 158 ++++++++++++++
+ scripts/build.ts                                   |  12 +-
+ site/notes/index.html                              |  61 ++++++
+ site/notes/notes.css                               |  42 ++++
+ src/main.ts                                        |  12 +-
+ src/style.css                                      |  16 ++
+ src/ui/menu.ts                                     |  11 +-
+ src/ui/notice.ts                                   |  90 ++++++++
+ src/ui/title.ts                                    |  36 +++-
+ tests/build/build.test.ts                          |   8 +-
+ tests/site/notes.e2e.ts                            | 127 ++++++++++++
+ tests/site/notes.test.ts                           | 229 +++++++++++++++++++++
+ tests/site/notice.test.ts                          |  83 ++++++++
+ 20 files changed, 992 insertions(+), 17 deletions(-)

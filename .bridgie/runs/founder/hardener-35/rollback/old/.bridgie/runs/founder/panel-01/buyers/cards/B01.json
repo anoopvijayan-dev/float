@@ -1,0 +1,11 @@
+{
+  "id": "B01",
+  "name": "Omar",
+  "age": 64,
+  "segment": "Mid or senior payments engineer, product or ops peer",
+  "income": 108300,
+  "behaviour": "Feed skimmer",
+  "how": "Scrolls LinkedIn on a phone and reacts to the screenshot or the first line without opening the link. Decides in about two seconds.",
+  "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+  "objection": "Payments-themed games read as vendor promotion (research: Fraud Tycoon called a 'promotional tie-in'). Is this just an ad for Bridgie or an employer?"
+}

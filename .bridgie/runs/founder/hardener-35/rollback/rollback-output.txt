@@ -1,0 +1,5 @@
+new build saved: {"float.founder.save.a":5341,"float.founder.save.meta":78,"float.founder.settings":89} | title: Saved in this browser: Rollback Ltd, Day 1 · 09:05
+old build title buttons: [ 'Start' ]
+old build played; save keys unchanged: true
+new build again, title: Saved in this browser: Rollback Ltd, Day 1 · 09:05
+errors: []

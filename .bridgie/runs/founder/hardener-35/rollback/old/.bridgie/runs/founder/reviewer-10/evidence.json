@@ -1,0 +1,50 @@
+{
+  "task": "T08",
+  "criteria": [
+    {
+      "id": "R26",
+      "tier": "adversarial",
+      "check": "src/sim/refunds.ts:78-89 schedules a refund only for genuine, undisputed captures at the merchant's refundBps with delay >= 1 day. makeRefund (refunds.ts:95-112) posts unsettled to networkSettlement with no fee or loss line. runSettlement (settlement.ts:272-276) nets refunds against networkSettlement and cash in the next batch, and markBatched stops a second netting. REFUND_VS_CHARGEBACK_TEXT is shown in the disputes panel Refunds section (ui/panels/disputes.ts:326-331). Refunds create no chargeback (the sweep fails if a refunded payment is charged back) and touch no fee, loss or cash account. The ratio itself is not built yet, and refunds add nothing a ratio could count. All 38 unit files passed in specified-5.log (38 = every tests/**/*.test.ts file, including recovery*.test.ts).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-10/specified-5.log"
+    },
+    {
+      "id": "R31",
+      "tier": "adversarial",
+      "check": "recoverChargeback (disputes.ts:389-422) runs on accept, a lost fight and a loss by default. recoveryWaterfall (reserves.ts:90-97) takes unsettled funds first (unsettledFunds at settlement.ts:186-197: unpaid payouts, then the next batch less the MSC due), then the reserve (useReserve, oldest hold first), then cash. The split is recorded on chargeback.recovery and in the chargebackRecovered event, and shown in the disputes outcomes (recoveryText). Unpaid payouts are reduced through line.recovered (payDuePayouts pays payout minus recovered). Releases pay only holdRemaining. The unit tests and the 150-game and 200-game sweeps independently re-split each recovery from the state before it, and all passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-10/specified-5.log"
+    },
+    {
+      "id": "P2",
+      "tier": "adversarial",
+      "check": "tests/sim/recovery.sweep.test.ts books P2 per merchant after every step from events alone: captured + fromCash = paidOut + unsettled + reserve + charges + refunded + returned. tests/sim/settlement.test.ts random play and the p2() helper in recovery.test.ts cover the scenarios to the penny. I traced the postings by hand: settlement lines, the recovery posting and payout minus recovered keep merchant:unsettled at zero after the payout. All these tests passed in the runner's unit tier.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-10/specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/merchants.ts",
+      "line": 49,
+      "criterion": "R31",
+      "claim": "The reserve hold list ignores reserve uses. holdText shows hold.amount, not holdRemaining. A hold used up by a recovery is never released (reserves.ts releaseDueHolds returns early when nothing is left), so it keeps saying 'to be released on Day N' after that day has passed. A partly used hold says 'released' with the original amount, not what was paid back.",
+      "repro": "Follow the recovery.test.ts scenario 'pays nothing of the recovered payout...': after the accept, hold-1 (£17.57) and hold-2 (£9.76) are used up. Open the Merchants panel on Day 20. Both still read '£17.57 held on Day 1 (batch-1): to be released on Day 10.' and '... Day 12', but no release ever happens."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/settlement.ts",
+      "line": 78,
+      "criterion": "R31",
+      "claim": "The 'Batches run' history sums line.payout, not payout minus recovered. A batch whose payout was partly or wholly taken for a chargeback recovery reports paying more than was actually paid. The 'Payouts due' list (line 69) was updated; this line was not.",
+      "repro": "Follow the scene() in recovery.test.ts: accept cb-1, which takes £87.84 from batch-2's payout, then advance to Day 4. The batch history reads 'payouts £87.84 paid on Day 4', but the payoutPaid events show £0.00 paid."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

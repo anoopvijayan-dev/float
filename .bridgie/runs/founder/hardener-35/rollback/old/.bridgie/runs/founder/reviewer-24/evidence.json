@@ -1,0 +1,82 @@
+{
+  "task": "T18",
+  "criteria": [
+    {
+      "id": "R48",
+      "tier": "adversarial",
+      "check": "Rules are data: at most 8 ordered rules with at most 3 AND conditions each, plus a fallback (action | judgement | escalate). parseRuleSet uses a strict allowlist that rejects unknown and prototype keys. The rules builder UI builds and saves rule sets, and an open builder holds the 'rules' pause (R16, onRulesBuilder in main.ts).",
+      "result": "pass",
+      "artifact": "src/sim/staff/rules.ts parseRuleSet/sentences; src/ui/rules-builder.ts; src/main.ts onRulesBuilder; tests/sim/rules.test.ts; tests/e2e/rules.e2e.ts passed on desktop, phone and iphone-webkit (behavioural-7.log)"
+    },
+    {
+      "id": "R49",
+      "tier": "adversarial",
+      "check": "evaluate() is first-match over the ordered rules, else the fallback. decideItem records source, a copy of the rule, fallback, intended and done actions, mistake, errorBps, queue and capacity for each staff decision.",
+      "result": "pass",
+      "artifact": "src/sim/staff/rules.ts evaluate; src/sim/staff/work.ts:245-273 decideItem; tests/sim/rules.work.test.ts"
+    },
+    {
+      "id": "R50",
+      "tier": "adversarial",
+      "check": "Three mistake kinds. yourRule: the rule did what it said and cost money. slip: base 800-150*(skill-1) bps plus overload, capped at 5000. judgement: 3000-600*(skill-1) bps. Rates come from params (workParamsErrors validates them, params version 10) and draw from a separate seeded work RNG.",
+      "result": "pass",
+      "artifact": "src/sim/staff/mistakes.ts slipBps/judgementBps/misapplied/workParamsErrors; src/params/params.ts; tests/sim/rules.work.test.ts; tests/sim/rules.sweep.test.ts"
+    },
+    {
+      "id": "R51",
+      "tier": "adversarial",
+      "check": "Capacity is limited: allowance is floor(capacity*ms/dayMs), and overload raises slipBps (overload*overloadSlipBps/capacity, rounded half-up). Chargebacks go to the analyst holding the fewest. A chargeback held past its deadline unworked is lost by default and recorded in the staff member's name as a slip (noteMissedDeadlines at endDay). tick stops at msToNextWork points.",
+      "result": "pass",
+      "artifact": "src/sim/staff/work.ts:192 allowanceAt, :294, :335-342 noteMissedDeadlines; src/sim/staff/stations/disputes.ts assignChargebacks; src/sim/core.ts tick/endDay; tests/sim/rules.work.test.ts"
+    },
+    {
+      "id": "R54",
+      "tier": "adversarial",
+      "check": "'Escalate to me' puts the item in the player's own queue with its deadline: a held payment is abandoned at cutoff, a chargeback is heldBy the player with its deadline, a settlement batch is left to the player. The escalations panel lists open items nearest deadline first, and closed or expired ones drop out.",
+      "result": "pass",
+      "artifact": "src/sim/staff/work.ts:271-273, :348-364 escalationOpen/openEscalations; src/ui/panels/escalations.ts; src/ui/desk.ts; tests/e2e/rules.e2e.ts"
+    },
+    {
+      "id": "P6",
+      "tier": "adversarial",
+      "check": "Property tests: random rule sets either fail to parse or parse to an equal value; evaluate is deterministic first-match; seeded runs reproduce; mistake rates stay within bounds.",
+      "result": "pass",
+      "artifact": "tests/sim/rules.properties.test.ts (included in the 868-pass vitest run)"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/staff/work.ts",
+      "line": 294,
+      "criterion": "R51",
+      "claim": "Allowance for an analyst hired mid-day counts from 0 ms of the day, not from the hire time, so a new hire can immediately work capacity*elapsed items in one burst.",
+      "repro": "Hire an analyst at 15:00 with chargebacks queued. On the next tick, allowanceAt(capacity, ms) minus workedToday(=0) gives roughly 15/24*capacity items at once.",
+      "disposition": "open"
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/staff/work.ts",
+      "line": 53,
+      "criterion": "R51",
+      "claim": "Payments waiting for authorisation (not held) have no deadline, so 'items pass deadlines' under overload only applies to chargebacks and settlement batches. This existed before T18.",
+      "repro": "Overload the authorisation station: the unworked pending payments stay pending and never produce a deadlineMissed event.",
+      "disposition": "open"
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/staff/work.ts",
+      "line": 268,
+      "criterion": "R49",
+      "claim": "work.decisions is appended to on every staff decision and never trimmed, so it grows without limit over a long game. This matters for future save size (R73) and is out of scope here.",
+      "repro": "Run a multi-day sim with staff working: state.work.decisions.length grows with every item decided.",
+      "disposition": "open"
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

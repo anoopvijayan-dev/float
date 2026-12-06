@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Model notes · Fintech founder</title>
+<meta name="description" content="What the Fintech founder game models, the values it uses, the real-world practice each stands for, and what it simplifies or leaves out.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<main>
+<p class="back"><!-- notes:back --></p>
+<h1>Model notes</h1>
+<p class="label">Simplified: not any real processor's, card network's or bank's rules.</p>
+<p>Fintech founder is a browser game about running a small payment facilitator: a company that takes card payments for merchants, backed by a fictional sponsor bank. Every amount is simulated and no real money moves. These notes list what the game models, the values it uses, the practice each one stands for, and what it simplifies or leaves out. They take about ten minutes to read.</p>
+<p>The values in the tables below are generated from the game's parameter file when the site is built, so they are the values the game you play uses. When a reader finds a modelling error, the fix goes into that file or the simulation, and these notes change in the same build.</p>
+
+<h2 id="time">Time</h2>
+<p class="compression"><!-- notes:time --></p>
+<p>Only chargeback windows, evidence deadlines, reserve hold periods and the monitoring period are compressed. The working day itself is not: a business day still runs from opening to the settlement cutoff on a 24-hour clock, and payments arrive during it. Real chargeback windows and reserve holds run to weeks or months, which would be far too long to wait for in a game played in minutes, so one factor shrinks them all alike and their order and proportions stay true.</p>
+<p>Game time stops while the game is paused, while its page is hidden, and while a menu or prompt is open. No game time passes while the game is closed.</p>
+
+<h2 id="values">Values the game uses</h2>
+<!-- notes:params -->
+<p class="small">More values join this table as each system of the game is built: fees and interchange, chargeback rates and fees, reserve settings, collateral and the sponsor bank's thresholds. <!-- notes:version --></p>
+
+<h2 id="model">The payments model</h2>
+<p>The player runs a payment facilitator. Each concept below is what the game models, what it stands for in practice, and what it simplifies or leaves out.</p>
+<div class="scroll">
+<table class="concepts">
+<thead><tr><th scope="col">Concept</th><th scope="col">In the game</th><th scope="col">Stands for</th><th scope="col">Simplified or left out</th></tr></thead>
+<tbody>
+<tr><th scope="row">Authorisation</th><td>Approve, decline or hold a payment; approving captures it at once.</td><td>Authorisation and capture.</td><td>No separate capture timing, no partial or incremental captures, no reversals.</td></tr>
+<tr><th scope="row">Pricing</th><td>The merchant service charge by merchant type, minus interchange and scheme fees, is your margin.</td><td>Blended pricing.</td><td>Single blended rates, no card-type tables.</td></tr>
+<tr><th scope="row">Settlement</th><td>One daily batch, run before the settlement cutoff; merchants are paid the next business day.</td><td>Clearing, settlement and merchant funding.</td><td>One network, one currency, net settlement.</td></tr>
+<tr><th scope="row">Reconciliation</th><td>The network's report checked against your ledger: duplicate, missing or mismatched captures.</td><td>Settlement reconciliation.</td><td>Three break types only.</td></tr>
+<tr><th scope="row">Chargebacks</th><td>Five reason categories; the amount and fee are debited at once; an evidence deadline; fight or accept; pre-arbitration.</td><td>The network dispute cycle.</td><td>Categories, not network reason codes; no retrieval requests; the cycle ends at pre-arbitration.</td></tr>
+<tr><th scope="row">3-D Secure</th><td>A signal at review; authenticated fraud is won with that result.</td><td>Liability shift.</td><td>No exemptions or challenge flows.</td></tr>
+<tr><th scope="row">Refunds</th><td>Started by the merchant, paid through settlement, no fee, not counted in the chargeback ratio.</td><td>Refunds.</td><td>Nothing further.</td></tr>
+<tr><th scope="row">Recovery</th><td>A lost chargeback is taken from the merchant's unsettled funds first, then its reserve, then your cash.</td><td>The facilitator carries merchant credit risk.</td><td>No collections.</td></tr>
+<tr><th scope="row">Merchant reserves</th><td>Rolling (a share of each payout held for a period) or fixed (held up to an amount).</td><td>Merchant reserves.</td><td>No combined reserves.</td></tr>
+<tr><th scope="row">Collateral</th><td>Your money held by the sponsor bank, sized by volume and the chargeback ratio band.</td><td>Sponsor bank collateral.</td><td>One bank, one formula.</td></tr>
+<tr><th scope="row">Monitoring</th><td>Chargebacks over settled payments, counted per monitoring period, against warning and excessive thresholds; reviews, fines, termination.</td><td>Card network dispute monitoring programmes.</td><td>Game thresholds, not any network's; no fraud-amount ratio.</td></tr>
+<tr><th scope="row">Merchants</th><td>A hidden profile (fraud, dispute, refund and failure rates) that the application only hints at.</td><td>Underwriting.</td><td>No KYC, AML or sanctions screening.</td></tr>
+<tr><th scope="row">Time</th><td>A business day takes a few real minutes; windows, deadlines, holds and the monitoring period are compressed by one factor (see Time above).</td><td>Calendar time.</td><td>Stated here and the first time the game shows a cutoff, window or deadline.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="words">Two words to keep apart</h2>
+<p>A <strong>reserve</strong> is always the merchant's money, held by you. <strong>Collateral</strong> is always your money, held by the sponsor bank.</p>
+
+<h2 id="out">Left out altogether</h2>
+<p>Arbitration, partial captures, foreign exchange, and the detail of KYC and AML checks. Every merchant, cardholder, bank, card network and processor in the game is fictional, and card numbers show the last four digits only.</p>
+
+<p class="small">The game is a personal project by its maker. No employer or vendor is behind it. It sets no cookies, runs no analytics and collects nothing personal.</p>
+</main>
+</body>
+</html>

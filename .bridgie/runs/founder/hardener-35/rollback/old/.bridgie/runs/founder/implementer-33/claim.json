@@ -1,0 +1,72 @@
+{
+  "task": "T18",
+  "claims": [
+    {
+      "text": "R48/R49: rules are data checked against each station's signals, comparisons and actions (up to 8 rules, up to 3 AND conditions, fallback of an action, judgement or escalate; unknown or prototype keys refused); the first matching rule decides, else the fallback; rules and fallback read as plain sentences; comparison boundaries and mistake rates are tested with exact values on both sides.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/rules.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  18 passed (18)"
+    },
+    {
+      "text": "R49/R50/R51/R54: staff work their station's queue up to capacity × share of day; each decision records its rule or fallback, a copy of the rule, and its mistake (yourRule when the rule's action costs money, slip at the skill+overload rate, judgement at the skill rate); overload raises the slip rate and lets chargeback deadlines pass unworked (lost by default in the analyst's name, recorded as a slip); escalations hold payments, hand chargebacks back with their deadline, or leave the day's settlement to the player; settlement analyst runs at 16:00 in their name; setRules command validated and idempotent.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/rules.work.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  17 passed (17)"
+    },
+    {
+      "text": "P6: over 30 seeds × 6 days with random rule sets at all three stations (changed half-way) and the player sharing the queue, every decision records the rule/fallback as it stood, matches an independent first-match evaluator, does exactly the rule's action unless recorded as a slip (opposite) or judgement (wrong call); every case was met.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/rules.properties.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  1 passed (1)"
+    },
+    {
+      "text": "R48/R54 UI models: pounds and percentages typed become whole pence and basis points, add/edit/move/delete within limits, drafts read as sentences, escalations panel shows who escalated under which rule and the deadline.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/rules-builder.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  12 passed (12)"
+    },
+    {
+      "text": "In real browsers (desktop, Pixel 7, iPhone WebKit): after a real hire, the builder builds a rule with pickers, shows its sentence live, stops the clock while open, saves once on a double press, every control is at least 44 px with no sideways scroll, and an escalate rule lands items in 'Escalated to you' with deadline and rule, opening the station.",
+      "proof_cmd": "npx playwright test tests/sim/rules.e2e.ts --project desktop; npx playwright test tests/sim/rules.e2e.ts --project phone --project iphone-webkit",
+      "proof_output": "✓  1 [desktop] › tests/sim/rules.e2e.ts:55:1 › the rules builder builds rules as sentences on any screen, and escalations reach the player’s queue (2.1m)\n  1 passed (2.1m)\n✓  1 [iphone-webkit] … (2.1m)\n✓  2 [phone] … (2.1m)\n  2 passed (2.2m)"
+    },
+    {
+      "text": "No regressions: lint, typecheck, build, all unit tests, contracts and the full e2e suite pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npx playwright test --workers 4",
+      "proof_output": "eslint . (clean)\ntsc --noEmit (clean)\nlaunch off: game at play/ … CSP ok notes/index.html\nTest Files  73 passed (73)\n      Tests  861 passed (861)\nNo test files found, exiting with code 0\n  39 skipped\n  186 passed (7.2m)\n(rules.work.test.ts gained one test after this run: 17 passed)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/staff/rules.ts",
+    "src/sim/staff/work.ts",
+    "src/sim/staff/mistakes.ts",
+    "src/sim/staff/stations/auth.ts",
+    "src/sim/staff/stations/disputes.ts",
+    "src/sim/staff/stations/settlement.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/sim/payments.ts",
+    "src/sim/disputes.ts",
+    "src/sim/settlement.ts",
+    "src/params/params.ts",
+    "src/ui/rules-builder.ts",
+    "src/ui/panels/escalations.ts",
+    "src/ui/desk.ts",
+    "src/ui/feed.ts",
+    "src/ui/panels/disputes.ts",
+    "src/ui/panels/ledger.ts",
+    "src/main.ts",
+    "src/style.css",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/*",
+    "tests/sim/rules.test.ts",
+    "tests/sim/rules.work.test.ts",
+    "tests/sim/rules.properties.test.ts",
+    "tests/sim/rules-builder.test.ts",
+    "tests/sim/rules.e2e.ts",
+    "tests/sim/bank.fixtures.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Committed as 4ac98d2 on bridgie-task/founder/T18. Outside the touches list: (1) Holder widened from 'player' to 'player' | `staff-${n}` in disputes.ts, payments.ts (PaymentDecision.by) and settlement.ts (batch.by); decidePayment/runSettlement/acceptChargeback/fightChargeback take an optional `by` (default player; a response now sets heldBy to whoever responded). holderText in ui/panels/disputes.ts now takes state and names staff, so feed.ts, ledger.ts and disputes.ts callers were updated. (2) New params group `work` (PARAMS_VERSION 9→10), with notes entries in scripts/build-notes.ts (P12) and test updates in notes.test.ts, notes.sweep.test.ts, core.test.ts and params.test.ts. (3) tests/sim/bank.fixtures.ts hired() now makes an underwriter (no queue) so staff work does not change the bank tests' scenarios. (4) desk.ts and main.ts wire the two panels, using the existing 'rules' pause reason. Gaps: R50's slip examples 'refunding a payment already charged back' (refunds are merchant-initiated, with no staff path) and 'settling over an unresolved break' (breaks are not built yet) are not modelled; settlement slips leave the batch unrun instead. Underwriters cannot have rules until applications exist. R27's 'under which rule' is not shown in the disputes panel yet (the decision log holds it). The decision log grows without bound and will need folding by the save-compaction task (R73). Judgement calls use the hidden truth at a skill-set error rate, as R50 states; they do not read the signals."
+}

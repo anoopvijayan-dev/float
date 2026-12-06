@@ -1,0 +1,55 @@
+{
+  "seat": "lens-product",
+  "summary_md": "FUND IF (4/10). Biggest risk: there is no cut line, so the core idea (hired staff who run your rules) gets built last and dropped, and what ships is an approve/decline game with a payments skin.",
+  "artifact_md": "Score: 4 | Vote: FUND IF\n## What is strong\n- **The first action is proven.** Approving or declining one payment is the Papers, Please loop. Research puts that game at about 97% positive from about 72k reviews. The player has something to do in the first minute.\n- **The order of play teaches the whole system.** The Idea says “do every job yourself… then hire staff who run the rules you set”. So the player does each stage by hand before handing it off. That is the end-to-end view research names as the gap: nobody shows “your own decisions through to their effect on reserves and settlement”. The games found are bank or crime themed, and the training “is lectures, not play” (research, Gap).\n- **The hire mechanic answers the genre's loudest complaint.** Startup Company's late game becomes “micro-managing ad contracts… a monotonous cycle” (research, complaints). Staff who run your rules is the natural fix, but only if it is actually in the build.\n- **The owner can make the consequences true.** A senior payments developer (D3) knows what really happens when a reserve drops. The bet's own chosen test for the player is that it “feels like a real business” (D2).\n- **Being wrong is cheap.** The appetite is 2 weeks and $20.\n\n## What would kill it\n1. **The core idea doesn't ship.** There are six systems, a first-time game builder, two weeks and no cut line (D13). Staff running your rules depends on every other system, so it is built last and dropped first. What ships is an approve/decline game with a payments skin: half the idea, and the half Papers, Please already covers. *Test:* write the slice now and build the hire loop first. At day 7 of 14, check whether a cold player can get from their first payment to their first staff mistake in one sitting.\n2. **Nobody was chosen.** The player is “a mix” (D1), research depth is “both equally” (D8), the real audience is a LinkedIn reader (D6), and the hoped-for action is freelance work (D6, D11). Each needs something different:\n   - Gamers need payments explained.\n   - Payments people need it not to be explained.\n   - A hirer needs to see back-end judgement, not a toy (D11).\n\n   One opening can't onboard all three. *Test:* one tycoon player with no payments background and one junior payments person each play the first ten minutes cold. Record where each one stalls or quits.\n3. **The reader never reaches the idea.** The visitor who matters arrives from a LinkedIn feed, probably on a phone inside the in-app browser (D15). How long it takes to reach the first hire is unknown. If that's longer than someone scrolling a feed will give it, they never see the core idea. *Test:* run the D15 phone check, and time a cold player from opening the link to the first hire.\n4. **After the hire, there's nothing left to do.** If staff run the rules, the player loses their actions and “setting rules” becomes a settings form. *Test:* sketch the post-hire screen on paper. What does the player click, and what goes wrong that they must react to?\n5. **It reads as promotion.** The only payments-game review in the research calls Fraud Tycoon a “half-baked, messy, promotional tie-in”. A game built mainly as a profile showcase (D3, D6) risks the same reading if the payments inside it are shallow.\n\n## Questions for the owner\n- **Which player comes first?** Which single person must the 2026-12-11 version work for: the tycoon gamer, the junior payments person, or the LinkedIn reader who might hire you? The other two get what's left.\n- **What does “first-person” mean?** A 3D first-person view, or “you, the founder, doing each job yourself”? The first doesn't fit two weeks for someone who has never built a game (D13).\n- **What is the one path that counts as “playable end to end” (D5, D13)?** For example:\n  1. One card payment, approved or declined.\n  2. A chargeback that lands later and draws down the reserve.\n  3. One settlement.\n  4. One hire who applies one of your rules.\n  5. One of their mistakes that you have to absorb.\n- **What changes after the first hire?** What can the player do then that they couldn't before?\n- **Who will test it?** You already know the pipeline (D3), so you won't be a weekly player. Who are the two named people who will play it cold before it's posted?\n- **What happens after the slice?** When someone finishes, what is the next step you want: read the Bridgie record, follow you, or message you about work? Where does that step appear, in the game or in the post?\n- **Desktop or phone (D15)?**\n\n## Conditions\n1. **Fill `non_goals`.** It is empty, so the bet hasn't decided what it is. At minimum, rule each of these in or out: a 3D view, phone support, content past the slice, a training or B2B version, and any real merchant or employer data.\n2. **Pick one primary player.** Replace “mix” (D1) and “both equally” (D8) with one player, and write down what the other two give up.\n3. **Write the cut line (D13).** Make it one playable path that includes the hire and a staff mistake. Order the build so the hire loop runs by day 7.\n4. **Add a kill criterion that can actually fire.** `kill_criteria` is empty today. For example: if the hire loop doesn't run by day 7, ship approve → chargeback → reserve as a smaller slice and say so, or stop.\n5. **Name two proxy players.** They play the slice cold before it's posted, and you record where they stall.\n6. **Choose a delivery after the D15 phone check.** If it's desktop only, a phone visitor must get a screen that says so and shows something, such as a short clip, rather than a broken layout.\n7. **Put the reader's next step in the slice.** That's the step from the “after the slice” question. Its target number comes from the D9 LinkedIn baseline, not from this memo.\n",
+  "questions": [
+    {
+      "context": "Primary player for the 2026-12-11 slice. This replaces D1 'mix' and D8 'both equally'. The other two get what's left.",
+      "options": [
+        "Tycoon gamer with no payments background",
+        "Junior payments-ops or risk person",
+        "LinkedIn reader who might hire you (the game is the sample)"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "What does 'first-person' mean in the idea? A 3D view probably doesn't fit 2 weeks and $20 for a first game (D13).",
+      "options": [
+        "3D first-person view",
+        "You, the founder, doing each job yourself (2D, UI-driven management game)"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Minimum slice that counts as 'playable end to end' on 2026-12-11 (D5, D13).",
+      "options": [
+        "Approve/decline -> late chargeback hits reserve -> settlement -> one hire runs one of your rules -> one staff mistake you absorb",
+        "Approve/decline -> chargeback -> reserve only, with no hire (smaller, but drops the core idea)"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Delivery for the first version, decided after the D15 phone check.",
+      "options": [
+        "Desktop only, with a phone landing screen that says so and shows a short clip",
+        "Playable on a phone inside the LinkedIn in-app browser",
+        "Both"
+      ],
+      "allow_free_text": true
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "design",
+      "text": "Build order: the hire loop (staff who apply one player-set rule and sometimes get it wrong) is playable by day 7 of 14. Every other system is a candidate for cutting."
+    },
+    {
+      "kind": "task",
+      "text": "Before posting, two named proxy players (one with no payments background, one junior payments person) play the slice cold. Record where they stall and the time from opening the link to the first hire."
+    },
+    {
+      "kind": "gotcha",
+      "text": "2026-11-27: the founder bet reached decide with both non_goals and kill_criteria empty. Flag or block a bet at the grill when both are empty."
+    }
+  ]
+}

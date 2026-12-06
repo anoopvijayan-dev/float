@@ -1,0 +1,56 @@
+{
+  "task": "T21",
+  "criteria": [
+    {
+      "id": "R46",
+      "tier": "adversarial",
+      "check": "Requirement calls for a cold human play test. Only bot estimates exist (tests/bot/playthrough.test.ts), and the record in tests/bot/cold-play-test.md is blank.",
+      "result": "not_proven",
+      "artifact": "tests/bot/cold-play-test.md"
+    },
+    {
+      "id": "R59",
+      "tier": "adversarial",
+      "check": "The report's notes link (src/ui/report.ts notesLink) opens in a new tab (target _blank). report.e2e passed on every device profile, including iphone-webkit.",
+      "result": "pass",
+      "artifact": "tests/ui/report.e2e.ts"
+    },
+    {
+      "id": "R62",
+      "tier": "adversarial",
+      "check": "src/sim/story.ts noteFirstReview raises the report once, at the first review on or after the first mistake's day, and not after the run ends. Figures come from ledger postings up to that review. The keepPlaying command in core.ts closes it, and the 'report' pause reason stops time. first-review.test.ts, report.test.ts and report.e2e.ts passed. The lossesByReason throw cannot fire in normal play because chargeback-loss postings only occur in disputes.ts and are always tied to a chargeback.",
+      "result": "pass",
+      "artifact": "tests/sim/first-review.test.ts"
+    },
+    {
+      "id": "P12",
+      "tier": "adversarial",
+      "check": "tests/site/notes-params.test.ts walks every PARAMS leaf. It ran in the unit tier, which passed (84 files, 1400 tests).",
+      "result": "pass",
+      "artifact": "tests/site/notes-params.test.ts"
+    },
+    {
+      "id": "P13",
+      "tier": "adversarial",
+      "check": "tests/bot/playthrough.test.ts ran 1500 seeds for each of the 2 bot styles (prompted, diligent): a hire is offered by day 3, the first mistake comes within 2 days, and the report is reached. Unit tier passed.",
+      "result": "pass",
+      "artifact": "tests/bot/playthrough.test.ts"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tests/bot/cold-play-test.md",
+      "line": 1,
+      "criterion": "R46",
+      "claim": "R46's time-to-first-hire targets are backed only by bot estimates. No cold human play test is recorded, and the requirement asks for one.",
+      "repro": "Open tests/bot/cold-play-test.md: the record table is empty. Run the cold play test with 3-5 players who have not seen the game and fill in the record."
+    }
+  ],
+  "verdict": "not_proven",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

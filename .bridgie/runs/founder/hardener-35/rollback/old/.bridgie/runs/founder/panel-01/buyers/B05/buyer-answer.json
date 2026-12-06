@@ -1,0 +1,15 @@
+{
+  "card": "B05",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "It's free and it's my domain, so I'll give it one go on my phone. If the first few minutes actually show a settlement run or a reserve hit, it goes in team Slack; if it's a long garage tutorial first, I close the tab.",
+  "objection": "The pitch never says how long until something interesting happens. 'Do every job yourself, then hire staff' sounds like a long management game, and I don't have time for that.",
+  "would_flip": "A line saying the first chargeback or settlement run lands within about two minutes and a session takes under ten, or a short clip showing it.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

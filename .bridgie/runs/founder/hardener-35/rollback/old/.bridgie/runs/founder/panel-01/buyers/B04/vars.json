@@ -1,0 +1,11 @@
+{
+  "id": "B04",
+  "name": "Fatima",
+  "age": 30,
+  "segment": "Mid or senior payments engineer, product or ops peer",
+  "income": 57400,
+  "behaviour": "Team sharer",
+  "how": "Forwards the link to their team chat or to a new joiner as 'this explains settlement better than our wiki'. Rarely comments in public.",
+  "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+  "objection": "It will not work properly on my phone inside the LinkedIn app."
+}

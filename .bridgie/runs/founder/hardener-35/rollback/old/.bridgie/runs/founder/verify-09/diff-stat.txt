@@ -1,0 +1,26 @@
+ docs/notes/index.html                              |  11 +-
+ docs/play/assets/index-BV-P-PMn.js                 |   1 +
+ docs/play/assets/index-CK7VNHgK.js                 |   1 -
+ .../{index-DaX-6mna.css => index-WUNusfwv.css}     |   2 +-
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             |  78 ++-
+ src/params/params.ts                               |  67 ++-
+ src/sim/core.ts                                    |  50 +-
+ src/sim/disputes.ts                                | 429 ++++++++++++++++
+ src/sim/state.ts                                   |   4 +
+ src/style.css                                      |  10 +
+ src/ui/desk.ts                                     |  26 +-
+ src/ui/panels/disputes.ts                          | 292 +++++++++++
+ tests/sim/core.test.ts                             |   2 +-
+ tests/sim/disputes-panel.test.ts                   | 178 +++++++
+ tests/sim/disputes.e2e.ts                          |  25 +
+ tests/sim/disputes.properties.test.ts              | 177 +++++++
+ tests/sim/disputes.sweep.test.ts                   | 158 ++++++
+ tests/sim/disputes.test.ts                         | 540 +++++++++++++++++++++
+ tests/sim/params.test.ts                           |   2 +-
+ tests/sim/payments.sweep.test.ts                   |   2 +-
+ tests/sim/purity.test.ts                           |   2 +-
+ tests/sim/settlement.sweep.test.ts                 |  16 +-
+ tests/site/notes.sweep.test.ts                     |   1 +
+ tests/site/notes.test.ts                           |  31 +-
+ 25 files changed, 2082 insertions(+), 27 deletions(-)

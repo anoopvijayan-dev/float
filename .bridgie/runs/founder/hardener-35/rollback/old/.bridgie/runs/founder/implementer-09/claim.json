@@ -1,0 +1,79 @@
+{
+  "task": "T06",
+  "claims": [
+    {
+      "text": "R33: runSettlement (once per business day, before the cutoff) batches every capture no earlier batch took, in capture order. For each merchant it posts one balanced posting: networkSettlement −gross, cash +(gross − interchange), merchant unsettled +MSC, margin −(MSC − interchange). Each fee is rounded half-up once on the merchant's batch total (33p+33p+34p gives a 2p charge, not 1p). Then the reserve holdback is taken and the net payout (gross − MSC − hold) is paid from cash at 09:00 on the next business day, not a moment before, and only once. A second run the same day is refused, captures after a run wait for the next day's batch, a zero payout posts nothing, a repeated command id applies once, and any payload with options is refused. Exact pence are checked throughout.",
+      "proof_cmd": "npx vitest run tests/sim/settlement.test.ts -t \"settlement batch \\(R33\\)\"",
+      "proof_output": "Tests  11 passed | 6 skipped (17)"
+    },
+    {
+      "text": "R35: when a cutoff passes with no run that day and captures are waiting, those captures go into the next day's batch, so they are paid one business day later (a day-1 capture settled on day 2 is paid on day 3). Each affected merchant loses latePayoutPenalty (10) satisfaction, never going below 0. A payoutsDelayed event and a settlement.missed record name each merchant and its delayed payout, plus the total; this repeats for every cutoff missed. A run in the last millisecond before the cutoff delays nothing, and merchants with nothing waiting are left alone.",
+      "proof_cmd": "npx vitest run tests/sim/settlement.test.ts -t \"missed cutoff \\(R35\\)\"",
+      "proof_output": "Tests  5 passed | 12 skipped (17)"
+    },
+    {
+      "text": "P1 and P2 under random play (40 seeded games: approvals, declines, settlement runs, reserve changes, ticks). The ledger balances after every step. For every merchant, captured = payouts paid + reserve released + unsettled funds + reserve held + margin + interchange, to the penny. The margin account equals the sum of the batches' margins.",
+      "proof_cmd": "npx vitest run tests/sim/settlement.test.ts -t \"random play \\(P1, P2\\)\"",
+      "proof_output": "Tests  1 passed | 16 skipped (17)"
+    },
+    {
+      "text": "R36 holds and releases. A rolling reserve holds bps of each payout (half-up) and releases each hold to the merchant (reserve +x, cash −x) at the open of takenDay + rollingHoldDays (9). Nothing is released at the last moment of the day before, and each hold is released exactly once. A fixed reserve holds fixedHoldBps (20%) of each payout, capped at what is left to reach the target, and never goes negative above the target. It is kept while the merchant trades and released leftDay + fixedReleaseAfterDays (12) after it leaves: still held on day 14, released on day 15. Every hold and release emits a reserveHeld or reserveReleased event and keeps a hold record with its posting ids.",
+      "proof_cmd": "npx vitest run tests/sim/reserves.test.ts -t \"rolling reserve|fixed reserve|how much a reserve holds\"",
+      "proof_output": "Tests  11 passed | 7 skipped (18)"
+    },
+    {
+      "text": "R36 setting the reserve. Starting merchants are signed up with params.reserves.starting by type (café: fixed £250; electronics: rolling 10%). The setReserve command changes a merchant's setting from the next batch on, records the change and emits reserveChanged. Money already held keeps the terms it was held under. It refuses, with a reason and no state change: out-of-range or fractional values (boundaries 0, max and max+1 tested), extra keys, unknown kinds, unknown merchants, departed merchants, and an unchanged setting.",
+      "proof_cmd": "npx vitest run tests/sim/reserves.test.ts -t \"setting the reserve\"",
+      "proof_output": "Tests  6 passed | 12 skipped (18)"
+    },
+    {
+      "text": "P5 under random play (30 seeded games of 8 to 32 days, with settlement runs, reserve changes and merchants leaving). Every hold that is due by the end is released exactly once, on its release day and after the day it was taken. No hold that is not yet due is released. Each merchant's reserve balance in the ledger equals the sum of its unreleased holds. The runs cover more than 100 holds and more than 20 releases.",
+      "proof_cmd": "npx vitest run tests/sim/reserves.test.ts -t \"random play \\(P5\\)\"",
+      "proof_output": "Tests  1 passed | 17 skipped (18)"
+    },
+    {
+      "text": "Panel content, unit-tested with exact strings in UK formats. The settlement panel shows each merchant's waiting line (captures, merchant service charge, interchange and scheme fees, your margin, reserve hold, net payout), the totals, run status, payouts due, the latest batches, and missed cutoffs with who was delayed and by how much. The merchants panel shows the reserve setting in words, the reserve held, and each hold as taken, to be released or released. The desk shows the settlement backlog.",
+      "proof_cmd": "npx vitest run tests/sim/settlement-panel.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  9 passed (9)"
+    },
+    {
+      "text": "In a real browser on desktop, phone and iPhone WebKit: approve a payment, open Settlement, see its line with every fee, and double-click Run settlement. Exactly one batch runs, the button is disabled, and the payout due on Day 2 · 09:00 is listed. From the Merchants panel the reserve is changed (fixed → rolling 20% → fixed → rolling 20%), and each change applies and is described.",
+      "proof_cmd": "npx playwright test tests/sim/settlement.e2e.ts",
+      "proof_output": "6 passed (18.1s)"
+    },
+    {
+      "text": "P12 and regressions: every new parameter (merchants.latePayoutPenalty and reserves.*) has a model-notes row showing the value the simulation uses. PARAMS_VERSION is 3. The T05 payments sweep's independent satisfaction model now counts late-payout penalties. The full gate passes: lint, typecheck and build; 338 unit tests in 30 files; no contract tests yet; the whole Playwright suite.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npx playwright test",
+      "proof_output": "lint: no output (clean); typecheck: clean; build: CSP ok play/index.html, index.html, notes/index.html; Test Files  30 passed (30) / Tests  338 passed (338); contracts: No test files found, exiting with code 0; playwright: 120 passed (1.9m)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/settlement.ts",
+    "src/sim/reserves.ts",
+    "src/sim/merchants.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/params/params.ts",
+    "src/ui/panels/settlement.ts",
+    "src/ui/panels/merchants.ts",
+    "src/ui/desk.ts",
+    "src/ui/format.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-DINAmBle.js",
+    "docs/play/assets/index-CK7VNHgK.js",
+    "tests/sim/settlement.test.ts",
+    "tests/sim/settlement-panel.test.ts",
+    "tests/sim/settlement.e2e.ts",
+    "tests/sim/reserves.test.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/payments.test.ts",
+    "tests/sim/payments.sweep.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Files outside `touches`, as T05 did: src/sim/core.ts (new commands runSettlement and setReserve, plus the start-of-day and end-of-day hooks), src/ui/desk.ts (opens the two new panels), src/ui/format.ts (formatPercent), scripts/build-notes.ts (P12 rows for the new params), the rebuilt docs/ output, and small updates to existing tests: the params version, the new required fields, purity's module list, and the payments sweep oracle, which now counts the R35 late-payout penalty because that sweep never runs settlement. Design choices: (1) Each hold is its own record and keeps the terms it was taken under. A reserve change applies from the next batch, and money already held is not converted, which keeps P5 simple. (2) A released reserve is paid straight from cash at the open of its release day. It is not added to a later batch. (3) The margin account holds net margin (MSC − interchange) as a credit. Interchange is the gap between gross and the cash the network pays, and it is recorded on each batch line. The interchangeAndSchemeFees ledger account is still unused. Double-entry cannot keep both a net margin balance and a cumulative interchange balance without an extra account. (4) Settlement can run once per day, even with nothing waiting (an empty batch). (5) Merchant gains status 'left' and leftDay so fixed-reserve release works now; nothing sets them yet, because churn and failure are T09. Fixed release uses its own reserves.fixedReleaseAfterDays (12), which should match the chargeback window that T07 adds. Deferred to T08 as planned: refunds and recovered chargebacks in the batch. The batch takes MSC and holdback from captures; T08 should take recoveries from unsettled funds and add refund lines. STATE_VERSION stays 1 because no saves have shipped yet. The 'payout <= 0' guard in holdbackFor is an equivalent mutant at exactly 0, since both branches give 0."
+}

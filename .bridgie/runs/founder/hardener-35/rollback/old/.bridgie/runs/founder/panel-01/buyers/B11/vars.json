@@ -1,0 +1,11 @@
+{
+  "id": "B11",
+  "name": "Jordan",
+  "age": 23,
+  "segment": "Hiring manager or head of payments, engineering or platform (possible client for consulting)",
+  "income": 159500,
+  "behaviour": "Quiet evaluator",
+  "how": "A hiring manager or founder who never reacts in public. Looks at the owner's profile and the public decision record, then follows or sends a DM weeks later, if at all.",
+  "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+  "objection": "Is the model correct, or is it a simplified toy that gets authorisation, chargebacks, settlement or reserves wrong?"
+}

@@ -1,0 +1,66 @@
+{
+  "task": "T19",
+  "claims": [
+    {
+      "text": "Incidents trace each staff cost (chargeback on a mistaken approval, false decline, winnable chargeback accepted, deadline missed, batch left unrun) to the decision, staff member, rule or slip and postings; costs group into the open incident for the same staff, kind and rule, never into a closed one; recovery and wins update the traced cost; responses edit rule, coach, move, take back, hire and let go work with exact cash, skill and pay effects and close that member's open incidents",
+      "proof_cmd": "npx vitest run --project unit tests/sim/incidents.test.ts",
+      "proof_output": "Tests  20 passed (20)"
+    },
+    {
+      "text": "The first hire's first costly mistake comes within 2 business days, of a kind the player's setup makes possible (your rule when a rule can cost money, otherwise a slip, judgement with no rules); a forced fraud approval is charged back exactly firstMistakeChargebackDays later; only the first hire; met by the first incident in their name",
+      "proof_cmd": "npx vitest run --project unit tests/sim/incidents.story.test.ts",
+      "proof_output": "Tests  12 passed (12)"
+    },
+    {
+      "text": "Feed has entries for every staff mistake, each staff member's daily approvals and staff-run settlements (player's own approvals and runs excluded), collateral top-up names who ran the batch; incident panel and notice text and responses",
+      "proof_cmd": "npx vitest run --project unit tests/sim/incidents.feed.test.ts",
+      "proof_output": "Tests  8 passed (8)"
+    },
+    {
+      "text": "In a real browser on desktop, Pixel 7 and iPhone WebKit, hiring a payments analyst leads to an incident notice within 2 business days without pausing play; the panel shows the trace and postings; a double-pressed response closes it once; the feed shows the staff mistake",
+      "proof_cmd": "npx playwright test tests/sim/incidents.e2e.ts (phone, iphone-webkit), then --project desktop after the response change",
+      "proof_output": "✓ [phone] (2.2m); ✓ [iphone-webkit] (2.6m); ✓ [desktop] 1 passed (2.2m)"
+    },
+    {
+      "text": "All verify scripts pass with no regressions",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint clean; tsc clean; CSP ok index.html, notes/index.html; Test Files 77 passed (77), Tests 909 passed (909); contracts: No test files found, exiting with code 0; e2e: 39 skipped, 189 passed (16.8m), exit=0"
+    }
+  ],
+  "files_changed": [
+    "src/sim/staff/incidents.ts",
+    "src/sim/story.ts",
+    "src/ui/incident.ts",
+    "src/sim/core.ts",
+    "src/sim/explain.ts",
+    "src/sim/ledger.ts",
+    "src/sim/state.ts",
+    "src/sim/staff/hiring.ts",
+    "src/sim/staff/work.ts",
+    "src/params/params.ts",
+    "scripts/build-notes.ts",
+    "src/main.ts",
+    "src/style.css",
+    "src/ui/desk.ts",
+    "src/ui/feed.ts",
+    "src/ui/panels/disputes.ts",
+    "src/ui/panels/ledger.ts",
+    "src/ui/rules-builder.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-aFbrCdRE.js",
+    "docs/play/assets/index-KCvZfGdI.css",
+    "tests/sim/incidents.test.ts",
+    "tests/sim/incidents.story.test.ts",
+    "tests/sim/incidents.feed.test.ts",
+    "tests/sim/incidents.e2e.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/explain-views.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/rules.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts"
+  ],
+  "notes": "Committed as 4862b4b on bridgie-task/founder/T19. (1) With no rules at all (everything left to judgement) a slip is impossible by definition, so the guarantee produces a judgement mistake; R52 names only your rule or slip. (2) For a disputes-analyst first hire the guarantee waits for a chargeback the merchant's evidence could win (fraud without 3-D Secure never qualifies), so the 2-day promise is not certain for that role; for a settlement analyst the cost is delayed payouts, not lost money. (3) Next-day payouts were not added to the feed: T15's tests deliberately treat them as following from the player's own settlement run and R57 does not list them; staff-made movements were added. (4) Shared contracts changed beyond the touches list (no saves exist yet, so no migration needed): new ledger account 'coaching', StaffState.former, GameState.incidents and .story, commands respondToIncident and giveQueueBack, MoneyCause.postings, PARAMS_VERSION 10 to 11 with notes in scripts/build-notes.ts. Existing tests updated only for these inventories. (5) The compact layout's notice slot is not built yet, so the incident notice is its own aside like the hire prompt; it should move into the slot when the layout unit lands."
+}

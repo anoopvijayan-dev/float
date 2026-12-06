@@ -1,0 +1,15 @@
+ docs/play/assets/index-C9UdxkUl.css                |   1 +
+ docs/play/assets/index-CVeM2wpD.css                |   1 -
+ .../{index-VSOP_p44.js => index-CxXMNIpo.js}       |  66 +++---
+ docs/play/index.html                               |   4 +-
+ src/app/mode.ts                                    |  31 +++
+ src/main.ts                                        |  28 ++-
+ src/style.css                                      |  12 +-
+ src/ui/notice.ts                                   |  45 ++++
+ src/view3d/context.ts                              |  99 ++++++++
+ src/view3d/scene.ts                                |  61 +++--
+ tests/app/mode.test.ts                             |  34 +++
+ tests/e2e/fallback.spec.ts                         | 248 +++++++++++++++++++++
+ tests/site/notice.test.ts                          |  41 +++-
+ tests/view3d/context.test.ts                       | 183 +++++++++++++++
+ 14 files changed, 792 insertions(+), 62 deletions(-)

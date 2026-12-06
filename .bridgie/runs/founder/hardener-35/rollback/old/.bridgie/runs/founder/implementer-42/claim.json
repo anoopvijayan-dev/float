@@ -1,0 +1,56 @@
+{
+  "task": "T22",
+  "claims": [
+    {
+      "text": "R64: the build record at docs/record/ is generated from the owner-controlled publish list (site/record/publish.json; defaults: bet, decision log, requirements, design, test results, acceptance as optional). The list accepts only paths under .bridgie/ and rejects unknown keys and kinds. A listed file that is missing and not optional fails the build. Only listed files appear on the page.",
+      "proof_cmd": "npx vitest run --project unit tests/site/record.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  34 passed (34)"
+    },
+    {
+      "text": "R64: D14 and D21 (context, options, answer) are left out of the decision log and out of the bet.md lines led by those ids, and LinkedIn analytics sections are dropped with their subsections. The build throws, and leaves no record directory behind, if any left-out text appears in the page: whole for texts of 3-8 words, or any 8 words in a row of a longer text, so a cut-short copy is caught too. A left-out id missing from the decision log also fails the build. The real record from this repository holds none of D14 or D21 and passes the CSP audit.",
+      "proof_cmd": "npm run build",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html\n  CSP ok  record/index.html"
+    },
+    {
+      "text": "R63: the share text has an exact format: company name, or 'My payments company' when none was typed; day, cash and staff count; the first-review outcome and chargeback ratio once raised; and the game's root link. It holds nothing else typed by the player. Sharing uses the share sheet (text only), falls back to the clipboard, and otherwise shows a box to copy from by hand; closing the share sheet copies nothing. The links are notes, record and LinkedIn, all with target _blank.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/share.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  19 passed (19)"
+    },
+    {
+      "text": "R63/R64 in real browsers (desktop, phone, iphone-webkit): /record/ loads cleanly under the CSP with each published section, noindex before launch and indexable after. The pause menu and the first-review report link the notes, the record (../record/ before launch, record/ after) and LinkedIn in new tabs, and the run is kept. Share my result copies, shares or shows the exact text.",
+      "proof_cmd": "npx playwright test tests/site/record.e2e.ts tests/ui/report.e2e.ts",
+      "proof_output": "record.e2e.ts: 21 passed (13.8s); report.e2e.ts: 3 passed (21.1s)"
+    },
+    {
+      "text": "Lint, typecheck, the full unit suite, the build and production no-debug checks pass. The record is excluded from the debug-marker text scan and is instead asserted to hold no <script>.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit",
+      "proof_output": "eslint . (no problems); tsc --noEmit (no errors); Tests  1464 passed (1464)"
+    },
+    {
+      "text": "Full e2e suite: one failure, in tests/e2e/touch.spec.ts (landscape look-around on the phone profile), which this task does not touch. It passes 6/6 when rerun alone, so it is flaky under the full suite's load.",
+      "proof_cmd": "npm run test:e2e; npx playwright test tests/e2e/touch.spec.ts -g \"looks around by dragging anywhere off the stick\" --project phone --repeat-each=3",
+      "proof_output": "1 failed [phone] touch.spec.ts:248 landscape look-around; 41 skipped; 216 passed (20.7m). Rerun alone: 6 passed (24.2s)"
+    }
+  ],
+  "files_changed": [
+    "scripts/build-record.ts",
+    "scripts/build.ts",
+    "site/record/publish.json",
+    "site/record/index.html",
+    "site/record/record.css",
+    "src/ui/share.ts",
+    "src/ui/report.ts",
+    "src/ui/menu.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/site/record.test.ts",
+    "tests/site/record.e2e.ts",
+    "tests/ui/share.test.ts",
+    "tests/ui/report.e2e.ts",
+    "tests/build/build.test.ts",
+    "tests/build/no-debug.test.ts",
+    "docs/record/",
+    "docs/play/"
+  ],
+  "notes": "OWNER INPUT NEEDED: the repository holds no LinkedIn profile URL, so MAKER_LINKEDIN_URL in src/ui/share.ts points at https://www.linkedin.com/ until the owner sets it; guessing a profile could link to a stranger. Files outside the task's touches list: src/main.ts (wires recordHref, shareText and the browser share device into the report and menu), src/style.css (44px link and share styles), tests/build/build.test.ts (the built-pages list now includes record/index.html), tests/build/no-debug.test.ts (the R78 marker scan skips record/ because the published requirements and evidence name the debug markers in their text, and the test now asserts the record holds only index.html, record.css and icon.svg with no <script>), and tests/ui/report.e2e.ts (record link, LinkedIn link and share checks). Acceptance (.bridgie/acceptance/founder.md) is optional on the list and shows 'Not written yet.' until it exists. Decisions are shown by the seat that raised them; decided_by, via (os_user, host) and run ids are never published, and bet.md's front matter is dropped. Environment: Chromium's software GL here logs 'GL Driver Message ... GPU stall due to ReadPixels' warnings. On the unchanged HEAD this fails tests/site/notes.e2e.ts 'appears with the first shown cutoff' in this container (pre-existing; it passed in verify-30), and record.e2e.ts ignores that driver message only. The landscape touch.spec failure in the full e2e run is a load flake in code this task does not touch."
+}

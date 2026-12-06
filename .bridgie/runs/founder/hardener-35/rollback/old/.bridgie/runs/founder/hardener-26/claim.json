@@ -1,0 +1,52 @@
+{
+  "task": "T19",
+  "claims": [
+    {
+      "text": "Typecheck and lint pass on the T19 worktree.",
+      "proof_cmd": "npm run typecheck && npm run lint",
+      "proof_output": "tsc --noEmit and eslint exited 0 with no output"
+    },
+    {
+      "text": "The four incident test files pass (48 tests): incidents, story (guarantee), feed and the seeded sweep.",
+      "proof_cmd": "npx vitest run tests/sim/incidents.test.ts tests/sim/incidents.story.test.ts tests/sim/incidents.feed.test.ts tests/sim/incidents.sweep.test.ts",
+      "proof_output": "Test Files 4 passed (4); Tests 48 passed (48)"
+    },
+    {
+      "text": "Last round's failure (R52, disputes analyst first hire) is fixed: the committed sweep (seed 20261129, 120 games) now asserts no misses for any role, and it meets the guarantee in all 120 games.",
+      "proof_cmd": "npx vitest run tests/sim/incidents.sweep.test.ts --reporter=verbose",
+      "proof_output": "incidents sweep: met 120, escalate-all waived 0, responses 151; 1 passed"
+    },
+    {
+      "text": "A probe run of the same sweep with other seeds (1, 77, 31337; 600 games each, 1,800 in all) found no misses for any role, and every traced cost agreed with the ledger at every step (P1).",
+      "proof_cmd": "copy of tests/sim/incidents.sweep.test.ts with SEED/GAMES taken from SW_SEED/SW_GAMES, run for SW_SEED in 1 77 31337 with SW_GAMES=600 (temporary file, removed)",
+      "proof_output": "probe: met 600 missed {\"paymentsAnalyst\":[],\"disputesAnalyst\":[],\"settlementAnalyst\":[]} x3 seeds; responses 767/800/766; all passed"
+    },
+    {
+      "text": "The game is deterministic with a disputes analyst first hire: the same seed played twice gives identical serialised states, checked on 3 seeds.",
+      "proof_cmd": "temporary vitest probe comparing JSON.stringify(state) of two runs per seed 5, 9, 123 (removed)",
+      "proof_output": "DET ok 3 seeds; 1 passed"
+    },
+    {
+      "text": "Full unit suite passes and the build regenerates docs/ with no change left uncommitted (the committed bundle and notes page match the source).",
+      "proof_cmd": "npm run test:unit; npm run test:contracts; npm run build; git status --short",
+      "proof_output": "78 files, 917 tests passed; contracts: no tests found (passWithNoTests); CSP ok for play/index.html, index.html, notes/index.html; git status empty"
+    },
+    {
+      "text": "The incidents e2e test (notice, incident trace, take-back response, feed entry, touch sizes, no horizontal scroll) passes on desktop, Pixel 7 and iPhone WebKit.",
+      "proof_cmd": "npx playwright test tests/sim/incidents.e2e.ts --project=desktop; npx playwright test tests/sim/incidents.e2e.ts --project=phone --project=iphone-webkit --workers=2",
+      "proof_output": "[desktop] 1 passed (2.2m); [iphone-webkit] and [phone] 2 passed (2.4m)"
+    },
+    {
+      "text": "Gap: the guarantee fails for a player who declines every payment before hiring. Both starting merchants leave on false declines by day 3 or 4, so no item ever reaches the hire.",
+      "proof_cmd": "temporary vitest probe: declinePayment on everything until hiring unlocks, hire each role, play to the cutoff of hiredDay+2, seeds 1-40 (removed)",
+      "proof_output": "misses: paymentsAnalyst 22/40, disputesAnalyst 40/40, settlementAnalyst 40/40; seed 2 merchants [[\"left\",15,3],[\"left\",20,4]], 0 captures, 0 staff decisions"
+    },
+    {
+      "text": "Not applicable: the two-writers check (the game logic is pure, with no shared files, locks or caches) and save migrations (there is no src/save module yet, so no released save format to migrate).",
+      "proof_cmd": "ls src/save; tests/sim/purity.test.ts (part of test:unit)",
+      "proof_output": "ls: cannot access 'src/save': No such file or directory; purity test passed"
+    }
+  ],
+  "files_changed": [],
+  "notes": "Gap that needs the owner (design): R52/P13 cannot hold when the player declines everything before the first hire. False declines drive every merchant away by day 3 or 4, so no payment, chargeback or capture ever reaches the first hire (40-seed probe: payments analyst 22/40 missed, disputes 40/40, settlement 40/40). The design's failure-mode table names 'Player declines everything ... before the first hire'. Options include staging a payment or a merchant for the guarantee, or stating the exception in R52; this needs a design decision, so no code was changed. Also: the 'escalate everything' exemption is in the sweep's logic but never sampled (waived 0); test:contracts has no tests yet."
+}

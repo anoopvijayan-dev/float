@@ -1,0 +1,11 @@
+{
+  "id": "B02",
+  "name": "Tom",
+  "age": 64,
+  "segment": "Mid or senior payments engineer, product or ops peer",
+  "income": 80000,
+  "behaviour": "Lunch-break player",
+  "how": "Saves the post, or opens it later on desktop, and plays for 10-20 minutes. Comes back only if progress was saved.",
+  "habit": "Reads payments newsletters and processor blogs (Stripe, Checkout.com) to understand the parts of the pipeline outside their own team.",
+  "objection": "'I built a game with AI' is a common post by 2026, so why should I click this one?"
+}

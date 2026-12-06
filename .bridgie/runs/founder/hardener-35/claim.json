@@ -1,0 +1,97 @@
+{
+  "task": "T23",
+  "claims": [
+    {
+      "text": "Failure modes / partial failure is repairable (and found a defect, now fixed). A seeded fault-injection sweep over the slots (seed 20261206, 1000 runs, >3000 load checks) mixed saves, refused slot writes, torn saves (slot written, meta record not), truncated, flipped, deleted or garbage slots and meta records, and reloads wired as main.ts wires them. It checks against an independent model: loading never throws or writes; what loads is always a game that was handed to a save; 'current' is the last successful save or a complete torn save into the slot the meta record already names; an unreadable-data code carries storage exactly; a save never overwrites the only slot holding the game in play's last good save. DEFECT (run 104): with no good save known (after 'unreadable', or on a first visit), createSaver re-ran freshPosition on every attempt, so a second torn save went to the OTHER slot. That overwrote the rest of the unreadable data before any save had succeeded, and left the meta record at generation 2 over a slot holding generation 4. Fix in src/save/slots.ts: the fresh start position is computed once and kept until a save succeeds, so a failed save is retried into the same slot. The sweep and a named unit test fail without the fix and pass with it.",
+      "proof_cmd": "npx vitest run tests/save ; then with the fix reverted (sed swapping `fresh ??= freshPosition(storage)` back to `freshPosition(storage)`): npx vitest run tests/save/core.sweep.test.ts tests/save/core.slots.test.ts",
+      "proof_output": "With fix: Test Files 5 passed (5), Tests 49 passed (49). Without fix: sweep 'AssertionError: expected 'float.founder.save.b' to be 'float.founder.save.a' at core.sweep.test.ts:85' and slots '× with nothing readable, a torn save is retried into the same slot, so the other unreadable slot survives until a save succeeds', Tests 1 failed | 15 passed (16)."
+    },
+    {
+      "text": "P7 over many seeds: 200 seeds drawn from sweep seed 20261207 (rng(20261206+1)), played 2–5 business days by the bot in both styles plus a tick of random size. Each is saved through the real saver, loaded with loadGame and continued for up to 3 days. The result is strictly equal to the uninterrupted run, and serialise/read round-trips. This adds to the implementer's 8 seeds × 1500 random-player steps with several interruptions.",
+      "proof_cmd": "npx vitest run tests/save/core.sweep.test.ts",
+      "proof_output": "3 tests passed (slots sweep 1000 runs, P7 200 seeds, autosave 300 runs)"
+    },
+    {
+      "text": "Autosave timing (R65), seeded sweep (seed 20261208, 300 runs, 50–450 frames each, frames of 1–250 ms with 10% long catch-ups up to 30 s, random hides, 20% of runs with a failing store). Every day end saves the new day's state in the same step. No played time goes unsaved past 60 s plus the largest frame. With a working store, no state is saved twice in a row. (The sweep's first failure was a bookkeeping error in the test, fixed in the test.)",
+      "proof_cmd": "npx vitest run tests/save/core.sweep.test.ts -t autosave",
+      "proof_output": "passed"
+    },
+    {
+      "text": "Failure modes / idempotent mutation: a repeated save trigger (visibilitychange then pagehide on leaving) writes nothing the second time, so the backup stays the save before, not a copy of it. Implementer's test 'a second save with nothing changed writes nothing'. The autosave sweep also asserts no consecutive duplicate save. Covered by the save suite above.",
+      "proof_cmd": "npx vitest run tests/save/core.autosave.test.ts",
+      "proof_output": "included in Tests 49 passed (49)"
+    },
+    {
+      "text": "Failure modes / external calls with timeout and defined failure: not applicable to network (no server, no fetch). The only external dependency is Web Storage, which is synchronous. Every getItem/setItem goes through readKey/writeKey, which turn a throw into a result. Refused reads load as 'none'; a refused write returns false and leaves the last good save current. Tested with MemoryStorage failReads and writesLeft.",
+      "proof_cmd": "npx vitest run tests/save/core.slots.test.ts",
+      "proof_output": "16 passed, including 'a slot write that fails changes nothing, and the next save tries the same slot' and 'storage that refuses reads counts as empty'"
+    },
+    {
+      "text": "Failure modes / retries with backoff and a cap: a failed save is not retried every frame. The next interval try waits 60 s of play, and day-end and hide saves try once each. A dead-letter path does not apply: there is no queue. The user-facing warning for full storage is R71, owned by T26.",
+      "proof_cmd": "npx vitest run tests/save/core.autosave.test.ts -t 'waits 60 s'",
+      "proof_output": "passed (in the 49)"
+    },
+    {
+      "text": "Two writers, run for real: two Playwright tabs in one browser context, both playing and saving, interleaved six times, then a third tab opened. No page errors, no unreadable state, and the third tab is offered Continue. BUT each tab overwrites the other's current save under the same generation (round 1: slot b checksum 6d1f6205 -> 90fab20c with meta still gen 2; round 3: slot a b381dab7 -> 7022491b). Last writer wins, and the backup can be the other tab's game. This is R72, owned by T26 (tabs.ts, generation counter); recorded as a gap in notes. The probe file was removed after the run.",
+      "proof_cmd": "npx playwright test tests/save/zz-two-tabs-probe.e2e.ts --project desktop (temporary file, removed)",
+      "proof_output": "1 passed; logged meta/slot headers per round as described; third tab title: 'Saved in this browser: Day 1 · 09:06', unreadable shown: 0; errors []"
+    },
+    {
+      "text": "Data / additive migration: only adds three new localStorage keys (float.founder.save.a/.b/.meta), apart from the existing settings key. There is no change to existing data, and SAVE_VERSION starts at 1. A new contract test (tests/contracts/save-format.test.ts) pins the released v1 surface that T25's migrations must keep readable: key names, format name, versions, limits, FNV-1a checksum vectors, header key order, and a frozen hand-written v1 header and meta record. The base commit reads none of the save keys.",
+      "proof_cmd": "npm run -s test:contracts ; git grep -n 'float.founder.save' 0925b2b -- src tests",
+      "proof_output": "Test Files 1 passed (1), Tests 4 passed (4); git grep at the base commit: no matches (only float.founder.settings exists there)"
+    },
+    {
+      "text": "Data and operability / rollback tried in a non-production environment. Built the pre-T23 commit (0925b2b, T22 verified) into the run directory and served it on the same origin as this branch's build, in Chromium. (1) The new build saved 'Rollback Ltd' (the save happened on pagehide during a reload). (2) The old build showed only Start, played, and was hidden and reloaded: the three save keys were byte-identical afterwards. (3) Rolling forward to the new build offered the same saved game. Zero console or page errors. Rollback is a revert of the T23 commit; no data repair is needed.",
+      "proof_cmd": "node /home/user/float/.bridgie/runs/founder/hardener-35/rollback/rollback.mjs <worktree>/.e2e-site <run>/rollback/site-old",
+      "proof_output": "new build saved: {float.founder.save.a:5341, meta:78, settings:89} | title: Saved in this browser: Rollback Ltd, Day 1 · 09:05 / old build title buttons: [ 'Start' ] / old build played; save keys unchanged: true / new build again, title: Saved in this browser: Rollback Ltd, Day 1 · 09:05 / errors: []"
+    },
+    {
+      "text": "Data / backfill: not applicable. There are no players or stored data yet (design: Migration). Data / PII: unchanged. The only player text in a save is the optional company name, kept on the device. The unreadable-data code leaves the device only if the player copies it.",
+      "proof_cmd": "read design.md Migration and Security notes; grep src/save for fetch/sendBeacon/XMLHttpRequest",
+      "proof_output": "no network calls in src/save or src/ui/continue.ts"
+    },
+    {
+      "text": "Security / input validated at the boundary: the stored save is untrusted input. readSave enforces the size limit, header shape, version, checksum, prototype keys and top-level shape; tests cover each. The company name and the unreadable code are rendered as text (e2e: an '<img onerror>' name is shown as text; '<b>' in unreadable data does not become markup). GAP, confirmed by a probe: a hand-edited save with a recomputed checksum and malformed nested data (merchants: [null]) is accepted by readSave and crashes the first tick ('Cannot read properties of null (reading 'id')'). The deep schema is T24 (R67), and the crash screen is T28 (R83). See notes.",
+      "proof_cmd": "temporary vitest probe (removed), output kept at /home/user/float/.bridgie/runs/founder/hardener-35/probe/perf-and-nested.txt",
+      "proof_output": "PROBE hand-edited nested save accepted: true / PROBE tick throws: Cannot read properties of null (reading 'id')"
+    },
+    {
+      "text": "Security / authz on new entry points: not applicable. There is no server, API or account (design: Security notes, 'nothing to authorise'). The new entry points are stored data and the title screen's Continue, both covered by validation above. No secrets in code or fixtures, and no new dependencies (package.json and the lockfile are unchanged by T23 and by this hardening).",
+      "proof_cmd": "git diff 0925b2b --stat -- package.json package-lock.json",
+      "proof_output": "(empty)"
+    },
+    {
+      "text": "Performance / hot path measured: a save (JSON.stringify plus FNV-1a over a day-6 bot game) takes about 0.6 ms for 67 KiB, and a read (checksum, JSON.parse with reviver, shape) about 3 ms, in Node. Per-frame autosave work is one playedMs sum and an events scan. Payload is bounded by MAX_SAVE_LENGTH (4 Mi chars) on read; the 512 KB/180-day target is R73 (T27). Gap noted: the unreadable-data code has no length cap of its own (bounded only by the storage quota).",
+      "proof_cmd": "temporary vitest probe (removed); output in run dir probe/perf-and-nested.txt",
+      "proof_output": "PROBE day 6: 67 KiB chars, save 0.68 ms, read 3.03 ms (3 repeats: 0.59–0.68 ms save, 2.88–3.03 ms read)"
+    },
+    {
+      "text": "Observability: not applicable in the page by design (D28: no telemetry; nothing leaves the device). The player-visible proof that a save ran is the title's 'Saved in this browser: <company>, Day N · HH:MM' line and the backup notice. Alerting is the synthetic check (R82, T39), which does not yet cover save/continue; noted for the owner. No dashboards exist to update.",
+      "proof_cmd": "npx playwright test tests/save",
+      "proof_output": "save e2e tests pass in desktop, phone and iphone-webkit (in the 73 passed below)"
+    },
+    {
+      "text": "Operability / feature flag: not applicable. Saving is not one of R81's switchable non-core systems, and a revert redeploys within minutes on Pages (rollback tried above). Config/secrets for deploy: none; the only new runtime names are the three localStorage keys, pinned by the contract test. Runbook for an alert: no alert added (see notes).",
+      "proof_cmd": "grep -n 'save' src/params/flags.ts",
+      "proof_output": "no save flag; flags remain launch plus the non-core systems"
+    },
+    {
+      "text": "Docs: the save format and slot protocol are documented in the module headers (serialise.ts, slots.ts, load.ts) and pinned by the new contract test. The design decision is already recorded in design.md (Options 4B, Data changes, Failure modes). There is no CHANGELOG in this repository; the user-facing record is the generated build record page (T22).",
+      "proof_cmd": "ls /home/user/float/.bridgie/worktrees/founder/T23/*.md",
+      "proof_output": "ls: cannot access '*.md': No such file or directory"
+    },
+    {
+      "text": "Whole-suite verification after the hardening changes: lint, typecheck, unit, contracts and build pass; the e2e runs touched by T23 pass on all three projects. The build output in docs/ was restored to HEAD afterwards and not committed.",
+      "proof_cmd": "npm run -s lint; npm run -s typecheck; npm run -s test:unit; npm run -s test:contracts; npm run -s build; npx playwright test tests/save tests/app/title-pause.e2e.ts tests/e2e/motion.spec.ts",
+      "proof_output": "lint exit 0; typecheck exit 0; unit: Test Files 92 passed (92), Tests 1518 passed (1518) (before the lint-only edit; tests/save re-run after it: 49 passed); contracts: 4 passed; build: CSP ok index.html, notes/index.html, record/index.html; e2e: 73 passed, 14 skipped (3D motion specs skipped on iphone-webkit as before)"
+    }
+  ],
+  "files_changed": [
+    "src/save/slots.ts",
+    "tests/save/core.slots.test.ts",
+    "tests/save/core.sweep.test.ts",
+    "tests/contracts/save-format.test.ts"
+  ],
+  "notes": "Gaps for the owner (none fixed here, because they belong to later tasks or need a product decision):\n1. Two tabs (R72, T26): run for real, each tab overwrites the other's current save under the same generation. Last writer wins, and the backup can be the other tab's game. No crash or unreadable state. T26's generation check must also compare the slot header's generation with the meta record's, because today loadGame does not cross-check them.\n2. Deep save validation (R67, T24): a hand-edited save with a recomputed checksum and malformed nested data passes readSave and crashes on the first tick. Until T24 and T28 land, Continue on such a save stalls the game. New game on the title screen is the way out, and the save is kept until the next save overwrites it.\n3. Torn-save orphans: after a backup load, a torn save into the damaged current slot loads next time as 'current' (a complete, newer game, so nothing is lost). Similarly, an orphan in the backup slot can load as 'the backup' and be newer than the previous successful save. Both are coherent, but R68's 'backup made at the previous successful save' is read loosely; the owner may want the meta record to carry the current slot's checksum.\n4. 'New game' beside Continue: two saves into a new game discard the old game with no confirmation (product decision).\n5. The unreadable-data save code has no length cap of its own (bounded only by the browser's storage quota); T24 should decide whether it shares the save code's hard limit.\n6. Observability: the synthetic check (R82, T39) does not exercise save and continue; consider adding a reload-and-Continue step there.\nRollback evidence (old build, scripts and output) is in the run directory under rollback/; the probe output is in probe/."
+}

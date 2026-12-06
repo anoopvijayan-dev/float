@@ -1,0 +1,29 @@
+ docs/notes/index.html                              |  23 +-
+ docs/notes/notes.css                               |   3 +-
+ docs/play/assets/index-B7I6UQMM.js                 |   1 -
+ .../{index-s99ZZ0ec.css => index-DaX-6mna.css}     |   2 +-
+ docs/play/assets/index-Xct0IRQm.js                 |   1 +
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             | 186 ++++++-
+ site/notes/notes.css                               |   3 +-
+ src/main.ts                                        |   2 +-
+ src/params/params.ts                               | 151 ++++-
+ src/sim/core.ts                                    |  47 +-
+ src/sim/merchants.ts                               |  96 ++++
+ src/sim/names.ts                                   |  54 ++
+ src/sim/payments.ts                                | 360 ++++++++++++
+ src/sim/state.ts                                   |  20 +-
+ src/style.css                                      |  17 +
+ src/ui/desk.ts                                     |  45 +-
+ src/ui/panels/auth.ts                              | 249 +++++++++
+ tests/sim/core.test.ts                             |   8 +-
+ tests/sim/desk.e2e.ts                              |   2 +-
+ tests/sim/dispatch.test.ts                         |   3 +-
+ tests/sim/params.test.ts                           |   2 +-
+ tests/sim/payments-panel.test.ts                   | 102 ++++
+ tests/sim/payments.e2e.ts                          |  68 +++
+ tests/sim/payments.test.ts                         | 611 +++++++++++++++++++++
+ tests/sim/purity.test.ts                           |   2 +-
+ tests/site/notes.sweep.test.ts                     |   7 +-
+ tests/site/notes.test.ts                           |  65 ++-
+ 28 files changed, 2098 insertions(+), 36 deletions(-)

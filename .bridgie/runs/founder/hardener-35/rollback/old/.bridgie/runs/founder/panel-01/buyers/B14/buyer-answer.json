@@ -1,0 +1,15 @@
+{
+  "card": "B14",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "need",
+  "reason": "It's free, it's in my feed and it says I can call out the model in public. I'll play far enough to test the chargeback windows and the reserve and post what I find. That's a professional itch, not a gaming habit.",
+  "objection": "Nothing in the pitch says what changes after the first hour. If it's the same approve, dispute, settle loop every time, I'll check the model once and close the tab.",
+  "would_flip": "To make me a regular rather than a one-off checker, show something late in the game, like changing card-network rules, fraud that adapts or a staff mistake that lands weeks later, so the second session isn't the first one again.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 2,
+    "getting_expensive": 6,
+    "too_expensive": 12
+  }
+}

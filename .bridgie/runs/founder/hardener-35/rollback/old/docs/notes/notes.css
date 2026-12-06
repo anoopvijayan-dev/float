@@ -1,0 +1,43 @@
+:root {
+  --bg: #0b0d10;
+  --text: #e8eef5;
+  --muted: #9fb0c3;
+  --amber: #ffcf6e;
+  --line: #3a4655;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 21px; margin: 32px 0 10px; }
+p { margin: 0 0 14px; color: var(--muted); }
+strong { color: var(--text); }
+a { color: var(--amber); }
+.back a { display: inline-flex; align-items: center; min-height: 44px; }
+.label { color: var(--amber); }
+.compression { color: var(--text); border-left: 4px solid var(--amber); padding-left: 12px; }
+.small { font-size: 15px; }
+.scroll { overflow-x: auto; margin: 0 0 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+thead th { color: var(--amber); font-weight: 600; }
+tbody th { color: var(--text); }
+td { color: var(--muted); }
+/* Short values stay on one line; a long one (a merchant type's whole profile) wraps in its cell. */
+.params td:nth-child(2) { color: var(--text); min-width: 11ch; }
+/* On a phone, each value row stacks instead of scrolling sideways; the wide concept table scrolls inside its box. */
+.concepts { min-width: 640px; }
+@media (max-width: 600px) {
+  .params, .params thead, .params tbody, .params tr, .params th, .params td { display: block; }
+  .params thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .params tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .params th, .params td { border: 0; padding: 2px 0; }
+  .params td::before { content: attr(data-label) ": "; color: var(--amber); }
+  .params td:nth-child(2) { white-space: normal; }
+}
