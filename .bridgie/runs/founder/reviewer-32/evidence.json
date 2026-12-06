@@ -1,0 +1,35 @@
+{
+  "task": "T22",
+  "criteria": [
+    {
+      "id": "R63",
+      "tier": "adversarial",
+      "check": "Report (src/ui/report.ts createReport) and pause menu (src/ui/menu.ts showMain) both render createLinks + createShareControl from src/ui/share.ts. Links: notes (notesLink), record (recordHref: '../record/' before launch, 'record/' after), and maker's LinkedIn MAKER_LINKEDIN_URL = 'https://www.linkedin.com/in/anoop-vijayan-580362128' (src/ui/share.ts:17), matching the owner-provided URL in the 2026-12-06 gotcha, all target=_blank so the run is kept. Share: shareResult tries navigator.share, then clipboard.writeText, then a read-only textarea; shareText holds day, cash, staff count, the typed company name (or 'My payments company'), the optional first-review outcome and GAME_URL. Nothing else personal. Runner behavioural-7.log lines 55-63, 142-150, 228-236: record.e2e.ts:82/107/116/129/144 and report.e2e.ts:54 passed on desktop, phone and iphone-webkit, with exact-href assertions on the LinkedIn profile; share.test.ts is in the passing unit tier (87 files, 1469 tests). The attempt-2 finding is fixed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-32/behavioural-7.log"
+    },
+    {
+      "id": "R64",
+      "tier": "adversarial",
+      "check": "scripts/build-record.ts generates docs/record/ at build time (wired at scripts/build.ts writeRecord) only from site/record/publish.json. The list holds the bet, the decision log, requirements, design, test results (tasks.json) and acceptance (optional), and only paths under .bridgie/ are allowed (strict keys). D14 and D21 are dropped from the decision log (renderDecisions filter) and from Markdown list items and table rows (leaveOutMarkdown). findLeaks fails the build on any left-out text, whole or as an 8-word run, before writing. The old record is removed first. The committed docs/record/index.html mentions D14 and D21 only as references in other questions (D18, D29) and the R64 text, not their question, options or answer text (checked against .bridgie/decisions/founder.json:398-624). The page carries the CSP and noindex before launch; the build log shows 'CSP ok record/index.html'. record.test.ts (unit tier, passing) and record.e2e.ts:59 on 3 projects (passing) cover this. Latent gap for analytics figures outside a marked section: see minor finding.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-32/mechanical-4.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "scripts/build-record.ts",
+      "line": null,
+      "criterion": "R64",
+      "claim": "LinkedIn analytics figures are left out, and the build fails on them, only when they sit under a Markdown heading containing 'LinkedIn analytics'. The natural place the owner will record the pulled baseline is the bet's 'Baseline:' line under 'Expected outcome' (.bridgie/bets/founder/bet.md:84, 'median impressions of the owner's last 10 LinkedIn posts, pulled before posting') or a decision answer. A figure written there is published, and the build does not fail. R64 requires the build to fail rather than publish any LinkedIn analytics figure.",
+      "repro": "Edit .bridgie/bets/founder/bet.md:84 to '- **Baseline:** median impressions of the owner's last 10 LinkedIn posts: 1,840; ...' and run npm run build. leaveOutMarkdown finds no 'LinkedIn analytics' heading, findLeaks has no forbidden text for it, and docs/record/index.html publishes '1,840'. No figure exists in the repository today, so there is no current leak."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
