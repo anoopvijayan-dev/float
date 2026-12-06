@@ -42,7 +42,8 @@ const clock = (page: Page) => hudValue(page, 'Time');
 
 async function start(page: Page) {
   await page.goto(PREVIEW);
-  await page.getByRole('button', { name: 'Start' }).click();
+  // After a reload the game played before is saved, and the title offers a new game beside Continue (R65).
+  await page.getByRole('button', { name: /^(Start|New game)$/ }).click();
   await skipTutorial(page);
   await expect(view(page)).toBeVisible();
   await expect(prompt(page)).toHaveText(FREE);

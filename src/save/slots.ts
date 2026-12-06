@@ -1,0 +1,100 @@
+// The current and backup slots and the meta record (design: Data changes, Failure modes). Each save
+// is one write of the whole snapshot to the slot that does not hold the last good save, and only
+// then a write of the meta record pointing at it. A tab killed between the two (phones kill
+// background tabs without an unload event) leaves the meta record on the last good save, and the
+// slot written before that stays as the backup: the backup is always the save made at the previous
+// successful save (R68).
+
+import type { GameState } from '../sim/state.ts';
+import { readHeader, serialiseSave } from './serialise.ts';
+import { META_KEY, SLOT_KEYS, otherSlot, readKey, writeKey, type SaveStorage, type SlotName } from './storage.ts';
+
+export const META_VERSION = 1;
+/** A stored meta record longer than this is refused unread. */
+export const MAX_META_LENGTH = 512;
+
+export interface SaveMeta {
+  readonly version: typeof META_VERSION;
+  readonly build: string;
+  /** The generation of the current save. */
+  readonly generation: number;
+  /** The slot holding the current save; the other holds the backup. */
+  readonly current: SlotName;
+  /** The business day of the last save. */
+  readonly day: number;
+}
+
+const META_KEYS = ['version', 'build', 'generation', 'current', 'day'];
+
+/** Reads a stored meta record: null when there is none or it cannot be read. Never throws. */
+export function parseMeta(raw: string | null): SaveMeta | null {
+  if (raw === null || raw.length > MAX_META_LENGTH) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return null;
+  const v = value as Record<string, unknown>;
+  if (Object.keys(v).length !== META_KEYS.length || !META_KEYS.every((k) => Object.hasOwn(v, k))) return null;
+  if (v.version !== META_VERSION || typeof v.build !== 'string' || v.build.length > 64) return null;
+  if (!Number.isSafeInteger(v.generation) || (v.generation as number) < 1) return null;
+  if (v.current !== 'a' && v.current !== 'b') return null;
+  if (!Number.isSafeInteger(v.day) || (v.day as number) < 1) return null;
+  return v as unknown as SaveMeta;
+}
+
+/** Where the last good save is: its slot and generation. */
+export interface SavePosition {
+  readonly slot: SlotName;
+  readonly generation: number;
+}
+
+/**
+ * Where to write when no good save is known (none yet, or none readable): the slot with the lower
+ * generation, and a generation above every one stored, so the new save is never mistaken for older data.
+ */
+export function freshPosition(storage: SaveStorage): SavePosition {
+  const meta = readKey(storage, META_KEY);
+  const gen = (slot: SlotName) => {
+    const raw = readKey(storage, SLOT_KEYS[slot]);
+    return raw.ok ? (readHeader(raw.value)?.generation ?? 0) : 0;
+  };
+  const a = gen('a');
+  const b = gen('b');
+  const m = meta.ok ? (parseMeta(meta.value)?.generation ?? 0) : 0;
+  // The position "before" the next save: the next one goes to the other slot, one generation on.
+  return { slot: a <= b ? 'b' : 'a', generation: Math.max(a, b, m) };
+}
+
+export interface Saver {
+  /** Writes `state` as the new current save. Returns whether it was saved; on failure the last good save stays current. */
+  save(state: GameState): boolean;
+  /** Where the last good save is, or null before the first. */
+  readonly last: SavePosition | null;
+}
+
+/**
+ * Saves into the slots. `from` is where the last good save is (the one loaded, current or backup):
+ * each save goes to the other slot, so a good save is never overwritten by the next one. With
+ * nothing known, the slots are looked at for where to start.
+ */
+export function createSaver(storage: SaveStorage, build: string, from: SavePosition | null): Saver {
+  let last = from;
+  return {
+    save(state) {
+      const before = last ?? freshPosition(storage);
+      const slot = otherSlot(before.slot);
+      const generation = before.generation + 1;
+      if (!writeKey(storage, SLOT_KEYS[slot], serialiseSave(state, { build, generation }))) return false;
+      const meta: SaveMeta = { version: META_VERSION, build, generation, current: slot, day: state.clock.day };
+      if (!writeKey(storage, META_KEY, JSON.stringify(meta))) return false;
+      last = { slot, generation };
+      return true;
+    },
+    get last() {
+      return last;
+    },
+  };
+}

@@ -21,7 +21,8 @@ const clock = (page: Page) => hudValue(page, 'Time');
 
 async function start(page: Page, name = '') {
   if (name !== '') await page.getByLabel('Company name (optional)').fill(name);
-  await page.getByRole('button', { name: 'Start' }).click();
+  // After a reload the game played before is saved, and the title offers a new game beside Continue (R65).
+  await page.getByRole('button', { name: /^(Start|New game)$/ }).click();
   await skipTutorial(page);
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
 }
@@ -327,10 +328,13 @@ test('a double tap on Start starts one game', async ({ page }) => {
 test('every control on the title screen, menu and settings is at least 44 × 44 CSS px (R6)', async ({ page }, info) => {
   // Phones in portrait and landscape (Pixel 7 and iPhone 13 sizes); desktop as it is.
   const vp = info.project.use.viewport;
-  for (const viewport of info.project.use.isMobile && vp ? [vp, { width: vp.height, height: vp.width }] : [null]) {
+  const views = info.project.use.isMobile && vp ? [vp, { width: vp.height, height: vp.width }] : [null];
+  for (const [round, viewport] of views.entries()) {
     if (viewport !== null) await page.setViewportSize(viewport);
     await page.goto(PREVIEW);
-    const targets = [page.getByRole('button', { name: 'Start' }), page.getByLabel('Company name (optional)')];
+    // The second time round the first game is saved, so the title offers Continue and New game (R65).
+    const targets = [page.getByRole('button', { name: /^(Start|New game)$/ }), page.getByLabel('Company name (optional)')];
+    if (round > 0) targets.push(page.getByRole('button', { name: 'Continue' }));
     for (const t of targets) await expectTarget(t);
     await start(page);
     await expectTarget(page.getByRole('button', { name: 'Pause' }));
