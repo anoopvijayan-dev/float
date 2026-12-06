@@ -158,6 +158,17 @@ a { color: var(--amber); }
 .unreadable-save textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
 .unreadable-save textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .unreadable-save button { min-height: 44px; min-width: 44px; }
+/* Save codes (R66): copy this game's code, or paste one, in the pause menu and on the title screen. */
+.save-code h3 { margin: 16px 0 6px; font-size: 18px; }
+.save-code p { margin: 0 0 8px; }
+.save-code label { display: block; margin-top: 8px; }
+.save-code textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
+.save-code textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.save-code .actions { margin-top: 12px; }
+.save-code button { min-height: 44px; min-width: 44px; }
+.save-code-title { margin-top: 24px; }
+.save-code-title summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.save-code-title summary:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
 /* The 3D garage (R4, R8): the canvas fills the window behind the page; the HUD and the station
    list sit at the left over it, and an open station panel is a sheet over the view. Only the HUD,
