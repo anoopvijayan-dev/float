@@ -30,6 +30,7 @@ import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
+import { createLayout } from './ui/layout.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
 import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
@@ -125,7 +126,13 @@ async function boot(app: HTMLElement): Promise<void> {
   let onHiringScreen: (open: boolean) => void = () => {};
   let onRulesBuilder: (open: boolean) => void = () => {};
   const sceneOn = () => view !== null && playing && mode().scene === '3d';
+  // Compact or full, from the viewport alone, in the 3D view and the 2D desk alike (R84).
+  const layout = createLayout(window);
+  // Set once the pause menu exists, below.
+  let showMenu = () => {};
   const desk = createDesk(document, PARAMS, {
+    layout,
+    onPause: () => showMenu(),
     command,
     dispatch: (c) => void store.dispatch(c),
     // A station opened from the list: in 3D the player goes there too (R7).
@@ -237,7 +244,7 @@ async function boot(app: HTMLElement): Promise<void> {
   store.subscribe(followTutorial);
   followTutorial();
 
-  // Defined with the bar below: a loaded save code's game goes into play with its company name.
+  // Defined below: a loaded save code's game goes into play, with its company name in the pause menu.
   let loadCode: (state: GameState) => void = () => {};
   const menu = createPauseMenu(document, {
     saveCode: () =>
@@ -253,6 +260,7 @@ async function boot(app: HTMLElement): Promise<void> {
     recordHref: recordHref(flags.launch),
     shareText: () => shareText(store.state),
     device: shareDevice,
+    companyName: () => store.state.companyName,
     onOpen: () => pause.hold('menu'),
     onClose: () => pause.release('menu'),
     settings: () => ({
@@ -325,22 +333,13 @@ async function boot(app: HTMLElement): Promise<void> {
     view.setRunning(on && pause.running);
   };
 
-  const company = document.createElement('p');
-  company.className = 'company';
-  const pauseButton = document.createElement('button');
-  pauseButton.type = 'button';
-  pauseButton.className = 'pause';
-  pauseButton.textContent = 'Pause';
-  pauseButton.addEventListener('click', () => menu.show());
-  const bar = document.createElement('header');
-  bar.className = 'bar';
-  bar.append(company, pauseButton);
+  showMenu = () => menu.show();
 
   // A game from a save code replaces the one in play, and is saved at once so the next visit
   // continues it; storage that refuses leaves it playable in memory all the same.
   loadCode = (state) => {
     runEnd.restart(state);
-    company.textContent = state.companyName;
+    desk.collapseStatus();
     saver?.save(state);
     menu.close();
   };
@@ -351,10 +350,10 @@ async function boot(app: HTMLElement): Promise<void> {
       const refused = store.dispatch(command('setCompanyName', { name: companyName })).find((e) => e.type === 'commandRejected');
       if (refused !== undefined) return `Choose another company name: the ${refused.reason}.`;
     }
-    // Shown as text only, never as markup.
-    company.textContent = store.state.companyName;
+    // The status starts collapsed whenever a game starts or continues, and that is never saved (R84).
+    desk.collapseStatus();
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, saveNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(switchNotice.element, saveNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();
