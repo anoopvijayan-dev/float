@@ -1,0 +1,124 @@
+// Save versioning (R69, R70, P9; design: Migration, Failure modes). Every save carries its format's
+// version in its header. A save from an older format is brought forward one version at a time by a
+// chain of migrations, in memory, on a parsed copy of its body: the stored text is never changed,
+// and nothing is written until the game next saves, which goes to the other slot (slots.ts), so the
+// original stays in storage until the migrated save has been written. A save from a newer format
+// (a newer build, then a rollback) is never read past its version, so it is never changed.
+//
+// Each release keeps a migration from every earlier released format to the next. Format 1 is the
+// first released format, so the chain is empty until format 2 exists. A migration takes the body of
+// one version as plain parsed JSON and returns the body of the next; it may throw, and a migration
+// that throws, or a body that does not then match the running build's schema, fails the read as a
+// whole, so a half-migrated game is never loaded.
+
+import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, type ReadFailure, type SaveHeader } from './serialise.ts';
+import { parseBody, validateState } from './validate.ts';
+import type { GameState } from '../sim/state.ts';
+
+/** Brings a save body from format `from` to format `from + 1`. */
+export interface Migration {
+  readonly from: number;
+  readonly migrate: (body: unknown) => unknown;
+}
+
+/** The migrations from each released format to the next, oldest first. */
+export const MIGRATIONS: readonly Migration[] = Object.freeze([]);
+
+/** The format a build writes, and how it reads every older one. */
+export interface Versioning {
+  readonly version: number;
+  readonly chain: readonly Migration[];
+}
+
+export const CURRENT_VERSIONING: Versioning = Object.freeze({ version: SAVE_VERSION, chain: MIGRATIONS });
+
+/**
+ * What is wrong with a chain, or null when it is whole: exactly one migration from each format
+ * 1 to `version - 1`, in order, and none from `version` or beyond.
+ */
+export function chainProblem(versioning: Versioning): string | null {
+  const { version, chain } = versioning;
+  if (!Number.isSafeInteger(version) || version < 1) return `version ${version} is not a format`;
+  if (chain.length !== version - 1) return `${chain.length} migrations for format ${version}: expected ${version - 1}`;
+  for (let i = 0; i < chain.length; i++) if (chain[i].from !== i + 1) return `migration ${i} is from ${chain[i].from}: expected ${i + 1}`;
+  return null;
+}
+
+export type MigrateResult = { readonly ok: true; readonly body: unknown } | { readonly ok: false; readonly problem: string };
+
+/**
+ * Runs the chain on `body`, read as format `from`, up to `versioning.version`. The caller passes a
+ * body it has just parsed, so the stored text is untouched whatever a migration does. Never throws.
+ */
+export function migrateBody(body: unknown, from: number, versioning: Versioning = CURRENT_VERSIONING): MigrateResult {
+  const broken = chainProblem(versioning);
+  if (broken !== null) return { ok: false, problem: broken };
+  if (!Number.isSafeInteger(from) || from < 1) return { ok: false, problem: `format ${from} is not a format` };
+  if (from > versioning.version) return { ok: false, problem: `format ${from} is newer than ${versioning.version}` };
+  let current = body;
+  for (let v = from; v < versioning.version; v++) {
+    try {
+      current = versioning.chain[v - 1].migrate(current);
+    } catch (error) {
+      return { ok: false, problem: `migration from format ${v} failed: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  }
+  return { ok: true, body: current };
+}
+
+/**
+ * The format version stored text says it was written in, read as loosely as can be: the first line
+ * as JSON with this game's save format and a whole version, whatever else a newer header holds.
+ * Null when the text does not say. Used only to tell a newer save from data that cannot be read.
+ */
+export function statedVersion(raw: string | null): number | null {
+  if (raw === null || raw.length > MAX_SAVE_LENGTH) return null;
+  const at = raw.indexOf('\n');
+  const line = at < 0 ? raw : raw.slice(0, at);
+  if (line.length > 4096) return null;
+  try {
+    const value: unknown = JSON.parse(line);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+    const { format, version } = value as Record<string, unknown>;
+    return format === SAVE_FORMAT && Number.isSafeInteger(version) && (version as number) >= 1 ? (version as number) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type StoredFailure = ReadFailure | 'newer version' | 'migration failed';
+
+export type StoredRead =
+  | {
+      readonly ok: true;
+      readonly header: SaveHeader;
+      readonly state: GameState;
+      /** The older format the save was migrated from, or null when it was written in the running one. */
+      readonly migratedFrom: number | null;
+    }
+  | { readonly ok: false; readonly reason: StoredFailure; readonly version: number | null };
+
+/**
+ * Reads a stored save of any format up to the running one, migrating an older one in memory. Checks
+ * as serialise.ts readSave does, in the same order: length, header, version, checksum over the body
+ * as stored, JSON without prototype keys, then (after any migration) the full schema of the state
+ * and the header's day. Never throws, and never changes `raw`.
+ */
+export function readStoredSave(raw: string | null, versioning: Versioning = CURRENT_VERSIONING): StoredRead {
+  if (raw === null) return { ok: false, reason: 'missing', version: null };
+  if (raw.length > MAX_SAVE_LENGTH) return { ok: false, reason: 'too long', version: null };
+  const stated = statedVersion(raw);
+  // A newer build may write a header this one cannot parse: its version alone says to leave it be.
+  if (stated !== null && stated > versioning.version) return { ok: false, reason: 'newer version', version: stated };
+  const header = readHeader(raw);
+  if (header === null) return { ok: false, reason: 'not a save', version: stated };
+  const body = raw.slice(raw.indexOf('\n') + 1);
+  if (checksum(body) !== header.checksum) return { ok: false, reason: 'checksum mismatch', version: header.version };
+  const parsed = parseBody(body);
+  if (!parsed.ok) return { ok: false, reason: 'damaged body', version: header.version };
+  const migrated = migrateBody(parsed.value, header.version, versioning);
+  if (!migrated.ok) return { ok: false, reason: 'migration failed', version: header.version };
+  const valid = validateState(migrated.body);
+  if (!valid.ok || valid.state.clock.day !== header.day) return { ok: false, reason: 'wrong shape', version: header.version };
+  return { ok: true, header, state: valid.state, migratedFrom: header.version === versioning.version ? null : header.version };
+}

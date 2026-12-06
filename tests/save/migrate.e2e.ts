@@ -1,0 +1,98 @@
+// A save from a newer version, in a real browser (R70): after a rollback, the title screen says the
+// saved game comes from a newer version and offers a new game; the newer save, its backup and its
+// meta record are never written over; and the new game saves in a separate slot, which the next
+// visit continues. Driven through roles and labels, in the 2D desk for speed.
+import { expect, test, type Page } from '@playwright/test';
+import { PARAMS } from '../../src/params/params.ts';
+import { SAVE_VERSION, serialiseSave } from '../../src/save/serialise.ts';
+import { tick } from '../../src/sim/core.ts';
+import { createInitialState } from '../../src/sim/state.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
+
+const PREVIEW = '/off/play/';
+const MAIN = { a: 'float.founder.save.a', b: 'float.founder.save.b', meta: 'float.founder.save.meta' };
+const SEPARATE = { a: `float.founder.save.v${SAVE_VERSION}.a`, b: `float.founder.save.v${SAVE_VERSION}.b`, meta: `float.founder.save.v${SAVE_VERSION}.meta` };
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  return errors;
+}
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+/** Every key the game saves under, as stored. */
+const stored = (page: Page) =>
+  page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), [...Object.values(MAIN), ...Object.values(SEPARATE)]);
+
+/** A save the next format's build wrote, with a company name, and its backup and meta record. */
+function newerSaves() {
+  const state = { ...tick(createInitialState(41, PARAMS), PARAMS.clock.realMsPerBusinessDay * 2, PARAMS).state, companyName: 'Future Pay' };
+  const next = (generation: number) => serialiseSave(state, { build: 'next', generation }).replace(`"version":${SAVE_VERSION},`, `"version":${SAVE_VERSION + 1},`);
+  return { [MAIN.a]: next(3), [MAIN.b]: next(2), [MAIN.meta]: JSON.stringify({ version: 2, build: 'next', generation: 3, current: 'a', day: 3, tabs: [] }) };
+}
+
+test('a save from a newer version is left untouched, said so, and a new game is saved in a separate slot (R70)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(PREVIEW);
+  const newer = newerSaves();
+  await page.evaluate((items) => {
+    localStorage.clear();
+    localStorage.setItem('float.founder.settings', JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false }));
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+  }, newer);
+  await page.reload();
+
+  const heading = page.getByRole('heading', { name: 'Your saved game is from a newer version' });
+  await expect(heading).toBeVisible();
+  await expect(page.getByText('It is kept exactly as it is, for when the newer version is back. A new game here is saved separately and will not overwrite it.', { exact: false })).toBeVisible();
+  // Nothing to continue here, and nothing the newer save holds is shown as this build's game.
+  await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+  await expect(page.getByText(/Future Pay/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Your saved game could not be read' })).toHaveCount(0);
+
+  await page.getByLabel('Company name (optional)').fill('Rollback Pay');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
+  await setHidden(page, true);
+  const afterSave = await stored(page);
+  for (const key of Object.values(MAIN)) expect(afterSave[key]).toBe(newer[key]);
+  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
+  expect(afterSave[SEPARATE.a]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+
+  // The next visit says so again, and continues the game saved separately.
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expect(page.getByText(/^Saved in this browser: Rollback Pay, Day 1 · \d\d:\d\d$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Rollback Pay', { exact: true })).toBeVisible();
+  await setHidden(page, true);
+  const afterSecond = await stored(page);
+  for (const key of Object.values(MAIN)) expect(afterSecond[key]).toBe(newer[key]);
+  expect(JSON.parse(afterSecond[SEPARATE.meta] as string)).toMatchObject({ generation: 2, current: 'b' });
+  expect(errors).toEqual([]);
+});
+
+test('with a save of this version, no newer-version note is shown', async ({ page }) => {
+  await page.goto(PREVIEW);
+  const raw = serialiseSave(createInitialState(5, PARAMS), { build: 'e2e', generation: 1 });
+  await page.evaluate(
+    ([keys, text]) => {
+      localStorage.clear();
+      localStorage.setItem('float.founder.settings', JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false }));
+      localStorage.setItem(keys.a, text);
+      localStorage.setItem(keys.meta, JSON.stringify({ version: 1, build: 'e2e', generation: 1, current: 'a', day: 1 }));
+    },
+    [MAIN, raw] as const,
+  );
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your saved game is from a newer version' })).toHaveCount(0);
+});

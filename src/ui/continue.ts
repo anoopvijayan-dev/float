@@ -70,6 +70,24 @@ export function createSaveNotice(doc: Document, params: Params): SaveNotice {
   };
 }
 
+export const NEWER_HEADING = 'Your saved game is from a newer version';
+export const NEWER_TEXT =
+  'It was saved by a newer version of the game than this one, which cannot open it. It is kept exactly as it is, for when the newer version is back. A new game here is saved separately and will not overwrite it.';
+
+/** The title screen's note when the save in this browser comes from a newer version (R70): it is kept, and a new game goes elsewhere. */
+export function createNewerSave(doc: Document): HTMLElement {
+  const section = doc.createElement('section');
+  section.className = 'newer-save';
+  section.setAttribute('aria-labelledby', 'newer-save-heading');
+  const heading = doc.createElement('h2');
+  heading.id = 'newer-save-heading';
+  heading.textContent = NEWER_HEADING;
+  const text = doc.createElement('p');
+  text.textContent = NEWER_TEXT;
+  section.append(heading, text);
+  return section;
+}
+
 export const UNREADABLE_HEADING = 'Your saved game could not be read';
 export const UNREADABLE_TEXT =
   'Neither your latest save nor its backup could be read, so a new game starts. The data that could not be read is below as a save code: copy it if you want to keep it.';

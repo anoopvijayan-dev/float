@@ -19,7 +19,8 @@
 import { PARAMS } from '../params/params.ts';
 import type { GameState } from '../sim/state.ts';
 import { trialRun } from './validate.ts';
-import { BUILD_ID, MAX_SAVE_LENGTH, checksum, readSave, serialiseSave } from './serialise.ts';
+import { BUILD_ID, MAX_SAVE_LENGTH, checksum, serialiseSave } from './serialise.ts';
+import { readStoredSave } from './migrate.ts';
 import { UNREADABLE_PREFIX } from './load.ts';
 
 export const CODE_PREFIX = 'FOUNDER-SAVE-';
@@ -185,11 +186,12 @@ export async function importCode(input: unknown): Promise<ImportResult> {
     return fail('damaged');
   }
 
-  const read = readSave(save);
+  // A save from an older format is migrated, as a stored one is (R69); a newer one is not read.
+  const read = readStoredSave(save);
   // A game that passes the schema but that the core cannot play on (records that name records the
   // save does not hold, one listed twice) is refused here, before it can replace the game in play.
   if (read.ok) return trialRun(read.state, PARAMS) === null ? { ok: true, state: read.state } : fail('invalid');
-  if (read.reason === 'unsupported version') return fail('unsupported version');
+  if (read.reason === 'newer version') return fail('unsupported version');
   // The code's own checksum held, so a save inside that does not read was made that way: not a
   // header, a checksum or JSON that does not match, or a state the schema refuses. (It cannot be too
   // long: its UTF-8 bytes, which are at least as many as its characters, passed MAX_UNPACKED_BYTES.)
