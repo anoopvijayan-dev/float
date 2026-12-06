@@ -82,9 +82,13 @@ export interface Saver {
  */
 export function createSaver(storage: SaveStorage, build: string, from: SavePosition | null): Saver {
   let last = from;
+  // With no good save known, where to start is worked out once and kept until a save succeeds, so
+  // a save that fails after its slot write (a torn save) is retried into the same slot, never the
+  // other one: as after a good save, a save that did not complete touches only one slot.
+  let fresh: SavePosition | null = null;
   return {
     save(state) {
-      const before = last ?? freshPosition(storage);
+      const before = last ?? (fresh ??= freshPosition(storage));
       const slot = otherSlot(before.slot);
       const generation = before.generation + 1;
       if (!writeKey(storage, SLOT_KEYS[slot], serialiseSave(state, { build, generation }))) return false;

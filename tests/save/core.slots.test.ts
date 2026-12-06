@@ -141,6 +141,30 @@ describe('createSaver', () => {
     expect(freshPosition(s)).toEqual({ slot: 'b', generation: 12 });
   });
 
+  it('with nothing readable, a torn save is retried into the same slot, so the other unreadable slot survives until a save succeeds', () => {
+    // Found by the slots sweep in core.sweep.test.ts (seed 20261206, run 104): before the fix, the
+    // second torn save went to the other slot and overwrote the rest of the unreadable data.
+    const s = new MemoryStorage();
+    const saver = createSaver(s, BUILD, null);
+    saver.save(at(0, 1000));
+    saver.save(at(1));
+    damage(s, 'a');
+    damage(s, 'b');
+    const unreadable = loadGame(s);
+    expect(unreadable.kind).toBe('unreadable');
+    const fresh = createSaver(s, BUILD, null);
+    const kept = s.items.get(SLOT_KEYS.b);
+    s.writesLeft = 1;
+    expect(fresh.save(at(2))).toBe(false);
+    s.writesLeft = 1;
+    expect(fresh.save(at(3))).toBe(false);
+    s.writesLeft = null;
+    expect(s.writes.slice(-2)).toEqual([SLOT_KEYS.a, SLOT_KEYS.a]);
+    expect(s.items.get(SLOT_KEYS.b)).toBe(kept);
+    expect(fresh.save(at(4))).toBe(true);
+    expect(meta(s)).toMatchObject({ current: 'a', generation: 3 });
+  });
+
   it('storage that refuses reads counts as empty when finding where to start', () => {
     const s = new MemoryStorage();
     s.failReads = true;

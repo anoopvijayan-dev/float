@@ -1,0 +1,50 @@
+// The save format v1 contract (design: Interfaces and contracts, Data changes). Once a build with
+// saving is released, players' browsers hold data in this shape: the storage keys, the header line,
+// the meta record and the checksum must stay readable by every later build (R69 migrates from them;
+// T25). A change here that is not a new version with a migration breaks saves already out there.
+import { describe, expect, it } from 'vitest';
+import { PARAMS } from '../../src/params/params.ts';
+import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { MAX_META_LENGTH, META_VERSION, parseMeta } from '../../src/save/slots.ts';
+import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
+import { SETTINGS_KEY } from '../../src/app/settings-store.ts';
+import { createInitialState } from '../../src/sim/state.ts';
+
+describe('save format v1', () => {
+  it('keeps its storage keys, apart from the settings record', () => {
+    expect(SLOT_KEYS).toEqual({ a: 'float.founder.save.a', b: 'float.founder.save.b' });
+    expect(META_KEY).toBe('float.founder.save.meta');
+    expect([SLOT_KEYS.a, SLOT_KEYS.b, META_KEY]).not.toContain(SETTINGS_KEY);
+  });
+
+  it('keeps its format name, version, limits and checksum', () => {
+    expect(SAVE_FORMAT).toBe('float.founder.save');
+    expect(SAVE_VERSION).toBe(1);
+    expect(META_VERSION).toBe(1);
+    expect(MAX_SAVE_LENGTH).toBe(4 * 1024 * 1024);
+    expect(MAX_META_LENGTH).toBe(512);
+    // FNV-1a 32-bit over UTF-16 code units.
+    expect(checksum('')).toBe('811c9dc5');
+    expect(checksum('foobar')).toBe('bf9cf968');
+    expect(checksum('£€')).toBe(checksum('£€'));
+  });
+
+  it('writes one header line with exactly these keys, in this order, then the state as JSON', () => {
+    const state = createInitialState(1, PARAMS);
+    const raw = serialiseSave(state, { build: 'b', generation: 1 });
+    const [line, ...rest] = raw.split('\n');
+    expect(rest).toHaveLength(1);
+    expect(Object.keys(JSON.parse(line))).toEqual(['format', 'version', 'build', 'generation', 'day', 'checksum']);
+    expect(rest[0]).toBe(JSON.stringify(state));
+  });
+
+  it('reads a v1 header and meta record written by hand, as an older build would have written them', () => {
+    // Frozen text: if this stops reading, released saves stop loading.
+    const header = '{"format":"float.founder.save","version":1,"build":"params-1.state-1","generation":7,"day":3,"checksum":"0123abcd"}';
+    expect(readHeader(`${header}\n{}`)).toEqual({ format: 'float.founder.save', version: 1, build: 'params-1.state-1', generation: 7, day: 3, checksum: '0123abcd' });
+    const meta = '{"version":1,"build":"params-1.state-1","generation":7,"current":"b","day":3}';
+    expect(parseMeta(meta)).toEqual({ version: 1, build: 'params-1.state-1', generation: 7, current: 'b', day: 3 });
+    // A body that does not match its checksum is refused with the header kept, never thrown.
+    expect(readSave(`${header}\n{}`)).toMatchObject({ ok: false, reason: 'checksum mismatch', header: { generation: 7 } });
+  });
+});
