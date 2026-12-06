@@ -7,6 +7,7 @@ import { PARAMS } from '../../src/params/params.ts';
 import { SAVE_VERSION, serialiseSave } from '../../src/save/serialise.ts';
 import { tick } from '../../src/sim/core.ts';
 import { createInitialState } from '../../src/sim/state.ts';
+import { expectCompanyName } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
@@ -72,7 +73,7 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   await expect(heading).toBeVisible();
   await expect(page.getByText(/^Saved in this browser: Rollback Pay, Day 1 · \d\d:\d\d$/)).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('Rollback Pay', { exact: true })).toBeVisible();
+  await expectCompanyName(page, 'Rollback Pay');
   await setHidden(page, true);
   const afterSecond = await stored(page);
   for (const key of Object.values(MAIN)) expect(afterSecond[key]).toBe(newer[key]);

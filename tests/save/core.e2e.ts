@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PARAMS } from '../../src/params/params.ts';
 import { serialiseSave } from '../../src/save/serialise.ts';
 import { createInitialState } from '../../src/sim/state.ts';
-import { hudValue } from '../app/hud-locator.ts';
+import { expectCompanyName, hudValue } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
@@ -60,13 +60,13 @@ test('the game saves when the page is hidden, and the next visit continues where
   await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   // The saved game, as it was: its company and its time, with no tutorial again.
-  await expect(page.getByText('Acme Pay', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Skip tutorial' })).toBeHidden();
   const minutes = (t: string) => Number(t.slice(-5, -3)) * 60 + Number(t.slice(-2));
   const now = (await time(page).textContent()) as string;
   expect(now.startsWith('Day 1 · ')).toBe(true);
   expect(minutes(now)).toBeGreaterThanOrEqual(minutes(saved));
   expect(minutes(now)).toBeLessThan(minutes(saved) + 5);
+  await expectCompanyName(page, 'Acme Pay');
   await expect(page.getByRole('heading', { name: 'Loaded your backup save' })).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -169,7 +169,8 @@ test('a saved company name is shown as text, never as markup', async ({ page }) 
   await page.reload();
   await expect(page.getByText(`Saved in this browser: ${name}, Day 1 · 09:00`)).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
+  await expectCompanyName(page, name);
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

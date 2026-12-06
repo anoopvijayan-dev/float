@@ -357,6 +357,8 @@ test('turning the phone mid-game keeps playing in both orientations, with no pro
 });
 
 async function expectApart(a: Locator, b: Locator) {
+  // Where the player would reach it: a control scrolled out of the column is clipped, not drawn.
+  await b.scrollIntoViewIfNeeded();
   const p = await a.boundingBox();
   const q = await b.boundingBox();
   expect(p).not.toBeNull();

@@ -9,7 +9,7 @@ import { PARAMS } from '../../src/params/params.ts';
 import { exportCode, packCode } from '../../src/save/code.ts';
 import { SAVE_FORMAT, checksum } from '../../src/save/serialise.ts';
 import { createInitialState } from '../../src/sim/state.ts';
-import { hudValue } from '../app/hud-locator.ts';
+import { expectCompanyName, hudValue } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
@@ -90,12 +90,12 @@ test('a game copied as a save code carries on in another browser, and is saved t
   await expect(other.page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
   await loadOnTitle(other.page, code);
   // The same game: its company, its cash and its time, with the tutorial as it was (skipped).
-  await expect(other.page.getByText('Acme Pay', { exact: true })).toBeVisible();
   await expect(hudValue(other.page, 'Cash')).toHaveText(cash);
   const there = (await hudValue(other.page, 'Time').textContent()) as string;
   expect(there.slice(0, 8)).toBe(time.slice(0, 8));
   expect(minutes(there)).toBeGreaterThanOrEqual(minutes(time));
   expect(minutes(there)).toBeLessThan(minutes(time) + 5);
+  await expectCompanyName(other.page, 'Acme Pay');
   await expect(other.page.getByRole('button', { name: 'Skip tutorial' })).toBeHidden();
   // Saved in that browser at once, so the next visit there continues it.
   expect(await other.page.evaluate(() => JSON.parse(localStorage.getItem('float.founder.save.meta') ?? 'null'))).toMatchObject({ version: 1, generation: 1 });
@@ -153,8 +153,7 @@ test('a code that fails validation in play changes neither the game nor its save
   }
   expect({ time: await hudValue(page, 'Time').textContent(), cash: await hudValue(page, 'Cash').textContent(), saves: await saves(page) }).toEqual(before);
   await dialog.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
-  await expect(page.getByText('Keep Me Ltd', { exact: true })).toBeVisible();
+  await expectCompanyName(page, 'Keep Me Ltd');
   expect(errors).toEqual([]);
 });
 
@@ -174,7 +173,8 @@ test('a crafted code is shown only as text and nothing in it runs; prototype key
 
   await page.getByLabel('Paste a save code').fill(code);
   await page.getByRole('button', { name: 'Load save code' }).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
+  await expectCompanyName(page, name);
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
   // The menu's code for it carries the name, inside a form value only.
   const dialog = await openSaveCode(page);

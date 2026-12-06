@@ -14,6 +14,7 @@ import { createFeedPanel } from './feed.ts';
 import { createHiringPanel } from './hiring.ts';
 import { createHud } from './hud.ts';
 import { createIncidentsPanel } from './incident.ts';
+import type { LayoutUnit } from './layout.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
 import { createAuthPanel } from './panels/auth.ts';
@@ -42,6 +43,8 @@ export interface Desk {
   openIncidents(): void;
   /** Opens the staff board and closes the other panels; false while no station is staffed (R55). */
   openBoard(): boolean;
+  /** Folds the full status away, as whenever a game is started or continued (R84). */
+  collapseStatus(): void;
 }
 
 export interface DeskActions {
@@ -53,6 +56,10 @@ export interface DeskActions {
   readonly onHiringScreen?: (open: boolean) => void;
   /** The rules builder opened or closed: game time stops while it is open (R16). */
   readonly onRulesBuilder?: (open: boolean) => void;
+  /** The status's pause control was pressed. */
+  readonly onPause?: () => void;
+  /** The viewport's layout, which decides how the status shows (R84). */
+  readonly layout?: LayoutUnit;
 }
 
 type StationId = (typeof STATIONS)[number]['id'];
@@ -126,7 +133,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const element = doc.createElement('section');
   element.className = 'desk';
   element.setAttribute('aria-label', 'Desk');
-  const hud = createHud(doc, params);
+  const hud = createHud(doc, params, { onPause: actions.onPause, layout: actions.layout });
   const heading = doc.createElement('h2');
   heading.textContent = 'Stations';
   const list = doc.createElement('ul');
@@ -310,6 +317,9 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       if (!hiring.open) hiringToggle.set(true);
       hiring.element.tabIndex = -1;
       hiring.element.focus({ preventScroll: true });
+    },
+    collapseStatus() {
+      hud.collapse();
     },
     hasPanel(id) {
       return toggles.has(id);

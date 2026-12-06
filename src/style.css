@@ -52,8 +52,10 @@ button {
 }
 button.primary { color: #111; background: var(--amber); border-color: var(--amber); }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.company { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.company { margin: 0 0 12px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.company[hidden] { display: none; }
+/* Read out, but not drawn. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 dialog.menu {
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -188,15 +190,12 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 }
 :root[data-scene="3d"] main > *, :root[data-scene="3d"] .desk > * { pointer-events: auto; max-width: 420px; }
 :root[data-scene="3d"] .desk, :root[data-scene="3d"] main > .overlay-slot { pointer-events: none; max-width: none; }
-:root[data-scene="3d"] .bar, :root[data-scene="3d"] .hud, :root[data-scene="3d"] .stations, :root[data-scene="3d"] .desk > h2 {
+:root[data-scene="3d"][data-layout="full"] .hud, :root[data-scene="3d"] .stations, :root[data-scene="3d"] .desk > h2 {
   background: rgb(11 13 16 / 0.82);
   border-radius: 8px;
 }
-:root[data-scene="3d"] .bar { padding: 4px 8px; }
-:root[data-scene="3d"] .hud { padding: 8px 12px; font-size: 15px; }
-:root[data-scene="3d"] .hud dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 10px; margin: 0; }
-:root[data-scene="3d"] .hud dt { color: var(--muted); }
-:root[data-scene="3d"] .hud dd { margin: 0; }
+:root[data-scene="3d"][data-layout="full"] .hud { padding: 8px 12px; font-size: 15px; }
+:root[data-scene="3d"][data-layout="full"] .hud dl > div { grid-template-columns: 11em 1fr; }
 :root[data-scene="3d"] .desk > h2 { display: inline-block; margin: 12px 0 0; padding: 4px 12px; font-size: 18px; }
 :root[data-scene="3d"] .stations { margin: 0; padding: 8px 12px; list-style: none; }
 :root[data-scene="3d"] .panel:not([hidden]) {
@@ -275,3 +274,141 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 .rules-builder .sentences { padding-left: 1.4em; }
 .escalations .escalation { margin: 8px 0; padding: 8px 12px; border: 1px solid #3a4655; border-radius: 8px; }
 .escalations .escalation h3 { margin: 0 0 4px; }
+
+/* The status (R17, R84). In the full layout every figure shows at once, as one list, with the pause
+   control beside it; the status toggle and the warning mark are not drawn there. */
+.hud dl { margin: 0; }
+.hud dl > div { display: grid; grid-template-columns: 13em 1fr; gap: 0 10px; }
+.hud dl > div[hidden], .hud .status-toggle[hidden], .full-status[hidden] { display: none; }
+.hud dt { color: var(--muted); }
+.hud dd { margin: 0; overflow-wrap: anywhere; }
+:root[data-layout="full"] .slim-bar { display: flex; align-items: flex-start; gap: 12px; }
+:root[data-layout="full"] .slim-bar .slim { flex: 1; min-width: 0; }
+:root[data-layout="full"] .slim-bar .pause { order: 2; }
+:root[data-layout="full"] .hud { margin-bottom: 12px; }
+
+/* The compact layout (R84): one slim bar along the top edge, below the safe area and never more than
+   56 CSS px tall, fixed above panels and while the 2D desk scrolls. It holds the pause control, then
+   Time, Cash and Settlement cutoff on at most two lines that never clip, for day 999 and eight-digit
+   cash either side of zero, on a 360 px viewport. A tap anywhere else on the bar expands the full
+   status over what lies beneath. */
+:root[data-layout="compact"] { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 64px); }
+:root[data-layout="compact"] main { padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
+:root[data-layout="compact"][data-scene="3d"] main { padding-top: calc(env(safe-area-inset-top, 0px) + 64px); }
+:root[data-layout="compact"] .hud {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-width: none;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+:root[data-layout="compact"] .slim-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  padding: 0 max(4px, env(safe-area-inset-right, 0px)) 0 max(4px, env(safe-area-inset-left, 0px));
+  background: #0f1318;
+  border-bottom: 1px solid #3a4655;
+  pointer-events: auto;
+}
+/* The strip above the bar, under the notch or status bar, is filled so the page never shows there. */
+:root[data-layout="compact"] .slim-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+}
+:root[data-layout="compact"] .slim-bar .pause {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 0;
+}
+/* Two bars drawn for the pause control; its name stays the word Pause. */
+:root[data-layout="compact"] .slim-bar .pause::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 16px;
+  margin: 0 auto;
+  border-left: 4px solid var(--text);
+  border-right: 4px solid var(--text);
+}
+/* Always two lines: Time and Cash, then the cutoff and any warning mark; the chevron sits at the end
+   of the first line, so the second has the bar's full width. */
+:root[data-layout="compact"] .slim {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-layout="compact"] .slim::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+:root[data-layout="compact"] .slim > .cutoff, :root[data-layout="compact"] .slim > .warning { order: 2; }
+:root[data-layout="compact"] .slim > .cash { margin-right: 24px; }
+:root[data-layout="compact"] .slim > div { display: block; white-space: nowrap; }
+:root[data-layout="compact"] .slim > div[hidden] { display: none; }
+:root[data-layout="compact"] .slim dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root[data-layout="compact"] .slim dd { display: inline; font-weight: 600; color: var(--text); overflow-wrap: normal; }
+:root[data-layout="compact"] .slim .cutoff dd::before { content: "Cutoff "; content: "Cutoff " / ""; font-weight: 400; color: var(--muted); }
+/* The warning mark (R87): an icon and the figure's name in a box, never colour alone, on a line the
+   bar already has, so the bar is no taller with it. */
+:root[data-layout="compact"] .slim .warning dd {
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+}
+:root[data-layout="compact"] .slim .warning dd::before { content: "⚠ "; content: "⚠ " / ""; }
+/* The toggle covers the whole bar; the pause control sits above it. */
+.slim-bar .status-toggle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 15px 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.slim-bar .status-toggle:focus-visible { outline-offset: -3px; }
+.status-toggle .chevron { width: 8px; height: 8px; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); transform: translateY(-2px) rotate(45deg); }
+.hud.expanded .status-toggle .chevron { transform: translateY(2px) rotate(-135deg); }
+/* The full status, expanded over the view or the page below the bar; it scrolls when long. */
+:root[data-layout="compact"] .full-status {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 72px);
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+  font-size: 16px;
+  background: rgb(11 13 16 / 0.98);
+  border-bottom: 1px solid #3a4655;
+  pointer-events: auto;
+}
+:root[data-layout="compact"] .full-status dl > div { grid-template-columns: 1fr; margin-bottom: 8px; }

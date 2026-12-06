@@ -1,7 +1,7 @@
 // The title screen (R2), the pause menu and its rules (R16), the settings record and touch
 // targets (R6), driven through accessible roles and labels as the UI test contract says.
 import { expect, test, type Page } from '@playwright/test';
-import { hudValue } from './hud-locator.ts';
+import { expectCompanyName, hudValue } from './hud-locator.ts';
 import { skipTutorial } from './tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
@@ -74,8 +74,9 @@ test.describe('title screen (R2)', () => {
     const input = page.getByLabel('Company name (optional)');
     await expect(input).toHaveAttribute('maxlength', '40');
     await start(page, '  <img src=x onerror=alert(1)> Ltd ');
-    await expect(page.locator('.company')).toHaveText('<img src=x onerror=alert(1)> Ltd');
+    await page.getByRole('button', { name: 'Pause' }).click();
     await expect(page.locator('.company img')).toHaveCount(0);
+    await expectCompanyName(page, '<img src=x onerror=alert(1)> Ltd');
   });
 
   // Verify finding: a refused name was dropped in silence and the once guard stopped a retry.
@@ -95,8 +96,8 @@ test.describe('title screen (R2)', () => {
     await input.fill('Acme Pay');
     await page.getByRole('button', { name: 'Start' }).click();
     await skipTutorial(page);
-    await expect(page.locator('.company')).toHaveText('Acme Pay');
     await expect(clock(page)).toHaveText('Day 1 · 09:00');
+    await expectCompanyName(page, 'Acme Pay');
     await expectRunning(page);
     expect(errors).toEqual([]);
   });
@@ -105,8 +106,9 @@ test.describe('title screen (R2)', () => {
     await page.goto(PREVIEW);
     await page.getByLabel('Company name (optional)').fill('Garage Pay');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.company')).toHaveText('Garage Pay');
     await skipTutorial(page, 'keyboard');
+    await page.keyboard.press('Escape');
+    await expectCompanyName(page, 'Garage Pay');
     await expectRunning(page);
   });
 });
@@ -319,9 +321,10 @@ test('a double tap on Start starts one game', async ({ page }) => {
   await page.goto(PREVIEW);
   await page.getByLabel('Company name (optional)').fill('Garage Pay');
   await page.getByRole('button', { name: 'Start' }).dblclick();
-  await expect(page.locator('.company')).toHaveText('Garage Pay');
+  await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Paused' }).locator('.company')).toHaveText('Garage Pay');
   expect(errors).toEqual([]);
 });
 
