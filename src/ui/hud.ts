@@ -278,6 +278,13 @@ export function createHud(doc: Document, params: Params, options: HudOptions = {
   doc.addEventListener(
     'pointerdown',
     (e) => {
+      // A new press means the folding one is over, however soon it comes (a double tap): what
+      // follows belongs to the new press and must reach what is under it, or a finger lifted
+      // unseen leaves the 3D view thinking it is still held (found by tests/ui/slim-bar-taps.e2e.ts).
+      if (swallowing) {
+        swallowing = false;
+        clearTimeout(swallowTimer);
+      }
       const target = e.target instanceof Element ? e.target : null;
       // Inside the status, or in a screen that replaces play (the pause menu), it is not outside.
       if (!expanded || !compact() || element.contains(target) || target?.closest('dialog[open]') != null) return;
@@ -295,7 +302,10 @@ export function createHud(doc: Document, params: Params, options: HudOptions = {
         if (!swallowing) return;
         stop(e);
         // A press that ends without a click (a drag, or a touch the browser cancelled) lets go soon after.
-        if (type === 'pointerup') swallowTimer = setTimeout(() => (swallowing = false), 500);
+        if (type === 'pointerup') {
+          clearTimeout(swallowTimer);
+          swallowTimer = setTimeout(() => (swallowing = false), 500);
+        }
       },
       { capture: true, passive: false },
     );

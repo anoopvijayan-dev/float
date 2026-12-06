@@ -35,8 +35,11 @@ export function statusWarnings(state: GameState, params: Params): WarnedFigure[]
   // A deadline is at the cutoff of its day, so one on this day falls before the day ends.
   if (disputesQueue(state).some((c) => c.deadlineDay <= state.clock.day)) warned.push('Next deadline');
   if (collateralHeld(state) < collateralRequirement(state, params).required) warned.push('Collateral');
+  // The band, as the sponsor bank and the full status judge it: compared exactly, not on the ratio
+  // rounded for display (11 over 1,695 shows as 0.65% but is below it), and excessive with enough
+  // chargebacks and nothing settled. Found by tests/ui/layout.sweep.test.ts, seed 88.
   const ratio = currentRatio(state, params);
-  if (ratio.applies && ratio.ratioBps !== null && ratio.ratioBps >= params.bank.earlyWarningBps) warned.push('Chargeback ratio');
+  if (ratio.applies && ratio.band !== 'standard') warned.push('Chargeback ratio');
   return warned;
 }
 

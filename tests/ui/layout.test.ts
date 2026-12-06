@@ -88,13 +88,19 @@ describe('statusWarnings (R87)', () => {
 
   it('warns of the ratio at the early-warning threshold once the thresholds apply, not just below it', () => {
     const fiveChargebacks = [1, 1, 1, 1, 1];
-    const at = covered(withRecords(start, { day: 2, chargebackDays: fiveChargebacks, batches: [{ day: 1, payments: 775 }] }));
-    expect(currentRatio(at, PARAMS)).toMatchObject({ applies: true, ratioBps: 65 });
+    // 5 over 769 is 0.6502%, at the threshold; 5 over 770 is 0.6494%, below it although it shows
+    // as 0.65% once rounded. The mark follows the band the sponsor bank and the full status use.
+    const at = covered(withRecords(start, { day: 2, chargebackDays: fiveChargebacks, batches: [{ day: 1, payments: 769 }] }));
+    expect(currentRatio(at, PARAMS)).toMatchObject({ applies: true, ratioBps: 65, band: 'earlyWarning' });
     expect(PARAMS.bank.earlyWarningBps).toBe(65);
     expect(statusWarnings(at, PARAMS)).toEqual(['Chargeback ratio']);
-    const below = covered(withRecords(start, { day: 2, chargebackDays: fiveChargebacks, batches: [{ day: 1, payments: 776 }] }));
-    expect(currentRatio(below, PARAMS)).toMatchObject({ applies: true, ratioBps: 64 });
+    const below = covered(withRecords(start, { day: 2, chargebackDays: fiveChargebacks, batches: [{ day: 1, payments: 770 }] }));
+    expect(currentRatio(below, PARAMS)).toMatchObject({ applies: true, ratioBps: 65, band: 'standard' });
     expect(statusWarnings(below, PARAMS)).toEqual([]);
+    // Enough chargebacks with nothing settled is excessive to the bank, so it warns as well.
+    const none = covered(withRecords(start, { day: 2, chargebackDays: fiveChargebacks }));
+    expect(currentRatio(none, PARAMS)).toMatchObject({ applies: true, ratioBps: null, band: 'excessive' });
+    expect(statusWarnings(none, PARAMS)).toEqual(['Chargeback ratio']);
   });
 
   it('does not warn of a high ratio while too few chargebacks have arrived for the thresholds to apply', () => {
