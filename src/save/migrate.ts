@@ -72,10 +72,13 @@ export function migrateBody(body: unknown, from: number, versioning: Versioning 
  * Null when the text does not say. Used only to tell a newer save from data that cannot be read.
  */
 export function statedVersion(raw: string | null): number | null {
-  if (raw === null || raw.length > MAX_SAVE_LENGTH) return null;
+  // Not refused for the whole text's length: a newer build may allow longer saves than this one, and
+  // its save must still be told apart, or the first save here would write over it (R70). Only the
+  // first line is looked at, and only up to 4,096 characters of it.
+  if (raw === null) return null;
   const at = raw.indexOf('\n');
+  if ((at < 0 ? raw.length : at) > 4096) return null;
   const line = at < 0 ? raw : raw.slice(0, at);
-  if (line.length > 4096) return null;
   try {
     const value: unknown = JSON.parse(line);
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;

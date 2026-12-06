@@ -10,7 +10,7 @@ import { PARAMS } from '../../src/params/params.ts';
 import { gameOf, loadGame, saveKeysFor, readUnreadableCode } from '../../src/save/load.ts';
 import { CURRENT_VERSIONING, MIGRATIONS, chainProblem, migrateBody, readStoredSave, statedVersion, type Migration, type Versioning } from '../../src/save/migrate.ts';
 import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
-import { MAIN_KEYS, MAX_META_LENGTH, META_VERSION, createSaver, freshPosition, metaStatedVersion, separateKeys, type SaveKeys } from '../../src/save/slots.ts';
+import { MAIN_KEYS, MAX_META_LENGTH, MAX_NEWER_META_LENGTH, META_VERSION, createSaver, freshPosition, metaStatedVersion, separateKeys, type SaveKeys } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS, type SaveStorage } from '../../src/save/storage.ts';
 import { tick } from '../../src/sim/core.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
@@ -148,7 +148,8 @@ describe('statedVersion and metaStatedVersion read a version loosely, to tell a 
       expect(statedVersion(raw)).toBeNull();
     const atLimit = newerSave(at(0));
     expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH, ' '))).toBe(2);
-    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH + 1, ' '))).toBeNull();
+    // A newer build may allow longer saves: past this build's limit the first line still says newer (R70).
+    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH + 1, ' '))).toBe(2);
   });
 
   it('reads a header line of up to 4,096 characters, and a meta record up to its limit', () => {
@@ -159,15 +160,18 @@ describe('statedVersion and metaStatedVersion read a version loosely, to tell a 
     expect(line(4096)).toHaveLength(4096);
     expect(statedVersion(`${line(4096)}\n{}`)).toBe(2);
     expect(statedVersion(`${line(4097)}\n{}`)).toBeNull();
-    const meta = JSON.stringify({ version: 2 }).padEnd(MAX_META_LENGTH, ' ');
+    // Past this build's own limit, as a newer build may write a longer record, up to a bound of its own.
+    const meta = JSON.stringify({ version: 2 }).padEnd(MAX_META_LENGTH + 1, ' ');
     expect(metaStatedVersion(meta)).toBe(2);
-    expect(metaStatedVersion(`${meta} `)).toBeNull();
+    const longest = JSON.stringify({ version: 2 }).padEnd(MAX_NEWER_META_LENGTH, ' ');
+    expect(metaStatedVersion(longest)).toBe(2);
+    expect(metaStatedVersion(`${longest} `)).toBeNull();
   });
 
   it('reads a meta record’s version, a newer build’s included', () => {
     expect(metaStatedVersion(metaFor('a', 1))).toBe(1);
     expect(metaStatedVersion(JSON.stringify({ version: 2, slots: ['x'] }))).toBe(2);
-    for (const raw of [null, '{', '[2]', 'null', '2', JSON.stringify({ version: 0 }), JSON.stringify({ version: 1.5 }), JSON.stringify({ version: '2' }), JSON.stringify({ version: 2, pad: 'x'.repeat(512) })])
+    for (const raw of [null, '{', '[2]', 'null', '2', JSON.stringify({ version: 0 }), JSON.stringify({ version: 1.5 }), JSON.stringify({ version: '2' }), JSON.stringify({ version: 2, pad: 'x'.repeat(MAX_NEWER_META_LENGTH) })])
       expect(metaStatedVersion(raw)).toBeNull();
   });
 });

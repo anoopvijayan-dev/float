@@ -35,6 +35,8 @@ export function separateKeys(version: number): SaveKeys {
 export const META_VERSION = 1;
 /** A stored meta record longer than this is refused unread. */
 export const MAX_META_LENGTH = 512;
+/** The longest meta record read only for the version it states (R70): far above any this build writes. */
+export const MAX_NEWER_META_LENGTH = 64 * 1024;
 
 export interface SaveMeta {
   readonly version: typeof META_VERSION;
@@ -73,7 +75,9 @@ export function parseMeta(raw: string | null): SaveMeta | null {
  * when it does not say. A meta record above META_VERSION was written by a newer build (R70).
  */
 export function metaStatedVersion(raw: string | null): number | null {
-  if (raw === null || raw.length > MAX_META_LENGTH) return null;
+  // Read past MAX_META_LENGTH, up to a bound of its own: a newer build may write a longer meta record
+  // (T26 adds to it), and taking that for damage would let this build's first save write over it.
+  if (raw === null || raw.length > MAX_NEWER_META_LENGTH) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;

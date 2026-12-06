@@ -96,3 +96,42 @@ test('with a save of this version, no newer-version note is shown', async ({ pag
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your saved game is from a newer version' })).toHaveCount(0);
 });
+
+test('two tabs playing after a rollback both save, and neither writes over the newer save (R70, two writers)', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await page.goto(PREVIEW);
+  const newer = newerSaves();
+  await page.evaluate((items) => {
+    localStorage.clear();
+    localStorage.setItem('float.founder.settings', JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false }));
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+  }, newer);
+  await page.reload();
+  // A second tab in the same browser, so the two share storage.
+  const other = await context.newPage();
+  const otherErrors = watchErrors(other);
+  await other.goto(PREVIEW);
+  for (const [tab, name] of [[page, 'Tab One Pay'], [other, 'Tab Two Pay']] as const) {
+    await expect(tab.getByRole('heading', { name: 'Your saved game is from a newer version' })).toBeVisible();
+    await tab.getByLabel('Company name (optional)').fill(name);
+    await tab.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(tab);
+  }
+  // Both save, back and forth, as two tabs going to the background in turn would.
+  for (let i = 0; i < 4; i++) {
+    for (const tab of [page, other]) {
+      await setHidden(tab, true);
+      await setHidden(tab, false);
+    }
+  }
+  const after = await stored(page);
+  for (const key of Object.values(MAIN)) expect(after[key]).toBe(newer[key]);
+  // The separate slots hold a save of this build that a fresh visit can continue.
+  const meta = JSON.parse(after[SEPARATE.meta] as string) as { current: 'a' | 'b' };
+  expect(after[SEPARATE[meta.current]]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+  await other.close();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your saved game is from a newer version' })).toBeVisible();
+  await expect(page.getByText(/^Saved in this browser: Tab (One|Two) Pay, Day 1 · \d\d:\d\d$/)).toBeVisible();
+  expect([...errors, ...otherErrors]).toEqual([]);
+});
