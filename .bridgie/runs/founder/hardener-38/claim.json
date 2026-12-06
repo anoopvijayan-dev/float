@@ -1,0 +1,71 @@
+{
+  "task": "T25",
+  "claims": [
+    {
+      "text": "Failure mode (R70, two writers across versions), GAP FOUND AND FIXED: a tab of this build left open while a newer build saves in another tab used to write its next autosave over the newer save in the main slots. createSaver now reads the slots before each save and refuses to write (returns false, writes nothing) if any slot or the meta record states a newer version. It uses newerStated in slots.ts, the same rule loadGame now uses, so this build never writes into slots it would not load. Kept as a real two-tab browser test.",
+      "proof_cmd": "npx playwright test tests/save/migrate.crossversion.e2e.ts (before the guard, then after)",
+      "proof_output": "Before: 1 failed [desktop]. Expected slot content {\"format\":\"float.founder.save\",\"version\":2,\"build\":\"next\",...}, received {\"format\":\"float.founder.save\",\"version\":1,\"build\":\"params-11.state-1\",...} (this build overwrote the newer save). After: passes on desktop, phone and iphone-webkit; the slot and the meta record are both byte-identical to what the newer tab wrote."
+    },
+    {
+      "text": "Seeded sweep of the two-writer interleaving: this build's saver against a newer writer that does full, torn and meta-only saves at random steps, with injected write failures. A plain model decides when saves must be refused. Mutation check: with the guard disabled, the sweep fails.",
+      "proof_cmd": "npx vitest run --project unit tests/save/migrate.twowriters.test.ts (with the guard, then with `if (false && newerStated(...))`)",
+      "proof_output": "With the guard: Tests 3 passed (1000 interleavings, seed 20261208; >1/4 of the runs reach the newer state; >100 refused saves). With the guard disabled: 2 failed, first at 'run 0 step 6: expected true to be false'."
+    },
+    {
+      "text": "R69: an older save is migrated in memory, and the original stays in storage until the migrated save is written (refused and torn saves leave it as stored; after a successful save it is the backup). P9: ledger balances, day, merchants, staff and rules are kept (60 bot games from seed 20261207, plus 3 frozen v1 fixtures). These are the implementer's sweeps, re-run after my change. The P9 sweep's saver now says it writes test format 3, so the guard does not take its test format 2 originals for newer saves.",
+      "proof_cmd": "npx vitest run --project unit tests/save",
+      "proof_output": "Test Files 15 passed (15); covers migrate.test.ts, migrate.sweep.test.ts (60 games seed 20261207; 300 R70 storage runs seed 20261208), migrate.probe.test.ts (2000 mutations seed 20261206; 1500 random-storage runs), migrate.fixtures.test.ts, migrate.twowriters.test.ts"
+    },
+    {
+      "text": "R70: in a real browser, a newer save is left untouched and reported, and a new game is saved in separate slots and continued on the next visit. Two tabs of this build playing after a rollback never write the main keys.",
+      "proof_cmd": "npx playwright test tests/save/migrate",
+      "proof_output": "12 passed (12.8s): migrate.e2e.ts x3 and migrate.crossversion.e2e.ts x1, on desktop, phone and iphone-webkit"
+    },
+    {
+      "text": "Idempotency: loading never writes, and repeated loads give the same outcome. Proven by the loadGame random-storage sweep (expects s.writes == [] and storage unchanged after every load).",
+      "proof_cmd": "npx vitest run --project unit tests/save/migrate.probe.test.ts",
+      "proof_output": "passed: 1500 runs, seed 20261207 (SEED+1), never writes; 'newer' matches the independent model"
+    },
+    {
+      "text": "Security / trust boundary (stands in for authz: a static page with no identity, so the entry points are stored saves and pasted codes). The migrated body goes through parseBody (prototype keys refused before any migration runs) and the full schema after it. statedVersion and metaStatedVersion read only bounded text (first line <= 4096 chars; meta <= 64 KB) and never throw. The importCode path for a newer-version code maps to 'unsupported version'.",
+      "proof_cmd": "npx vitest run --project unit tests/save/migrate.test.ts tests/save/code*.test.ts",
+      "proof_output": "passed, including 'refuses a prototype key in an older body before any migration runs' (spy migration never ran) and the 'says nothing for anything else' bounds cases"
+    },
+    {
+      "text": "Performance: the new pre-save guard reads both slots and the meta record, parsing only first lines. Measured in a real browser with two 500 KB slots.",
+      "proof_cmd": "scratch Playwright probe (deleted after the run): 200 x (2 getItem of 500 KB + first-line JSON.parse)",
+      "proof_output": "PERF ms per guard check: 0.015 (desktop), 0.016 (phone), 0.000 (iphone-webkit)"
+    },
+    {
+      "text": "Rollback: the change is forward-only and reversible by revert. Reverting T25 leaves the float.founder.save.vN.* keys orphaned and harmless. T24 and T25 builds both write format 1, so saves cross a revert either way. The guard adds no data and no setting.",
+      "proof_cmd": "git diff --stat HEAD -- src/save",
+      "proof_output": "only src/save/load.ts and src/save/slots.ts changed by the hardener; there is no storage-format change (SAVE_VERSION and META_VERSION are unchanged at 1)"
+    },
+    {
+      "text": "Observability: not applicable beyond what exists. The page sends nothing by design (D28). Migration and newer-save outcomes surface to the player as the backup notice or the newer-version note, and as LoadOutcome.migratedFrom/why for tests.",
+      "proof_cmd": "grep -n 'migratedFrom\\|why' src/save/load.ts",
+      "proof_output": "FoundGame carries migratedFrom on current/backup and why on backup; main.ts shows createNewerSave on kind 'newer'"
+    },
+    {
+      "text": "Docs: the slots.ts header and createSaver doc comment explain the pre-save newer check and the shared rule (newerStated). load.ts now reuses newerStated instead of a private copy.",
+      "proof_cmd": "grep -n 'newerStated' src/save/load.ts src/save/slots.ts",
+      "proof_output": "slots.ts: export function newerStated(...) plus its use in save(); load.ts:129 const newer = newerStated(main.a, main.b, main.meta, versioning.version)"
+    },
+    {
+      "text": "All verify gates pass in the worktree after the changes.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint ok; typecheck ok; build ok (CSP ok on play/index/notes/record); unit: 102 files, 1625 tests passed; contracts: 1 file, 4 passed; e2e: 256 passed, 44 skipped (22.4m), exit 0"
+    }
+  ],
+  "files_changed": [
+    "src/save/slots.ts",
+    "src/save/load.ts",
+    "tests/save/migrate.sweep.test.ts",
+    "tests/save/migrate.twowriters.test.ts",
+    "tests/save/migrate.crossversion.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-Csf1M_px.js",
+    "docs/play/assets/index-BK-QeDV7.js"
+  ],
+  "notes": "Gaps for the owner (design, not code): (1) A save code holding an older format can only be migration-tested once a real format 2 exists: importCode takes no Versioning to inject. Add an import test with the first real migration. (2) A newer meta record alone (META_VERSION bumped while SAVE_VERSION stays 1, e.g. if T26 bumps the meta version) makes this build treat a readable format-1 game as newer and hide it behind the separate slots. This is safe, since nothing is lost, but players lose sight of their game. T26 should add to the meta record without bumping META_VERSION, or the rule should look at slot versions only. (3) The separate slots are keyed by this build's format: a player who played in float.founder.save.v1.* after a rollback will not see that game from a fix-forward v2 build while the main slots still hold v3. Decide whether vN-1 separate slots should be offered. (4) SAVE_FORMAT ('float.founder.save') must never change, or newer saves stop being recognised and fall to the 'unreadable' path, where the first save overwrites them. Consider a contract test pinning it. (5) A newer save whose header line is over 4096 characters is not recognised as newer, for the same reason (headers today are about 120 characters). (6) When the new guard refuses a save in an old tab, it fails silently, as any failed save does. Telling the player that a newer version is open elsewhere is UX for T26 (R72, generation counter). Changes are uncommitted in the worktree; docs/play assets were rebuilt by npm run build."
+}
