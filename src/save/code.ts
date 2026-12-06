@@ -12,10 +12,13 @@
 // A pasted code is untrusted. It is checked in this order, and the first failure is the answer:
 // its length, its prefix and version, its form, its checksum, the size it unpacks to (stopped as soon
 // as it passes the limit, so a small code cannot unpack into a huge one), the text being UTF-8, the
-// save's own header, version and checksum, and the full schema of the state. Nothing in it is ever
+// save's own header, version and checksum, the full schema of the state, and a trial of a few days'
+// play on a copy (validate.ts trialRun). Nothing in it is ever
 // run, and the caller changes the current game only when the answer is ok (P10).
 
+import { PARAMS } from '../params/params.ts';
 import type { GameState } from '../sim/state.ts';
+import { trialRun } from './validate.ts';
 import { BUILD_ID, MAX_SAVE_LENGTH, checksum, readSave, serialiseSave } from './serialise.ts';
 import { UNREADABLE_PREFIX } from './load.ts';
 
@@ -183,7 +186,9 @@ export async function importCode(input: unknown): Promise<ImportResult> {
   }
 
   const read = readSave(save);
-  if (read.ok) return { ok: true, state: read.state };
+  // A game that passes the schema but that the core cannot play on (records that name records the
+  // save does not hold, one listed twice) is refused here, before it can replace the game in play.
+  if (read.ok) return trialRun(read.state, PARAMS) === null ? { ok: true, state: read.state } : fail('invalid');
   if (read.reason === 'unsupported version') return fail('unsupported version');
   // The code's own checksum held, so a save inside that does not read was made that way: not a
   // header, a checksum or JSON that does not match, or a state the schema refuses. (It cannot be too

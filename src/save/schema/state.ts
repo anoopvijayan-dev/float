@@ -4,7 +4,7 @@
 // it accepts is pinned to GameState at the foot of this file, so the two cannot drift apart without
 // the typecheck failing. Amounts are whole pence (R18), and each ledger posting must balance (R19).
 
-import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, RATIO_BANDS, STAFF_ROLES } from '../../params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, PARAMS, RATIO_BANDS, STAFF_ROLES } from '../../params/params.ts';
 import { MAX_COMPANY_NAME_LENGTH } from '../../sim/core.ts';
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS } from '../../sim/ledger.ts';
 import { CORE_JOBS } from '../../sim/staff/hiring.ts';
@@ -21,8 +21,22 @@ const text = str(2000);
 const count = int(0);
 const day = int(1);
 const minute = int(0, 24 * 60);
-const pence = int();
-const bps = int();
+/**
+ * The largest single amount a save may hold: £100m, far past anything a game reaches. Bounding each
+ * amount keeps every sum the game takes over a save (at most a few hundred thousand amounts fit in
+ * MAX_SAVE_LENGTH) inside the safe integers, so a crafted save cannot make the ledger overflow.
+ */
+export const MAX_AMOUNT_PENCE = 10_000_000_000;
+/** A signed amount: a ledger line, a change or a figure that a sign gives a direction. */
+const pence = int(-MAX_AMOUNT_PENCE, MAX_AMOUNT_PENCE);
+/** An amount that is never negative: a payment, a chargeback and its fee, a refund, a hold, a salary. */
+const amount = int(0, MAX_AMOUNT_PENCE);
+/** A rate or a probability in basis points, from 0 to 100%: the core refuses any other (money.ts). */
+const bps = int(0, 10_000);
+/** A ratio in basis points, which can pass 100% when chargebacks outnumber settled payments. */
+const ratio = int(0);
+/** A staff member's skill, from 1 to the parameters' top level (coaching stops there). */
+const skill = int(1, PARAMS.staff.maxSkill);
 const uint32 = int(0, 0xffffffff);
 
 const staffHolder = pattern<`staff-${number}`>(/^staff-\d{1,9}$/);
@@ -37,7 +51,8 @@ const stationAction = lit(...new Set(RULE_STATIONS.flatMap((s) => STATION_ACTION
 const fallbackAction = either(stationAction, lit('judgement'));
 
 const rng = obj({ s: tuple(uint32, uint32, uint32, uint32) });
-const clock = obj({ day, msIntoDay: count });
+// Time into the day is always short of a full day: the clock ends the day on reaching it.
+const clock = obj({ day, msIntoDay: int(0, PARAMS.clock.realMsPerBusinessDay - 1) });
 
 const postingLine = obj({ account, amount: pence });
 const posting = refine(obj({ id, seq: int(1), currency: lit('GBP'), day, minute, memo: text, lines: arr(postingLine) }), (p, path) =>
@@ -48,7 +63,7 @@ const ledger = obj({ currency: lit('GBP'), postings: arr(posting), nextSeq: int(
 
 const reserveSetting = tagged('kind', {
   rolling: obj({ kind: lit('rolling'), bps }),
-  fixed: obj({ kind: lit('fixed'), targetPence: pence }),
+  fixed: obj({ kind: lit('fixed'), targetPence: amount }),
 });
 const merchant = obj({
   id: pattern<string>(/^[a-z0-9-]{1,32}$/),
@@ -70,7 +85,8 @@ const payment = obj({
   day,
   arrivalMs: count,
   signals: obj({
-    amount: pence,
+    // A payment is for at least a penny: the ledger refuses a zero line.
+    amount: int(1, MAX_AMOUNT_PENCE),
     cardLast4: pattern<string>(/^\d{4}$/),
     cardAgeDays: count,
     cardCountry: str(8),
@@ -132,7 +148,7 @@ const reserves = obj({
       releasePostingId: nullable(id),
     }),
   ),
-  uses: arr(obj({ holdId: id, merchantId: id, chargebackId: id, amount: pence, day })),
+  uses: arr(obj({ holdId: id, merchantId: id, chargebackId: id, amount, day })),
   changes: arr(obj({ merchantId: id, day, minute, from: reserveSetting, to: reserveSetting })),
   nextHoldSeq: int(1),
 });
@@ -146,8 +162,8 @@ const disputes = obj({
       paymentId: id,
       merchantId: id,
       reason,
-      amount: pence,
-      fee: pence,
+      amount,
+      fee: amount,
       approvedBy: obj({ by: holder, day, minute }),
       heldBy: holder,
       arrivedDay: day,
@@ -179,12 +195,12 @@ const disputes = obj({
 const refunds = obj({
   rng,
   scheduled: arr(obj({ paymentId: id, approvedDay: day, refundDay: day })),
-  items: arr(obj({ id, paymentId: id, merchantId: id, amount: pence, day, minute, postingId: id, batchId: nullable(id) })),
+  items: arr(obj({ id, paymentId: id, merchantId: id, amount, day, minute, postingId: id, batchId: nullable(id) })),
   nextSeq: int(1),
 });
 
 const period = { period: int(1), fromDay: day, toDay: day } as const;
-const periodRatio = { ...period, chargebacks: count, settled: count, ratioBps: nullable(bps), applies: bool, band } as const;
+const periodRatio = { ...period, chargebacks: count, settled: count, ratioBps: nullable(ratio), applies: bool, band } as const;
 const review = obj({
   ...periodRatio,
   day,
@@ -230,7 +246,7 @@ const bank = obj({
     }),
   ),
   reviews: arr(review),
-  founderLoans: arr(obj({ day, minute, amount: pence, postingId: id, covers: text })),
+  founderLoans: arr(obj({ day, minute, amount, postingId: id, covers: text })),
   deferredTermination: nullable(int(1)),
   runEnd: nullable(obj({ day, minute, cause: lit('cashShortfall', 'terminated'), debit: nullable(uncovered), period: nullable(int(1)), chain: arr(chainLink) })),
 });
@@ -242,7 +258,7 @@ const tutorial = obj({
   chargebackPaymentId: nullable(id),
 });
 
-const candidate = { id: pattern<string>(/^staff-\d{1,9}$/), role: lit(...STAFF_ROLES), name: id, skill: int(), salaryPence: pence, capacity: count } as const;
+const candidate = { id: pattern<string>(/^staff-\d{1,9}$/), role: lit(...STAFF_ROLES), name: id, skill, salaryPence: amount, capacity: count } as const;
 const staffMember = obj({ ...candidate, hiredDay: day, hiredMinute: minute });
 const staff = obj({
   rng,
