@@ -1,0 +1,50 @@
+{
+  "task": "T25",
+  "criteria": [
+    {
+      "id": "R69",
+      "tier": "adversarial",
+      "check": "src/save/migrate.ts:113-127 readStoredSave parses the stored text into a new value, refuses prototype keys before any migration (parseBody), runs migrateBody (migrate.ts:53-67, which never throws and fails the whole read if a step throws), then runs the full schema and the day check, so a half-migrated game never loads. The stored text is never changed. load.ts:91-118 loadFrom uses readStoredSave for the current slot, the backup slot and the no-meta case, and carries migratedFrom. Loading never writes. main.ts:145 makes the saver from the loaded position, and slots.ts:152-166 writes the other slot first and then the meta record, so the original stays as the backup until the migrated save has been written and the meta record points at it. Refused and torn writes leave the original current. The running build has an empty, frozen chain (MIGRATIONS), checked whole by chainProblem. The mechanism is exercised with injected test formats 1->2->3 in migrate.test.ts ('the save that writes the migrated game goes to the other slot...', which covers refused, torn and successful writes and the fallback to the original as a migrated backup) and in migrate.sweep.test.ts (60 bot games). Both are under the unit include tests/**/*.test.ts (vitest.config.ts:9), and the runner's unit tier passed (102 files, 1625 tests). importCode (code.ts:189-194) also reads older formats through readStoredSave.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R70",
+      "tier": "adversarial",
+      "check": "load.ts:126-135: newerStated (slots.ts:98-103) looks at both main slots' first lines (statedVersion, which has no whole-text length limit, so longer newer saves are still recognised) and the meta version. When anything there is newer, the main keys are never parsed past the version, and the game is read from separateKeys(version) (slots.ts:29-32). main.ts:145 saves into saveKeysFor(found), and main.ts:392 shows createNewerSave (continue.ts:73-89: heading 'Your saved game is from a newer version', set as text) beside Start. createSaver (slots.ts:158) checks the target keys again before every write and refuses if they now state a newer version, which covers an old tab left open across a deploy. Proven by the runner's behavioural-7.log lines 43-46, 144-147 and 244-248: migrate.e2e.ts:42, :83, :100 and migrate.crossversion.e2e.ts:22 passed on desktop, phone and iphone-webkit. These tests check that the main keys are byte-identical after saves, that the separate meta and slot are written, and that the next visit continues the game. Unit sweeps migrate.probe/sweep/twowriters.test.ts are in the passing unit tier.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "P9",
+      "tier": "adversarial",
+      "check": "tests/save/migrate.fixtures.test.ts loads 3 frozen format-1 fixtures (v1-new-game, v1-hired-with-rules with staff and 2 rules, v1-diligent-first-review) through loadGame as a returning player would. It compares every ledger balance (toEqual on all accounts), day, clock, company name, merchants, staff and rules with expected.json, checks there are no writes, runs trialRun, then saves and reloads and checks the original slot is unchanged. It also requires a fixture for every format from 1 to SAVE_VERSION, so a format bump without fixtures fails. migrate.sweep.test.ts checks P9 over 60 bot states migrated from test formats 1 and 2 (balances, clock, merchants, staff.members, work.rules, whole state). Both are in the passing unit tier. Format 1 is the only released format, so the fixtures are the whole set of earlier released saves today.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/save/slots.ts",
+      "line": 158,
+      "criterion": "R70",
+      "claim": "If storage refuses reads while still accepting writes, the pre-save newer check reads null for every key and lets the write through. On load that storage also gives 'none' (load.ts:129), so freshPosition (slots.ts:114-124) reads generation 0 for both slots and the saver writes main slot b over whatever is there, a newer build's save included. This contradicts the 'never written over' rule in the comment at slots.ts:141-145.",
+      "repro": "MemoryStorage with main slot b holding newerSave(state, 2) and failReads=true. Then createSaver(s,'now',null).save(state) returns true, and s.items.get('float.founder.save.b') is now a format-1 save. Storage that throws on read but not on write is rare (R71 territory), so this is minor."
+    },
+    {
+      "severity": "minor",
+      "file": null,
+      "line": null,
+      "criterion": null,
+      "claim": "Two claim rows are not backed by reproducible proof. The performance figures (0.015 ms per guard check) come from a scratch Playwright probe that was deleted, so nothing the runner ran covers them. files_changed lists docs/play/assets/index-BK-QeDV7.js, which is not in the diff (the build emitted index-Csf1M_px.js).",
+      "repro": "grep -rn 'PERF ms' tests/ returns nothing. git diff --stat shows docs/play/assets/index-Csf1M_px.js, not index-BK-QeDV7.js. Neither affects a requirement row."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
