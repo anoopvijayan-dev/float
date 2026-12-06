@@ -2,7 +2,9 @@
 // - launch off: the game goes to docs/play/ (noindex) and the holding page stays at the root,
 //   its inline styles moved to docs/holding.css so it too is served under the CSP;
 // - launch on: the game takes the root and the holding page is kept at docs/holding/.
-// Either way the model notes page is generated at docs/notes/ from the parameters the game uses (R59).
+// Either way the model notes page is generated at docs/notes/ from the parameters the game uses (R59),
+// and the build record at docs/record/ from the owner's publish list, failing the build rather than
+// publish anything the list leaves out (R64).
 // Every page the build writes carries the CSP and is audited before the build succeeds (R77).
 // The build never empties docs/ as a whole: og.jpg, garage.jpg and .nojekyll stay.
 // Usage: node scripts/build.ts   (override a flag with FLOAT_FLAG_<NAME>=on|off)
@@ -15,6 +17,7 @@ import { createViteConfig } from '../vite.config.ts';
 import { resolveFlags, type Flags } from '../src/params/flags.ts';
 import { PARAMS } from '../src/params/params.ts';
 import { writeNotes } from './build-notes.ts';
+import { writeRecord } from './build-record.ts';
 import { CSP, GAME_MARKER } from './csp.ts';
 
 export { CSP, GAME_MARKER } from './csp.ts';
@@ -226,7 +229,7 @@ export interface BuildOptions {
 }
 
 export interface BuildResult {
-  /** Where the game was written: docs/play/ before launch, docs/ after. The notes are at docs/notes/. */
+  /** Where the game was written: docs/play/ before launch, docs/ after. The notes are at docs/notes/, the record at docs/record/. */
   gameDir: string;
   /** Every HTML page this build wrote, all of which passed the audit. */
   pages: string[];
@@ -290,6 +293,8 @@ async function buildLocked({ docsDir, flags, logLevel }: BuildOptions): Promise<
 
   // The notes page belongs with the game: noindex while the game is only a preview (R80).
   audits.push([writeNotes(docsDir, PARAMS, flags), true]);
+  // So is the build record (R64).
+  audits.push([writeRecord(docsDir, flags), true]);
 
   const nojekyll = join(docsDir, '.nojekyll');
   if (!existsSync(nojekyll)) writeFileSync(nojekyll, '');

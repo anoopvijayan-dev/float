@@ -23,9 +23,13 @@ const filesUnder = (dir: string): string[] =>
     .filter((e) => e.isFile())
     .map((e) => join(e.parentPath, e.name));
 
+// The build record (R64) publishes the requirements and test results as text, and they name these
+// markers in prose; it carries no script at all, which is checked instead.
+const RECORD = /^record[\\/]/;
+
 const markersIn = (dir: string) => {
   const found: string[] = [];
-  for (const file of filesUnder(dir)) {
+  for (const file of filesUnder(dir).filter((f) => !RECORD.test(f.slice(dir.length + 1)))) {
     const text = readFileSync(file, 'utf8');
     for (const marker of [...MARKERS, ...TEST_HOOKS]) if (text.includes(marker)) found.push(`${file.slice(dir.length + 1)}: ${marker}`);
   }
@@ -55,6 +59,9 @@ describe('production builds carry no debug hooks (R78)', () => {
       // made import.meta.env.DEV true in this very build and emitted a debug chunk; main.ts tests MODE.)
       expect(scripts.map((f) => f.slice(gameDir.length + 1))).toEqual([expect.stringMatching(/^assets[\\/]index-[\w-]+\.js$/)]);
       expect(markersIn(docs)).toEqual([]);
+      const record = filesUnder(join(docs, 'record')).map((f) => f.slice(docs.length + 1));
+      expect(record.sort()).toEqual([join('record', 'icon.svg'), join('record', 'index.html'), join('record', 'record.css')]);
+      expect(readFileSync(join(docs, 'record', 'index.html'), 'utf8')).not.toMatch(/<script/i);
     });
   }
 
