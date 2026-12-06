@@ -763,12 +763,12 @@
         "src/ui/share.ts",
         "tests/site/record.test.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T22",
-      "evidence": null,
-      "escalation": "attempt 1 of 3 failed: hardener run failed (see .bridgie/runs/founder)"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-31/evidence.json",
+      "escalation": "attempt 2 of 3 fail: R63 fail (Report and pause menu both render createLinks + createShareControl (src/ui/report.ts createReport; src/ui/menu.ts showMain). Notes link via notesLink, record link via recordHref ('../record/' before launch, 'record/' after; src/ui/share.ts:27-29), both target=_blank so the run is kept. Share: shareResult tries navigator.share, then clipboard.writeText, then a read-only textarea (share.ts:72-90); shareText holds day, cash, staff count, the typed company name (or 'My payments company') and optional first-review outcome, ending with GAME_URL, which matches the site root used by docs/index.html:12. Runner e2e record.e2e.ts:82/107/116/129/144 and report.e2e.ts:54 passed on desktop, phone and iphone-webkit (behavioural-7.log lines 55-63, 142-150, 228-236); share.test.ts in passing unit tier. GAP: the 'maker's LinkedIn profile' link is MAKER_LINKEDIN_URL = 'https://www.linkedin.com/' (src/ui/share.ts:20), LinkedIn's home page, not the maker's profile; no profile URL exists anywhere in the repository (only a third party's in research.md).); behavioural:7 fail (npm run test:e2e); major: R63 requires a link to the maker's LinkedIn profile on the report and pause menu, but MAKER_LINKEDIN_URL is 'https://www.linkedin.com/' (LinkedIn home), so the link labelled 'The maker on LinkedIn' does not reach the maker's profile. The tests only assert the href starts with https://www.linkedin.com/, so they pass against the placeholder. No profile URL exists in the repository to supply it. at src/ui/share.ts:20; reviewer verdict fail"
     },
     {
       "id": "T23",
