@@ -87,7 +87,7 @@ test('the pause menu links the notes, the record and the maker’s LinkedIn prof
   const linkedIn = menu.getByRole('link', { name: 'The maker on LinkedIn' });
   await expect(notes).toHaveAttribute('href', '../notes/');
   await expect(record).toHaveAttribute('href', '../record/');
-  await expect(linkedIn).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\//);
+  await expect(linkedIn).toHaveAttribute('href', 'https://www.linkedin.com/in/anoop-vijayan-580362128');
   await expect(linkedIn).toHaveAttribute('rel', 'noopener noreferrer');
   for (const link of [notes, record, linkedIn]) {
     await expect(link).toHaveAttribute('target', '_blank');

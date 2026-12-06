@@ -98,7 +98,7 @@ test('after the first review that follows the first staff mistake, the report sh
   await expect(record).toHaveAttribute('href', '../record/');
   await expect(record).toHaveAttribute('target', '_blank');
   const linkedIn = report.getByRole('link', { name: 'The maker on LinkedIn' });
-  await expect(linkedIn).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\//);
+  await expect(linkedIn).toHaveAttribute('href', 'https://www.linkedin.com/in/anoop-vijayan-580362128');
   await expect(linkedIn).toHaveAttribute('target', '_blank');
 
   // Share my result copies the run with the first review, and nothing personal (R63).

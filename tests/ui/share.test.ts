@@ -243,8 +243,11 @@ describe('the links (R63)', () => {
     expect(list.find('li')).toHaveLength(3);
   });
 
-  it('points the maker link at LinkedIn over https', () => {
-    expect(MAKER_LINKEDIN_URL).toMatch(/^https:\/\/www\.linkedin\.com\/(in\/[\w-]+\/)?$/);
+  it('points the maker link at the maker’s own LinkedIn profile, not LinkedIn’s home page', () => {
+    expect(MAKER_LINKEDIN_URL).toBe('https://www.linkedin.com/in/anoop-vijayan-580362128');
+    const list = createLinks(doc, { notesHref: '../notes/', recordHref: '../record/' }) as unknown as FakeElement;
+    const maker = list.find('a').find((a) => a.textContent === LINKEDIN_LINK_TEXT);
+    expect(maker?.href).toBe('https://www.linkedin.com/in/anoop-vijayan-580362128');
   });
 });
 

@@ -13,11 +13,8 @@ import { TITLE, notesLink } from './title.ts';
 /** The site root, where the launched game is served (R79); the share text links it. */
 export const GAME_URL = 'https://anoopvijayan-dev.github.io/float/';
 
-/**
- * The maker's LinkedIn profile. OWNER TO SET before launch: the repository holds no profile URL, and
- * a guessed one could be someone else's, so until then the link opens LinkedIn's home page.
- */
-export const MAKER_LINKEDIN_URL = 'https://www.linkedin.com/';
+/** The maker's LinkedIn profile, as the owner gave it (R63). */
+export const MAKER_LINKEDIN_URL = 'https://www.linkedin.com/in/anoop-vijayan-580362128';
 
 export const RECORD_LINK_TEXT = 'Build record: every decision and test behind the game';
 export const LINKEDIN_LINK_TEXT = 'The maker on LinkedIn';
