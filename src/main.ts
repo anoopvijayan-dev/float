@@ -1,5 +1,6 @@
 import './style.css';
 import './ui/styles/touch.css';
+import { createAutosave } from './app/autosave.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { displayMode, type Fallback } from './app/mode.ts';
@@ -18,8 +19,12 @@ import {
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
+import { loadGame } from './save/load.ts';
+import { BUILD_ID } from './save/serialise.ts';
+import { createSaver } from './save/slots.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
+import { createContinueDetail, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
@@ -46,7 +51,9 @@ import type { GameState } from './sim/state.ts';
 // fixed-step loop and stops with the pause rules; a tutorial prompt and the hiring screen stop it too
 // (R16, R61). When hiring unlocks the game prompts the first hire, and each hire gets a desk in the
 // garage (R45, R47).
-// Later tasks add saving and continuing.
+// The game saves itself in this browser and offers to continue it on the next visit (R65); a
+// current save that cannot be read gives way to its backup, said so, and when neither can be read
+// the title screen offers a new game and the unreadable data as a save code (R68).
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -126,6 +133,11 @@ async function boot(app: HTMLElement): Promise<void> {
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
+  // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
+  const saved = loadGame(storage);
+  const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null);
+  const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
+  const saveNotice = createSaveNotice(document, PARAMS);
   const gameOver = createGameOver(document, runEnd);
   store.subscribe((state, events) => {
     gameOver.update(state, runEnd.rewindDay());
@@ -158,6 +170,11 @@ async function boot(app: HTMLElement): Promise<void> {
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
+  // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosave.saveNow('hidden');
+  });
+  window.addEventListener('pagehide', () => autosave.saveNow('hidden'));
   // No game time passes while the hiring screen is open (R16).
   onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
   // Nor while the rules builder is open (R16).
@@ -310,7 +327,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Shown as text only, never as markup.
     company.textContent = store.state.companyName;
     desk.update(store.state);
-    app.replaceChildren(bar, switchNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
+    app.replaceChildren(bar, switchNotice.element, saveNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();
@@ -323,6 +340,7 @@ async function boot(app: HTMLElement): Promise<void> {
       else menu.show();
     });
     playing = true;
+    autosave.start();
     syncView();
     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
@@ -331,15 +349,21 @@ async function boot(app: HTMLElement): Promise<void> {
     return null;
   };
 
-  app.replaceChildren(
-    createTitle(document, {
-      canContinue: false,
-      preview: !flags.launch,
-      notesHref: notes,
-      onStart: play,
-      onContinue: () => void play(''),
-    }).element,
-  );
+  const title = createTitle(document, {
+    canContinue: saved.kind === 'current' || saved.kind === 'backup',
+    preview: !flags.launch,
+    notesHref: notes,
+    onStart: play,
+    onContinue: () => {
+      if (saved.kind !== 'current' && saved.kind !== 'backup') return;
+      runEnd.restart(saved.state);
+      void play('');
+      if (saved.kind === 'backup') saveNotice.showBackup(saved.state);
+    },
+  });
+  if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+  if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
+  app.replaceChildren(title.element);
   // After the title screen is drawn, so the 3D set-up never delays it (R3).
   window.setTimeout(() => syncView(), 0);
 }
