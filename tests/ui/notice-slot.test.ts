@@ -72,6 +72,12 @@ describe('the event feed in the notice slot (R57, R86)', () => {
     expect([...RAISED_ON_THEIR_OWN].sort()).toEqual(['collateralToppedUp', 'fined', 'staffMistake']);
     const as = (key: string, kind: string) => ({ ...entry(key), kind });
     for (const kind of RAISED_ON_THEIR_OWN) {
+      // A staff mistake's first cost is the one that raises its incident (key '<inc>:1').
+      const key = kind === 'staffMistake' ? 'inc-1:1' : 't';
+      expect(feedNoticeView([as(key, kind)], new Set()), kind).toBeNull();
+      expect(feedNoticeView([as(key, kind), as('b', 'reserveHeld'), as('a', 'payroll')], new Set()), kind).toEqual({ heading: 'Title b', text: 'Text b. 1 more new entry is in the event feed.' });
+    }
+    for (const kind of ['collateralToppedUp', 'fined']) {
       expect(feedNoticeView([as('t', kind)], new Set()), kind).toBeNull();
       // Newest, but raised elsewhere: the next one is offered, and not counted.
       expect(feedNoticeView([as('t', kind), as('b', 'reserveHeld'), as('a', 'payroll')], new Set()), kind).toEqual({ heading: 'Title b', text: 'Text b. 1 more new entry is in the event feed.' });
@@ -81,6 +87,22 @@ describe('the event feed in the notice slot (R57, R86)', () => {
       expect(feedNoticeView([as('t', kind)], new Set()), kind).toEqual({ heading: 'Title t', text: 'Text t.' });
       expect(feedNoticeView([as('t', kind), as('s', kind)], new Set()), kind).toEqual({ heading: 'Title t', text: 'Text t. 1 more new entry is in the event feed.' });
     }
+  });
+
+  it('raises a further cost joined to an open incident, which the incident notice does not raise again (R86)', () => {
+    const mistake = (key: string) => ({ ...entry(key), kind: 'staffMistake' });
+    // The incident's first cost is raised by the incident notice; a later one only by the feed's item.
+    expect(feedNoticeView([mistake('inc-1:2'), mistake('inc-1:1')], new Set())).toEqual({ heading: 'Title inc-1:2', text: 'Text inc-1:2.' });
+    expect(feedNoticeView([mistake('inc-1:2')], new Set())).toEqual({ heading: 'Title inc-1:2', text: 'Text inc-1:2.' });
+    expect(feedNoticeView([mistake('inc-1:3'), mistake('inc-1:2')], new Set())).toEqual({ heading: 'Title inc-1:3', text: 'Text inc-1:3. 1 more new entry is in the event feed.' });
+    // Once seen, it is not raised again.
+    expect(feedNoticeView([mistake('inc-1:2')], new Set(['inc-1:2']))).toBeNull();
+    // Only the exact first cost is left to the incident notice: ':11' and ':10' are further costs.
+    expect(feedNoticeView([mistake('inc-2:11')], new Set())).toEqual({ heading: 'Title inc-2:11', text: 'Text inc-2:11.' });
+    expect(feedNoticeView([mistake('inc-12:1')], new Set())).toBeNull();
+    expect(feedNoticeView([mistake('inc-1:10'), mistake('inc-12:1')], new Set())).toEqual({ heading: 'Title inc-1:10', text: 'Text inc-1:10.' });
+    // A first-cost key on another kind is still raised.
+    expect(feedNoticeView([{ ...entry('inc-1:1'), kind: 'reserveHeld' }], new Set())).toEqual({ heading: 'Title inc-1:1', text: 'Text inc-1:1.' });
   });
 
   it('says how many more new entries wait, in words, and nothing for none', () => {

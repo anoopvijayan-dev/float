@@ -260,12 +260,22 @@ export function feedMoreText(others: number): string {
  */
 export const RAISED_ON_THEIR_OWN: ReadonlySet<string> = new Set<MoneyCauseKind>(['collateralToppedUp', 'fined', 'staffMistake']);
 
+/**
+ * Whether another notice raises this entry. The incident notice raises a staff mistake only with a
+ * new incident, which is its first cost (key '<incident>:1', explain.ts); a further cost joined to
+ * an incident already open raises nothing there, so the feed's item raises it (R86).
+ */
+function raisedOnItsOwn(entry: { readonly key: string; readonly kind?: string }): boolean {
+  if (entry.kind === undefined || !RAISED_ON_THEIR_OWN.has(entry.kind)) return false;
+  return entry.kind !== 'staffMistake' || entry.key.endsWith(':1');
+}
+
 /** The newest entry not yet seen, with how many other new ones there are; null when none is new. */
 export function feedNoticeView(
   entries: readonly (Pick<FeedEntry, 'key' | 'title' | 'text'> & { readonly kind?: string })[],
   seen: ReadonlySet<string>,
 ): { heading: string; text: string } | null {
-  const fresh = entries.filter((e) => !seen.has(e.key) && (e.kind === undefined || !RAISED_ON_THEIR_OWN.has(e.kind)));
+  const fresh = entries.filter((e) => !seen.has(e.key) && !raisedOnItsOwn(e));
   const newest = fresh[0];
   if (newest === undefined) return null;
   const more = feedMoreText(fresh.length - 1);
