@@ -1,0 +1,66 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "R73: in every play style today's game allows (2 merchants), a save stays under 512 KB (524,288 bytes) at day 181 and reads back with the same balances. The styles are: declining risky payments; approving every payment (the most chargebacks); and staffed play with a payments analyst on rules or on judgement, with incidents left open or answered. In the staffed runs, cash is ample and merchants never leave, because under the game's own balance a staffed run ends or loses its merchants before day 47. A third merchant from the start, declining risky payments, also stays under. Measured maximums: declining risky 321,604 (61.3%); approving every payment 389,085 (74.2%); analyst on rules 392,673 (74.9%); analyst on judgement 429,657 (82.0%); rules with incidents answered 419,064; judgement with incidents answered 418,568; 3 merchants declining risky 439,405 (83.8%).",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.size.test.ts tests/save/compact.test.ts -t \"R73\"  (sizes: /home/user/float/.bridgie/runs/founder/implementer-61/sizes.txt, from scratch/sizes.test.ts)",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  25 passed | 29 skipped (54)"
+    },
+    {
+      "text": "Detail that used to be kept forever no longer piles up. (1) A charged-back payment folds once its chargeback is done with on a folded day: it is resolved and its recovery is made in full, including any part netted from a later batch. The chargeback record itself stays. (2) A paid batch of a folded day keeps only the lines and payments still needed, and carries the rest. (3) A hold used up by chargebacks folds like a released one. (4) A save keeps only the latest 256 command ids. Command ids are `<random session>-<n>` per page load (app/dispatch.ts), so an id from before a save is read can never come again. Every boundary is tested on both sides: chargeback outcome or recovery on H or H+1, recovery still to be netted or already netted, hold remaining 0 or 1, last use on H or H+1, a line withheld or owed nothing, 256 or 257 ids, and a game too young to fold.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.test.ts",
+      "proof_output": "Tests  48 passed (48)"
+    },
+    {
+      "text": "P15: every ledger balance and every open chargeback window is unchanged, over the seeded sweep. The sweep is 30 seeds x 4 styles; this attempt added the style that approves every payment. Its checks: balances equal; every payment with an open window kept as the same object; disputes the same object; idempotent; the save reads back and passes its trial run; day-181 saves under 512 KB; on days 58 and 121 a game resumed from the save matches the uninterrupted game when both are compacted (P7); and on days 37 and 121 every kept payment's trail has the same steps. The sweep found a real bug: re-folding broke when a merchant's accounts netted to zero over a day. A folded posting now keeps its group by its memo, and a crafted test covers it.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.test.ts tests/save/compact.sweep.test.ts tests/save/compact.ledger.test.ts tests/save/core.properties.test.ts",
+      "proof_output": "Test Files  4 passed (4)\n      Tests  67 passed (67)"
+    },
+    {
+      "text": "P10: an export code holds the game uncompacted, so importing it gives back the same state (toStrictEqual) for a 40-day game by either method ('z' and 'p') and for a 180-day game compressed. Only a game whose uncompacted save is over MAX_UNPACKED_BYTES, or whose code would be over MAX_CODE_LENGTH, goes as the compacted save. That save reads back as compactState(state) and plays on the same. Both limits are tested exactly at the limit and one over: a padded game of exactly 4 MiB versus 4 MiB + 1, and a 'p' code of exactly 2,097,152 characters versus one longer. A 180-day game exported uncompressed ('p') falls back to the compacted save.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.code.test.ts tests/save/code.properties.test.ts tests/save/code.crafted.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  26 passed (26)"
+    },
+    {
+      "text": "Mutation testing on the new code: 24 of 24 mutants killed. 21 are in compact.ts (chargeback done conditions, hold done conditions, withheld predicate, which lines stay, kept-batch condition, payout pick by seq, carried placement and payout id, the payment and line filters, the command-id threshold and constant, and the folded-memo check), 1 in serialise.ts (the compact option) and 2 in code.ts (both <= limits). Three earlier survivors were equivalent mutants, so that code was simplified away: the iteration order of `last` already equals time order, and a kept payment always keeps its merchant's line.",
+      "proof_cmd": "python3 /home/user/float/.bridgie/runs/founder/implementer-61/scratch/mutate.py  (each mutant runs tests/save/compact.test.ts, compact.sweep.test.ts, compact.code.test.ts, compact.size.test.ts with --bail 1)",
+      "proof_output": "0-10 KILLED; 11 KILLED (if (merchants.length > 0) kept.set); 12 KILLED (seqOf > seqOf); 13 KILLED (appliedCommandIds.length >); 14 KILLED (KEPT_COMMAND_IDS = 256); 15-23 KILLED (memo startsWith, carried payoutPostingId, paymentIds filter, merchants filter, carried placement, chargeback done naming, serialise compact option, MAX_UNPACKED_BYTES <=, MAX_CODE_LENGTH <=)"
+    },
+    {
+      "text": "Repository gates pass: lint, typecheck, unit (121 files, 1,796 tests), contracts, build, and the full e2e suite (410 passed, 61 skipped, 0 failed).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "eslint: no output; tsc: no output\nunit: Test Files  121 passed (121) / Tests  1796 passed (1796)\ncontracts: Test Files  1 passed (1) / Tests  4 passed (4)\nbuild: CSP ok play/index.html, index.html, notes/index.html, record/index.html\ne2e: 61 skipped / 410 passed (26.6m) / EXIT 0 (log: /home/user/float/.bridgie/runs/founder/implementer-61/e2e.log)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "src/save/serialise.ts",
+    "src/save/code.ts",
+    "tests/save/compact.test.ts",
+    "tests/save/compact.sweep.test.ts",
+    "tests/save/compact.play.ts",
+    "tests/save/compact.size.test.ts",
+    "tests/save/compact.code.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CYF2Tjhe.js",
+    "docs/play/assets/index-DK4Bo4As.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major (tests/save/compact.test.ts:443, R73): the 180-day/512 KB bound is proven only for an unstaffed bot with 2 merchants, the worst case is at 93%, staffed play and risky approval styles were never measured, each chargeback keeps its payment, batch, hold and postings forever, and appliedCommandIds is never folded.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced with probes on the previous code. Approving every payment gave 530-533 KB at day 181 (2 merchants) and up to 782 KB (3 merchants). Changes: charged-back payments fold once their chargeback is done with on a folded day; a kept batch keeps only the lines and payments still needed; used-up holds fold; a save keeps only the latest 256 command ids. The new tests/save/compact.size.test.ts runs to day 181 and asserts < 524,288 bytes plus equal balances on read-back for: approving every payment (6 seeds); a staffed analyst on rules, on judgement, and each with incidents answered (14 runs, ample cash and merchants who never leave, because under the game's own balance staffed runs end or lose their merchants first); and 3 merchants declining risky payments (4 seeds). Worst case for today's game is 429,657 bytes (82%). The sweep adds the approve-every-payment style. Boundary tests are in compact.test.ts."
+    },
+    {
+      "finding": "major (src/save/compact.ts:114, R73): compaction nulls payoutPostingId/postingId on kept paid batches and the carried batch but leaves paidDay, so explain.ts shows 'Payout withheld: <merchant> has failed' and the settlement panel shows payouts as withheld after any reload past day 13.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced: the new test 'shows every payment it keeps with the same steps as before' fails against the previous compact.ts (pay-59: its trail stages differ). Fix: a kept batch keeps its lines and their postings unchanged. Postings a kept record names are never folded, so the trail times and accounts stay true too. A batch with a withheld line stays rather than being carried. The carried batch's line names each merchant's latest payout posting, chosen by ledger seq so a resumed game matches. compact.test.ts now checks that every kept payment has the same trail stages, that no chargeback (payment kept or folded) gains a 'payoutWithheld' step or a 'Payout withheld' view step, and that settlementModel shows no 'withheld'. A crafted withheld line stays withheld. The sweep checks trail stages on days 37 and 121 across 120 runs."
+    },
+    {
+      "finding": "major (src/save/serialise.ts:53): export codes go through serialiseSave, which compacts, so P10 (export then import gives the same state) fails for any state at day 14 or later, and the P10 tests never reach the fold horizon.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced as described: the previous exportCode packed serialiseSave(state), the compacted body. Fix: serialiseSave takes { compact: false }, and exportCode packs the uncompacted save whenever it fits MAX_UNPACKED_BYTES and the code fits MAX_CODE_LENGTH. Otherwise it packs the compacted save, which plays on the same. The new tests/save/compact.code.test.ts checks: the 40-day game's import toStrictEqual the state by 'z' and 'p'; a 180-day game the same by 'z'; the 180-day 'p' fallback equals compactState and continues the same; and both limits exactly at the limit and one over."
+    }
+  ],
+  "notes": "1. Postings a kept record names are not folded. I first tried folding them and pointing records at the day's totals. That cost about 40 KB less in the worst cases, but a folded posting carries the day's last time and the whole day's lines. Kept payment trails then reordered (payout shown after a chargeback), and old feed entries (R57) would list a day's totals as the accounts a chargeback touched. So I kept the original pinning.\n2. Command-id trimming (KEPT_COMMAND_IDS = 256) applies to saves only; the game in memory keeps every id. Ids are `<random session word>-<n>` per page load, so none from before a save is read can be sent again. tests/save/compact.play.ts now continues ids from the highest suffix, not the list length.\n3. The carried batch now has id 'carried-forward' instead of the last folded batch's id. A batch can now keep part of itself (kept lines), so reusing its id would make two batches share one.\n4. Limits not covered, measured with the same probes (sizes.txt). A third merchant is not reachable in play yet: subscriptions.startingCount is 0 and onboarding (T29) is not built. With 3 merchants, approving every payment reaches 517,338 bytes (98.7%), so it is not asserted. A staffed 3-merchant game kept busy for 180 days reaches 536-586 KB, over the limit. What grows is one posting per merchant per day (about 300 bytes) plus incident costs and their named decisions, one per staff mistake. Folding incident costs would change the IncidentCost record and its UI text, and compressing the stored body would change the save format. Neither is a contract this task lists, so I stopped short of both. T29, which adds merchants, will need one of them to keep R73.\n5. code.ts was not in the task's touches. It is the consumer the P10 finding named, and the change is local to exportCode.\n6. Staffed runs under the game's own params run out of cash or lose their merchants (staff false declines) before day 47. That is game balance, not compaction, which is why the staffed size tests use ample cash and merchants who never leave."
+}
