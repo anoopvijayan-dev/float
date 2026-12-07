@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 36,
+  "next_id": 37,
   "decisions": [
     {
       "id": "D1",
@@ -1012,6 +1012,27 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D36",
+      "type": "unblock",
+      "task": "T41",
+      "raised_by": null,
+      "context": "Task T41 \"Clear area, bottom strip, notice slot and sheets in the 3D compact layout: nothing but the crosshair over the centred half-viewport rectangle; bottom strip placed against the visual viewport and safe-area insets, with the Stations control (showing the total backlog), the notice slot and the uncovered, responsive stick; station list, full status and station panels open only on player input as sheets below the slim bar, each with one-tap Close, and picking a station travels there and swaps the list for its panel; game-raised content (walking prompt, bank note, time-compression notice, and later prompts, incidents and reviews) queued one item at a time with a count, in kind-then-newest order, opening in full on tap, as a live status region; drag in the clear area looks and a desktop click there captures the pointer; phone-profile 3D e2e tests open Stations first\" is blocked after 3 attempts. Last verdict fail: R86 fail (Stations control with the backlog total (stations.ts stationsBacklog and backlogTotal; desk.ts update), with unit tests and a sweep. Sheets with their own Close (desk.ts toggleButton sheetClose, the listClose station sheet). Picking a station swaps the list for its panel (desk.ts panelSet). The notice slot is kind-then-newest with a count and role=status (notice.ts createNoticeSlot, noticeOrder), with an e2e sweep in notice-slot.sweep.e2e.ts. All passed in the runner. Gap: event feed entries for a staff mistake are filtered out of the feed notice (notice.ts RAISED_ON_THEIR_OWN includes 'staffMistake'). The incident notice re-raises only for a new incident id (incident.ts:396-398), so a further cost added to an open incident (sim/staff/incidents.ts:169-173; feed key '<inc>:2', explain.ts:336) is a new event feed entry that never appears in the notice slot. R86 requires game-raised event feed entries and incidents to appear in the slot.); major: RAISED_ON_THEIR_OWN drops every 'staffMistake' feed entry from the feed notice. It assumes the incident notice raises them, but createIncidentNotice (src/ui/incident.ts:396-398) shows again only when incidents.nextId grows. A new cost joined to an already-open incident (src/sim/staff/incidents.ts:169-173) adds a new feed entry ('inc-N:2', src/sim/explain.ts:336), and nothing raises it in the notice slot. In the compact 3D layout, money lost through a staff mistake then never reaches the slot, against R86's 'an event feed entry ... or an incident SHALL appear in the notice slot'. Before implementer-55's change the feed notice raised it. The producer's notes record this gap, but the owner has not accepted it. at src/ui/notice.ts:278; reviewer verdict fail",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "accept as limitations",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-07T04:36:36.432Z"
     }
   ]
 }
