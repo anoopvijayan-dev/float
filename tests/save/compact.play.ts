@@ -2,7 +2,7 @@
 // months. It reviews every payment by its risk score, answers every chargeback it holds (fights those
 // its best evidence would likely win, accepts the rest), runs settlement an hour before the cutoff,
 // answers what staff escalate, and either hires the first candidate the hiring prompt offers or turns
-// the prompt down. A payments analyst it hires can be given the same sense as rules: decline a risk
+// the prompt down; or, playing carelessly, approves every payment it reviews. A payments analyst it hires can be given the same sense as rules: decline a risk
 // score of 60 or more, approve the rest. It reads only what the screens show. Commands and time go in through the core
 // boundary, as the shell sends them.
 
@@ -25,6 +25,8 @@ export interface LongPlay {
   readonly hire: boolean;
   /** Give a payments analyst rules: decline a risk score of 60 or more, approve the rest. Otherwise they use their judgement. */
   readonly rules?: boolean;
+  /** Approve every payment the player reviews, whatever its risk: the most chargebacks a run can draw. */
+  readonly approveAll?: boolean;
   /** Game time per step, in real milliseconds. */
   readonly stepMs?: number;
 }
@@ -44,7 +46,7 @@ export function longRunner(seed: number, params: Params, style: LongPlay, from?:
     n += 1;
     state = applyCommand(state, { id: `long-${seed}-${n}`, type, payload } as Command, params).state;
   };
-  const decide = (paymentId: string, riskScore: number) => run(riskScore >= 60 ? 'declinePayment' : 'approvePayment', { paymentId });
+  const decide = (paymentId: string, riskScore: number) => run(style.approveAll !== true && riskScore >= 60 ? 'declinePayment' : 'approvePayment', { paymentId });
   const answer = (id: string) => {
     const c = state.disputes.items.find((x) => x.id === id);
     if (c === undefined || c.status !== 'open') return;

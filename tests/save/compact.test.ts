@@ -3,14 +3,15 @@
 // runs are seeded long plays (compact.play.ts) under the game's own parameters.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type Params } from '../../src/params/params.ts';
-import { compactState, foldThroughDay } from '../../src/save/compact.ts';
+import { chargebackDone, compactState, foldThroughDay, KEEP_LAST_BATCHES } from '../../src/save/compact.ts';
 import { readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { collateralRequirement, currentRatio } from '../../src/sim/bank.ts';
-import { accountEntries, ledgerAccounts, moneyCauses, paymentTrails } from '../../src/sim/explain.ts';
+import type { Chargeback, ChargebackOutcome, ChargebackRecovery } from '../../src/sim/disputes.ts';
+import { accountEntries, ledgerAccounts, moneyCauses, paymentTrails, type TrailStep } from '../../src/sim/explain.ts';
 import { balances, trialBalance, type Posting } from '../../src/sim/ledger.ts';
 import type { Payment } from '../../src/sim/payments.ts';
-import { holdRemaining, reserveHeld } from '../../src/sim/reserves.ts';
-import { settlementPreview, unsettledCaptures, type SettlementBatch } from '../../src/sim/settlement.ts';
+import { holdRemaining, reserveHeld, type ReserveHold } from '../../src/sim/reserves.ts';
+import { settlementPreview, unsettledCaptures, type SettledMerchant, type SettlementBatch } from '../../src/sim/settlement.ts';
 import type { Escalation } from '../../src/sim/staff/work.ts';
 import type { GameState } from '../../src/sim/state.ts';
 import { firstReviewReport, lossesByReason } from '../../src/sim/story.ts';
@@ -134,7 +135,9 @@ describe('P15 and R73: compacting a 40-day game', () => {
     expect(decidedOn(H).length).toBeGreaterThan(0);
     expect(decidedOn(H + 1).length).toBeGreaterThan(0);
     const named = new Set(RUN.disputes.items.map((x) => x.paymentId));
-    for (const p of decidedOn(H)) expect(ids.has(p.id), p.id).toBe(named.has(p.id));
+    const needed = new Set(RUN.disputes.items.filter((x) => !chargebackDone(x, (d) => d <= H)).map((x) => x.paymentId));
+    expect(needed.size).toBeLessThan(named.size);
+    for (const p of decidedOn(H)) expect(ids.has(p.id), p.id).toBe(needed.has(p.id));
     for (const p of decidedOn(H + 1)) expect(ids.has(p.id), p.id).toBe(true);
     const after = RUN.payments.items.filter((p) => p.decision === null || p.decision.day > H);
     expect(c.payments.items.filter((p) => p.decision === null || p.decision.day > H)).toEqual(after);
@@ -149,8 +152,12 @@ describe('P15 and R73: compacting a 40-day game', () => {
     expect(c.disputes).toBe(RUN.disputes);
     expect(c.refunds.scheduled).toBe(RUN.refunds.scheduled);
     expect(c.payments.scheduled).toBe(RUN.payments.scheduled);
-    // Every chargeback still finds the payment it is on.
-    for (const x of c.disputes.items) expect(c.payments.items.some((p) => p.id === x.paymentId), x.id).toBe(true);
+    // Every chargeback something can still happen to finds the payment it is on; one settled for good
+    // on a folded day keeps its record and postings, and its payment folds.
+    const old = (day: number) => day <= H;
+    for (const x of c.disputes.items) expect(c.payments.items.some((p) => p.id === x.paymentId), x.id).toBe(!chargebackDone(x, old));
+    expect(c.disputes.items.some((x) => chargebackDone(x, old))).toBe(true);
+    expect(c.disputes.items.some((x) => !chargebackDone(x, old))).toBe(true);
   });
 
   it('carries the paid batches of folded days forward into one, keeping each merchant’s totals', () => {
@@ -159,14 +166,29 @@ describe('P15 and R73: compacting a 40-day game', () => {
     expect(carried).toHaveLength(1);
     const last = RUN.settlement.batches.filter((b) => b.day <= H).at(-1) as SettlementBatch;
     expect(carried[0]).toMatchObject({ id: last.id, day: last.day, minute: last.minute, by: 'player', payoutDay: last.payoutDay, paidDay: last.paidDay });
-    expect(carried[0].merchants.every((l) => l.postingId === null && l.holdId === null && l.payoutPostingId === null)).toBe(true);
+    expect(carried[0].merchants.every((l) => l.postingId === null && l.holdId === null)).toBe(true);
+    // Each carried line names the last payout posting folded into it, so what was paid reads as paid.
+    const lastPayout = new Map<string, string>();
+    const original = new Map(RUN.settlement.batches.map((b) => [b.id, b]));
+    for (const b of RUN.settlement.batches) {
+      if (b.day > H || c.settlement.batches.some((x) => x.id === b.id && x !== carried[0] && x.merchants.length === b.merchants.length)) continue;
+      const kept = c.settlement.batches.find((x) => x.id === b.id && x !== carried[0]);
+      for (const l of b.merchants) if (l.payoutPostingId !== null && !kept?.merchants.some((k) => k.merchantId === l.merchantId)) lastPayout.set(l.merchantId, l.payoutPostingId);
+    }
+    for (const l of carried[0].merchants) expect(l.payoutPostingId, l.merchantId).toBe(lastPayout.get(l.merchantId));
     expect(carried[0].merchants.map((l) => l.merchantId)).toEqual([...carried[0].merchants.map((l) => l.merchantId)].sort());
-    // Batches after the horizon are the same objects; one before it stays only for a payment that stays, naming no posting.
+    // Batches after the horizon are the same objects. One before it stays only for a payment that stays,
+    // with only that payment's merchant's lines, as they were.
     expect(c.settlement.batches.filter((b) => b.day > H)).toEqual(RUN.settlement.batches.filter((b) => b.day > H));
-    const keptPayments = new Set(c.payments.items.map((p) => p.id));
-    for (const b of c.settlement.batches.filter((x) => x.day <= H && x !== carried[0])) {
-      expect(b.paymentIds.some((id) => keptPayments.has(id)), b.id).toBe(true);
-      expect(b.merchants.every((l) => l.postingId === null && l.payoutPostingId === null)).toBe(true);
+    const merchantOf = new Map(c.payments.items.map((p) => [p.id, p.merchantId]));
+    const kept = c.settlement.batches.filter((x) => x.day <= H && x !== carried[0]);
+    expect(kept.length).toBeGreaterThan(0);
+    for (const b of kept) {
+      const was = original.get(b.id) as SettlementBatch;
+      expect(b.paymentIds, b.id).toEqual(was.paymentIds.filter((id) => merchantOf.has(id)));
+      expect(b.paymentIds.length, b.id).toBeGreaterThan(0);
+      const stays = new Set(b.paymentIds.map((id) => merchantOf.get(id)));
+      expect(b.merchants, b.id).toEqual(was.merchants.filter((l) => stays.has(l.merchantId)));
     }
     expect(c.settlement.nextBatchSeq).toBe(RUN.settlement.nextBatchSeq);
   });
@@ -178,12 +200,19 @@ describe('P15 and R73: compacting a 40-day game', () => {
 
   it('folds reserve holds released on or before the horizon, and keeps every other hold and what is left of it', () => {
     const kept = new Set(c.reserves.holds.map((h) => h.id));
+    let spent = 0;
     for (const h of RUN.reserves.holds) {
       if (h.releasedDay === null || h.releasedDay > H) {
-        expect(kept.has(h.id), h.id).toBe(true);
-        expect(holdRemaining(c.reserves, h)).toBe(holdRemaining(RUN.reserves, h));
+        // A hold used up by recoveries on folded days folds too: nothing is left of it to release.
+        if (!kept.has(h.id)) {
+          spent++;
+          expect(h.takenDay, h.id).toBeLessThanOrEqual(H);
+          expect(RUN.reserves.uses.filter((u) => u.holdId === h.id).every((u) => u.day <= H), h.id).toBe(true);
+          expect(holdRemaining(RUN.reserves, h), h.id).toBe(0);
+        } else expect(holdRemaining(c.reserves, h)).toBe(holdRemaining(RUN.reserves, h));
       }
     }
+    expect(spent).toBeLessThan(RUN.reserves.holds.length);
     expect(RUN.reserves.holds.some((h) => h.releasedDay !== null && h.releasedDay <= H && !kept.has(h.id))).toBe(true);
     for (const m of RUN.merchants) expect(reserveHeld(c.ledger, m.id)).toBe(reserveHeld(RUN.ledger, m.id));
     for (const u of c.reserves.uses) expect(kept.has(u.holdId)).toBe(true);
@@ -263,13 +292,16 @@ describe('compaction’s boundaries, on crafted records', () => {
     expect(c.reserves.uses.map((u) => u.holdId)).toEqual([h2.id]);
   });
 
-  it('keeps a hold released before the horizon while a kept batch names it', () => {
+  it('folds a hold released before the horizon even while a kept batch names it', () => {
     const victim = RUN.payments.items.find((p) => p.status === 'captured' && p.decision !== null && p.decision.day === 2) as Payment;
     const batch = RUN.settlement.batches.find((b) => b.paymentIds.includes(victim.id)) as SettlementBatch;
     const holdId = batch.merchants.find((l) => l.holdId !== null)?.holdId as string;
     const named: GameState = { ...RUN, disputes: { ...RUN.disputes, scheduled: [...RUN.disputes.scheduled, { paymentId: victim.id, reason: 'fraud', approvedDay: 2, arrivalDay: 99 }] } };
     const released = (s: GameState): GameState => ({ ...s, reserves: { ...s.reserves, holds: s.reserves.holds.map((h) => (h.id === holdId ? { ...h, releasedDay: 3, releasePostingId: h.postingId } : h)) } });
-    expect(compactState(released(named), PARAMS).reserves.holds.some((h) => h.id === holdId)).toBe(true);
+    const c = compactState(released(named), PARAMS);
+    expect(c.payments.items.some((p) => p.id === victim.id)).toBe(true);
+    expect(c.settlement.batches.some((b) => b.paymentIds.includes(victim.id))).toBe(true);
+    expect(c.reserves.holds.some((h) => h.id === holdId)).toBe(false);
     expect(compactState(released(RUN), PARAMS).reserves.holds.some((h) => h.id === holdId)).toBe(false);
   });
 
@@ -306,6 +338,174 @@ describe('compaction’s boundaries, on crafted records', () => {
     const state: GameState = { ...RUN, payroll: { paydays: [payday(H - 1), payday(H), payday(H + 1)] } };
     expect(compactState(state, PARAMS).payroll.paydays.map((p) => p.day)).toEqual([H + 1]);
   });
+});
+
+describe('what a chargeback, a used-up hold and the last batches keep, on crafted records', () => {
+  const H = foldThroughDay(RUN, PARAMS);
+  const old = (day: number) => day <= H;
+  const done = RUN.disputes.items.find((x) => x.outcome !== null && x.recovery !== null) as Chargeback;
+  const recovery = done.recovery as ChargebackRecovery;
+  const outcome = done.outcome as ChargebackOutcome;
+  const at = (arrivedDay: number, outcomeDay: number | null, rec: Partial<ChargebackRecovery> | null): Chargeback => ({
+    ...done,
+    arrivedDay,
+    outcome: outcomeDay === null ? null : { ...outcome, day: outcomeDay },
+    recovery: rec === null ? null : { ...recovery, day: H, fromNextBatch: 0, batchId: null, ...rec },
+  });
+
+  it('counts a chargeback done only once it arrived, was resolved and was recovered on folded days', () => {
+    expect(done).toBeDefined();
+    expect(chargebackDone(at(H, H, null), old)).toBe(true);
+    expect(chargebackDone(at(H, H, {}), old)).toBe(true);
+    expect(chargebackDone(at(H, null, null), old)).toBe(false);
+    expect(chargebackDone(at(H + 1, H + 1, null), old)).toBe(false);
+    expect(chargebackDone(at(H + 1, H, null), old)).toBe(false);
+    expect(chargebackDone(at(H, H + 1, null), old)).toBe(false);
+    expect(chargebackDone(at(H, H, { day: H + 1 }), old)).toBe(false);
+    // Netted from a next batch: done only once that batch has run.
+    expect(chargebackDone(at(H, H, { fromNextBatch: 1, batchId: null }), old)).toBe(false);
+    expect(chargebackDone(at(H, H, { fromNextBatch: 1, batchId: 'batch-9' }), old)).toBe(true);
+    expect(chargebackDone(at(H, H, { fromNextBatch: 0, batchId: 'batch-9' }), old)).toBe(true);
+  });
+
+  it('keeps a chargeback’s payment until the chargeback is done, and the chargeback always', () => {
+    const p = RUN.payments.items.find((x) => x.id === done.paymentId) as Payment;
+    const decided = { ...p, decision: { ...(p.decision as NonNullable<Payment['decision']>), day: H } };
+    const withCb = (cb: Chargeback): GameState => ({
+      ...RUN,
+      payments: { ...RUN.payments, items: RUN.payments.items.map((x) => (x.id === p.id ? decided : x)) },
+      disputes: { ...RUN.disputes, scheduled: [], items: [cb] },
+    });
+    const finished = compactState(withCb(at(H, H, null)), PARAMS);
+    expect(finished.payments.items.some((x) => x.id === p.id)).toBe(false);
+    expect(finished.disputes.items).toEqual([at(H, H, null)]);
+    expect(compactState(withCb(at(H, H + 1, null)), PARAMS).payments.items.some((x) => x.id === p.id)).toBe(true);
+    expect(compactState(withCb(at(H, null, null)), PARAMS).payments.items.some((x) => x.id === p.id)).toBe(true);
+  });
+
+  it('keeps an old payment an incident or the story names, though its chargeback is done', () => {
+    const p = RUN.payments.items.find((x) => x.id === done.paymentId) as Payment;
+    const incident = STAFFED.incidents.items[0];
+    expect(incident).toBeDefined();
+    const base: GameState = {
+      ...RUN,
+      payments: { ...RUN.payments, items: RUN.payments.items.map((x) => (x.id === p.id ? { ...x, decision: { ...(x.decision as NonNullable<Payment['decision']>), day: H } } : x)) },
+      disputes: { ...RUN.disputes, scheduled: [], items: [at(H, H, null)] },
+      incidents: { ...RUN.incidents, items: [] },
+    };
+    const kept = (s: GameState) => compactState(s, PARAMS).payments.items.some((x) => x.id === p.id);
+    expect(kept(base)).toBe(false);
+    expect(kept({ ...base, incidents: { ...base.incidents, items: [{ ...incident, costs: [{ ...incident.costs[0], paymentId: p.id }] }] } })).toBe(true);
+  });
+
+  it('folds a hold used up on folded days by recoveries, with its uses, and keeps one with anything left or used since', () => {
+    const [h1, h2, h3, h4] = RUN.reserves.holds.filter((h) => h.amount > 1);
+    expect(h4).toBeDefined();
+    const unreleased = (h: ReserveHold, takenDay: number): ReserveHold => ({ ...h, takenDay, releasedDay: null, releasePostingId: null });
+    const use = (h: ReserveHold, amount: number, day: number) => ({ holdId: h.id, merchantId: h.merchantId, chargebackId: done.id, amount, day });
+    const state: GameState = {
+      ...RUN,
+      reserves: {
+        ...RUN.reserves,
+        holds: [unreleased(h1, H), unreleased(h2, H), unreleased(h3, H), unreleased(h4, H + 1)],
+        uses: [
+          // h1: used up exactly, in two uses on the horizon.
+          use(h1, h1.amount - 1, H),
+          use(h1, 1, H),
+          // h2: a penny left.
+          use(h2, h2.amount - 1, H),
+          // h3: used up, but the last use is after the horizon.
+          use(h3, h3.amount - 1, H),
+          use(h3, 1, H + 1),
+          // h4: used up, but taken after the horizon.
+          use(h4, h4.amount, H + 1),
+        ],
+      },
+    };
+    const c = compactState(state, PARAMS);
+    expect(c.reserves.holds.map((h) => h.id)).toEqual([h2.id, h3.id, h4.id]);
+    expect(c.reserves.uses).toEqual(state.reserves.uses.slice(2));
+    // Another hold's uses never count towards this one.
+    const shared: GameState = { ...state, reserves: { ...state.reserves, uses: [use(h1, h1.amount - 1, H), use(h2, 1, H)] } };
+    expect(compactState(shared, PARAMS).reserves.holds.some((h) => h.id === h1.id)).toBe(true);
+  });
+
+  // A game whose every batch is paid and old, and nothing names a payment, so each batch can fold.
+  const bare = (batches: readonly SettlementBatch[]): GameState => ({
+    ...RUN,
+    disputes: { ...RUN.disputes, scheduled: [], items: [] },
+    refunds: { ...RUN.refunds, scheduled: [], items: [] },
+    settlement: { ...RUN.settlement, batches },
+  });
+  const oldBatches = RUN.settlement.batches.filter((b) => b.day <= H && b.paidDay !== null);
+
+  it(`keeps the last ${KEEP_LAST_BATCHES} batches whole, the settlement panel’s history, and folds the one before them`, () => {
+    expect(oldBatches.length).toBeGreaterThan(KEEP_LAST_BATCHES + 2);
+    const c = compactState(bare(oldBatches), PARAMS).settlement.batches;
+    expect(c).toHaveLength(KEEP_LAST_BATCHES + 1);
+    oldBatches.slice(-KEEP_LAST_BATCHES).forEach((b, i) => expect(c[i + 1], b.id).toBe(b));
+    const sixth = oldBatches.at(-KEEP_LAST_BATCHES - 1) as SettlementBatch;
+    expect(c[0].id).toBe(sixth.id);
+    expect(c[0].paymentIds).toEqual([]);
+    expect(merchantTotals(c)).toEqual(merchantTotals(oldBatches));
+    const history = settlementModel(bare(c), PARAMS).batches;
+    expect(history).toHaveLength(KEEP_LAST_BATCHES);
+    expect(history).toEqual(settlementModel(bare(oldBatches), PARAMS).batches);
+  });
+
+  it('keeps whole a batch that withheld a failed merchant’s payout, and folds one whose line was owed nothing', () => {
+    const target = oldBatches[1];
+    const line = target.merchants[0];
+    const withLine = (l: SettledMerchant): SettlementBatch => ({ ...target, merchants: [l, ...target.merchants.slice(1)] });
+    const owed = (payout: number) => {
+      const b = withLine({ ...line, payoutPostingId: null, payout, recovered: 100 });
+      return compactState(bare(oldBatches.map((x) => (x === target ? b : x))), PARAMS).settlement.batches.includes(b);
+    };
+    expect(owed(101)).toBe(true);
+    expect(owed(100)).toBe(false);
+    expect(owed(99)).toBe(false);
+  });
+
+  it('keeps of an old batch only the lines of the merchants whose payments stay, and carries the rest', () => {
+    const target = oldBatches.find((b) => b.merchants.length > 1) as SettlementBatch;
+    const stay = RUN.payments.items.find((p) => target.paymentIds.includes(p.id)) as Payment;
+    const state: GameState = { ...bare(oldBatches), work: { ...RUN.work, escalations: [{ id: 'esc-1', decisionId: 'dec-1', staffId: 'staff-1', station: 'authorisation', itemId: stay.id, day: H, minute: 600, deadlineDay: H, deadlineMinute: 1020 }] } };
+    const c = compactState(state, PARAMS).settlement.batches;
+    const kept = c.find((b) => b.id === target.id) as SettlementBatch;
+    expect(kept.paymentIds).toEqual([stay.id]);
+    expect(kept.merchants).toEqual(target.merchants.filter((l) => l.merchantId === stay.merchantId));
+    expect(merchantTotals(c)).toEqual(merchantTotals(oldBatches));
+  });
+});
+
+describe('a compacted save tells the same story of every payment it keeps (R58)', () => {
+  const APPROVING = playUntil(2, PARAMS, 60, { hire: false, approveAll: true });
+  // A payment's ledger trail, without the steps of reserve holds, which fold once released or used up.
+  const story = (trails: ReadonlyMap<string, readonly TrailStep[]>, id: string) =>
+    (trails.get(id) ?? []).filter((st) => st.stage !== 'reserveHeld' && st.stage !== 'reserveReleased').map((st) => ({ stage: st.stage, day: st.day, minute: st.minute, postingId: st.postingId }));
+  for (const [name, state] of [
+    ['unstaffed', RUN],
+    ['staffed', STAFFED],
+    ['approving every payment', APPROVING],
+  ] as const) {
+    it(`${name}: same trail for each kept payment, nothing paid shown as withheld, and the same settlement history`, () => {
+      const c = compactState(state, PARAMS);
+      const H = foldThroughDay(state, PARAMS);
+      const before = paymentTrails(state, PARAMS.clock);
+      const after = paymentTrails(c, PARAMS.clock);
+      const oldKept = c.payments.items.filter((p) => p.decision !== null && p.decision.day <= H);
+      expect(oldKept.length).toBeGreaterThan(0);
+      for (const p of c.payments.items) {
+        expect(story(after, p.id), p.id).toEqual(story(before, p.id));
+        const withheld = (s: GameState, t: ReadonlyMap<string, readonly TrailStep[]>) => JSON.stringify(paymentView(s, p.id, PARAMS, t)).includes('has failed');
+        expect(withheld(c, after), p.id).toBe(withheld(state, before));
+      }
+      expect(settlementModel(c, PARAMS)).toEqual(settlementModel(state, PARAMS));
+      const carried = c.settlement.batches.filter((b) => b.paymentIds.length === 0 && b.day <= H);
+      expect(carried).toHaveLength(1);
+      expect(JSON.stringify(settlementModel({ ...c, settlement: { ...c.settlement, batches: carried } }, PARAMS))).not.toContain('withheld');
+    });
+  }
 });
 
 describe('compacting a game with staff', () => {
@@ -442,6 +642,27 @@ describe('saving compacts, and a game continued from a compacted save plays on t
 
 describe('R73: a save stays under 512 KB for 180 business days of play', () => {
   const LIMIT = 512 * 1024;
+  // Under today's balance, payroll ends every staffed bot run by about day 45, so a staffed run here
+  // starts with £500,000 to reach day 181; the cash changes the save's size by a few digits.
+  const RICH: Params = { ...PARAMS, money: { ...PARAMS.money, startingCashPence: 50_000_000 } };
+  const size = (state: GameState, params: Params) => new TextEncoder().encode(serialiseSave(state, { build: 'b', generation: 1 }, params)).length;
+  for (const [name, params, style, bound] of [
+    // The most chargebacks an unstaffed run draws: every payment approved, fraud and all.
+    ['approving every payment', PARAMS, { hire: false, approveAll: true }, 0.85],
+    ['staffed on rules', RICH, { hire: true, rules: true }, 0.5],
+    ['staffed using judgement', RICH, { hire: true }, 0.5],
+  ] as const) {
+    for (const seed of [1, 2, 4, 6, 9, 10]) {
+      it(`${name}, seed ${seed}`, () => {
+        const state = longRunner(seed, params, style).until(181);
+        expect(state.bank.runEnd).toBeNull();
+        expect(state.clock.day).toBe(181);
+        if (style.hire) expect(state.staff.members.length).toBeGreaterThan(0);
+        else expect(state.disputes.items.length).toBeGreaterThan(60);
+        expect(size(state, params)).toBeLessThan(bound * LIMIT);
+      });
+    }
+  }
   for (const seed of [1, 2, 4, 6, 9, 10]) {
     it(`seed ${seed}`, () => {
       const state = playUntil(seed, PARAMS, 181);

@@ -1,6 +1,6 @@
-// Seeded sweep of save compaction (R73, P15), from hardening: 30 seeds x 3 play styles (unstaffed,
-// staffed, staffed with rules) saved on days on both sides of the first fold (14, 15) and on to day
-// 181, 442 save points in all (staffed runs end early). At each one: every ledger balance is
+// Seeded sweep of save compaction (R73, P15), from hardening: 30 seeds x 4 play styles (unstaffed,
+// unstaffed approving every payment, staffed, staffed with rules) saved on days on both sides of the
+// first fold (14, 15) and on to day 181 (staffed runs end early). At each one: every ledger balance is
 // unchanged, every payment whose chargeback window is still open is kept as the same object, the
 // chargebacks are untouched, compacting again changes nothing, the save reads back through the full
 // schema and plays its trial days, and the 180-day save is under 512 KB. On days 58 and 121 the game
@@ -14,13 +14,14 @@ import { balances } from '../../src/sim/ledger.ts';
 import { longRunner, type LongPlay } from './compact.play.ts';
 
 const W = PARAMS.disputes.windowDays;
-const STYLES: readonly LongPlay[] = [{ hire: false }, { hire: true }, { hire: true, rules: true }];
+const STYLES: readonly LongPlay[] = [{ hire: false }, { hire: false, approveAll: true }, { hire: true }, { hire: true, rules: true }];
+const NAME = (style: LongPlay) => (style.hire ? (style.rules === true ? 'staffed with rules' : 'staffed') : style.approveAll === true ? 'approving every payment' : 'unstaffed');
 const DAYS = [14, 15, 22, 37, 58, 90, 121, 150, 181];
 const LIMIT = 512 * 1024;
 
 describe('P15 and R73 over a seeded sweep of save points', () => {
   for (const style of STYLES) {
-    it(`seeds 100-129, ${style.hire ? (style.rules ? 'staffed with rules' : 'staffed') : 'unstaffed'}`, () => {
+    it(`seeds 100-129, ${NAME(style)}`, () => {
       let points = 0;
       for (let seed = 100; seed < 130; seed++) {
         const r = longRunner(seed, PARAMS, style);
