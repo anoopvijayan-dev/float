@@ -210,3 +210,88 @@ test('the toolbar or on-screen keyboard taking part of the visual viewport moves
   await expect(approve).toBeFocused();
   expect(errors).toEqual([]);
 });
+
+/** P16's two compact ranges and a full one, for the resize storm. */
+function stormSizes(seed: number, count: number): Size[] {
+  let a = seed >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+  const ranges = [
+    [360, 799, 560, 1200],
+    [640, 1000, 280, 499],
+    [800, 1400, 500, 1000],
+  ];
+  return Array.from({ length: count }, () => {
+    const [w0, w1, h0, h1] = ranges[int(0, ranges.length - 1)];
+    return { width: int(w0, w1), height: int(h0, h1) };
+  });
+}
+
+const STORM_SEED = 9001;
+
+for (const view of ['3d', '2d'] as const) {
+  test(`in the ${view === '3d' ? '3D view' : '2D desk'}, a storm of resizes (seed ${STORM_SEED}) with no frame between them, and then one with the player scrolling the panel at the same time, leaves the panel open with the same focus in view and the game running (R88, P16)`, async ({ page, isMobile }) => {
+    test.setTimeout(120_000);
+    const errors = watchErrors(page);
+    const start = isMobile ? page.viewportSize()! : { width: 700, height: 820 };
+    await page.setViewportSize(start);
+    const { code } = await busyCode();
+    await startFromCode(page, view, code);
+    await openFromList(page, 'Authorisation queue');
+    const queue = page.getByRole('region', { name: 'Authorisation queue' });
+    const cards = queue.getByRole('article');
+    const approve = cards.nth(2).getByRole('button', { name: 'Approve' });
+    const focusedCard = await cards.nth(2).getAttribute('aria-label');
+    await approve.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+      (el as HTMLElement).focus({ preventScroll: true });
+      (window as unknown as { __r88Focus?: Element }).__r88Focus = el;
+    });
+    const before = (await readScroll(page))!;
+    const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // One writer: the viewport, 24 sizes back to back, ending where it began.
+    for (const size of stormSizes(STORM_SEED, 24)) await page.setViewportSize(size);
+    await page.setViewportSize(start);
+    await settle();
+    const after = (await readScroll(page))!;
+    expect(after, 'after the storm').toMatchObject({ panel: 'Authorisation queue', sameFocus: true, focusedInView: true });
+    expect([before.atTop, focusedCard]).toContain(after.atTop);
+    // Two writers: the player's scroll and the place keeper's, through 12 more resizes.
+    const scrolling = page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const panel = document.querySelector('.panel:not([hidden])') as HTMLElement;
+          let n = 0;
+          const step = () => {
+            for (let el: HTMLElement | null = panel; el !== null; el = el.parentElement) {
+              if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) {
+                el.scrollTop += n % 2 === 0 ? 7 : -5;
+                break;
+              }
+              if (el.parentElement === null) window.scrollBy(0, n % 2 === 0 ? 7 : -5);
+            }
+            if (++n < 40) requestAnimationFrame(step);
+            else done();
+          };
+          requestAnimationFrame(step);
+        }),
+    );
+    for (const size of stormSizes(STORM_SEED + 1, 12)) await page.setViewportSize(size);
+    await scrolling;
+    await page.setViewportSize(start);
+    await settle();
+    expect(await readScroll(page), 'after scrolling through resizes').toMatchObject({ panel: 'Authorisation queue', sameFocus: true, focusedIn: true });
+    await expect(page.getByRole('dialog', { name: 'Paused' })).toHaveCount(0);
+    const time = await hudValue(page, 'Time').textContent();
+    await expect(hudValue(page, 'Time')).not.toHaveText(time ?? '', { timeout: 5000 });
+    await page.keyboard.press('Enter');
+    await expect(queue.getByRole('article', { name: focusedCard! })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
