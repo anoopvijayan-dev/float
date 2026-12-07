@@ -1,0 +1,108 @@
+{
+  "task": "T41",
+  "criteria": [
+    {
+      "id": "R85",
+      "tier": "adversarial",
+      "check": "Last round's defect is fixed. A tutorial prompt waiting unopened in the slot no longer stops the world: src/app/pause.ts:49 worldLive is true when only 'tutorial' is held, and src/main.ts:367 calls view.setRunning(on && pause.worldLive), with pause.watchWorld (main.ts:200) re-syncing the view. Every other pause reason still stops the world (pause.test.ts and the pause.sweep.test.ts model sweep, run in the unit tier: 108 files passed). Clear area: compact.css keeps the bottom strip fixed against --strip-bottom (safe-area + --vv-bottom from layout.ts visualViewportInset/createLayout) and the stick at the bottom right, clamp(88px, …, 112px). The walk prompt is pointer-events:none (style.css:249) and moves into the notice slot (main.ts:348). The runner's behavioural-7.log shows these passing on phone and iphone-webkit in portrait and landscape: touch.spec.ts:317 'drag in the clear area looks … stick uncovered and walks' with the tutorial skipped and waiting (lines 273-280, 405-420). It shows desktop-3d.spec.ts:265 'click in the clear area captures the pointer' passing with the tutorial skipped and waiting (lines 115-116). It shows the sheets.e2e.ts:54 sweep passing on all three projects with stickAway removed: overViewProblems now requires the stick to be topmost at its centre while 2, 1 or 0 items wait, at each project's compact sizes and at the P16 corners.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-38/behavioural-7.log"
+    },
+    {
+      "id": "R86",
+      "tier": "adversarial",
+      "check": "Stations control: in the bottom strip (main.ts:273), showing backlogTotal(stationsBacklog) (stations.ts:46-58, desk.ts update), with unit tests and seeded sweeps (sheets.test.ts, sheets.sweep.test.ts) and sheets.e2e.ts:159 passing on 3 projects. Sheets: the list, panels and books open only from player input, below the slim bar (compact.css --sheet-top), each with its own Close (desk.ts sheetCloseButton/toggleButton). Picking a station swaps the list for its panel (desk.ts panelSet); sheets.e2e.ts:89 passes on 3 projects. No game-raised path opens a panel by itself: every openHiring/openIncidents/openFeed/pick call sits behind a player button (hiring.ts:292, incident.ts:390, notice.ts:307, tutorial.ts:106). Notice slot (notice.ts createNoticeSlot): holds the tutorial and hire prompts, incidents, bank reviews and top-ups (hud.ts createBankNotice), the time notice, the save notice, and now new event-feed entries (notice.ts createFeedNotice, main.ts:179), which closes last round's gap. It shows one item at a time with a count, ordered kind first then newest, as role=status, opening in full on tap with a Close. notice-slot.e2e.ts:43/146 pass on 3 projects; notice-slot.sweep.e2e.ts and notice-slot.test.ts pass. The world stays usable while items wait (see R85).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-38/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-38/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tests/ui/slim-bar-taps.e2e.ts",
+      "line": 86,
+      "criterion": "R85",
+      "claim": "The required behavioural tier (npm run test:e2e) failed in the runner. The phone test 'in 3D, a tap straight after the folding one leaves dragging to look working (R6, R84)' found a panel open after the second tap, which should land on the floor. The flake started with T41. It passed in T40's runs (verify-36, reviewer-36) but failed in hardener-40/e2e-before.log (implementer-53 code) and again in reviewer-38/behavioural-7.log; it passed in hardener-39, verify-37, hardener-40 after and implementer-54. T41 did not touch src/view3d/input, but it changed the compact stick and bottom layout this test drives: compact.css --stick-size clamp(88px,…,112px) at right/bottom 12px, against touch.css's 128px at 20px. That changes how far the stick walk carries the player before the prompt reads 'Authorisation queue', so the bottom-left canvas point the test picks sometimes hits the queue desk. The producer's claims never reran the full suite (claim notes point 7) and do not mention this test.",
+      "repro": "Run npx playwright test tests/ui/slim-bar-taps.e2e.ts -g 'in 3D, a tap straight after' --project=phone --repeat-each=10 on the T41 head. Expect intermittent failure at line 86, where '.panel:not([hidden])' has 1 element, against 0 failures on T40 (commit 5a0f3a3). The fix is either to pick a canvas point the test has checked is floor, not a station, or to adjust the compact stick so the walk distance is stable; then show the full e2e run green."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 271,
+      "criterion": "R86",
+      "claim": "One collateral top-up is raised into the notice slot twice: once as the 'Collateral top-up' bank notice (main.ts:174/270) and once as the feed notice for the same 'Collateral top-up: £… from your cash' feed entry (main.ts:179/271). The slot's 'count of the others' over-counts game-raised content. The producer noted this (notes point 2) but did not fix it.",
+      "repro": "Start a new game at a compact viewport (700x820), open Stations > Settlement and run settlement. The slot shows '3 more waiting' behind the welcome prompt. Two of those three are the same top-up: the bank notice, and the feed notice headed 'Collateral top-up: £500.00 from your cash' (notice-slot.e2e.ts:73 pins this count)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/app/pause.ts",
+      "line": 23,
+      "criterion": "R85",
+      "claim": "WORLD_LIVE_REASONS applies in every layout, not only the compact 3D one that R85 covers. In the full desktop layout, a click on the view while the tutorial welcome card shows now captures the pointer and lets the player walk with WASD before choosing a tutorial option. Before this change the world was frozen there. Game time stays held (R16). This behaviour change is unspecified and untested in the full layout.",
+      "repro": "At 1280x720, press Start and click the 3D view while the 'Your first day' card is shown. document.pointerLockElement becomes the canvas and WASD moves the view, while the clock stays at Day 1 · 09:00."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/save/migrate.crossversion.e2e.ts",
+      "line": 62,
+      "criterion": null,
+      "claim": "The R70 two-writers test failed again on iphone-webkit in the runner's e2e run, and it also failed on the phone project in hardener-40. The producer notes say it was not rerun. Save code is not in T41's diff, so this is not caused by T41, but it also keeps the required behavioural tier red.",
+      "repro": "npx playwright test tests/save/migrate.crossversion.e2e.ts --project=iphone-webkit --repeat-each=5"
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
