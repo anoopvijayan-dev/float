@@ -1,0 +1,36 @@
+{
+  "task": "T26",
+  "criteria": [
+    {
+      "id": "R71",
+      "tier": "adversarial",
+      "check": "Storage missing: storage===null gives saver null, so createTabSaver(null,null).claim gives after('failed') and status 'unavailable' (src/save/tabs.ts:97-98, src/main.ts:163-167). Storage full or refusing: Saver.write/claim return 'failed' (src/save/slots.ts:183-196), so status is 'unavailable'. Autosave never throws and play goes on in memory (src/app/autosave.ts:40-48). The warning text says progress will not survive closing the page and offers 'Get a save code', which opens the pause menu's save code view (src/ui/save-warning.ts:10-12,51-56; src/main.ts:178-182,416; src/ui/menu.ts:135-138). The runner ran tabs.spec.ts:235 (quota refused), :273 (localStorage throws) and :301 (compact notice slot) and they passed on desktop, phone and iphone-webkit (behavioural-7.log). The unit suite passed (specified-5).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-43/behavioural-7.log"
+    },
+    {
+      "id": "R72",
+      "tier": "adversarial",
+      "check": "The verify-42 gap is closed. Showing or focusing a tab during play now claims after RETURN_CLAIM_DELAY_MS when needsClaim() is true (src/main.ts:232-246; src/save/tabs.ts:110-120). needsClaim is false on the title screen (idle), so only play claims. Claims also happen on start, continue, a loaded code and 'Save this tab instead' (src/main.ts:425,454,469-478,181). A superseded tab stops through the generation check in save() (tabs.ts:127-136) and the storage event (tabs.ts:138-145; main.ts:350-352). It says so through the save warning; claiming back hides it. The runner ran these and they passed on all three projects: tabs.spec.ts:72, :134 (return with the warning dismissed, focus while hidden, side-by-side focus, idempotent refocus), :201, :216, code.twotab.e2e.ts:13 and migrate.e2e.ts:105. The race test tabs.spec.ts:345 passed on desktop (behavioural-7.log race line: 0 duplicates, 0 out-of-turn at gap 25-75 ms). Residual eventual-consistency race: see the minor finding.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-43/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/save/tabs.ts",
+      "line": 127,
+      "criterion": "R72",
+      "claim": "Two tabs that are both visible (windows side by side) can both pass the generation check if one claims within the storage-propagation window of the other's save. A background save from the unfocused window and a focus claim from the focused one then both write generation N+1 into the same slot (writeFrom writes otherSlot(meta.current) at meta.generation+1 for both; slots.ts:187-190). Both tabs record last.generation N+1, so both think they hold the save. The later storage event at N+1 is ignored as not above their own (tabs.ts:142). Whichever tab saves next at N+2 wins. If that is the unfocused window, the tab the player is using goes to 'other-tab' and stays there until the player presses 'Save this tab instead' or refocuses. The producer's hot loop measured 95 duplicates and 144 out-of-turn writes, and the race test reports these counts without asserting them. The claim that real cadence has 'no duplicate generations' rests on one seeded 4 s run, and the runner did not run the gap-0 variant.",
+      "repro": "Two windows side by side, both in play, so neither is hidden and both run game time. Time it so the unfocused window B reaches its 60 s interval or day-end save at the same moment window A's focus claim fires, within the few-ms gap before localStorage writes reach the other renderer. Both write generation N+1. B's next interval save then writes N+2 before A saves, and A, the window the player is using, shows 'This game is saving in another tab'. Approximated by the T26_RACE_GAP=0 run of tabs.spec.ts:345. A lock such as navigator.locks or BroadcastChannel around claim and save would close it.",
+      "disposition": null
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
