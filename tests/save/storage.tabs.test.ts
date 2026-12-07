@@ -354,13 +354,52 @@ describe('createTabSaver: two tabs (R72)', () => {
       expect(a.tabSaver.needsClaim()).toBe(false);
     });
 
-    it('is false when storage refuses saves or is missing (R71): the next save tries again', () => {
+    it('after a claim storage refused (R71), is true: going back tries the claim again, which full storage refuses harmlessly', () => {
       const full = new MemoryStorage();
       full.writesLeft = 0;
       const a = tab(full);
       expect(a.tabSaver.claim(named('A'))).toBe(false);
       expect(a.tabSaver.status).toBe('unavailable');
-      expect(a.tabSaver.needsClaim()).toBe(false);
+      expect(a.tabSaver.needsClaim()).toBe(true);
+      expect(a.tabSaver.claim(named('A', 1))).toBe(false);
+      expect(a.tabSaver.status).toBe('unavailable');
+      expect(full.items.size).toBe(0);
+    });
+
+    it('a tab whose claim storage refused, gone back to after another tab saved, takes the save (hardening: return sweep)', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      a.tabSaver.claim(named('A'));
+      const b = tab(s);
+      s.writesLeft = 0;
+      expect(b.tabSaver.claim(named('B'))).toBe(false);
+      s.writesLeft = null;
+      expect(a.tabSaver.save(named('A', 1))).toBe(true);
+      // The player goes back to B.
+      expect(b.tabSaver.needsClaim()).toBe(true);
+      expect(b.tabSaver.claim(named('B', 1))).toBe(true);
+      expect(b.tabSaver.save(named('B', 2))).toBe(true);
+      expect(continued(s)).toBe('B');
+      expect(a.tabSaver.save(named('A', 2))).toBe(false);
+      expect(a.tabSaver.status).toBe('other-tab');
+    });
+
+    it('a tab whose own save storage refused, gone back to after another tab claimed, takes the save back', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      const b = tab(s);
+      a.tabSaver.claim(named('A'));
+      s.writesLeft = 0;
+      expect(a.tabSaver.save(named('A', 1))).toBe(false);
+      expect(a.tabSaver.status).toBe('unavailable');
+      s.writesLeft = null;
+      b.tabSaver.claim(named('B'));
+      expect(a.tabSaver.needsClaim()).toBe(true);
+      expect(a.tabSaver.claim(named('A', 2))).toBe(true);
+      expect(continued(s)).toBe('A');
+    });
+
+    it('is false with no storage at all (R71)', () => {
       const none = createTabSaver(null, null);
       expect(none.claim(named('N'))).toBe(false);
       expect(none.needsClaim()).toBe(false);

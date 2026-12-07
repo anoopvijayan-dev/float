@@ -91,6 +91,38 @@ function run(seed: number): string | null {
     }
     const t = tabs[pick(tabs.length)];
     const name = `T${t.id}-${n++}`;
+    if (r < 0.42) {
+      // The player goes back to tab t during play (shown or focused): the page claims if needsClaim
+      // says so. With storage that has room, t is then the one that saves (R72).
+      const statusBefore = t.tabSaver.status;
+      let ok: boolean | null = null;
+      try {
+        if (t.tabSaver.needsClaim()) ok = t.tabSaver.claim(named(name));
+      } catch (e) {
+        return `op ${op}: threw ${String(e)}\n${log.join('\n')}`;
+      }
+      log.push(`return ${t.id} ${name} -> ${ok} (${statusBefore} -> ${t.tabSaver.status})`);
+      const metaAfter = s.items.get(META_KEY) ?? null;
+      if (ok === true) {
+        pendingAt.delete(t.id);
+        writes++;
+        owner = t.id;
+        lastWritten = name;
+        const gen = parseMeta(metaAfter)?.generation ?? -1;
+        if (gen <= lastGen) return `op ${op}: generation did not rise on return (${lastGen} -> ${gen})\n${log.join('\n')}`;
+        lastGen = gen;
+      } else if (ok === false) {
+        pendingAt.set(t.id, writes);
+        if (metaAfter !== metaBefore) return `op ${op}: a refused return claim moved the meta record\n${log.join('\n')}`;
+      }
+      if (metaAfter !== metaBefore) for (const other of tabs) if (other.id !== t.id) events.push({ to: other.id, value: metaAfter });
+      // Storage with room and a tab already playing (not idle, not stopped by a newer build): the tab
+      // gone back to must now be the saver, or hold it with nobody else having saved since.
+      if (s.writesLeft === null && statusBefore !== 'idle' && statusBefore !== 'newer' && owner !== null && owner !== t.id) {
+        return `op ${op}: tab ${t.id} was gone back to but tab ${owner} still holds the save\n${log.join('\n')}`;
+      }
+      continue;
+    }
     const claim = rnd() < 0.25;
     const statusBefore = t.tabSaver.status;
     const pendingBefore = pendingAt.get(t.id);
@@ -143,6 +175,12 @@ describe('tab saver: seeded sweep (R71, R72)', () => {
   // on the position it loaded, over the save of the tab whose claim had gone through.
   it('history seed 1515769498: a refused claim does not hold the save', () => {
     expect(run(1515769498)).toBeNull();
+  });
+
+  // Found by the return steps (seed 0x7a26, hardener-46): a tab whose claim storage had refused was
+  // gone back to after another tab saved, did not claim, and was left not saving.
+  it('history seed 707738360: a tab gone back to after a refused claim takes the save', () => {
+    expect(run(707738360)).toBeNull();
   });
 
   it(`keeps every promise over ${RUNS} random histories of ${OPS} steps (seed ${SEED})`, () => {

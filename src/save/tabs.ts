@@ -45,9 +45,9 @@ export interface TabSaver {
   save(state: GameState): boolean;
   /**
    * Whether this tab, made active again by the player during play (shown or focused), must claim the
-   * save to be the one that saves: another tab claimed it since this one last saved. False when this
-   * tab holds the save, before any claim, when storage refuses saves (the next save tries again) and
-   * after a newer build saved (R70, never written over).
+   * save to be the one that saves: another tab saved since this one last saved, or storage refused
+   * this tab's last claim. False when this tab holds the save, before any claim, with no storage at
+   * all, and after a newer build saved (R70, never written over).
    */
   needsClaim(): boolean;
   /**
@@ -109,7 +109,13 @@ export function createTabSaver(storage: SaveStorage | null, saver: Saver | null,
     claim,
     needsClaim() {
       if (status === 'other-tab') return true;
-      return status === 'saving' && stillMine() === false;
+      // A tab whose claim storage refused (R71) does not hold the save: gone back to, it tries the
+      // claim again, or the tab the player is using is left not saving once another tab saves first
+      // (hardening, tests/save/storage.sweep.test.ts, return steps). Storage still full costs one
+      // refused write and changes nothing.
+      if (pending !== null) return true;
+      // Likewise a tab whose own save storage refused, when another tab has saved since.
+      return (status === 'saving' || status === 'unavailable') && stillMine() === false;
     },
     save(state) {
       if (status === 'idle') return claim(state);
