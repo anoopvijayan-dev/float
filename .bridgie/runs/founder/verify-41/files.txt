@@ -1,0 +1,7 @@
+src/main.ts
+src/ui/layout.ts
+src/ui/panels/auth.ts
+tests/e2e/layout-sweep.spec.ts
+tests/e2e/rotation.spec.ts
+tests/ui/viewport.sweep.test.ts
+tests/ui/viewport.test.ts

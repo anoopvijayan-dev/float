@@ -1,0 +1,100 @@
+{
+  "task": "T42",
+  "criteria": [
+    {
+      "id": "R88",
+      "tier": "adversarial",
+      "check": "createLayout's follow (src/ui/layout.ts:216-226) runs on window and visualViewport resize, switches data-layout at layoutFor's R84 limits, fires the existing hud/desk listeners (src/ui/hud.ts:348 keeps the expanded status, src/ui/desk.ts:358 moves focus off a control the new layout doesn't draw), then keeper.restore() puts the panel's anchor back at its offset below the slim bar (topCover, src/main.ts:135-138) and scrolls the focused control into view (layout.ts:176-186). Nothing on the resize path pauses or sends a command. auth.ts:255 refocuses the control after replaceChildren so a payment arriving doesn't move focus. Runner log behavioural-7.log shows rotation.spec.ts:113 (3D and 2D), :173 (visualViewport toolbar/keyboard) and :239 (resize storm and scrolling during resizes) passed in desktop, phone and iphone-webkit (real WebKit, since the project name is iphone-webkit per playwright.config.ts:19-22). They check: panel still open, same payment at the top, same focused element in view, no Paused dialog, clock advancing, cash unchanged, nothing decided. Unit tests tests/ui/viewport*.test.ts passed in specified-5.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-41/behavioural-7.log"
+    },
+    {
+      "id": "P16",
+      "tier": "adversarial",
+      "check": "tests/e2e/layout-sweep.spec.ts sweeps 30 viewports per state: each project's own portrait and landscape, the 8 corners of both P16 ranges, and 20 seeded sizes (seed 1642/1643). It covers four states: nothing open, status expanded, Disputes panel open, and several items waiting (data-waiting >= 3 after day 3's cutoff, from a real save code). barAndTargetProblems checks bar top 0 and at most 56 px, Time/Cash/Cutoff whole, on one line, unclipped and uncovered, and every drawn control at least 44x44. overViewProblems (tests/ui/sheets-check.ts:49-120) hit-tests the clear area, allows only the slim bar, Stations control, notice slot, stick and crosshair outside it, and checks the stick is topmost at its centre. The panel-open state checks the panel stays visible with the same activeElement through each resize. Both sweep tests passed in phone and iphone-webkit (behavioural-7.log, tests 266/267/415/416). The 8 iPhone portrait and landscape screenshots exist in the T42 worktree's test-results/evidence/; I viewed two and they match the claims.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/worktrees/founder/T42/test-results/evidence/"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-41/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/rotation.spec.ts",
+      "line": 113,
+      "criterion": "R88",
+      "claim": "The scroll-position half of R88 is not tested in the 3D view or in the Pixel 7 2D desk. The producer's own mutation check (claim 6) shows that removing keeper.restore() at src/ui/layout.ts:225 still passes every 3D rotation run and the phone 2D run. The only panel exercised is the authorisation queue with 4-8 cards, so long 3D sheets (ledger, event feed, board) are never rotated with a scrolled position.",
+      "repro": "Delete `keeper.restore();` at src/ui/layout.ts:225 and run `npx playwright test tests/e2e/rotation.spec.ts -g 'in the 3D view, rotating'`: all projects still pass. A test that opens the ledger sheet in 3D, scrolls it to a posting halfway down, rotates 390x844 -> 844x390 -> 390x844, and asserts the same posting is at the top would close this."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/layout.ts",
+      "line": 192,
+      "criterion": "R88",
+      "claim": "The place keeper's capture-phase scroll listener runs record() on every scroll event anywhere in the document, with no throttle. Each call does getComputedStyle up the ancestor chain and a getBoundingClientRect descent through the panel, forcing layout. The producer measured about 2 ms per scroll event at 500 cards on the container CPU, and the ledger and feed grow over a run, so scrolling a long panel on a mid phone may drop frames. No test bounds the cost.",
+      "repro": "Open the ledger in the 2D desk after a long run (hundreds of postings) on the phone project, record a performance trace while flick-scrolling, and look at the note/record time per scroll event, which grows with panel length per the producer's probe (claim 8)."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/layout-sweep.spec.ts",
+      "line": 168,
+      "criterion": "P16",
+      "claim": "P16's bar and 44 px target clauses apply for any viewport in both ranges, and R84 applies in the 2D desk too, but the seeded sweep runs only in the 3D view. The 2D desk compact layout's bar height, unclipped values and target sizes are checked at a few fixed sizes (tests/ui/slim-bar.e2e.ts, 360x640 and 390x664), not across the P16 ranges. Landscape heights of 280-499 in the 2D desk are not covered at all.",
+      "repro": "Run barAndTargetProblems from layout-sweep.spec.ts after starting with settings desk2d=true (as rotation.spec.ts startFromCode does) across sweepViewports(own, 1642, 10). This is not currently run anywhere."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
