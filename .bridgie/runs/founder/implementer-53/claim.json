@@ -1,0 +1,74 @@
+{
+ "task": "T41",
+ "claims": [
+  {
+   "text": "Notice queue: kind first (prompt, incident, bank, other), newest first within a kind, with a count of the others; Stations backlog total (queue + open chargebacks + 1 while today's batch is due + open incidents) and the visual-viewport inset, tested on both sides of each condition.",
+   "proof_cmd": "npx vitest run --project unit tests/ui/notice-slot.test.ts tests/ui/sheets.test.ts",
+   "proof_output": "Test Files  2 passed (2)\n      Tests  13 passed (13)"
+  },
+  {
+   "text": "R85/R86 in the browser (desktop narrow/short window, Pixel 7, iPhone WebKit; 3D): with nothing opened, hit-testing and paint checks find nothing but the crosshair over the clear area at each project's portrait and landscape size and the P16 corners (360x560, 799x1200, 640x280, 1000x499), with 2, 1 or 0 items waiting; only the slim bar, Stations control, notice slot and stick outside it; stick topmost at its centre; every drawn control >= 44x44. Station list opens only from the Stations control as a sheet below the bar with a one-tap Close; picking a station travels there and swaps the list for its panel; books open and close as sheets; the control shows the total backlog. Notice slot: one item with 'N more waiting', kind beats age (tutorial before a newer collateral top-up before the older time notice), opens in full on tap as a sheet over the stick, Close folds it back, it is a live status region named Notices, and with nothing waiting it shows the walking prompt in the bottom quarter. In the full layout the items show in full as before.",
+   "proof_cmd": "npx playwright test tests/ui/sheets.e2e.ts tests/ui/notice-slot.e2e.ts --workers=6 --reporter=line",
+   "proof_output": "Running 18 tests using 6 workers\n  2 skipped\n  16 passed (33.7s)   (re-run after later edits inside a 138-test batch: 136 passed, 2 skipped)"
+  },
+  {
+   "text": "Touch: a drag in the clear area looks (view changes, nothing opens, no pointer lock) and the stick there is uncovered, topmost, outside the clear area and walks; desktop narrow window: a click in the clear area captures the pointer and the mouse looks; phone-profile 3D tests open Stations first.",
+   "proof_cmd": "npx playwright test tests/save/migrate.crossversion.e2e.ts tests/e2e/touch.spec.ts --workers=3 --reporter=line  (and tests/e2e/desktop-3d.spec.ts in the full run)",
+   "proof_output": "Running 36 tests using 3 workers\n  11 skipped\n  25 passed (59.1s)"
+  },
+  {
+   "text": "Full e2e suite after the change: everything passes except three tests that fail or flake on the unchanged code too (software-renderer fps per the R10 gotcha; migrate.crossversion, which failed in the baseline run; touch 'shows a stick that walks', which failed 2 of 6 runs on the untouched HEAD under the same load). The latter two passed on re-run.",
+   "proof_cmd": "npx playwright test --workers=6 --reporter=line",
+   "proof_output": "3 failed\n  54 skipped\n  345 passed (9.0m)\n  1) [desktop] tests/save/migrate.crossversion.e2e.ts:22:1\n  2) [desktop] tests/e2e/motion.spec.ts:330:3 (30 fps)\n  3) [iphone-webkit] tests/e2e/touch.spec.ts:227:5 (stick walk)\nBaseline before change: 2 failed, 48 skipped, 325 passed"
+  },
+  {
+   "text": "lint, typecheck, unit, contracts and build pass.",
+   "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build",
+   "proof_output": "eslint . (no output); tsc clean; Test Files 106 passed, Tests 1649 passed; contracts Tests 4 passed; CSP ok index.html, notes/index.html, record/index.html"
+  }
+ ],
+ "files_changed": [
+  "docs/play/assets/index-BaML_g5d.js",
+  "docs/play/assets/index-ckmknJBV.css",
+  "docs/play/index.html",
+  "docs/record/index.html",
+  "src/main.ts",
+  "src/style.css",
+  "src/ui/desk.ts",
+  "src/ui/hud.ts",
+  "src/ui/layout.ts",
+  "src/ui/notice.ts",
+  "src/ui/overlay.ts",
+  "src/ui/stations.ts",
+  "src/ui/styles/touch.css",
+  "tests/app/tutorial-skip.ts",
+  "tests/e2e/board-3d.spec.ts",
+  "tests/e2e/desktop-3d.spec.ts",
+  "tests/e2e/fallback.spec.ts",
+  "tests/e2e/touch.spec.ts",
+  "tests/sim/bank.e2e.ts",
+  "tests/sim/desk.e2e.ts",
+  "tests/sim/disputes.e2e.ts",
+  "tests/sim/explain.e2e.ts",
+  "tests/sim/hiring.e2e.ts",
+  "tests/sim/incidents.e2e.ts",
+  "tests/sim/payments.e2e.ts",
+  "tests/sim/rules.e2e.ts",
+  "tests/sim/settlement.e2e.ts",
+  "tests/sim/tutorial.e2e.ts",
+  "tests/site/notes.e2e.ts",
+  "tests/ui/board.e2e.ts",
+  "tests/ui/report.e2e.ts",
+  "tests/ui/slim-bar.e2e.ts",
+  "docs/play/assets/index-CR7HqS_Z.css",
+  "docs/play/assets/index-rn13P72z.js",
+  "src/ui/styles/compact.css",
+  "tests/app/stations.ts",
+  "tests/ui/notice-slot.e2e.ts",
+  "tests/ui/notice-slot.test.ts",
+  "tests/ui/sheets-check.ts",
+  "tests/ui/sheets.e2e.ts",
+  "tests/ui/sheets.test.ts"
+ ],
+ "notes": "Design: the layout unit gives a bottom strip (createBottomStrip) holding the desk's Stations control and the notice slot (createNoticeSlot in notice.ts); compact-3D placement is in the new src/ui/styles/compact.css; the stick is clamped to fit the bottom quarter (portrait) or the right quarter (landscape); --vv-bottom comes from visualViewport. Items routed through the slot: the tutorial and hire prompts, the incident notice, a new bank notice (reviews/collateral top-ups; the full status keeps the bank note too, so the full layout and 2D are unchanged), the time notice and the backup-loaded notice. The walking prompt moves into the slot. Event-feed entries are not raised into the slot (they were never drawn over the view; the feed panel keeps them) \u2014 say if R86 needs each feed entry raised too. Files outside the touches list that had to change: src/main.ts (wiring), src/ui/desk.ts (station sheet, per-panel sheet Close, Stations control, focus kept on layout switch), tests/app/tutorial-skip.ts and new tests/app/stations.ts (shared helpers), and the phone-profile e2e tests the design's consumer trace names (bank, desk, explain, hiring, rules, incidents, tutorial, board, report, notes, slim-bar, board-3d), all now opening Stations or the notice slot first. While a tutorial prompt waits, the existing pause rule (R16) stops the 3D view, so the stick is put away until it is dealt with; the checks allow for that. While a panel or the list is open the strip is visibility:hidden (out of reach under the sheet). docs/play and docs/record are rebuilt build output, as in earlier tasks. iPhone screenshots are in the run directory under shots/. Nothing committed."
+}

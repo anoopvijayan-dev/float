@@ -1,0 +1,77 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "R86 'the Stations control shows the total of the backlogs the list shows': found and fixed a bug. stationsBacklog counted the day's settlement batch only while captures waited. But the settlement station treats a batch of refunds or recoveries alone as due, and the settlement analyst can hand it back. The list's 'Escalated to you' line then showed '1 waiting' while the Stations total was 0, one less than the list. Fix in src/ui/stations.ts: the batch also counts as due while a settlement escalation for today is open and the batch has not run. A seeded sweep (seed 8686, 3000 generated states) compares the total with an independent set of distinct work items and with every backlog line of the list. It failed before the fix (first at state 2: 'total 5, expected 6'; 6 failures in the first 84 states) and passes after, with more than 10 escalated-batch-only cases reached. An explicit example test is in sheets.test.ts.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/sheets.sweep.test.ts tests/ui/sheets.test.ts",
+      "proof_output": "Before the fix: '× totals each item of work once... (seed 8686, 3000 states)' with 'state 2: total 5, expected 6', 'state 28: total 9, expected 10', ... After: Tests 11 passed (11); sheets.test.ts 9 passed."
+    },
+    {
+      "text": "R86 and the design's failure-mode row ('a review, a collateral top-up and feed entries at one cutoff → the slot shows one with a count of the rest'): found and fixed a bug. createBankNotice was a single notice holding only the bank's latest word. A collateral top-up taken at a settlement and the review at that same day's cutoff (every monitoring period, i.e. every 3rd business day) replaced each other, so the top-up left the slot and the count stayed at none. Fix: one bank notice per kind (createBankNotice(doc, 'review' | 'topUp'), headings 'Bank review' and 'Collateral top-up', distinct heading ids). main.ts adds both to the slot as 'bank'. The top-up is added first, so on a same-tick tie the review (the later word) is offered first. bankLatest and bankNote, which the full status uses, behave as before. A regression test feeds real core states (settlement on day 3 with a £900 top-up, then the day-3 cutoff review) through both notices into the real slot, bundled into a blank page. It failed on the original hud.ts and passes now on desktop Chromium and iPhone WebKit. notice-slot.e2e.ts's '.bank-notice p' locator was narrowed to the shown notice.",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot.sweep.e2e.ts -g 'top-up'   (also run with git show HEAD:src/ui/hud.ts swapped in)",
+      "proof_output": "Original hud.ts: ✘ [desktop] ... expected {offered:'Bank review', more:'1 more waiting', waiting:'2'} got {offered:'Collateral top-up', ...}. Hardened: ✓ [desktop] (249ms), ✓ [iphone-webkit] (276ms); in the full run ✓ on desktop, phone and iphone-webkit."
+    },
+    {
+      "text": "R86 notice slot queue (one item at a time, kind then newest, with a count, summary hidden when none wait, at most one open, an open item dropped when it hides itself): a seeded in-browser sweep of the real createNoticeSlot (src/ui/notice.ts bundled alone into a blank page by vite, so production gains no test hook, R78). It runs seeds 86, 860, 8600, 86000 and 860000, each for 300 steps (1500 steps in all). The steps are random adds (shown or hidden), 1 to 3 simultaneous show/hide toggles, opens and closes. Each step is checked against a model written in the test: the offered heading, the 'N more waiting' count, data-waiting, the open button's name, has-open and data-open. A mutation check (newest-first flipped to oldest-first) fails at seed 86 step 22, so the sweep can see ordering faults. A pure sweep (seed 8687, 2000 queues) checks noticeOrder against a bucket-by-kind sort and confirms it leaves its input unchanged. No defect found.",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot.sweep.e2e.ts; npx vitest run --project unit tests/ui/sheets.sweep.test.ts",
+      "proof_output": "✓ [desktop] seeded sequences (7.0s); ✓ [iphone-webkit] (12.0s). Mutation run: '✘ ... seed 86 step 22 (hide prompt #3): offers \"incident #5\", expected one of incident #6'. noticeOrder sweep passed."
+    },
+    {
+      "text": "Keyboard and screen-reader focus around the notice slot: found and fixed a gap. When a notice opened in full hid itself (its Got it, Skip tutorial or Later), focus stayed on a hidden button or fell to <body>, losing the player's place. Fix in notice.ts refresh(): if the open item hid itself while focus was inside it or on <body>, and something still waits, focus moves to the slot's 'Open notice: …' button. Focus is never taken from anywhere else: a panel that 'Show me' opens keeps whatever focus it has, and the slot is not drawn under an open sheet. An in-page test fails on the original notice.ts ('elsewhere: BUTTON') and passes now.",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot.sweep.e2e.ts -g focus",
+      "proof_output": "Original: ✘ +\"elsewhere: BUTTON\". Hardened: ✓ [desktop] (218ms), ✓ [iphone-webkit] (252ms), and ✓ on all 3 projects in the full run."
+    },
+    {
+      "text": "R85 bottom strip against the visual viewport: visualViewportInset was swept over 3000 generated geometries (seed 8588), including fractional heights, scrolled zoomed viewports and visual viewports taller than the layout one. Each result is a non-negative integer within 0.5 px of max(0, layout − (top + height)). No defect found.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/sheets.sweep.test.ts",
+      "proof_output": "✓ visualViewportInset over generated geometry (R85) ... (seed 8588, 3000 cases); Tests 3 passed (3)"
+    },
+    {
+      "text": "R85 and R86 behaviour from the implementer's tests, rerun on the hardened build. In sheets.e2e, nothing but the crosshair is drawn over the clear area at each project's compact sizes and P16 corners with 2, 1 or 0 items waiting, hit-tested and paint-checked, with the stick topmost at its centre. The list, panels and books open only on input as sheets below the bar, each with a one-tap Close, and picking a station travels there and swaps the list for its panel. The Stations total is checked too. notice-slot.e2e covers kind-then-newest order, the count, the live status region and open-on-tap. touch.spec covers a drag in the clear area looking, the stick uncovered and walking, and 44 px targets. desktop-3d.spec covers a click in the clear area capturing the pointer. The phone-profile tests in fallback, touch, payments, disputes and settlement open Stations first. Full suite: 357 passed, 0 failed, 54 skipped (project opt-outs).",
+      "proof_cmd": "npm run build && npx playwright test   (log: .bridgie/runs/founder/hardener-40/e2e-after.log)",
+      "proof_output": "357 passed (23.7m), EXIT 0. E.g. ✓ [phone]/[iphone-webkit] touch.spec.ts:314 'a drag in the clear area looks around...' portrait and landscape; ✓ [desktop] desktop-3d.spec.ts:263 'in a narrow window ... a click in the clear area captures the pointer'; ✓ sheets.e2e.ts:54/89/159 and notice-slot.e2e.ts on all 3 projects."
+    },
+    {
+      "text": "Mechanical gates after all edits: lint, typecheck, unit (107 files, 1653 tests) and contracts pass. The build is clean and its CSP check passes.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts; npm run build",
+      "proof_output": "EXIT 0; Test Files 107 passed, Tests 1653 passed; contracts 4 passed; build=0 (CSP ok index.html, notes, record)"
+    },
+    {
+      "text": "Data, idempotency, migrations, authz and rollback (the role's never-N/A lines, judged for this change). This is not a money or data path. The added src lines contain no storage API, no markup injection and no command dispatch: the layout only opens and closes DOM panels. src/save, src/sim and src/params are untouched, so there is no save field, storage key, setting or migration (as the design says for R84–R88). The only new entry points are the Stations control, the notice slot's open and Close, and each sheet's Close, on a static page with no accounts, so there is nothing to authorise. Notice headings are copied with textContent. Rollback is a revert of the T41 commits, with no data repair needed.",
+      "proof_cmd": "git diff HEAD~1 -- src | grep '^+' | grep -E 'localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacentHTML|outerHTML|dispatch\\(|actions\\.command'; git diff HEAD~1 --stat -- src/save src/sim src/params",
+      "proof_output": "(no output from either command)"
+    },
+    {
+      "text": "Two writers on shared state: not applicable to this change. It touches no file, lock, log, cache or storage key (see the previous claim). The one concurrency-like case is several game-raised items changing visibility in one tick, and that ran for real in the browser sweep (1–3 simultaneous toggles per step, items of one kind shown in the same tick accepted in either order). The existing two-tab save tests ran in the full suite and passed (tests/save/*).",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot.sweep.e2e.ts tests/save",
+      "proof_output": "notice-slot sweep ✓ on desktop and iphone-webkit; tests/save ✓ in e2e-after.log"
+    },
+    {
+      "text": "Performance: the slot's refresh runs only on a notice's hidden-attribute change, sorting at most 7 items. stationsBacklog runs per HUD update. It calls openEscalations only when the batch has not run today and no capture waits, because of short-circuit order, so the usual path adds no scan. Observability: none in the page by design (D28). The R85/R86 sweeps and the new in-page sweeps run on every build. Docs: comments in stations.ts, hud.ts, notice.ts and main.ts say what changed and why.",
+      "proof_cmd": "grep -n 'const due' src/ui/stations.ts; grep -n 'MutationObserver' src/ui/notice.ts",
+      "proof_output": "const due = notRun && (unsettledCaptures(state).length > 0 || openEscalations(state).some((e) => e.station === 'settlement')); const watch = new MutationObserver(refresh);"
+    }
+  ],
+  "dispositions": [
+    {
+      "finding": "Baseline full e2e run (implementer code, with my in-page sweeps running beside it) had 3 failures: tests/save/migrate.crossversion.e2e.ts on phone and iphone-webkit, and tests/ui/slim-bar-taps.e2e.ts:41 (3D tap after fold) on phone.",
+      "disposition": "not_reproduced",
+      "evidence": "Neither is caused by T41. slim-bar-taps:41 passed 2/2 isolated and 10/10 stressed on phone. migrate.crossversion fails 2 in 10 on iphone-webkit when run alone, and fails the same way (2 in 10, the tab's own save from 250–300 ms into day 1 lands in the newer build's slot) on a clean checkout of the T40 base (HEAD~1). It predates T41. The final full run on the hardened build passed all 357, including both. Reported in notes."
+    }
+  ],
+  "files_changed": [
+    "src/ui/stations.ts",
+    "src/ui/hud.ts",
+    "src/ui/notice.ts",
+    "src/main.ts",
+    "tests/ui/sheets.test.ts",
+    "tests/ui/sheets.sweep.test.ts",
+    "tests/ui/notice-slot.e2e.ts",
+    "tests/ui/notice-slot.sweep.e2e.ts",
+    "tests/ui/notice-slot.entry.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-rn13P72z.js",
+    "docs/play/assets/index-Da2uDdHp.js"
+  ],
+  "notes": "No lane checklists were supplied (context.json lists failure-modes, data, security, performance, observability, operability and docs as missing), so the checklist used was R85, R86, the task title's clauses, the design's failure-mode rows for the slot, and this role's own lines. Gaps and observations for the owner. (1) PRE-EXISTING, R70 data path, outside T41's touches: tests/save/migrate.crossversion.e2e.ts is flaky on iphone-webkit, failing 2 in 10 even alone, and also on the T40 base. The open tab's own early save (day 1, 250–300 ms) ends up in the slot the 'newer build' wrote, at the same generation. This looks like a race between the test reading the meta record and the tab's save on hide. A product race at equal generations has not been ruled out: slots.ts orders by generation alone, not build. It needs someone on src/save to decide whether this is a test or a product fix. (2) The Stations control counts today's settlement batch as 1 item, while the list's settlement line counts captures ('2 captures waiting'). The implementer chose 'items of work', and it is documented in stations.ts. If the owner reads 'the total of the backlogs the list shows' as summing captures, that is a one-line change. (3) R86 also names event feed entries as game-raised content for the slot. The feed does not raise into the slot yet; the task title defers this to later tasks (T15 and beyond), so nothing was built. (4) The design's 'taller card' fallback for tutorial prompts in one slot item is untested by design until the cold play test. (5) tests/ui/notice-slot.entry.ts bundles notice.ts and hud.ts into a blank test page for the in-page sweeps. It is test-only and outside the build's entry, so R78's no-debug build test is unaffected. (6) docs/play assets were rebuilt by npm run build, so the hashed js name changed. (7) Edits are left uncommitted in the worktree for the pipeline to commit."
+}
