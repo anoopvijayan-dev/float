@@ -64,6 +64,16 @@ describe('stationsBacklog (R86)', () => {
     const batched = [{ id: 'b1', paymentIds: ['a', 'b'] }] as unknown as GameState['settlement']['batches'];
     expect(stationsBacklog(withItems({ payments: captured, batches: batched })).settlement).toBe(0);
   });
+
+  it('counts the batch as due when it was handed back with no captures waiting, as the escalations line shows it', () => {
+    const day = start.clock.day;
+    const escalation = (itemDay: number) => ({ id: 'esc-1', decisionId: 'd', staffId: 'staff-1', station: 'settlement', itemId: `settlement-day-${itemDay}`, day, minute: 600, deadlineDay: day, deadlineMinute: 1020 });
+    const handedBack = (lastRunDay: number | null, itemDay = day) => ({ ...withItems({ lastRunDay }), work: { ...start.work, escalations: [escalation(itemDay)] } }) as unknown as GameState;
+    expect(stationsBacklog(handedBack(null)).settlement).toBe(1);
+    // Run today, or yesterday's batch: nothing due.
+    expect(stationsBacklog(handedBack(day)).settlement).toBe(0);
+    expect(stationsBacklog(handedBack(null, day - 1)).settlement).toBe(0);
+  });
 });
 
 describe('backlogTotal and stationsCountText (R86)', () => {

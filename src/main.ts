@@ -168,8 +168,13 @@ async function boot(app: HTMLElement): Promise<void> {
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
   const switchNotice = createSwitchNotice(document);
   // The sponsor bank's reviews and collateral top-ups, raised as they arrive (R37, R39, R86).
-  const bankNotice = createBankNotice(document);
-  store.subscribe((state) => bankNotice.update(state));
+  // One notice for each, so a top-up at settlement and the review at that day's cutoff both wait.
+  // Items shown in the same tick rank by the order they were added, so the review, the later word
+  // on a day with both, is added last and offered first.
+  const bankNotices = [createBankNotice(document, 'topUp'), createBankNotice(document, 'review')];
+  store.subscribe((state) => {
+    for (const n of bankNotices) n.update(state);
+  });
 
   // Defined below; the pause rules and settings call it once the view exists.
   let syncView = () => {};
@@ -258,7 +263,7 @@ async function boot(app: HTMLElement): Promise<void> {
   noticeSlot.add(hirePrompt.element, 'prompt');
   noticeSlot.add(incidentNotice.element, 'incident');
   noticeSlot.add(notice.element, 'other');
-  noticeSlot.add(bankNotice.element, 'bank');
+  for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
   const bottomStrip = createBottomStrip(document);
   bottomStrip.append(desk.stationsControl, noticeSlot.element);
 
@@ -376,7 +381,7 @@ async function boot(app: HTMLElement): Promise<void> {
     desk.collapseStatus();
     desk.update(store.state);
     // The bank's word already in a continued game is not news.
-    bankNotice.reset(store.state);
+    for (const n of bankNotices) n.reset(store.state);
     app.replaceChildren(switchNotice.element, bottomStrip, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.

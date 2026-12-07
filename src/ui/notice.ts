@@ -175,7 +175,13 @@ export function createNoticeSlot(doc: Document): NoticeSlot {
       if (shown && !e.shown) e.seq = next++;
       e.shown = shown;
     }
-    if (opened !== null && !opened.shown) opened = null;
+    // An item opened in full that hides itself (its Got it, Skip or Later) leaves the player's focus
+    // nowhere; it goes back to the slot, where what waits next is offered.
+    let dropped: HTMLElement | null = null;
+    if (opened !== null && !opened.shown) {
+      dropped = opened.element;
+      opened = null;
+    }
     const waiting = noticeOrder(entries.filter((e) => e.shown));
     top = waiting[0] ?? null;
     element.dataset.waiting = String(waiting.length);
@@ -190,6 +196,10 @@ export function createNoticeSlot(doc: Document): NoticeSlot {
     const others = moreText(waiting.length - 1);
     if (more.textContent !== others) more.textContent = others;
     summary.hidden = top === null;
+    if (dropped !== null && top !== null) {
+      const active = doc.activeElement;
+      if (active === null || active === doc.body || dropped.contains(active)) open.focus({ preventScroll: true });
+    }
   };
   // An item hides or shows itself; the slot follows.
   const watch = new MutationObserver(refresh);

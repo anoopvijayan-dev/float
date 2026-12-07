@@ -8,6 +8,7 @@ import { authorisationQueue } from '../sim/payments.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
+import { openEscalations } from '../sim/staff/work.ts';
 
 export interface Station {
   readonly id: 'authorisation' | 'disputes' | 'settlement' | 'applications' | 'ledger';
@@ -29,7 +30,7 @@ export interface StationsBacklog {
   readonly authorisation: number;
   /** Chargebacks waiting for a response. */
   readonly disputes: number;
-  /** Today's settlement batch: 1 while it is due (not run today, with captures waiting), else 0. */
+  /** Today's settlement batch: 1 while it is due (not run today, with captures waiting or handed back to you), else 0. */
   readonly settlement: number;
   /** Incidents waiting for a response. */
   readonly incidents: number;
@@ -37,10 +38,13 @@ export interface StationsBacklog {
 
 /**
  * The backlogs the station list shows. Items staff escalate are already in these queues (a held
- * payment, an open chargeback, today's batch), so the escalations line is not counted again.
+ * payment, an open chargeback, today's batch), so the escalations line is not counted again. The one
+ * exception is the day's batch handed back on a day with no captures waiting (refunds or recoveries
+ * alone make it due): the escalations line shows it, so it counts as the batch due.
  */
 export function stationsBacklog(state: GameState): StationsBacklog {
-  const due = state.settlement.lastRunDay !== state.clock.day && unsettledCaptures(state).length > 0;
+  const notRun = state.settlement.lastRunDay !== state.clock.day;
+  const due = notRun && (unsettledCaptures(state).length > 0 || openEscalations(state).some((e) => e.station === 'settlement'));
   return {
     authorisation: authorisationQueue(state).length,
     disputes: disputesQueue(state).length,

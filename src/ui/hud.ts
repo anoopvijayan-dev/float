@@ -121,18 +121,28 @@ export function reviewText(r: BankReview): string {
   return `Sponsor bank review of period ${r.period} (${days(r.fromDay, r.toDay)}): ${figures}. ${against} ${outcome}`;
 }
 
-/** The sponsor bank's latest word: the later of the last review and the last collateral top-up, or null. */
-export function bankLatest(state: GameState): { readonly kind: 'review' | 'topUp'; readonly text: string } | null {
-  const review = state.bank.reviews[state.bank.reviews.length - 1];
+export type BankWordKind = 'review' | 'topUp';
+
+/** The sponsor bank's last word of one kind: its last review, or its last collateral top-up; or null. */
+export function bankLatestOf(state: GameState, kind: BankWordKind): { readonly day: number; readonly text: string } | null {
+  if (kind === 'review') {
+    const review = state.bank.reviews[state.bank.reviews.length - 1];
+    return review === undefined ? null : { day: review.day, text: reviewText(review) };
+  }
   let topUp: CollateralAssessment | undefined;
   for (const a of state.bank.assessments) if (a.topUp > 0) topUp = a;
-  if (review === undefined && topUp === undefined) return null;
-  const asReview = (r: BankReview) => ({ kind: 'review' as const, text: reviewText(r) });
-  const asTopUp = (a: CollateralAssessment) => ({ kind: 'topUp' as const, text: collateralText(a) });
-  if (topUp === undefined) return asReview(review as BankReview);
-  if (review === undefined) return asTopUp(topUp);
+  return topUp === undefined ? null : { day: topUp.day, text: collateralText(topUp) };
+}
+
+/** The sponsor bank's latest word: the later of the last review and the last collateral top-up, or null. */
+export function bankLatest(state: GameState): { readonly kind: BankWordKind; readonly text: string } | null {
+  const review = bankLatestOf(state, 'review');
+  const topUp = bankLatestOf(state, 'topUp');
+  if (review === null && topUp === null) return null;
+  if (topUp === null) return { kind: 'review', text: (review as { text: string }).text };
+  if (review === null) return { kind: 'topUp', text: topUp.text };
   // A review is at a cutoff, after any settlement that day.
-  return review.day >= topUp.day ? asReview(review) : asTopUp(topUp);
+  return review.day >= topUp.day ? { kind: 'review', text: review.text } : { kind: 'topUp', text: topUp.text };
 }
 
 /** The sponsor bank's latest word, as text, or ''. */
@@ -150,19 +160,23 @@ export interface BankNotice {
 }
 
 /**
- * The sponsor bank's latest word as a notice for the notice slot (R86): raised when a review or a
- * collateral top-up arrives during play, until the player says Got it. Word already there when the
- * game is started or continued is not raised again. The full status keeps the same text (R17).
+ * The sponsor bank's word of one kind (its reviews, or its collateral top-ups) as a notice for the
+ * notice slot (R86): raised when a new one arrives during play, until the player says Got it. Each
+ * kind is its own notice, so a top-up taken at settlement and the review at that day's cutoff both
+ * wait in the slot, with a count, rather than the review replacing the top-up. Word already there
+ * when the game is started or continued is not raised again. The full status keeps the latest (R17).
  */
-export function createBankNotice(doc: Document): BankNotice {
+export function createBankNotice(doc: Document, kind: BankWordKind): BankNotice {
   const element = doc.createElement('aside');
   element.className = 'bank-notice';
   element.hidden = true;
-  element.setAttribute('aria-labelledby', 'bank-notice-heading');
+  const headingId = `bank-notice-heading-${kind}`;
+  element.setAttribute('aria-labelledby', headingId);
   const live = doc.createElement('div');
   live.setAttribute('role', 'status');
   const heading = doc.createElement('h2');
-  heading.id = 'bank-notice-heading';
+  heading.id = headingId;
+  heading.textContent = BANK_NOTICE_HEADINGS[kind];
   const body = doc.createElement('p');
   live.append(heading, body);
   const dismiss = doc.createElement('button');
@@ -186,15 +200,14 @@ export function createBankNotice(doc: Document): BankNotice {
         element.hidden = true;
         return;
       }
-      const latest = bankLatest(state);
+      const latest = bankLatestOf(state, kind);
       if (latest === null || latest.text === seen) return;
       seen = latest.text;
-      heading.textContent = BANK_NOTICE_HEADINGS[latest.kind];
       body.textContent = latest.text;
       element.hidden = false;
     },
     reset(state) {
-      seen = bankNote(state);
+      seen = bankLatestOf(state, kind)?.text ?? '';
       element.hidden = true;
     },
   };

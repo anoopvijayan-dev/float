@@ -90,7 +90,7 @@ test('game-raised items wait in the slot one at a time, kind first and then newe
   await expect(more(page)).toHaveText('1 more waiting');
   await openNotice(page, how);
   await expect(page.getByRole('heading', { name: BANK_NOTICE_HEADINGS.topUp })).toBeVisible();
-  await expect(page.locator('.bank-notice p')).toHaveText(/^Collateral required rose to £500\.00 .*so £500\.00 was taken from cash\./);
+  await expect(page.locator('.bank-notice:not([hidden]) p')).toHaveText(/^Collateral required rose to £500\.00 .*so £500\.00 was taken from cash\./);
   await press('Got it');
 
   // Last, the time notice, with nothing behind it.
