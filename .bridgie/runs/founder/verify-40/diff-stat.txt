@@ -1,0 +1,55 @@
+ docs/play/assets/index-BEoc0RH5.css         | Bin 0 -> 21364 bytes
+ docs/play/assets/index-BaML_g5d.js          | Bin 800758 -> 0 bytes
+ docs/play/assets/index-ckmknJBV.css         | Bin 15467 -> 0 bytes
+ docs/play/assets/index-dDVrTRdq.js          | Bin 0 -> 808887 bytes
+ docs/play/index.html                        |   4 +-
+ docs/record/index.html                      |   2 +-
+ src/app/pause.ts                            |  28 +++
+ src/main.ts                                 |  45 ++++-
+ src/style.css                               |  35 ++--
+ src/ui/desk.ts                              | 125 +++++++++++--
+ src/ui/feed.ts                              |   5 +-
+ src/ui/hud.ts                               |  94 +++++++++-
+ src/ui/layout.ts                            |  36 +++-
+ src/ui/notice.ts                            | 264 ++++++++++++++++++++++++++++
+ src/ui/overlay.ts                           |   9 +-
+ src/ui/stations.ts                          |  87 +++++++++
+ src/ui/styles/compact.css                   | 180 +++++++++++++++++++
+ src/ui/styles/touch.css                     |  19 +-
+ tests/app/pause.sweep.test.ts               |  62 +++++++
+ tests/app/pause.test.ts                     |  48 +++++
+ tests/app/stations.ts                       |  75 ++++++++
+ tests/app/tutorial-skip.ts                  |   8 +-
+ tests/e2e/board-3d.spec.ts                  |  11 +-
+ tests/e2e/desktop-3d.spec.ts                |  76 +++++++-
+ tests/e2e/fallback.spec.ts                  |  10 +-
+ tests/e2e/touch.spec.ts                     |  71 ++++++--
+ tests/save/migrate.crossversion.e2e.ts      |   5 +
+ tests/sim/bank.e2e.ts                       |   3 +-
+ tests/sim/desk.e2e.ts                       |   3 +
+ tests/sim/disputes.e2e.ts                   |   6 +-
+ tests/sim/explain.e2e.ts                    |   9 +-
+ tests/sim/hiring.e2e.ts                     |  23 ++-
+ tests/sim/incidents.e2e.ts                  |  17 +-
+ tests/sim/payments.e2e.ts                   |  12 +-
+ tests/sim/rules.e2e.ts                      |  17 +-
+ tests/sim/settlement.e2e.ts                 |  19 +-
+ tests/sim/tutorial.e2e.ts                   |  10 +-
+ tests/site/notes.e2e.ts                     |   6 +
+ tests/ui/board.e2e.ts                       |  13 +-
+ tests/ui/notice-slot.e2e.ts                 | 170 ++++++++++++++++++
+ tests/ui/notice-slot.entry.ts               |   4 +
+ tests/ui/notice-slot.feed.sweep.test.ts     |  62 +++++++
+ tests/ui/notice-slot.incident-cost.e2e.ts   | 119 +++++++++++++
+ tests/ui/notice-slot.incident-cost.entry.ts |   5 +
+ tests/ui/notice-slot.incident.test.ts       |  62 +++++++
+ tests/ui/notice-slot.sweep.e2e.ts           | 248 ++++++++++++++++++++++++++
+ tests/ui/notice-slot.test.ts                | 114 ++++++++++++
+ tests/ui/report.e2e.ts                      |  13 +-
+ tests/ui/sheets-check.ts                    | 123 +++++++++++++
+ tests/ui/sheets.e2e.ts                      | 188 ++++++++++++++++++++
+ tests/ui/sheets.sweep.test.ts               | 121 +++++++++++++
+ tests/ui/sheets.test.ts                     | 110 ++++++++++++
+ tests/ui/slim-bar-taps.e2e.ts               |  18 +-
+ tests/ui/slim-bar.e2e.ts                    |   6 +-
+ 54 files changed, 2678 insertions(+), 122 deletions(-)
