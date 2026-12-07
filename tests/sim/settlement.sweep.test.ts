@@ -211,8 +211,9 @@ describe(`settlement and reserves against an independent book (seed ${SEED}, ${G
         s = out.state;
         expect(trialBalance(s.ledger)).toBe(0n);
       }
-      // Cash moved only by settlement and won chargebacks in, payouts, releases and chargebacks out; each reserve account is the book's.
-      expect(balance(s.ledger, 'cash')).toBe(P.money.startingCashPence + cashIn - cashOut);
+      // Cash moved only by settlement, won chargebacks and founder loans in (before the first hire, R41), payouts, releases and chargebacks out; each reserve account is the book's.
+      expect(balance(s.ledger, 'cash')).toBe(P.money.startingCashPence + cashIn - cashOut - balance(s.ledger, 'founderLoan'));
+      expect(balance(s.ledger, 'cash')).toBeGreaterThanOrEqual(0);
       for (const m of s.merchants) expect(0 - balance(s.ledger, merchantAccount(m.id, 'reserve'))).toBe(heldBy(m.id));
       expect(s.reserves.holds.filter((h) => h.releasedDay !== null)).toHaveLength(holds.filter((h) => h.released).length);
     }

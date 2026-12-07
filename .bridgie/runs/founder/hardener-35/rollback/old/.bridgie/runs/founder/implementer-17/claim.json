@@ -1,0 +1,33 @@
+{
+  "task": "T11",
+  "claims": [
+    {"text": "R4: with WebGL2 and 2D desk mode off, the garage renders as a first-person 3D canvas behind the HUD, and the view changes as the player walks; turning 2D desk mode on hides it and turning it off brings it back.", "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project desktop --repeat-each 3", "proof_output": "21 passed (50.4s)"},
+    {"text": "R5: WASD and the arrow keys walk (forward/back reach and leave the authorisation queue; strafing right reaches Disputes and left returns); a click captures the pointer, the mouse turns the view, Esc releases the pointer, opens the Paused dialog and stops the game clock; E or a click opens the station in view, with the pointer captured or free.", "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project desktop --repeat-each 3", "proof_output": "✓ walks with WASD and the arrow keys (R5) · ✓ a click captures the pointer, the mouse looks, and Esc releases it and pauses (R5) · ✓ a click on the station in view opens it, with the pointer captured or free (R5, R7) — 21 passed"},
+    {"text": "R7: number keys 1-4, the station list and a click on a station move the player to that station (glide, or a cut with reduced motion) and open only its panel; a station with no panel yet is travelled to and says so.", "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project desktop --repeat-each 3", "proof_output": "✓ number keys and the station list move the player to a station and open its panel (R7) — 21 passed"},
+    {"text": "R8: with a panel open over the 3D view, D declines the selected payment instead of strafing, and holding S/ArrowDown does not walk; after closing, the player is where they were and walking works again.", "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project desktop --repeat-each 3", "proof_output": "✓ E opens the station in view, and keys are then its shortcuts, not walking (R5, R8) — 21 passed"},
+    {"text": "Pure units (camera look/walk/collision, stations in view with reach and cone boundaries, travel glide/cut/shortest turn, key mapping, overlay prompt) have exact-value tests.", "proof_cmd": "npx vitest run --project unit tests/view3d", "proof_output": "Test Files  2 passed (2)\n      Tests  30 passed (30)"},
+    {"text": "All verify scripts pass in the worktree: lint, typecheck, build (CSP checks ok, 166 kB gzip JS), unit, contracts and the whole e2e suite.", "proof_cmd": "npm ci && npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e", "proof_output": "lint/typecheck clean; build: index-DO7aN6SH.js 638.92 kB │ gzip: 166.41 kB, CSP ok play/index.html, index.html, notes/index.html; unit: Test Files 49 passed (49), Tests 554 passed (554); contracts exit 0 (no files); e2e: 14 skipped, 133 passed (2.7m)"}
+  ],
+  "files_changed": [
+    "package.json",
+    "package-lock.json",
+    "playwright.config.ts",
+    "src/main.ts",
+    "src/style.css",
+    "src/ui/desk.ts",
+    "src/ui/overlay.ts",
+    "src/view3d/scene.ts",
+    "src/view3d/garage.ts",
+    "src/view3d/camera.ts",
+    "src/view3d/stations.ts",
+    "src/view3d/travel.ts",
+    "src/view3d/input/keyboard-mouse.ts",
+    "tests/e2e/desktop-3d.spec.ts",
+    "tests/view3d/view3d.test.ts",
+    "tests/view3d/overlay.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DO7aN6SH.js",
+    "docs/play/assets/index-DBdSVUnY.css"
+  ],
+  "notes": "Resumed the interrupted attempt's work in the worktree; the only failure was the e2e strafe step, which expected strafing right from the authorisation queue to leave every station out of view, but Disputes is the next desk to the right on the same wall. The test now asserts the stronger thing: strafing right brings Disputes into view and left brings the queue back. Files beyond the task's touches list, all internal (no shared contract from the design changed): src/main.ts (mounts the view, wires pause/settings/Esc), src/ui/desk.ts (openStation/closePanels/hasPanel/openPanel and an onStationOpen hook so list opens travel in 3D), src/style.css (canvas and overlay layout), playwright.config.ts (testMatch adds tests/e2e/**/*.spec.ts so the named spec runs), tests/view3d/* (unit tests), and the rebuilt docs/play output that earlier tasks also commit (old hashed assets index-CK7L-Q9y.css/index-CKjgbw7L.js removed; new JS is index-DO7aN6SH.js). Desktop 3D specs skip on mobile projects; touch controls are R6, not this task. three is a ^0.187.0 devDependency bundled locally (no CDN), pinned by the lockfile."
+}

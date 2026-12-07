@@ -1,0 +1,64 @@
+{
+  "task": "T05",
+  "claims": [
+    {
+      "text": "R24: each merchant has a hidden profile (fraud, dispute, refund and failure rates drawn from its type's ranges in params). Each payment's hidden truth (fraud, or genuine and maybe disputed) is drawn from that profile, never disputed when it is fraud. Each visible signal (cross-border, 3-D Secure, new card, velocity, large amount) shows up at its params likelihood for each truth, and no likelihood is 0 or 100%. Every signal, and the risk score, flags some genuine payments and misses some fraud. Thresholds are tested on both sides with exact values.",
+      "proof_cmd": "npx vitest run tests/sim/payments.test.ts -t \"R24\"",
+      "proof_output": "Tests  15 passed | 24 skipped (39)"
+    },
+    {
+      "text": "R23: approving captures at once with one balanced posting (networkSettlement +amount, merchant:<id>:unsettled −amount), ready for the next settlement batch. Declining earns nothing; a genuine decline is a false decline costing the merchant 5 satisfaction points (floor 0), and a fraud decline costs none. A held payment stays in the queue and is declined as abandoned at that day's 17:00 cutoff, a genuine one again as a false decline. Payments left undecided carry over to the next day. Bad, unknown or already-decided ids are refused, and a repeated command id applies once.",
+      "proof_cmd": "npx vitest run tests/sim/payments.test.ts -t \"R23\"",
+      "proof_output": "Tests  9 passed | 30 skipped (39)"
+    },
+    {
+      "text": "Payments and panel unit tests: day scheduling (one payment per equal slot, ids in arrival order, only active merchants from their first payment day), arrival on the step that passes the arrival time, results that don't depend on how ticks are cut, exact approve/decline earn-or-cost values with half-up rounding, the panel's exact wording for each signal, and random-play properties (balanced ledger after every step, captures matching networkSettlement and each merchant's unsettled funds, nothing left held after a cutoff, satisfaction equal to 80 − 5 × false declines, same replay through JSON, a doubled command equal to a single one).",
+      "proof_cmd": "npx vitest run tests/sim/payments.test.ts tests/sim/payments-panel.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  44 passed (44)"
+    },
+    {
+      "text": "R22 and R8 in a real browser: the 2D desk's Authorisation queue station opens a panel. Each payment shows amount, merchant and merchant age, card age, card country against IP country, 3-D Secure, velocity and risk score, plus what approving and declining stand to earn or cost. Approve, Decline and Hold for review buttons work, and A, D and H act on the selected payment only while the panel is open. Runs on the desktop, phone and iPhone WebKit projects.",
+      "proof_cmd": "npx playwright test tests/sim/payments.e2e.ts",
+      "proof_output": "6 passed (33.2s)"
+    },
+    {
+      "text": "P12: every new parameter appears on the model notes page with the value the simulation uses (group notes cover the signal likelihoods, risk-score points and each merchant type). A parameter with no note, or a group missing a value, fails the build.",
+      "proof_cmd": "npx vitest run tests/site/notes.test.ts",
+      "proof_output": "Tests  24 passed (24)"
+    },
+    {
+      "text": "All verify scripts pass in the worktree: lint, typecheck, build, test:unit, test:contracts (no tests) and test:e2e.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:e2e",
+      "proof_output": "lint: no output (clean); typecheck: clean; build: CSP ok play/index.html, index.html, notes/index.html; test:unit: Test Files 26 passed (26), Tests 286 passed (286); test:e2e: 114 passed (1.5m)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/payments.ts",
+    "src/sim/merchants.ts",
+    "src/sim/names.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/params/params.ts",
+    "src/ui/panels/auth.ts",
+    "src/ui/desk.ts",
+    "src/main.ts",
+    "src/style.css",
+    "scripts/build-notes.ts",
+    "site/notes/notes.css",
+    "tests/sim/payments.test.ts",
+    "tests/sim/payments-panel.test.ts",
+    "tests/sim/payments.e2e.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/dispatch.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/desk.e2e.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts",
+    "docs/notes/index.html",
+    "docs/notes/notes.css",
+    "docs/play/index.html",
+    "docs/play/assets/*"
+  ],
+  "notes": "Files outside `touches`, each needed for the task to work end to end:\n(1) src/sim/core.ts registers the approvePayment, declinePayment and holdPayment commands and the payment events, and its tick now runs arrivals, the end-of-day abandonment and the next day's scheduling in order.\n(2) src/ui/desk.ts and src/main.ts wire the authorisation panel into the 2D desk, with an Open/Close station toggle and a backlog count. Without this R22 is not visible to the player.\n(3) scripts/build-notes.ts: the notes generator refuses any parameter without a note (P12). It now supports one note per group, so signal likelihoods, risk-score points and each merchant type are one row each and the page stays readable. It also has notes for every new parameter.\n(4) site/notes/notes.css: the value column no longer uses nowrap, so long merchant-type values wrap instead of scrolling the page sideways.\n(5) Earlier tests were updated where the new state or params changed what they pinned: PARAMS_VERSION 1→2 (the file says to bump it on a shape change), initial rng now advanced by merchant and day-1 setup, clock-event lists filtered from payment events, the sim module list, the notes rows, and a stricter desk e2e locator.\n(6) docs/ holds the rebuilt preview and notes, as earlier tasks committed them.\n\nDesign choices worth checking:\n(a) Undecided pending payments stay in the queue across days so backlogs can build up (R44). Only held payments are abandoned at the cutoff, as R23 says. An abandoned genuine payment counts as a false decline.\n(b) The capture posting debits networkSettlement and credits the merchant's unsettled funds. Fees, margin and reserve holdback are left for the settlement task (R33, P2).\n(c) The risk score has a hidden fraud uplift and noise, so it is better than any single signal but still often wrong.\n(d) The game starts with one café and one electronics merchant from params, standing in until onboarding (R42) arrives.\n(e) chargebackFeePence is in params now because the approve outlook needs it; the disputes task should reuse it.\n(f) Glossary hover (R60) and staff handling (R22's 'no staff member') are left to their own tasks. Every decision records by: 'player'.\n\nNothing was committed; the runner owns commits."
+}

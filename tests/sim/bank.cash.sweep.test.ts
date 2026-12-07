@@ -12,6 +12,8 @@ import { checkCash } from '../../src/sim/bank.ts';
 import { post } from '../../src/sim/ledger.ts';
 import type { SettledMerchant, SettlementBatch } from '../../src/sim/settlement.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
+// The run can end only after the first hire (R41); these tests are about how it ends.
+import { hired } from './bank.fixtures.ts';
 
 const SEED = 20261128;
 const CASES = 2_000;
@@ -37,7 +39,7 @@ interface Item {
 describe(`checkCash against an independent movement oracle (seed ${SEED}, ${CASES} cases)`, () => {
   it('ends the run exactly when a movement of the step takes cash below zero, netting each batch', () => {
     const r = rand(SEED);
-    const base = createInitialState(1, PARAMS);
+    const base = hired(createInitialState(1, PARAMS));
     const stats = { ended: 0, kept: 0, savedByNetting: 0, endedOnBatch: 0, exactZero: 0 };
     for (let k = 0; k < CASES; k++) {
       // Start from a small cash balance so debits matter.

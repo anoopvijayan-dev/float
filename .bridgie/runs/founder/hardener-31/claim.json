@@ -1,0 +1,79 @@
+{
+  "task": "T21",
+  "claims": [
+    {
+      "text": "DONE. Static checks and build pass at HEAD 1a0a11d. The build leaves the worktree clean, so the committed docs/play assets match the source.",
+      "proof_cmd": "for s in lint typecheck build test:unit; do npm run $s; echo \"== $s rc=$?\"; done; git status --short",
+      "proof_output": "== lint rc=0\n== typecheck rc=0\n== build rc=0 (✓ built in 1.00s)\n== test:unit rc=0 (Test Files 85 passed (85); Tests 1411 passed (1411))\ngit status --short: (empty)"
+    },
+    {
+      "text": "DONE. Full e2e suite passes on the desktop, phone and iphone-webkit projects.",
+      "proof_cmd": "npx playwright test --reporter=line > ../runs/founder/hardener-31/e2e.log; echo rc=$?",
+      "proof_output": "[237/237] [iphone-webkit] › tests/e2e/touch.spec.ts:335:1 › turning the phone mid-game keeps playing in both orientations ...\n  41 skipped\n  196 passed (21.4m)\nrc=0"
+    },
+    {
+      "text": "DONE (R62, R59). Report e2e: after the first review that follows the first staff mistake, the report shows, time stops, the model notes link opens in a new tab (target=_blank, href ../notes/), and Keep playing continues the same run. Passes on all 3 projects.",
+      "proof_cmd": "npx playwright test tests/ui/report.e2e.ts --reporter=line",
+      "proof_output": "[1/3] [desktop] ... (R59, R62)\n[2/3] [phone] ... (R59, R62)\n[3/3] [iphone-webkit] ... (R59, R62)\n  3 passed (20.7s)"
+    },
+    {
+      "text": "DONE. Idempotency (R21): a repeated keepPlaying command id changes the game once. keepPlaying is refused while no report shows and once the report is closed, so a second distinct click cannot close it twice. It rejects any payload. The report is raised only once: a later review leaves it as it is, open or closed.",
+      "proof_cmd": "npx vitest run tests/sim/first-review.test.ts --reporter=verbose",
+      "proof_output": "✓ keep playing (R62) > changes the game once for a repeated id (R21)\n✓ keep playing (R62) > is refused while no report shows, and once it is closed\n✓ keep playing (R62) > takes no options\n✓ when the first-review report is raised (R62) > is raised once: a later review leaves the report as it is, open or closed\n✓ ... > raises none once the run has ended\n✓ ... > is raised by a review at the cutoff of the very day of the first mistake\n✓ ... > counts from the first incident, not a later one"
+    },
+    {
+      "text": "DONE (money figures). Seeded sweep with seed 20261205: 1500 games per bot style (prompted and diligent), 3000 games in all. In every game the report's figures agree with an independent read of the ledger at the review cutoff. A posting that moves chargeback losses with no chargeback makes the report throw instead of dropping the amount. Costs are cut off at the review's minute (not one after, not the next day).",
+      "proof_cmd": "npx vitest run tests/bot tests/sim/first-review.test.ts --reporter=verbose",
+      "proof_output": "✓ bot playthroughs, prompted player (seed 20261205, 1500 games) > reports figures that agree with an independent read of the books at the review 149ms\n✓ bot playthroughs, diligent player (seed 20261205, 1500 games) > reports figures that agree with an independent read of the books at the review 156ms\n✓ the report’s figures ... > refuses a posting that moves chargeback losses for no chargeback, rather than leave it out\n✓ the costliest staff mistake > counts only costs up to the review: at its minute, not one after, nor the next day"
+    },
+    {
+      "text": "DONE (P13, R45, R52, R62). Across 1500 seeds per style (seed 20261205), every game is offered the first hire by the end of business day 3. The first staff mistake comes within 2 business days of the hire. The report is reached and play continues in the same run.",
+      "proof_cmd": "npx vitest run tests/bot/playthrough.test.ts --reporter=verbose",
+      "proof_output": "✓ prompted (seed 20261205, 1500 games) > is offered the first hire by the end of business day 3, for every seed (R45, P13)\n✓ ... > sees the first staff mistake within 2 business days of the hire, for every seed (R52, P13)\n✓ ... > reaches the first-review report ... for every seed (R62, P13)\n✓ ... > keeps playing in the same run after the report\n(same 4 pass for the diligent player)"
+    },
+    {
+      "text": "DONE for the bot proxy (R46 tuning). The bot timings meet median first hire ≤8 min, slowest ≤12 min and report ≤25 min for both styles. They still meet the targets when every screen takes twice as long to read, and a test fails the targets when the business day is made much longer, which shows the timing follows the parameter file. Timings with real players: owner-checked at the week-6 launch gate (gotcha 2026-12-05). The record sheet is committed blank, and judgeColdPlay returns 'pending' below 3 players or 3 payments people.",
+      "proof_cmd": "npx vitest run tests/bot --reporter=verbose",
+      "proof_output": "✓ prompted ... > meets the time targets for a cold player: first hire within 8 minutes at the median and 12 at most, the report within 25 (R46)\n✓ diligent ... > meets the time targets ... (R46)\n✓ how the bots measure time > still meets the R46 targets when every screen takes twice as long to read 1418ms\n✓ how the bots measure time > would miss the target if a business day were much longer: the timing follows the parameters\n✓ judgeColdPlay > is pending below 3 players or 3 payments people\n✓ judgeColdPlay > meets R46 exactly at the limits / misses on a median over 8 minutes / misses when any player takes over 12 / over 25\n✓ the committed cold play test record (R46) > meets R46 once players are recorded, and says so when none are"
+    },
+    {
+      "text": "DONE (P12). The notes page shows every parameter the simulation uses, with its value, in the row that covers it. The test walks the whole parameter file.",
+      "proof_cmd": "npx vitest run tests/site/notes-params.test.ts --reporter=verbose",
+      "proof_output": "✓ every parameter the simulation uses is shown with its value (P12) > walks a parameter file with values in every group\n✓ ... > clock.openMinute is shown in the row that covers it\n✓ ... > payments.chargebackFeePence ...\n✓ ... > merchants.types.cafe.mscBps ... (one test per parameter key, all passing)"
+    },
+    {
+      "text": "DONE (R16). The first-review report is a pause reason: time stops while it is open and runs again only when every reason is released.",
+      "proof_cmd": "npx vitest run tests/app/pause.test.ts --reporter=verbose",
+      "proof_output": "✓ pause rules (R16) > stops for each modal: a menu, a tutorial prompt, the hiring screen, the rules builder and the first-review report\n✓ pause rules (R16) > holds each reason once: a second hold needs only one release"
+    },
+    {
+      "text": "DONE (report screen). The report lists volume, margin, losses by cause (largest first, causes' own order on a tie), the ratio, reserves, collateral and the costliest mistake, each under its term. It says so when nothing was lost or settled, and shows nothing once the player keeps playing or the run has ended.",
+      "proof_cmd": "npx vitest run tests/ui/report.test.ts --reporter=verbose",
+      "proof_output": "✓ the first-review report screen (R62) > covers volume, margin, losses by cause, the ratio, reserves, collateral and the costliest mistake, each under its term\n✓ ... > says so when nothing was lost and nothing has settled\n✓ ... > lists each cause that lost money, largest first, in the causes’ order on a tie\n✓ ... > shows nothing while no report is raised, once the player keeps playing, or once the run has ended"
+    },
+    {
+      "text": "NOT APPLICABLE: migrations, stored data and rollback. T21 adds no stored or saved field: the src diff since T20 touches no storage, and the only localStorage use is the settings record that existed before T21. Saving arrives with a later task. The report lives in sim state only, and so do the existing reviews. Rollback is reverting the T21 commits, which leaves no data to migrate.",
+      "proof_cmd": "git diff --stat 90387f7..HEAD -- src; git diff 90387f7..HEAD -- src | grep -nE '^\\+.*(localStorage|storage|save)'",
+      "proof_output": "src/app/pause.ts | 3, src/main.ts | 14, src/sim/core.ts | 19, src/sim/story.ts | 182, src/style.css | 11, src/ui/report.ts | 161 (6 files, 381+/9-)\n(grep: no matches)"
+    },
+    {
+      "text": "NOT APPLICABLE: authz and the real two-writers case. The game runs only in the browser and has no server or accounts. The sim store is the only writer of game state, and it applies commands one at a time. The nearest thing to two writers is two Keep playing clicks: the same id is applied once, and a different id is refused once the report is closed (the idempotency claim above proves both).",
+      "proof_cmd": "npx vitest run tests/sim/first-review.test.ts -t 'keep playing'",
+      "proof_output": "✓ changes the game once for a repeated id (R21)\n✓ is refused while no report shows, and once it is closed"
+    },
+    {
+      "text": "NOT APPLICABLE: contracts project. No contract tests exist yet (tests/contracts/**), so it passes with no tests. T21 adds no API surface.",
+      "proof_cmd": "npm run test:contracts",
+      "proof_output": "> vitest run --passWithNoTests --project contracts\nrc=0 (no test files matched include: tests/contracts/**/*.test.ts)"
+    }
+  ],
+  "files_changed": [],
+  "notes": "Hardener pass at HEAD 1a0a11d. No code changes were needed; all checklist lines are proven by existing tests, re-run here in the foreground. The e2e log is at runs/founder/hardener-31/e2e.log. Remaining gap, not code: R46 timings with real cold players are not yet recorded. By the owner's decision (gotchas 2026-12-05) these are proven at the week-6 launch gate cold play test. The committed record sheet (tests/bot/cold-play-test.md) is blank on purpose, and judgeColdPlay reports 'pending' until at least 3 players and 3 payments people are recorded, so the gate check fails or passes on its own once filled. Until then, R46 is backed by the 1500×2 bot sweep (seed 20261205) and the 2x slow-reader margin. A process note: running npm run test:e2e under the default 10-minute tool timeout gets killed. The suite takes about 21 minutes with 2 workers, so run it with a longer timeout. No new dependency or service is needed.",
+  "dispositions": [
+    {
+      "finding": "R46: no cold human play test proves time-to-first-hire / time-to-report (prior hardener run)",
+      "disposition": "reproduced",
+      "evidence": "tests/bot/cold-play-test.md has no player rows. The test 'the committed cold play test record (R46) > meets R46 once players are recorded, and says so when none are' passes with judgeColdPlay = pending. Per the owner's gotcha of 2026-12-05 this is checked at the week-6 launch gate, not in T21. The bot proxy (1500×2 seeds, seed 20261205, 2x reading margin) passes."
+    }
+  ]
+}

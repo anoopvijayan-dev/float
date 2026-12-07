@@ -1,0 +1,15 @@
+{
+  "card": "B12",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "access",
+  "reason": "I'll tap it because it's free, but I'm in the LinkedIn app on my phone and the pitch never says it works there. If it loads slowly, the buttons are fiddly or there's a sign-up page, I'm gone.",
+  "objection": "It won't work properly on my phone inside the LinkedIn app, and the pitch doesn't say anything about load time, touch controls or whether I have to sign up.",
+  "would_flip": "A line saying it loads in seconds in LinkedIn's in-app browser, with no sign-up and tap-friendly controls, plus a short version or summary I could drop into team Slack.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 1,
+    "getting_expensive": 3,
+    "too_expensive": 6
+  }
+}

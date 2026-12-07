@@ -1,0 +1,56 @@
+{
+  "task": "T24",
+  "claims": [
+    {
+      "text": "R66/P10: exportCode (src/save/code.ts) gives FOUNDER-SAVE-1.<z|p>.<base64url payload>.<FNV-1a checksum of payload>. The payload is the stored save text (header and state), deflate-raw compressed where CompressionStream exists and plain otherwise. importCode reads it back to a toStrictEqual state for 2 new games and 24 seeded bot-played states (mid-day too), with either method and with whitespace or line breaks pasted in.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code",
+      "proof_output": "Test Files  4 passed (4)\n      Tests  50 passed (50)"
+    },
+    {
+      "text": "R67 validation order and boundaries: a non-string, an empty paste, over MAX_CODE_LENGTH (2 MiB, counting whitespace; exactly at the limit is read), a wrong prefix, the unreadable-data code, another code version or save version, a bad form, a checksum mismatch, a truncated code, a payload that is not base64 or not UTF-8, a deflate payload that unpacks past MAX_UNPACKED_BYTES (stopped while streaming; exactly at the limit reads on), and an inner save that fails its own checksum, header or schema each get their own ImportFailure and a plain message. The tests are in tests/save/code.test.ts.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code",
+      "proof_output": "Test Files  4 passed (4)\n      Tests  50 passed (50)"
+    },
+    {
+      "text": "Full schema (src/save/schema/kit.ts and state.ts): every GameState field down to postings, chargebacks, rules, incidents and the report. Objects must be plain and hold exactly the named keys: unknown keys are refused, '__proto__'/'constructor'/'prototype' are refused by name, missing keys are refused, amounts must be whole numbers, postings must balance, and company names must follow the setCompanyName rules. The schema's inferred type is pinned to GameState at compile time (Same<Infer<...>, GameState>). A test adds an unknown key and each prototype key to every object path in played states, and removes every key; all are refused except the optional story.firstReview. readSave now uses this schema, so stored saves are checked the same way (R67 'or a stored save'), and the existing T23 save tests, which include the P7 random-player save/reload, still pass.",
+      "proof_cmd": "npm run typecheck && npm run test:unit",
+      "proof_output": "Test Files  96 passed (96)\n      Tests  1568 passed (1568)"
+    },
+    {
+      "text": "UI (src/ui/save-code.ts): the pause menu has a 'Save code' view with a read-only 'Your save code' box, Copy (clipboard, or select by hand) and 'Load save code'. The title screen has a folded 'Have a save code? Load it' with the load part only. A refused code shows its message in role=alert (in play the message adds 'Your current game has not been changed.'), and onLoad is never called. A good code replaces the game via runEnd.restart and is saved at once. Load stays disabled after success, so a double tap loads once. All text is set with textContent or .value. A static test finds no innerHTML/outerHTML/insertAdjacentHTML/document.write/eval/new Function/string timers/DOMParser anywhere in src.",
+      "proof_cmd": "npx vitest run --project unit tests/save/code",
+      "proof_output": "Test Files  4 passed (4)\n      Tests  50 passed (50)"
+    },
+    {
+      "text": "End to end on desktop, phone (Pixel 7) and real WebKit iPhone: a code copied from the pause menu loads on the title screen of a separate browser context with the same company, cash and time (tutorial stays skipped), and is saved there so a reload offers Continue. Bad codes on the title screen and in play show the plain messages, and the time, cash and stored save keys stay unchanged. A crafted code with a markup company name shows it as literal text with no <img> created and no dialog. A code whose state has a __proto__ key is refused, and Object.prototype is not polluted.",
+      "proof_cmd": "npx playwright test (full suite, all three projects)",
+      "proof_output": "code.e2e.ts:68, :109, :134, :161 ✓ on [desktop], [phone], [iphone-webkit]\n  41 skipped\n  244 passed (21.5m)"
+    },
+    {
+      "text": "The verify scripts pass: lint, typecheck, build (CSP ok on all pages), test:contracts.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:contracts",
+      "proof_output": "lint+typecheck ok; CSP ok play/index.html, index.html, notes/index.html, record/index.html; contracts Tests 4 passed (4)"
+    }
+  ],
+  "files_changed": [
+    "src/save/code.ts",
+    "src/save/validate.ts",
+    "src/save/schema/kit.ts",
+    "src/save/schema/state.ts",
+    "src/save/serialise.ts",
+    "src/ui/save-code.ts",
+    "src/ui/menu.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/save/code.test.ts",
+    "tests/save/code.schema.test.ts",
+    "tests/save/code.properties.test.ts",
+    "tests/save/code.panel.test.ts",
+    "tests/save/code.fake-dom.ts",
+    "tests/save/code.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/*",
+    "docs/record/index.html"
+  ],
+  "notes": "Changes outside the listed touches: (1) src/save/serialise.ts. readSave's old top-level shapeOk/STATE_FIELDS check is replaced by the full schema through validate.ts, so stored saves are validated like codes (R67 names both). (2) src/ui/menu.ts. An optional saveCode option adds a 'Save code' button and view, built like Settings. (3) src/main.ts. Wires the menu view and the title-screen load part; a loaded game goes through runEnd.restart and saver.save. (4) src/style.css. Adds the panel styles with 44px targets. (5) tests/save/code.fake-dom.ts is a test helper, not a *.test.ts file. (6) docs/play and docs/record were regenerated by npm run build, as in earlier tasks. Design choices: a 'p' (uncompressed) method so browsers without CompressionStream (older iOS in-app webviews) can still export and import. A compressed code in a browser without DecompressionStream gets 'cannot unpack'. Known limit: the compile-time Same<> pin does not notice a new *optional* GameState field the schema lacks; the schema would then refuse such saves, and the round-trip tests over played states would show it. Nothing committed; .bridgie untouched apart from this run directory."
+}

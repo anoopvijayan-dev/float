@@ -1,0 +1,107 @@
+{
+  "task": "T03",
+  "criteria": [
+    {
+      "id": "R2",
+      "tier": "adversarial",
+      "check": "src/ui/title.ts:7-11 and 82-89 put the title, the one-line pitch, the exact simplified label and the credit 'A personal project by its maker. No employer or vendor is behind it.' on the screen as text. Start is a single submit button with a once guard (title.ts:57-79). main.ts:123-130 mounts it. behavioural-7.log shows the 'title screen (R2)' tests passing at /off/play/ and /on/ in the desktop project and in the phone project, which is Pixel 7 Chromium emulation. The requirement names LinkedIn's in-app browser on iOS, and playwright.config.ts:22-25 defines no WebKit project, so iOS was never run. Continue is hard-wired off (main.ts:125, canContinue:false) until saving lands, so only the 'start' half of 'starts or continues' can be exercised today. Running the title-screen e2e under a WebKit iPhone project (for example devices['iPhone 13']) would prove the iOS part.",
+      "result": "not_proven",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-04/behavioural-7.log"
+    },
+    {
+      "id": "R16",
+      "tier": "adversarial",
+      "check": "src/app/pause.ts:48-59 holds and releases each reason in a set, and the loop runs only when the set is empty. main.ts:73-74 starts held by 'title' (plus 'hidden' if the page starts hidden) and follows visibilitychange. The menu holds 'menu' from onOpen until the dialog's close event (menu.ts:56,64-66). FixedStepLoop.start resets `last`, so paused time is not counted. Unit tests: pause.test.ts and the 3000-sequence sweep (all 21 unit files passed, specified-5.log). e2e: 'time stays stopped while the menu is open, even when the page is shown again', 'Esc pauses...', 'starts play with one tap, and game time starts only then' and desk 'no game time passes while the page is hidden' pass on both projects (behavioural-7.log). 'No time while closed' holds trivially because nothing persists yet. The tutorial, hiring and rules reasons exist but have no UI yet, which is expected for this task.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-04/behavioural-7.log"
+    },
+    {
+      "id": "R78",
+      "tier": "adversarial",
+      "check": "The debug module (src/app/debug.ts: ?seed= override, skip, skipDays, state view) is loaded only under import.meta.env.MODE === 'development' (main.ts:57-61). tests/build/no-debug.test.ts builds with launch off and on, asserts a single entry chunk with no markers, and checks that a development build does carry the markers. That file is one of the 21 unit files, and all 21 passed (specified-5.log). I read the committed docs/play/assets/index-DVe2Qa3i.js in full: it has no __floatDebug global, no 'float debug hooks' line, no skip or skipDays and does not read the seed URL parameter. A grep re-run to confirm the marker count was refused (shell permission). The data-hud attributes are a residual noted as a minor finding.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-04/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-04/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/menu.ts",
+      "line": 63,
+      "criterion": "R16",
+      "claim": "show() calls options.onOpen(), which holds the 'menu' pause reason, before element.showModal(). If showModal throws, 'menu' is never released and game time stays stopped for good, with no menu on screen. It throws on WebKit before 15.4, where <dialog> is HTMLUnknownElement (build target es2022, vite.config.ts:44, and no fallback). Those are iOS in-app webviews that do have WebGL2.",
+      "repro": "On iOS Safari or WKWebView 15.0-15.3, open the game, tap Start, then tap Pause or press Esc. A TypeError is thrown (showModal is not a function), the HUD clock freezes, and nothing on screen can resume it. Holding after showModal succeeds, or try/catch with release, would avoid the stuck pause."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 108,
+      "criterion": "R2",
+      "claim": "If setCompanyName rejects the typed name, the rejection is silently dropped. The game starts nameless with no message, and the once guard (title.ts:58-63) means the player cannot correct it. A typed tab is one input that does this: input type=text keeps tab characters, and core.ts refuses control characters.",
+      "repro": "Paste 'Acme\\tPay' (with a real tab) into 'Company name (optional)' and tap Start. Play begins, the .company header is empty and nothing says why the name was refused."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/hud.ts",
+      "line": 47,
+      "criterion": "R78",
+      "claim": "The production bundle still carries data-hud attributes. Only the e2e tests read them (tests/app/title-pause.e2e.ts:17, tests/sim/desk.e2e.ts:15-29), and no CSS or runtime code does. design.md:193 says production carries no test hooks and that tests drive the game through roles and labels. This task adds a new consumer of the attribute, the clock helper in title-pause.e2e.ts, rather than moving to a role or label.",
+      "repro": "grep -o 'dataset.hud' docs/play/assets/index-DVe2Qa3i.js returns a match, and grep -rn 'data-hud' src/*.css returns nothing."
+    }
+  ],
+  "verdict": "not_proven",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

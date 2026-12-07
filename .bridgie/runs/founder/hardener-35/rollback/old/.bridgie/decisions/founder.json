@@ -1,0 +1,1017 @@
+{
+  "bet": "founder",
+  "next_id": 36,
+  "decisions": [
+    {
+      "id": "D1",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Who is the primary player? The idea doesn't say, and the answer changes how real the game must be, where it gets posted and what success means. I assumed a junior payments-ops or risk person.",
+      "options": [
+        "Someone working in payments or fintech (ops, risk, support) who wants to understand the whole pipeline",
+        "A management or tycoon game player with no payments background who wants a fresh setting",
+        "An aspiring or early-stage fintech founder who wants to feel what running one is like",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "A mix of the first two: payments or fintech people who want to understand the whole pipeline, and tycoon game players with no payments background.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:14.489Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.351Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D2",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Which problem does the game solve, in the player's own words? No quotes or evidence exist, so the 'Problem in their words' section is assumed.",
+      "options": [
+        "\"I only see my bit of the pipeline and don't get why the other teams make the calls they do\"",
+        "\"Tycoon games are all theme parks and factories; I want something that feels like a real business\"",
+        "\"Learning how payments work from docs and threads is dry and doesn't stick\"",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "\"Tycoon games are all theme parks and factories; I want something that feels like a real business\"",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:02:30.716Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.353Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D3",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "Why now? I wrote 'nothing we know of changed', and the only candidate is that the game is now cheap to build.",
+      "options": [
+        "Nothing changed; it's a personal itch and that's fine",
+        "AI-assisted building makes a 2-week browser game feasible where it wasn't before",
+        "A specific outside trigger (a fintech news cycle, a hiring wave, a community asking for it); please name it",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "It is cheap to build now, but the real reason is the showcase. I am a senior back-end developer (with front-end and platform experience) working in payments, active on LinkedIn, and I have never built a game. The point is to show how Bridgie builds something for a person who has the business knowledge and knows what to build, but has zero background in the domain being built (games).",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:14.648Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.354Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D4",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What does the player do today instead? I assumed onboarding docs, shadowing and public write-ups for payments staff, and existing sims for gamers.",
+      "options": [
+        "Internal onboarding docs, shadowing other teams, asking colleagues",
+        "Plays existing sims such as Papers, Please, Startup Company or Game Dev Tycoon",
+        "Reads payments-company blogs, newsletters and social media threads",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "Internal onboarding docs, shadowing other teams, asking colleagues; and reading payments-company blogs, newsletters and social media threads.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:02:30.869Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.355Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D5",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What result would make this bet a success, and on what date is it read? I proposed at least 200 players, 30% hiring their first staff member and 10% returning within 7 days, read on 2026-12-25.",
+      "options": [
+        "Public-link traction: unique players, how many reach the first hire, and how many come back",
+        "Adoption: at least one payments team uses it in onboarding or training",
+        "Personal: a shipped, playable portfolio piece, with no external metric",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Personal: a shipped, playable portfolio piece, with no external metric",
+      "free_text": "Shipped showcase: shipped and playable end to end by 2026-12-11, with the Bridgie record (decisions, tests, acceptance) public alongside it.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:14.796Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.356Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D6",
+      "type": "question",
+      "raised_by": {
+        "seat": "framer",
+        "run": "framer-01"
+      },
+      "context": "What is the baseline? Without an existing audience or a place to post, any player-count target is a guess.",
+      "options": [
+        "No audience and no posting plan; start from zero",
+        "An existing following or newsletter of a known size (please give the number)",
+        "A specific community to post in (Hacker News, a subreddit, a fintech Slack or Discord)",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "LinkedIn. Actual player numbers are not the point: it is a portfolio piece to bring attention and an audience to my profile, and possibly freelance work.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:14.948Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:54:29.357Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D7",
+      "type": "question",
+      "raised_by": {
+        "seat": "researcher",
+        "run": "researcher-01"
+      },
+      "context": "Training prices differ by region (UK £, US $, EU €). Steam game prices are in US dollars. Which geography should the price comparison and any posting plan target?",
+      "options": [
+        "US",
+        "UK/EU",
+        "Global, English-speaking"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "UK/EU",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:02:31.021Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:57:09.353Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D8",
+      "type": "question",
+      "raised_by": {
+        "seat": "researcher",
+        "run": "researcher-01"
+      },
+      "context": "There are two competitor sets with different price bands. Payments staff can get training that costs $0–$2,495, often paid for by their employer. Tycoon gamers can buy $10–$15 Steam games. Which segment should the next research pass go deeper on?",
+      "options": [
+        "Payments staff (training substitute)",
+        "Tycoon gamers (entertainment)",
+        "Both equally"
+      ],
+      "allow_free_text": false,
+      "status": "answered",
+      "answer": "Both equally",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:01:15.093Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T21:57:09.355Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D9",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Success metric and baseline. Your stated goal (D6) is attention, a LinkedIn audience and possibly freelance work, but the recorded metric (D5) is 'shipped and playable by 2026-12-11'. That passes even if nobody notices, so the bet can't fail on its own goal. Before choosing, pull a baseline from LinkedIn analytics: the median impressions, comments and profile views across your last 10 posts. What number, read on which date, says the showcase worked?",
+      "options": [
+        "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
+        "Enquiries: at least 3 DMs or enquiries (role, freelance or Bridgie) that mention the game, by 2027-01-31",
+        "Audience: follower and profile-view growth in the 30 days after posting vs the 30 days before",
+        "Shipped is the only bar; I accept that attention goes unmeasured",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.192Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.085Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D10",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Who is the bet actually for? The Who and Problem sections describe players (a junior payments-ops analyst, tycoon gamers), but D3 and D6 make the customer a LinkedIn reader and the game a sample. Tycoon gamers with no payments background are mostly not in your LinkedIn network, so D1's 'mix' and D8's 'both equally' spend effort on a group the chosen channel can't reach. Check who engages with you today: the job-title and industry breakdown of your recent posts' viewers in LinkedIn analytics. Which reader has to act, and what action counts?",
+      "options": [
+        "Payments and fintech peers and hiring managers: follow, comment, refer or message",
+        "Founders or teams who would hire a freelancer: send an enquiry",
+        "Builders curious about Bridgie itself: ask to try it or follow its progress",
+        "Tycoon gamers: then add a games channel (itch.io, Reddit) and a player metric, because LinkedIn won't reach them",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Payments and fintech peers and hiring managers: follow, comment, refer or message",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:35.830Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.087Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D11",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "What should the attention turn into, and does a game prove it? You're a senior back-end payments developer, but a browser game mostly shows front-end and game work plus AI-assisted building. Someone hiring for payments back-end work may see it as a toy. Test it: show a mock post (a screenshot plus a two-line pitch) to 3–5 people who have hired a freelancer or contractor, and ask what they would hire you for after seeing it. Which offer is the showcase selling?",
+      "options": [
+        "Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly",
+        "Building products for domain experts with Bridgie: the public decision record is the product and the game is the sample",
+        "Game or front-end work",
+        "No specific offer; general visibility for now",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Payments back-end or architecture consulting: the game must model real flows (authorisation, chargeback windows, settlement, reserves) correctly and visibly",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:36.178Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.088Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D12",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Why will this post stand out? By 2026, 'I built a game with AI' is a common LinkedIn post, and the only why-now (D3) is that building got cheap, which is just as true for everyone else posting one. If the novelty is gone, the angle has to carry the post, and nobody has checked which angle works. Scan 10 similar posts from the last 90 days: record reactions and comments relative to each author's follower count, and note which angle drew comments. Which angle are you betting on?",
+      "options": [
+        "Insider realism: a payments person shows what reserves and settlement really do",
+        "Process: the public Bridgie record of every decision a non-game-developer made",
+        "The game itself: people play it, share results and tag colleagues",
+        "Not checked; run the scan of similar posts before building",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Insider realism: a payments person shows what reserves and settlement really do",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:37.904Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.090Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D13",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "What does 'playable end to end' mean on 2026-12-11? The idea has at least six systems (approving payments, chargebacks, settlement, reserves, hiring staff who run your rules, staff mistakes). You have never made a game, and the appetite is 2 weeks and $20 of tokens. Without a cut line, the core idea (staff running your rules) is the last thing built and the first thing dropped. Which slice must work for the bet to count as shipped?",
+      "options": [
+        "Garage loop only: approve or decline payments, one chargeback, one settlement day; no hiring",
+        "Garage loop plus the first hire running one rule you set, with one visible staff mistake; everything else cut",
+        "Every stage in the idea",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Every stage in the idea",
+      "free_text": "Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:35.516Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.091Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D14",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Is your employer OK with this? You work in payments and plan to publish a game that models risk rules, reserves and settlement, plus a public record of the decisions behind it. Many employment contracts and social-media or outside-activity policies cover side projects and public content in the employer's field. Answering this needs the contract or policy text, or an answer from your manager or HR, not memory. The bet's risk is tagged 'money', but the game handles no real money; the real exposure is your job and reputation. What does the policy say?",
+      "options": [
+        "Checked the contract and policy: side projects and posts in this field are allowed without approval",
+        "The policy needs manager or legal sign-off; I'll request it before posting",
+        "Not checked yet",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Checked the contract and policy: side projects and posts in this field are allowed without approval",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.507Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.092Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D15",
+      "type": "question",
+      "raised_by": {
+        "seat": "grill",
+        "run": "grill-01"
+      },
+      "context": "Can LinkedIn readers play it? A large share of LinkedIn reading happens on phones, inside LinkedIn's in-app browser, and posts with outbound links are widely reported to get less reach (unverified). A desktop-only management game opened from a phone feed may lose most visitors on the first screen. Test it: open a one-screen prototype from a LinkedIn post or a DM to yourself on a phone, and check that input, layout and saving work. Which delivery do you commit to?",
+      "options": [
+        "Mobile-first: fully playable on a phone in LinkedIn's in-app browser",
+        "Desktop-only; the post carries a short video or GIF and the link goes in the first comment",
+        "Desktop-only with the link in the post; accept the drop-off",
+        "Don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "Both phone and desktop: fully playable on both, including touch controls for the 3D view.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.850Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:05:24.093Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D16",
+      "type": "sign",
+      "raised_by": null,
+      "context": "Sign \"Fintech founder: first-person payments tycoon\"? lane product, risk ux, confidence opinion, appetite 6w.",
+      "options": [
+        "sign",
+        "kill",
+        "need more evidence"
+      ],
+      "allow_free_text": false,
+      "status": "answered",
+      "answer": "sign",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T23:01:22.171Z",
+      "effect": "bet signed",
+      "created_at": "2026-11-27T22:05:24.095Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D17",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Who must the 2026-12-11 version work for? Your answers so far are 'a mix' (D1) and 'both equally' (D8), but LinkedIn (D6) mostly reaches payments people, and all three lenses say one opening can't serve gamers, payments people and hirers. Check the D10 job-title and industry breakdown of your recent viewers in LinkedIn analytics before answering.",
+      "options": [
+        "Payments and fintech people in my UK/EU network; tycoon gamers become a non-goal",
+        "Tycoon gamers with no payments background",
+        "People who might hire me for freelance or contract work",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Payments and fintech people in my UK/EU network; tycoon gamers become a non-goal",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:36.011Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.335Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D18",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What should a reader who likes the post hire you for? A browser game mostly shows front-end and game work (D11). Answer after showing a mock post (a screenshot and a two-line pitch) to 3–5 people who have hired a freelancer, and after the D14 check confirms outside work is allowed.",
+      "options": [
+        "Payments back-end or platform work",
+        "Building products with AI for people who know their domain but not the tech (the Bridgie way)",
+        "Nothing for hire: audience and followers only",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Payments back-end or platform work",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:36.343Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.338Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D19",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which angle carries the post? Cheap building is just as true for everyone else (D3, D12), so novelty won't carry it, and the board leans away from making the tool the headline. Run the D12 scan of 10 similar posts from the last 90 days first, and note which angle drew comments relative to each author's follower count.",
+      "options": [
+        "Payments expertise: a payments engineer's honest model of the pipeline",
+        "The public Bridgie record: how a domain expert directed the build",
+        "Built a game with AI with no game background",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Payments expertise: a payments engineer's honest model of the pipeline",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.042Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.340Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D20",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What result, read on which date, says the showcase worked? 'Shipped and playable' (D5) passes even if nobody notices (D9). First pull the median impressions, comments and profile views across your last 10 posts; the target has to sit above that baseline.",
+      "options": [
+        "Profile views above my last-10-post median, read on a date I set",
+        "Comments from payments people above my last-10-post median",
+        "Inbound messages about work, at a count I set",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "other",
+      "free_text": "Reach: impressions at least 3x my last-10-post median, read 7 days after the post (baseline pulled first)",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.341Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.341Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D21",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "What does your employer's policy say about side projects and public content in your field (D14)? This needs the contract or policy text, or a written answer from your manager or HR, not memory. It decides whether you can publish at all and whether freelance work can be offered.",
+      "options": [
+        "Allowed; I have read the text",
+        "Allowed with approval; I will get it in writing before posting",
+        "Restricted: no outside paid work, or no public content in my field",
+        "don't know"
+      ],
+      "allow_free_text": false,
+      "status": "answered",
+      "answer": "Allowed; I have read the text",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:38.683Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.343Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D22",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which slice must work by 2026-12-11 for the bet to count as shipped (D13)? Every lens wants the first hire inside it. 'First-person' is read as you, the founder, doing each job yourself, not a 3D view, unless you say otherwise.",
+      "options": [
+        "Full path: payment → chargeback and reserve → settlement → first hire running your rule → a staff mistake",
+        "Smaller: payment → chargeback → reserve, with the hire as a stretch",
+        "The full six-system game",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "The full six-system game",
+      "free_text": "Full six-system game. First person means a real 3D first-person view (Three.js): you walk around the garage and office in 3D, not a 2D reading of 'you do each job yourself'.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:19:35.661Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.344Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D23",
+      "type": "question",
+      "raised_by": {
+        "seat": "chair",
+        "run": "chair-01"
+      },
+      "context": "Which delivery will you commit to, and how many minutes from opening the link to the first hire? A LinkedIn reader probably opens the link on a phone inside the in-app browser (D15). Run the one-screen phone check from a LinkedIn DM first, and set the minute target before any player test.",
+      "options": [
+        "Phone-first: it works inside LinkedIn's in-app browser",
+        "Desktop only, with a phone screen that says so and shows a short clip",
+        "Both phone and desktop",
+        "don't know"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Both phone and desktop",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:20:39.016Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:17:49.346Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D24",
+      "type": "question",
+      "raised_by": {
+        "seat": "evidence",
+        "run": "evidence-01"
+      },
+      "context": "E-panel asks to confirm 'the price range' (the panel's Van Westendorp result was £1–10). The game is free and the goal is attention on LinkedIn (D5, D6, D9). Asking people what they would pay for something you'll never charge for gets made-up answers. What they actually give a free post is time: do they leave the feed, and how long do they stay. Which version of the price part should the interviews test?",
+      "options": [
+        "Replace price with time: ask how long they last stayed on a free thing shared in the feed, and record their minutes before closing the mock (recommended)",
+        "Keep price: ask what they last paid for a game or a self-funded learning tool, as a check on the panel's £1–10",
+        "Drop the price part from E-panel entirely"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Drop the price part from E-panel entirely",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:32:36.347Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:31:42.409Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D25",
+      "type": "question",
+      "raised_by": {
+        "seat": "evidence",
+        "run": "evidence-01"
+      },
+      "context": "Who goes on the recruitment list? The plan needs 5–8 people from your UK/EU network covering the D17 audience: payments engineers, product or ops peers, junior ops, risk or disputes analysts, and at least 1 hiring manager (D10, D18). At least 2 should be people who rarely react to your posts, because the objection being tested comes from feed skimmers. Interviewing only fans who already comment would bias the result towards 'yes'.",
+      "options": [
+        "Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react",
+        "Only people I can reach this week through direct messages, whatever their role",
+        "Other: I'll name the people"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Use the mix above: 2 peers, 2 junior ops or risk analysts, 1–2 hiring managers, and at least 2 quiet connections who rarely react",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-27T22:35:00.933Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T22:31:42.413Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D26",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-01"
+      },
+      "context": "D23 left the time target open, and the board wants it in the acceptance test before any play test. The design assumes about 2 real minutes per business day and windows compressed ×10, so the first hire lands around day 2. Which targets go into R46?",
+      "options": [
+        "First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended)",
+        "First hire within 5 minutes; first-review report within 15 minutes (each job done by hand only once, shorter days)",
+        "First hire within 12 minutes; first-review report within 35 minutes (more of each job done by hand before hiring)"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "First hire within 8 minutes (median of the cold play test, nobody over 12); first-review report within 25 minutes (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:58:42.325Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T23:17:29.334Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D27",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-01"
+      },
+      "context": "The week-3 checkpoint is the kill criterion the board asked for, scaled from day 7 of 14 to week 3 of 6. If the core path (payment → chargeback and reserve → settlement → first hire → their mistake → bank review) isn't playable in 3D on a phone at the preview URL by the end of week 3, what gives?",
+      "options": [
+        "Protect the core: switch off onboarding, reconciliation breaks, pre-arbitration and the office move by flag, and ship them after launch if at all (recommended)",
+        "Launch with the 2D desk mode as the main view and add 3D in a later update",
+        "Keep everything and move the launch past 2027-01-08",
+        "Stop the bet"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Protect the core: switch off onboarding, reconciliation breaks, pre-arbitration and the office move by flag, and ship them after launch if at all (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:58:42.661Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T23:17:29.339Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D28",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-01"
+      },
+      "context": "The holding page promises no sign-up, no cookies and no tracking, and the design keeps that promise with no telemetry in the page. The cost: you'll only learn where players stall from the play tests. The alternative is a cookieless third-party counter of three events (opened, first hire, first-review report), disclosed on the title screen. Which do you want?",
+      "options": [
+        "No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended)",
+        "A cookieless third-party counter of three events, disclosed on the title screen, and drop 'no tracking' from the copy"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "No analytics: keep the promise, and use LinkedIn analytics, the synthetic check and play tests (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:58:42.825Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T23:17:29.342Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D29",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-01"
+      },
+      "context": "The game links to the public build record (D5). The record holds your employer-policy answers (D14, D21) and, once you pull it, your LinkedIn baseline. The design builds a readable record page from a publish list you control. What goes on it?",
+      "options": [
+        "Bet, decision log, requirements, design, test results and acceptance, leaving out D14, D21 and any LinkedIn analytics numbers (recommended)",
+        "Everything in .bridgie as it is",
+        "No generated page: link to the .bridgie folder in the GitHub repository instead (the repository must be public)"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Bet, decision log, requirements, design, test results and acceptance, leaving out D14, D21 and any LinkedIn analytics numbers (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:58:42.981Z",
+      "effect": "recorded",
+      "created_at": "2026-11-27T23:17:29.345Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D30",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Approve the design and requirements (R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44 R45 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 R67 R68 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15) for 'founder'? Branch bridgie/founder from claude/confident-bohr-ou6xh8.",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "approve",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T09:59:19.592Z",
+      "effect": "design approved",
+      "created_at": "2026-11-27T23:17:29.348Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D31",
+      "type": "governance",
+      "raised_by": null,
+      "context": "Policy changed after \"Fintech founder: first-person payments tycoon\" was signed, and this bet would now be held to less: the verify commands in policy.yaml changed. Accept the change for this bet, or keep the rules it was signed under (then put policy.yaml back).",
+      "options": [
+        "accept the change",
+        "keep the signed rules"
+      ],
+      "allow_free_text": false,
+      "status": "answered",
+      "answer": "accept the change",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T10:06:47.796Z",
+      "effect": "the bet is now held to the current policy",
+      "created_at": "2026-11-28T10:06:14.956Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D32",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Amend the approved design for 'founder'?",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "request changes",
+      "free_text": "Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T19:59:45.654Z",
+      "effect": "changes requested: Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.; re-run bridgie shape founder",
+      "created_at": "2026-11-28T19:59:45.642Z"
+    },
+    {
+      "id": "D33",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "On a phone, which screens may cover the 3D view without the player opening them? Your D32 note says no panel covers the world unless the player opened it. The end of a run and the first-review report are raised by the game, but play has stopped while they show. R86 currently lets them take the screen, along with the title screen, the pause menu, settings and the crash recovery screen.",
+      "options": [
+        "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
+        "None: the end of a run and the first-review report also start as a notice the player taps to open"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.595Z",
+      "effect": "recorded",
+      "created_at": "2026-11-28T20:12:30.965Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D34",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "Collapsing the status hides the evidence deadline, collateral and the chargeback ratio, so a phone player could miss the warning before a bad sponsor bank review. R87 adds a labelled mark to the slim bar while one of them needs attention (a deadline today, collateral short, the ratio at early warning). It adds no height to the bar. Keep it?",
+      "options": [
+        "Keep the warning mark (recommended)",
+        "Drop it: the bar shows only time, cash and the settlement cutoff"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Keep the warning mark (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.812Z",
+      "effect": "recorded",
+      "created_at": "2026-11-28T20:12:30.969Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D35",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Approve the design and requirements (R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44 R45 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 R67 R68 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16) for 'founder'? Branch bridgie/founder from claude/confident-bohr-ou6xh8.",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "approve",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.988Z",
+      "effect": "design approved",
+      "created_at": "2026-11-28T20:12:30.973Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    }
+  ]
+}

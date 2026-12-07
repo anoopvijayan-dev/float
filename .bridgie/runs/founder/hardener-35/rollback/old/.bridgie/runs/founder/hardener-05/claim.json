@@ -1,0 +1,52 @@
+{
+  "task": "T03",
+  "claims": [
+    {
+      "text": "R2 on iOS (the escalation's gap): the title-screen tests, and every other e2e test, pass in an iPhone 13 profile with a LinkedIn in-app user agent on the real WebKit engine (/opt/pw-browsers/webkit-2388). FLOAT_REQUIRE_WEBKIT=1 makes a missing WebKit build fail the run instead of quietly falling back to Chromium.",
+      "proof_cmd": "npm run build && FLOAT_REQUIRE_WEBKIT=1 npx playwright test --project=iphone-webkit --reporter=line",
+      "proof_output": "27 passed (18.2s). That includes [iphone-webkit] title-pause.e2e.ts 'title screen (R2)' for both paths (/off/play/ and /on/), 'starts play with one tap, and game time starts only then', 'keeps the optional company name, shown as text only', 'says why a company name is refused...', 'starts with Enter...' and 'a double tap on Start starts one game'."
+    },
+    {
+      "text": "The iphone-webkit project really uses the WebKit engine with the LinkedIn iOS user agent and the iPhone viewport. A throwaway probe spec printed what the browser reports, and was deleted afterwards; git status was clean.",
+      "proof_cmd": "cp <scratch>/engine.e2e.ts tests/zz-engine-probe.e2e.ts && FLOAT_REQUIRE_WEBKIT=1 npx playwright test tests/zz-engine-probe.e2e.ts --project=iphone-webkit; rm tests/zz-engine-probe.e2e.ts; git status --short",
+      "proof_output": "{\"browserName\":\"webkit\",\"version\":\"27.2\",\"ua\":\"Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1 [LinkedInApp]\",\"touch\":0,\"vp\":{\"width\":390,\"height\":664}} 1 passed (1.6s); git status empty"
+    },
+    {
+      "text": "All verify gates pass on this tree. The full e2e run covers 3 projects: desktop, phone (Pixel 7) and iphone-webkit.",
+      "proof_cmd": "npm run -s lint; npm run -s typecheck; npm run -s test:unit; npm run -s test:contracts; npm run -s test:e2e -- --reporter=line",
+      "proof_output": "lint=0, typecheck=0, test:unit=0 (Test Files 21 passed, Tests 208 passed), test:contracts=0, e2e=0 (81 passed (49.9s)). Logs are in the run dir: lint.log, typecheck.log, unit.log, contracts.log, e2e.log."
+    },
+    {
+      "text": "Pause rules (R16) and modal pause: game time stops for the title screen, the menu, a hidden page and the tutorial, hiring and rules screens. It runs only when nothing holds it. Checked by a seeded sweep against an independent model, and in the browser on all 3 projects, including the case with no native showModal (WebKit before 15.4).",
+      "proof_cmd": "npx vitest run tests/app/settings.sweep.test.ts --reporter=verbose; npm run -s test:e2e",
+      "proof_output": "✓ pause rules seeded sweep (seed 20261128, 3000 sequences) > runs exactly when no reason is held and reports each change of running once. In e2e, 'pause menu (R16)' x3 and 'pause menu without a native modal dialog (R16)' passed on desktop, phone and iphone-webkit."
+    },
+    {
+      "text": "Settings record (2D mode, reduced motion, FOV, quality): stored input is untrusted and is validated field by field, with a size limit and protection against prototype keys. Checked by a seeded sweep whose expected values come from the generator, not from the code under test. The two-writers case was run for real in two browser tabs.",
+      "proof_cmd": "npx vitest run tests/app/settings.sweep.test.ts --reporter=verbose; npm run -s test:e2e (title-pause.e2e.ts 'two tabs share one settings record')",
+      "proof_output": "✓ parseSettings seeded sweep (seed 20261128, 3000 records); ✓ withSetting accepts exactly the values the parser keeps. The two-tab test passed on all 3 projects: the stored record is {version:1, desk2d:true, reducedMotion:false, fov:90, quality:'high', sound:false}, so no tab's change was lost."
+    },
+    {
+      "text": "R78: production builds carry no debug hooks and no test-only attributes. The built files are scanned with the launch flag on and with it off, and a development build of the same source is shown to contain the markers, which proves the scan would catch them. The committed docs/ bundle is clean too.",
+      "proof_cmd": "npx vitest run tests/build/no-debug.test.ts --reporter=verbose; grep -lrE '__floatDebug|skipDays|data-hud|float debug hooks' docs/",
+      "proof_output": "✓ with the launch flag off; ✓ with the launch flag on; ✓ while a development build of the same source does carry them. grep_exit=1, meaning no matches in docs/."
+    },
+    {
+      "text": "Dev-only ?seed= parameter (the only new URL input, and present only in development): accepts only 1 to 10 digits worth at most 2^32 − 1. Checked by a seeded sweep against a BigInt oracle.",
+      "proof_cmd": "npx vitest run tests/app/settings.sweep.test.ts --reporter=verbose",
+      "proof_output": "✓ dev-only seed parameter seeded sweep (seed 20261128, 3000 query strings)"
+    },
+    {
+      "text": "Idempotent start: a double tap on Start starts one game, because of the once guard plus command ids. Checked in the browser on all 3 projects.",
+      "proof_cmd": "npm run -s test:e2e (title-pause.e2e.ts 'a double tap on Start starts one game')",
+      "proof_output": "Passed on desktop, phone and iphone-webkit (81/81 passed)."
+    },
+    {
+      "text": "Authz on new entry points: not applicable. There is no server, account or API. The only new input surfaces are the settings record in localStorage, which is validated, and ?seed=, which is stripped from production. Rollback path: each change is a single commit that reverting undoes. The settings key is separate from the save, so a revert leaves no data to repair. This is not a money or data-migration path; settings v1 is the first version.",
+      "proof_cmd": "npx vitest run tests/build/no-debug.test.ts tests/app/settings-store.test.ts",
+      "proof_output": "Both pass (included in the 208 unit tests): no-debug shows that the seed parameter is absent in production, and settings-store shows that a version other than 1 falls back to the defaults."
+    }
+  ],
+  "files_changed": [],
+  "notes": "No code changes were needed: the implementer-05 tree already closes the escalation, and I re-proved it here. Gaps for the owner: (1) The WebKit run uses Playwright's Linux WebKit 27.2 with an iPhone/LinkedIn user agent. It is not iOS WKWebView inside the LinkedIn app, and on this build navigator.maxTouchPoints reports 0, so real iOS touch and in-app quirks are still covered only by the D15 manual phone check from a LinkedIn DM. (2) Without FLOAT_REQUIRE_WEBKIT=1, playwright.config.ts falls back to running the iPhone profile on Chromium when WebKit is missing. Verify should set FLOAT_REQUIRE_WEBKIT=1 (or the test:e2e script could) so iOS coverage cannot quietly disappear. That is a policy choice for the owner, because it would break test:e2e on machines without WebKit. (3) The 'continue' half of R2 cannot be exercised until saving lands: main.ts passes canContinue:false. Title.ts's Continue branch has no e2e test yet."
+}

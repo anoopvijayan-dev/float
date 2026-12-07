@@ -2,7 +2,7 @@
 // cutoff, window or deadline reveals it, and once dismissed later ones never bring it back.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
-import { NOTICE_HEADING, createTimeNotice, timeCompressionText } from '../../src/ui/notice.ts';
+import { NOTICE_HEADING, SWITCH_HEADING, createSwitchNotice, createTimeNotice, timeCompressionText } from '../../src/ui/notice.ts';
 
 class FakeElement {
   hidden = false;
@@ -79,5 +79,44 @@ describe('time notice (R15)', () => {
     el.find('button')[0].click();
     expect(notice.deadlineShown()).toBe(true);
     expect(el.hidden).toBe(false);
+  });
+});
+
+describe('switch notice (R9)', () => {
+  const make = () => {
+    const notice = createSwitchNotice(doc);
+    return { notice, el: notice.element as unknown as FakeElement };
+  };
+
+  it('starts hidden, as a polite status headed for the 2D desk', () => {
+    const { el } = make();
+    expect(el.hidden).toBe(true);
+    expect(el.attributes.get('role')).toBe('status');
+    expect(el.find('h2')[0].textContent).toBe(SWITCH_HEADING);
+    expect(SWITCH_HEADING).toBe('Playing at the 2D desk');
+  });
+
+  it('shows the reason as text, and stays hidden with no reason', () => {
+    const { notice, el } = make();
+    notice.update(null);
+    expect(el.hidden).toBe(true);
+    notice.update('<b>why</b>');
+    expect(el.hidden).toBe(false);
+    expect(el.find('p')[0].textContent).toBe('<b>why</b>');
+    notice.update(null);
+    expect(el.hidden).toBe(true);
+    expect(el.find('p')[0].textContent).toBe('');
+  });
+
+  it('stays dismissed for the same reason, and a new reason shows it again', () => {
+    const { notice, el } = make();
+    notice.update('first');
+    el.find('button')[0].click();
+    expect(el.hidden).toBe(true);
+    notice.update('first');
+    expect(el.hidden).toBe(true);
+    notice.update('second');
+    expect(el.hidden).toBe(false);
+    expect(el.find('p')[0].textContent).toBe('second');
   });
 });

@@ -454,12 +454,19 @@
         "src/app/mode.ts",
         "tests/e2e/fallback.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T13",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-17/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T18:27:36.358Z"
+      }
     },
     {
       "id": "T14",
@@ -479,12 +486,19 @@
         "tests/view3d/**",
         "tests/e2e/motion.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T14",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-19/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T22:01:13.380Z"
+      }
     },
     {
       "id": "T15",
@@ -503,12 +517,19 @@
         "src/ui/panels/ledger.ts",
         "tests/sim/explain*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T15",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-21/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-28T23:14:14.730Z"
+      }
     },
     {
       "id": "T16",
@@ -527,12 +548,19 @@
         "src/ui/tutorial.ts",
         "tests/sim/tutorial*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T16",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-22/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T00:15:28.532Z"
+      }
     },
     {
       "id": "T17",
@@ -557,12 +585,19 @@
         "src/view3d/staff.ts",
         "tests/sim/hiring*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T17",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-23/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T05:24:48.385Z"
+      }
     },
     {
       "id": "T18",
@@ -592,12 +627,19 @@
         "src/ui/panels/escalations.ts",
         "tests/sim/rules*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T18",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-24/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T06:35:06.741Z"
+      }
     },
     {
       "id": "T19",
@@ -622,12 +664,19 @@
         "src/ui/feed.ts",
         "tests/sim/incidents*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T19",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-26/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T08:47:33.290Z"
+      }
     },
     {
       "id": "T20",
@@ -644,12 +693,19 @@
         "src/view3d/board.ts",
         "tests/ui/board.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T20",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-27/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-11-29T10:28:24.625Z"
+      }
     },
     {
       "id": "T21",
@@ -673,12 +729,19 @@
         "tests/bot/**",
         "tests/site/notes-params.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 3,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T21",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-30/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-05T18:40:08.200Z"
+      }
     },
     {
       "id": "T22",
@@ -700,12 +763,19 @@
         "src/ui/share.ts",
         "tests/site/record.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 3,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T22",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-32/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-06T11:13:24.070Z"
+      }
     },
     {
       "id": "T23",
@@ -728,12 +798,19 @@
         "src/ui/continue.ts",
         "tests/save/core*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T23",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-33/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-06T12:44:04.402Z"
+      }
     },
     {
       "id": "T24",
@@ -754,12 +831,19 @@
         "src/ui/save-code.ts",
         "tests/save/code*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T24",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-34/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-06T14:39:13.384Z"
+      }
     },
     {
       "id": "T25",
@@ -780,12 +864,19 @@
         "tests/save/migrate*.test.ts",
         "tests/save/fixtures/**"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T25",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-35/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-06T19:32:56.273Z"
+      }
     },
     {
       "id": "T26",
@@ -808,9 +899,9 @@
       "status": "todo",
       "attempts": 0,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T26",
       "evidence": null,
-      "escalation": null
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T27",
@@ -1144,6 +1235,128 @@
       "branch": null,
       "evidence": null,
       "escalation": null
+    },
+    {
+      "id": "T40",
+      "title": "Layout unit and slim status bar: choose compact (<800 wide or <500 tall) or full layout from the viewport in 3D and 2D desk; slim bar below the safe area, at most 56 px, with pause, Time, Cash and Settlement cutoff unclipped at 360 px for day 999 and eight-digit ± cash; tap expands the full status over the view, a second tap or one outside collapses it and does nothing else; starts collapsed and is not saved; stays fixed above panels and in 2D scroll; labelled, non-colour warning mark for hidden figures (deadline today, collateral short, ratio at early warning); company name moves to the pause menu; phone-profile e2e tests expand the status before reading hidden figures",
+      "requirements": [
+        "R84",
+        "R87"
+      ],
+      "depends_on": [
+        "T10",
+        "T13"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/hud.ts",
+        "src/ui/menu.ts",
+        "src/ui/desk.ts",
+        "src/ui/format.ts",
+        "src/main.ts",
+        "src/style.css",
+        "src/ui/styles/**",
+        "tests/ui/layout*.test.ts",
+        "tests/ui/slim-bar*",
+        "tests/app/hud-locator.ts",
+        "tests/app/title-pause.e2e.ts",
+        "tests/sim/bank.e2e.ts",
+        "tests/sim/desk.e2e.ts",
+        "tests/site/notes.e2e.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T40",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-36/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-06T23:12:02.388Z"
+      }
+    },
+    {
+      "id": "T41",
+      "title": "Clear area, bottom strip, notice slot and sheets in the 3D compact layout: nothing but the crosshair over the centred half-viewport rectangle; bottom strip placed against the visual viewport and safe-area insets, with the Stations control (showing the total backlog), the notice slot and the uncovered, responsive stick; station list, full status and station panels open only on player input as sheets below the slim bar, each with one-tap Close, and picking a station travels there and swaps the list for its panel; game-raised content (walking prompt, bank note, time-compression notice, and later prompts, incidents and reviews) queued one item at a time with a count, in kind-then-newest order, opening in full on tap, as a live status region; drag in the clear area looks and a desktop click there captures the pointer; phone-profile 3D e2e tests open Stations first",
+      "requirements": [
+        "R85",
+        "R86"
+      ],
+      "depends_on": [
+        "T40",
+        "T12"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/notice.ts",
+        "src/ui/overlay.ts",
+        "src/ui/stations.ts",
+        "src/ui/hud.ts",
+        "src/ui/panels/**",
+        "src/view3d/input/**",
+        "src/view3d/travel.ts",
+        "src/style.css",
+        "src/ui/styles/**",
+        "tests/ui/notice-slot*",
+        "tests/ui/sheets*",
+        "tests/e2e/touch.spec.ts",
+        "tests/e2e/desktop-3d.spec.ts",
+        "tests/e2e/fallback.spec.ts",
+        "tests/sim/payments.e2e.ts",
+        "tests/sim/disputes.e2e.ts",
+        "tests/sim/settlement.e2e.ts"
+      ],
+      "status": "passed",
+      "attempts": 4,
+      "max_attempts": 4,
+      "branch": "bridgie-task/founder/T41",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-40/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-07T08:05:30.065Z"
+      }
+    },
+    {
+      "id": "T42",
+      "title": "Viewport changes and the P16 sweep: switch compact and full layouts on rotation, resize, toolbar or on-screen keyboard changes (visualViewport) without pausing or changing game state, keeping the open panel open with its scroll position and focus; seeded viewport sweep in the phone and WebKit iPhone projects over the P16 size ranges, in four states (nothing open, status expanded, panel open, several game-raised items waiting), hit-testing points in the clear area, checking the slim bar height and unclipped values, 44 px targets and the stick topmost at its centre; iPhone portrait and landscape screenshots saved as verify evidence",
+      "requirements": [
+        "R88",
+        "P16"
+      ],
+      "depends_on": [
+        "T41"
+      ],
+      "size": "medium",
+      "touches": [
+        "src/ui/layout.ts",
+        "src/ui/panels/**",
+        "tests/ui/viewport*.test.ts",
+        "tests/e2e/layout-sweep.spec.ts",
+        "tests/e2e/rotation.spec.ts",
+        "playwright.config.ts"
+      ],
+      "status": "passed",
+      "attempts": 1,
+      "max_attempts": 3,
+      "branch": "bridgie-task/founder/T42",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-41/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-07T10:08:36.888Z"
+      }
     }
   ]
 }

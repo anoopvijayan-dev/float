@@ -1,0 +1,15 @@
+{
+  "card": "B03",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "need",
+  "reason": "It's free and it dares people like me to find what's wrong, so yes, I'll open it on the commute and see if chargeback windows and reserve holds behave like they do at work. If it's right I'll say so; if it's a toy I'll say that in the comments.",
+  "objection": "The pitch says the flows are 'modelled on' how auth, chargebacks, settlement and reserves work, but it doesn't say which scheme rules or windows it uses, or whether it handles things like pre-arbitration, partial captures or rolling reserves versus fixed ones.",
+  "would_flip": "If the first ten minutes on my phone show reserves or chargeback timelines that are plainly wrong and the decision record doesn't explain the simplification, I close it and don't come back.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 2,
+    "getting_expensive": 6,
+    "too_expensive": 12
+  }
+}

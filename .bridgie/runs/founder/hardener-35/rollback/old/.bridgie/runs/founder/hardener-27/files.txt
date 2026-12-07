@@ -1,0 +1,14 @@
+docs/play/assets/index-A5O4k-x3.js
+docs/play/assets/index-BDJQQ5jS.css
+docs/play/assets/index-DjG790DH.js
+docs/play/assets/index-KCvZfGdI.css
+docs/play/index.html
+src/main.ts
+src/style.css
+src/ui/desk.ts
+src/ui/panels/board.ts
+src/view3d/board.ts
+src/view3d/scene.ts
+tests/e2e/board-3d.spec.ts
+tests/ui/board.e2e.ts
+tests/ui/board.test.ts

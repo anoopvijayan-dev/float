@@ -1,0 +1,15 @@
+{
+  "card": "B15",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I don't hire people for making games. I'd maybe skim the decision record to see how they think about settlement and reserves, but the game itself tells me nothing about whether they can build a ledger.",
+  "objection": "A browser game shows front-end and game work, not the back-end payments skill I would hire for. The pitch says the flows are 'modelled on' auth, chargebacks and settlement, but it never shows what I'd actually check: idempotency, ledger design, reconciliation, scheme rules.",
+  "would_flip": "Point me at the engine behind the game (ledger, state machine, reconciliation logic) with a write-up I can read in ten minutes, not a game I have to play.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

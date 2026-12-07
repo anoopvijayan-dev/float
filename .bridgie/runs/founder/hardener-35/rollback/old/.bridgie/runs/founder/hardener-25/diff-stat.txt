@@ -1,0 +1,35 @@
+ docs/notes/index.html                              |   5 +-
+ docs/play/assets/index-D4xkO3Cz.css                |   1 -
+ docs/play/assets/index-KCvZfGdI.css                |   1 +
+ .../{index-ChPwubQv.js => index-aFbrCdRE.js}       |  66 +--
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             |  19 +
+ src/main.ts                                        |   7 +-
+ src/params/params.ts                               |  20 +-
+ src/sim/core.ts                                    |  51 ++-
+ src/sim/explain.ts                                 |  48 +-
+ src/sim/ledger.ts                                  |   1 +
+ src/sim/staff/hiring.ts                            |   7 +-
+ src/sim/staff/incidents.ts                         | 494 ++++++++++++++++++++
+ src/sim/staff/work.ts                              |  46 +-
+ src/sim/state.ts                                   |   8 +
+ src/sim/story.ts                                   | 135 ++++++
+ src/style.css                                      |  10 +-
+ src/ui/desk.ts                                     |  47 +-
+ src/ui/feed.ts                                     |  53 ++-
+ src/ui/incident.ts                                 | 406 +++++++++++++++++
+ src/ui/panels/disputes.ts                          |   2 +-
+ src/ui/panels/ledger.ts                            |   1 +
+ src/ui/rules-builder.ts                            |   6 +
+ tests/sim/core.test.ts                             |   2 +-
+ tests/sim/explain-views.test.ts                    |   3 +-
+ tests/sim/incidents.e2e.ts                         |  99 ++++
+ tests/sim/incidents.feed.test.ts                   | 215 +++++++++
+ tests/sim/incidents.story.test.ts                  | 269 +++++++++++
+ tests/sim/incidents.test.ts                        | 507 +++++++++++++++++++++
+ tests/sim/params.test.ts                           |   2 +-
+ tests/sim/purity.test.ts                           |   2 +-
+ tests/sim/rules.test.ts                            |   2 +-
+ tests/site/notes.sweep.test.ts                     |   1 +
+ tests/site/notes.test.ts                           |   9 +-
+ 34 files changed, 2461 insertions(+), 88 deletions(-)

@@ -4,6 +4,7 @@ import type { BankReview } from '../../src/sim/bank.ts';
 import type { Chargeback } from '../../src/sim/disputes.ts';
 import { balance, post } from '../../src/sim/ledger.ts';
 import type { SettlementBatch } from '../../src/sim/settlement.ts';
+import type { StaffMember } from '../../src/sim/staff/hiring.ts';
 import type { GameState } from '../../src/sim/state.ts';
 
 /** A chargeback record that arrived on `day` and is settled, so no daily step acts on it. */
@@ -78,6 +79,29 @@ export const review = (over: Partial<BankReview>): BankReview => ({
   thresholds: { earlyWarningBps: 65, excessiveBps: 90, minChargebacks: 5, terminateAfterExcessive: 2 },
   fine: 0,
   finePostingId: null,
+  deferredFrom: null,
   ...over,
 });
 
+
+/** A member of staff, hired on `hiredDay`, for tests that need the first hire made: before it the run cannot end (R41). */
+export const member = (over: Partial<StaffMember> = {}): StaffMember => ({
+  id: 'staff-f1',
+  role: 'paymentsAnalyst',
+  name: 'Ada Ashcombe',
+  skill: 3,
+  salaryPence: 60_000,
+  capacity: 40,
+  hiredDay: 1,
+  hiredMinute: 540,
+  ...over,
+});
+
+/**
+ * `state` with its first hire made, unpaid so no payroll posts, so the run can end as it could before
+ * hiring existed. The hire is an underwriter, whose station has no queue yet, so no staff work changes
+ * the game under test.
+ */
+export function hired(state: GameState, over: Partial<StaffMember> = {}): GameState {
+  return { ...state, staff: { ...state.staff, members: [...state.staff.members, member({ salaryPence: 0, role: 'underwriter', ...over })] } };
+}

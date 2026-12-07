@@ -1,0 +1,24 @@
+ docs/play/assets/index-BUK01ADg.js                 | Bin 0 -> 770442 bytes
+ .../{index-DPi1CDLJ.css => index-C2H4SbHo.css}     | Bin 9974 -> 10470 bytes
+ docs/play/assets/index-DE97fQxR.js                 | Bin 767849 -> 0 bytes
+ docs/play/index.html                               |   4 +-
+ docs/record/icon.svg                               |   1 +
+ docs/record/index.html                             | 430 ++++++++++++++++
+ docs/record/record.css                             |  39 ++
+ scripts/build-record.ts                            | 570 +++++++++++++++++++++
+ scripts/build.ts                                   |   9 +-
+ site/record/index.html                             |  26 +
+ site/record/publish.json                           |  16 +
+ site/record/record.css                             |  39 ++
+ src/main.ts                                        |  13 +-
+ src/style.css                                      |  10 +
+ src/ui/menu.ts                                     |  19 +-
+ src/ui/report.ts                                   |  21 +-
+ src/ui/share.ts                                    | 180 +++++++
+ tests/build/build.test.ts                          |   8 +-
+ tests/build/no-debug.test.ts                       |   9 +-
+ tests/site/record.e2e.ts                           | 153 ++++++
+ tests/site/record.test.ts                          | 563 ++++++++++++++++++++
+ tests/ui/report.e2e.ts                             |  26 +-
+ tests/ui/share.test.ts                             | 329 ++++++++++++
+ 23 files changed, 2441 insertions(+), 24 deletions(-)

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "shaper",
+      "adapter": "claude-code",
+      "model": "opus",
+      "started_at": "2026-11-27T23:01:28Z",
+      "duration_s": 961,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 22,
+      "tokens_out": 103322,
+      "tokens_cache_read": 899788,
+      "tokens_cache_write": 120059,
+      "tokens_total": 1123191,
+      "usd": 3.2069576
+    }
+  ]
+}

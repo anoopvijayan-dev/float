@@ -1,0 +1,43 @@
+{
+  "task": "T17",
+  "claims": [
+    {
+      "text": "Gates green on the T17 worktree with the hardening test added: typecheck, lint, all unit tests, build (CSP checks pass, committed docs/ build unchanged).",
+      "proof_cmd": "npm run -s typecheck && npm run -s lint && npm run -s test:unit && npm run -s build && git status --short",
+      "proof_output": "TYPECHECK_OK; LINT_OK; Test Files 69 passed (69), Tests 814 passed (814); CSP ok play/index.html, index.html, notes/index.html; git status: only ?? tests/sim/hiring.harden.test.ts"
+    },
+    {
+      "text": "Payroll arithmetic (R47, R18): seeded sweep, seed 20261130, 5000 cases over pay periods 1-10, 1-6 staff, salaries 1p-£10m, random hire days; payLines matches an independent BigInt half-up oracle line for line, drops zero lines, and a full period always pays the salary exactly. The sweep reached 249 exact half-penny cases and 25 dropped zero lines.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.harden.test.ts --reporter=verbose",
+      "proof_output": "payLines sweep seed 20261130, 5000 cases: exact halves 249, zero lines dropped 25 ✓"
+    },
+    {
+      "text": "P14/R41 under hostile input: seed 20261131, 200 games, 17842 commands (malformed payloads, unknown/prototype command types, repeated ids) mixed with valid play under 20-50% fraud and starting cash of 1p-£100. The run never ended before a hire, cash never stayed below zero, no malformed command made a hire, the ledger balanced after every step, and 902 founder loans were drawn. The existing random-play sweep (seed 20261129, 160 games) also passes.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.harden.test.ts tests/sim/hiring.sweep.test.ts --reporter=verbose",
+      "proof_output": "P14 garbage sweep seed 20261131, 200 games, 17842 commands, 902 founder loans ✓; hiring.sweep.test.ts 1 passed"
+    },
+    {
+      "text": "Two writers really run: two hire commands with different ids (tab-a, tab-b) for the same candidate hire them once. The second is rejected 'no candidate <id>' and leaves the state unchanged (same object). A stale pick from the same slate is rejected because the slate is redrawn with new ids that never repeat. A repeated command id is ignored (R21, existing test 'hires once for a repeated command id').",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.harden.test.ts -t 'two writers' && npx vitest run --project unit tests/sim/hiring.test.ts -t 'repeated command id'",
+      "proof_output": "✓ two writers racing to hire (R21) > hires a candidate once when two commands with different ids name them; ✓ hires once for a repeated command id (R21)"
+    },
+    {
+      "text": "Determinism and rollback by replay: replaying the same inputs (ticks to unlock, a hire, 6 more days) twice gives byte-identical state with 1 member and at least one payday.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.harden.test.ts -t 'replay'",
+      "proof_output": "✓ replay of hiring and payroll > reaches the same state from the same inputs, hires and paydays included"
+    },
+    {
+      "text": "Payroll at the cash boundary (R40): when cash equals the payroll it is paid, cash ends at 0 and no loan is drawn after the hire. When cash is a penny short, nothing is posted, the payday is recorded with postingId null, and the run ends naming the payroll.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/hiring.harden.test.ts -t 'cash boundary'",
+      "proof_output": "✓ pays when cash equals the payroll, leaving cash at zero; ✓ ends the run with the payroll named when cash is a penny short, posting nothing"
+    },
+    {
+      "text": "R45/R47 end to end in a real browser on desktop, phone and iPhone WebKit: doing each core job unlocks hiring and prompts the first hire, the hiring screen stops the clock, and the hire goes through.",
+      "proof_cmd": "PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test tests/sim/hiring.e2e.ts",
+      "proof_output": "3 passed (4.2m): [desktop], [phone], [iphone-webkit]"
+    }
+  ],
+  "files_changed": ["tests/sim/hiring.harden.test.ts"],
+  "dispositions": [],
+  "notes": "Checklist: Idempotency: done (command-id dedupe; two-writer race; stale-slate rejection). Authz on new entry points: N/A. There is no server or account; the new entry points hire and dismissHirePrompt are in-process sim commands, which validate their payload shape, unlock state, candidate existence and open role (garbage sweep proves malformed input never hires). Reversible migrations: N/A now with a caveat. GameState gained staff and payroll but STATE_VERSION stays 1 because no save/load exists yet; whichever task builds saves must treat pre-T17 shapes as needing migration or reject them. PARAMS_VERSION was bumped to 9. Rollback path: git revert of 401834c; nothing is persisted server-side, and local settings storage is untouched by T17. Two writers on shared storage: N/A, since T17 writes no shared or persistent store; the in-sim analogue (two tabs/double-click hire) was run for real. Observations, not changed (design/scope): (1) runPayroll totals lines with a plain reduce, not sumPence. That is safe for any sane params (staffParamsErrors bounds salaries), but sumPence would add an overflow guard. (2) If a termination is deferred and, after the hire, a later review itself judges 'termination', that review records deferredFrom null rather than the pending period. The outcome is correct and only the attribution is lost. (3) contracts project has no test files yet. The hardening test is left uncommitted in the worktree for the pipeline to commit."
+}

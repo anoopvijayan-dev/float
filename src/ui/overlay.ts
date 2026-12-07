@@ -26,7 +26,12 @@ export function promptText(s: OverlayState): string {
   if (s.panel !== null) return `${s.panel} is open: keys are its shortcuts. Close it, or click the view, to walk again.`;
   if (s.inView !== null) return s.hasWork ? `${s.inView}: press E or click to open it.` : `${s.inView}: no work here yet.`;
   if (s.locked) return 'Walk with WASD or the arrow keys and look with the mouse. Esc pauses.';
-  return 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.';
+  return 'Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.';
+}
+
+/** The walking prompt inside an overlay's element, or null. */
+export function walkPromptOf(overlay: HTMLElement): HTMLElement | null {
+  return overlay.querySelector('.walk-prompt');
 }
 
 export interface Overlay {
@@ -41,7 +46,9 @@ export function createOverlay(doc: Document): Overlay {
   cross.className = 'crosshair';
   cross.setAttribute('aria-hidden', 'true');
   const prompt = doc.createElement('p');
-  prompt.className = 'prompt';
+  // The walking prompt. The shell moves it into the notice slot, which in the compact layout shows it
+  // while nothing the game raised is waiting (R86); it keeps updating wherever it is.
+  prompt.className = 'prompt walk-prompt';
   prompt.setAttribute('role', 'status');
   prompt.setAttribute('aria-label', 'Garage');
   element.append(cross, prompt);

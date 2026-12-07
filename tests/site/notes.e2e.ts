@@ -3,6 +3,9 @@
 // kept, and the first shown cutoff brings the time-compression notice once, without stopping play.
 import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { showNotice } from '../app/stations.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
+import { NOTICE_HEADING } from '../../src/ui/notice.ts';
 
 const TIME_TEXT =
   'Game time is compressed. A business day runs from 09:00 to the 17:00 settlement cutoff in 2 real minutes. ' +
@@ -70,6 +73,7 @@ test('the pause menu links to the notes in a new tab, and the run is kept (R59)'
   await page.goto('/off/play/');
   await page.getByLabel('Company name (optional)').fill('Kept Ltd');
   await page.getByRole('button', { name: 'Start' }).click();
+  await skipTutorial(page);
   await page.getByRole('button', { name: 'Pause' }).click();
   const menu = page.getByRole('dialog', { name: 'Paused' });
   const link = menu.getByRole('link', { name: 'Model notes: what the game simplifies' });
@@ -93,7 +97,10 @@ test.describe('time-compression notice (R15)', () => {
     const problems = watch(page);
     await page.goto('/off/play/');
     await page.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(page);
     await expect(hudValue(page, 'Settlement cutoff')).toHaveText(/^17:00 /);
+    // In the compact 3D layout of a phone it waits in the notice slot until the player opens it (R86).
+    await showNotice(page, NOTICE_HEADING);
     await expect(notice(page)).toBeVisible();
     await expect(notice(page).getByText(TIME_TEXT)).toBeVisible();
     await expect(notice(page).getByRole('link', { name: 'Model notes' })).toHaveAttribute('href', '../notes/');
@@ -107,6 +114,8 @@ test.describe('time-compression notice (R15)', () => {
   test('is shown once: dismissed, it stays gone through pause and resume', async ({ page }) => {
     await page.goto('/off/play/');
     await page.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(page);
+    await showNotice(page, NOTICE_HEADING);
     await expect(notice(page)).toHaveCount(1);
     const gotIt = page.getByRole('button', { name: 'Got it' });
     expect((await gotIt.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -122,6 +131,8 @@ test.describe('time-compression notice (R15)', () => {
   test('links to the notes at the root after launch', async ({ page }) => {
     await page.goto('/on/');
     await page.getByRole('button', { name: 'Start' }).click();
+    await skipTutorial(page);
+    await showNotice(page, NOTICE_HEADING);
     await expect(notice(page).getByRole('link', { name: 'Model notes' })).toHaveAttribute('href', 'notes/');
   });
 });

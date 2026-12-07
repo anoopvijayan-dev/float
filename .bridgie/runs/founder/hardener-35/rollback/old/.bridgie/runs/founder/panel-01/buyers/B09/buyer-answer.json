@@ -1,0 +1,15 @@
+{
+  "card": "B09",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "I read processor blogs to understand the parts of the pipeline I don't touch, and a free game with a public decision record is something I'll open once, quietly, to check whether the settlement and reserve modelling holds up. I won't comment; I'll look at the record and the builder's profile.",
+  "objection": "The pitch says 'a payments engineer' but not who they work for or whether Bridgie or an employer is behind it, so I can't yet tell if this is a portfolio piece or a promotional tie-in.",
+  "would_flip": "If the profile or decision record showed it pushing a vendor or employer's product, I'd close it and not come back.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

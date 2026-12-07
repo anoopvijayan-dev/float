@@ -1,0 +1,8 @@
+ src/main.ts                     |   9 +-
+ src/ui/layout.ts                | 132 +++++++++++++++++-
+ src/ui/panels/auth.ts           |   3 +
+ tests/e2e/layout-sweep.spec.ts  | 257 ++++++++++++++++++++++++++++++++++
+ tests/e2e/rotation.spec.ts      | 297 ++++++++++++++++++++++++++++++++++++++++
+ tests/ui/viewport.sweep.test.ts |  75 ++++++++++
+ tests/ui/viewport.test.ts       |  70 ++++++++++
+ 7 files changed, 836 insertions(+), 7 deletions(-)

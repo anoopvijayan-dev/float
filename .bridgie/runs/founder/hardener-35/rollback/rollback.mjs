@@ -1,0 +1,46 @@
+import { spawn } from 'node:child_process';
+import { chromium } from '/home/user/float/.bridgie/worktrees/founder/T23/node_modules/@playwright/test/index.mjs';
+const WT = '/home/user/float/.bridgie/worktrees/founder/T23';
+const PORT = 4199;
+const serve = (dir) => new Promise((res) => { const p = spawn('node', [`${WT}/tests/build/static-server.ts`, dir, String(PORT)], { stdio: 'ignore' }); setTimeout(() => res(p), 1200); });
+const url = `http://127.0.0.1:${PORT}/off/play/`;
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const ctx = await browser.newContext();
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const keys = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k).length])));
+// 1. The new build saves a game.
+let server = await serve(process.argv[2]);
+await page.goto(url);
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('float.founder.settings', JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false })); });
+await page.reload();
+await page.getByLabel('Company name (optional)').fill('Rollback Ltd');
+await page.getByRole('button', { name: 'Start' }).click();
+const skip = page.getByRole('button', { name: 'Skip tutorial' });
+if (await skip.count()) await skip.click();
+await page.waitForTimeout(1500);
+await page.reload();
+const before = await page.evaluate(() => ({ meta: localStorage.getItem('float.founder.save.meta'), a: localStorage.getItem('float.founder.save.a'), b: localStorage.getItem('float.founder.save.b') }));
+console.log('new build saved:', JSON.stringify(await keys()), '| title:', await page.locator('.continue-detail').textContent());
+server.kill();
+// 2. Roll back: the old build on the same origin.
+server = await serve(process.argv[3]);
+await page.reload();
+console.log('old build title buttons:', await page.getByRole('button').allTextContents());
+await page.getByRole('button', { name: 'Start' }).click();
+if (await skip.count()) await skip.click();
+await page.waitForTimeout(1500);
+await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+await page.reload();
+const after = await page.evaluate(() => ({ meta: localStorage.getItem('float.founder.save.meta'), a: localStorage.getItem('float.founder.save.a'), b: localStorage.getItem('float.founder.save.b') }));
+console.log('old build played; save keys unchanged:', JSON.stringify(after) === JSON.stringify(before));
+server.kill();
+// 3. Roll forward again: the save is still offered.
+server = await serve(process.argv[2]);
+await page.reload();
+console.log('new build again, title:', await page.locator('.continue-detail').textContent());
+console.log('errors:', JSON.stringify(errors));
+server.kill();
+await browser.close();

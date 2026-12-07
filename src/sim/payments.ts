@@ -17,6 +17,7 @@ import { merchantType, withSatisfaction, type Merchant } from './merchants.ts';
 import { applyBps, mulDivHalfUp, type Pence } from './money.ts';
 import { HOME_COUNTRY, cardLast4, foreignCountry, otherCountry } from './names.ts';
 import { chanceBps, nextBelow, nextIntBetween, type RngState } from './rng.ts';
+import type { Holder } from './disputes.ts';
 import type { GameState } from './state.ts';
 
 export type ThreeDsResult = 'authenticated' | 'attempted' | 'notAuthenticated';
@@ -48,7 +49,8 @@ export type DeclineReason = 'decided' | 'abandoned' | 'merchantStopped';
 
 export interface PaymentDecision {
   readonly action: 'approve' | 'decline';
-  readonly by: 'player';
+  /** The player, or the staff member who decided it under their rules (R49). */
+  readonly by: Holder;
   /**
    * `abandoned`: held to the end of the business day and declined then (R23). `merchantStopped`:
    * withdrawn from the queue because its merchant failed or left (R32, R43).
@@ -316,8 +318,8 @@ function replacePayment(state: GameState, payment: Payment): GameState {
 
 // Declines a queued payment; a genuine one is a false decline and costs the merchant satisfaction,
 // unless it is withdrawn because the merchant stopped.
-function decline(state: GameState, payment: Payment, reason: DeclineReason, at: { day: number; minute: number }, params: Params, events: PaymentEvent[]): GameState {
-  let next = replacePayment(state, { ...payment, status: 'declined', decision: { action: 'decline', by: 'player', reason, ...at } });
+function decline(state: GameState, payment: Payment, reason: DeclineReason, at: { day: number; minute: number }, params: Params, events: PaymentEvent[], by: Holder = 'player'): GameState {
+  let next = replacePayment(state, { ...payment, status: 'declined', decision: { action: 'decline', by, reason, ...at } });
   events.push({ type: 'paymentDeclined', paymentId: payment.id, merchantId: payment.merchantId, reason });
   if (!payment.truth.fraudulent && reason !== 'merchantStopped') {
     const merchant = findMerchant(next, payment.merchantId);
@@ -330,8 +332,8 @@ function decline(state: GameState, payment: Payment, reason: DeclineReason, at: 
   return next;
 }
 
-/** Applies the player's decision on a queued payment. Check `decisionError` first. */
-export function decidePayment(state: GameState, paymentId: string, action: PaymentAction, params: Params): { state: GameState; events: PaymentEvent[] } {
+/** Applies the decision of `by` (the player unless a staff member made it) on a queued payment. Check `decisionError` first. */
+export function decidePayment(state: GameState, paymentId: string, action: PaymentAction, params: Params, by: Holder = 'player'): { state: GameState; events: PaymentEvent[] } {
   const error = decisionError(state, paymentId, action);
   if (error !== null) throw new RangeError(error);
   const payment = state.payments.items.find((p) => p.id === paymentId) as Payment;
@@ -341,7 +343,7 @@ export function decidePayment(state: GameState, paymentId: string, action: Payme
     events.push({ type: 'paymentHeld', paymentId, merchantId: payment.merchantId });
     return { state: replacePayment(state, { ...payment, status: 'held' }), events };
   }
-  if (action === 'decline') return { state: decline(state, payment, 'decided', at, params, events), events };
+  if (action === 'decline') return { state: decline(state, payment, 'decided', at, params, events, by), events };
   // Approving captures at once: the network owes the amount, and it is the merchant's unsettled funds
   // until the next settlement batch takes its fees, reserve and payout from it.
   const merchant = findMerchant(state, payment.merchantId);
@@ -355,7 +357,7 @@ export function decidePayment(state: GameState, paymentId: string, action: Payme
     ],
   });
   events.push({ type: 'paymentCaptured', paymentId, merchantId: merchant.id, amount, postingId: posting.id });
-  const captured: Payment = { ...payment, status: 'captured', decision: { action: 'approve', by: 'player', reason: 'decided', ...at }, capturePostingId: posting.id };
+  const captured: Payment = { ...payment, status: 'captured', decision: { action: 'approve', by, reason: 'decided', ...at }, capturePostingId: posting.id };
   return { state: replacePayment({ ...state, ledger }, captured), events };
 }
 

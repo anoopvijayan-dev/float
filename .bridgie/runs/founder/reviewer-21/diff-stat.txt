@@ -1,0 +1,23 @@
+ docs/play/assets/index-CLv70K8V.js | 4225 ++++++++++++++++++++++++++++++++++++
+ docs/play/assets/index-CphNKje2.js | 4225 ------------------------------------
+ docs/play/index.html               |    2 +-
+ src/sim/explain.ts                 |  306 +++
+ src/ui/desk.ts                     |   45 +-
+ src/ui/feed.ts                     |  239 ++
+ src/ui/overlay.ts                  |    2 +-
+ src/ui/panels/ledger.ts            |  485 +++++
+ src/ui/stations.ts                 |    6 +-
+ src/view3d/input/keyboard-mouse.ts |    2 +-
+ src/view3d/stations.ts             |    6 +-
+ tests/e2e/desktop-3d.spec.ts       |   27 +-
+ tests/e2e/motion.spec.ts           |    2 +-
+ tests/sim/explain-views.test.ts    |  353 +++
+ tests/sim/explain.e2e.ts           |   62 +
+ tests/sim/explain.sweep.test.ts    |  164 ++
+ tests/sim/explain.test.ts          |  368 ++++
+ tests/sim/hud.test.ts              |    5 +-
+ tests/sim/purity.test.ts           |    2 +-
+ tests/view3d/overlay.test.ts       |    2 +-
+ tests/view3d/touch.test.ts         |    2 +-
+ tests/view3d/view3d.test.ts        |   19 +-
+ 22 files changed, 6301 insertions(+), 4248 deletions(-)

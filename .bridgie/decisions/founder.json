@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 32,
+  "next_id": 37,
   "decisions": [
     {
       "id": "D1",
@@ -906,6 +906,133 @@
       "decided_at": "2026-11-28T10:06:47.796Z",
       "effect": "the bet is now held to the current policy",
       "created_at": "2026-11-28T10:06:14.956Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D32",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Amend the approved design for 'founder'?",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "request changes",
+      "free_text": "Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.",
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T19:59:45.654Z",
+      "effect": "changes requested: Owner's phone check at the week-1 checkpoint (iPhone, 2026-11-28, after T12): in portrait the stats panel (time, cutoff, deadline, cash, reserves, collateral, chargeback ratio, bank thresholds) covers almost the whole screen, so the 3D garage behind it can't be seen or used; on a laptop it is usable. Add a requirement: on a phone, the 3D view stays visible and usable; the stats collapse to a slim bar (time, cash, settlement cutoff) that expands on tap and collapses again, and no panel covers the world unless the player opened it. The on-screen stick and look area must stay reachable whenever no panel is open.; re-run bridgie shape founder",
+      "created_at": "2026-11-28T19:59:45.642Z"
+    },
+    {
+      "id": "D33",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "On a phone, which screens may cover the 3D view without the player opening them? Your D32 note says no panel covers the world unless the player opened it. The end of a run and the first-review report are raised by the game, but play has stopped while they show. R86 currently lets them take the screen, along with the title screen, the pause menu, settings and the crash recovery screen.",
+      "options": [
+        "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
+        "None: the end of a run and the first-review report also start as a notice the player taps to open"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.595Z",
+      "effect": "recorded",
+      "created_at": "2026-11-28T20:12:30.965Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D34",
+      "type": "question",
+      "raised_by": {
+        "seat": "shaper",
+        "run": "shaper-02"
+      },
+      "context": "Collapsing the status hides the evidence deadline, collateral and the chargeback ratio, so a phone player could miss the warning before a bad sponsor bank review. R87 adds a labelled mark to the slim bar while one of them needs attention (a deadline today, collateral short, the ratio at early warning). It adds no height to the bar. Keep it?",
+      "options": [
+        "Keep the warning mark (recommended)",
+        "Drop it: the bar shows only time, cash and the settlement cutoff"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "Keep the warning mark (recommended)",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.812Z",
+      "effect": "recorded",
+      "created_at": "2026-11-28T20:12:30.969Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D35",
+      "type": "approve_design",
+      "raised_by": null,
+      "context": "Approve the design and requirements (R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44 R45 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 R67 R68 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16) for 'founder'? Branch bridgie/founder from claude/confident-bohr-ou6xh8.",
+      "options": [
+        "approve",
+        "request changes"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "approve",
+      "free_text": null,
+      "decided_by": "anoop",
+      "decided_at": "2026-11-28T20:17:24.988Z",
+      "effect": "design approved",
+      "created_at": "2026-11-28T20:12:30.973Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D36",
+      "type": "unblock",
+      "task": "T41",
+      "raised_by": null,
+      "context": "Task T41 \"Clear area, bottom strip, notice slot and sheets in the 3D compact layout: nothing but the crosshair over the centred half-viewport rectangle; bottom strip placed against the visual viewport and safe-area insets, with the Stations control (showing the total backlog), the notice slot and the uncovered, responsive stick; station list, full status and station panels open only on player input as sheets below the slim bar, each with one-tap Close, and picking a station travels there and swaps the list for its panel; game-raised content (walking prompt, bank note, time-compression notice, and later prompts, incidents and reviews) queued one item at a time with a count, in kind-then-newest order, opening in full on tap, as a live status region; drag in the clear area looks and a desktop click there captures the pointer; phone-profile 3D e2e tests open Stations first\" is blocked after 3 attempts. Last verdict fail: R86 fail (Stations control with the backlog total (stations.ts stationsBacklog and backlogTotal; desk.ts update), with unit tests and a sweep. Sheets with their own Close (desk.ts toggleButton sheetClose, the listClose station sheet). Picking a station swaps the list for its panel (desk.ts panelSet). The notice slot is kind-then-newest with a count and role=status (notice.ts createNoticeSlot, noticeOrder), with an e2e sweep in notice-slot.sweep.e2e.ts. All passed in the runner. Gap: event feed entries for a staff mistake are filtered out of the feed notice (notice.ts RAISED_ON_THEIR_OWN includes 'staffMistake'). The incident notice re-raises only for a new incident id (incident.ts:396-398), so a further cost added to an open incident (sim/staff/incidents.ts:169-173; feed key '<inc>:2', explain.ts:336) is a new event feed entry that never appears in the notice slot. R86 requires game-raised event feed entries and incidents to appear in the slot.); major: RAISED_ON_THEIR_OWN drops every 'staffMistake' feed entry from the feed notice. It assumes the incident notice raises them, but createIncidentNotice (src/ui/incident.ts:396-398) shows again only when incidents.nextId grows. A new cost joined to an already-open incident (src/sim/staff/incidents.ts:169-173) adds a new feed entry ('inc-N:2', src/sim/explain.ts:336), and nothing raises it in the notice slot. In the compact 3D layout, money lost through a staff mistake then never reaches the slot, against R86's 'an event feed entry ... or an incident SHALL appear in the notice slot'. Before implementer-55's change the feed notice raised it. The producer's notes record this gap, but the owner has not accepted it. at src/ui/notice.ts:278; reviewer verdict fail",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "accept as limitations",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "retry with guidance",
+      "free_text": "Raise the notice in the notice slot when a further cost joins an incident that is already open (the event feed entry such as inc-N:2 must reach the slot, as R86 requires), without raising the same event twice (keep the collateral top-up de-duplication). Keep every other fix from attempts 2 and 3 and change nothing else.",
+      "decided_by": "anoop",
+      "decided_at": "2026-12-07T07:27:30.349Z",
+      "effect": "task T41 gets one more attempt",
+      "created_at": "2026-12-07T04:36:36.432Z",
       "via": {
         "channel": "cli",
         "agent": "claude-code",

@@ -1,0 +1,35 @@
+{
+  "task": "T41",
+  "criteria": [
+    {
+      "id": "R85",
+      "tier": "adversarial",
+      "check": "Clear area: compact.css puts the bottom strip (Stations control and notice slot) against --strip-bottom, which is the safe-area inset plus --vv-bottom (layout.ts visualViewportInset and place(), followed on visualViewport resize and scroll). Notice items stay undrawn until opened (.notice-items > :not([data-open]) display:none). The stick has --stick-size clamped to a quarter of the longer side. pause.ts worldLive keeps the view running while only a tutorial prompt holds time (main.ts syncView uses pause.worldLive), so the stick, a drag and a click to capture the pointer all work while the welcome waits. Runner behavioural-7.log: sheets.e2e.ts:54 (hit-test and paint sweep over the clear area, at each project's viewports and P16's corners, with 2, 1 and 0 items waiting; stick topmost) passed on desktop, phone and iphone-webkit. touch.spec.ts:317 (a drag in the clear area looks; the stick is uncovered, outside the clear area, and walks; tutorial skipped or waiting) passed on phone and iphone-webkit. desktop-3d.spec.ts:265 (a click in the clear area captures the pointer) passed on desktop. pause.sweep.test.ts and pause.test.ts are in the unit tier, which passed (110 files).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-40/behavioural-7.log"
+    },
+    {
+      "id": "R86",
+      "tier": "adversarial",
+      "check": "Sheets: the station list (desk.ts stationSheet plus listClose), panels (toggleButton sheetClose) and notices (notice.ts close) open only on input and close with one tap. panelSet swaps the list for the panel picked. The Stations control shows backlogTotal(stationsBacklog) (stations.ts; desk.ts update). The notice slot (notice.ts createNoticeSlot) shows one item at a time, ordered by noticeOrder (kind, then newest), with moreText and role=status. Game-raised content added in main.ts: the tutorial, hire prompt, incident, time notice, bank top-up and review, feed item and save notice. Previous gap fixed: raisedOnItsOwn (notice.ts) now leaves only staffMistake '<inc>:1' keys to the incident notice. A further cost joined to an open incident ('inc-N:2', sim/staff/incidents.ts addCost; explain.ts key `${incident.id}:${n+1}`) is raised by the feed item. The incident notice re-raises only when nextId grows (incident.ts update, newest <= seen), so after Later the feed item is the only route, and it works. Proven by notice-slot.incident.test.ts (unit, passed), notice-slot.feed.sweep.test.ts (unit, passed) and notice-slot.incident-cost.e2e.ts, which passed on desktop, phone and iphone-webkit (behavioural-7.log lines 77, 220, 362). notice-slot.e2e.ts, notice-slot.sweep.e2e.ts and sheets.e2e.ts passed on all three projects.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-40/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/notice.ts",
+      "line": 287,
+      "criterion": "R86",
+      "claim": "One further incident cost can fill two slot items, which goes against the guidance 'without raising the same event twice'. If the incident notice is still showing (the player has not pressed Later or Open incidents) when a further cost joins the same incident, both notices raise that cost. incidentNoticeText (src/ui/incident.ts:197) switches its body to the incident's newest cost, and raisedOnItsOwn lets the 'inc-N:2' feed entry through to the feed item. The slot then holds two items for one event, and its 'N more waiting' count goes up by one. The producer disclosed this in its notes, but the owner has not accepted it. The new sweep checks 'at least once', so it cannot catch this.",
+      "repro": "Over real states, as in tests/ui/notice-slot.incident.test.ts: s1 = noteIncidents(start, [delayed(1,1000)]) raises inc-1, and the incident notice shows. Without pressing Later, s2 = noteIncidents(s1, [delayed(2,2000)]). Call incidentNotice.update(s2) and feedNotice.update(s2). Both elements are now unhidden. The incident notice body and the feed item body both describe Day 2's £20.00 cost, and the slot reads '1 more waiting' for a single event."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

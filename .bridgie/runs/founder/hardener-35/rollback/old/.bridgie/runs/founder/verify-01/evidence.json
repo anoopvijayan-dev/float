@@ -1,0 +1,92 @@
+{
+  "task": "T01",
+  "criteria": [
+    {
+      "id": "R77",
+      "tier": "adversarial",
+      "check": "Every page the site serves must declare a CSP allowing scripts, styles, images, fonts and connections from the site's own origin only, with no inline scripts and no eval. Built pages meet it. scripts/csp.ts:4-14 is self-only with object-src 'none' and no unsafe-inline or unsafe-eval. vite.config.ts:9-26 puts the CSP meta right after the charset. scripts/build.ts:279-285 audits every built page and fails the build on any problem. The runner's behavioural-7 log shows 'the CSP blocks inline script, eval and other origins on /play/' passing on desktop and phone. The page not covered: with launch off, the default (src/params/flags.ts:19), the live root docs/index.html is the original holding page. It has no CSP meta and an inline <style> block (docs/index.html:16-60). tests/build/build.test.ts:46 requires that page to stay byte-identical. The producer's own claim records 'grep -c Content-Security-Policy docs/index.html' giving 0. The requirement says every page, so it is not met until launch.",
+      "result": "fail",
+      "artifact": null
+    },
+    {
+      "id": "R80",
+      "tier": "adversarial",
+      "check": "Launch off: scripts/build.ts:262-273 builds the game to docs/play/ and leaves the root holding page alone. vite.config.ts:13 adds robots noindex when launch is off. The audit at build.ts:281 requires noindex on the game page. Nothing on the holding page (docs/index.html) links to /play/, so the path is unlisted. Launch on: build.ts:246-258 keeps the holding page at docs/holding/ (fixed path), removes play/, and builds the game into the root. Rollback: build.ts:263-269 restores the holding page to the root. Runner evidence: specified-5 shows 72 unit tests passed, including tests/build/build.test.ts. behavioural-7 shows 14 e2e tests passed: '/off/' serves the holding page, '/off/play/' is noindex, '/on/' is the game with no robots meta, '/on/holding/' is styled under the CSP, and '/on/play/' returns 404.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-01/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/index.html",
+      "line": 16,
+      "criterion": "R77",
+      "claim": "While the launch flag is off (the shipped default), the root page the site serves has no Content-Security-Policy and uses an inline <style> block, so R77 ('a content security policy on every page') does not hold. The build deliberately leaves the page unchanged (scripts/build.ts:262-269), and a test locks that in (tests/build/build.test.ts:46). The design's 'holding page kept as it is' (design.md:61) conflicts with R77, so the owner has to decide between transforming the root page in place on launch-off builds and accepting the gap until launch.",
+      "repro": "Build with launch off (npm run build), then grep -c Content-Security-Policy docs/index.html. It prints 0, and docs/index.html:16 opens an inline <style>."
+    },
+    {
+      "severity": "minor",
+      "file": "scripts/build.ts",
+      "line": 179,
+      "criterion": "R80",
+      "claim": "keepHoldingPage writes holding/holding.css only when the root page still has inline <style> blocks, and its copy loop skips holding.css (line 185). After a rebuild-with-launch-off rollback, the root holding page links holding.css and has no inline styles. A later launch then writes holding/index.html linking holding.css without writing or copying that file. If docs/holding/ was removed in between, the rollback page at /holding/ loads with a 404 stylesheet. The audit passes because it does not check that linked local files exist.",
+      "repro": "On a copy of docs/: buildSite({flags: launch on}), then buildSite({flags: launch off}), then rm -rf docs/holding, then buildSite({flags: launch on}). docs/holding/index.html contains <link rel=\"stylesheet\" href=\"holding.css\">, but docs/holding/holding.css does not exist, and the build reports success."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -55,7 +55,8 @@ describe('HUD (R13, R17, R19)', () => {
     expect(hudModel({ ...start, ledger: overdrawn }, PARAMS).cash).toBe('−£1,012.50');
   });
 
-  it('lists the four stations', () => {
-    expect(STATIONS.map((s) => s.id)).toEqual(['authorisation', 'disputes', 'settlement', 'applications']);
+  it('lists the four job stations and the ledger station (R58)', () => {
+    expect(STATIONS.map((s) => s.id)).toEqual(['authorisation', 'disputes', 'settlement', 'applications', 'ledger']);
+    expect(STATIONS[4]).toEqual({ id: 'ledger', name: 'Ledger', job: 'Every posting, by account and by payment.' });
   });
 });

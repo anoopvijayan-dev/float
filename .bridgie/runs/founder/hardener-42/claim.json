@@ -1,0 +1,41 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "Escalated flake (tests/ui/slim-bar-taps.e2e.ts:86, phone 'in 3D, a tap straight after the folding one leaves dragging to look working'): reproduced on the previous version of the test and shown fixed by the current one, under the same CPU load. The previous version (HEAD~1, copied to a temporary spec) failed 2 of 32 at line 86 with 4 CPU-burn processes and 8 workers ('expect(locator).toHaveCount: Expected 0, Received 1', a panel open after the second tap, as in the escalation). The current version passed 0 failures in 136 runs: 40 at --workers=4, plus 32 and 64 under the same burn. The fix is in the test only: release the stick on the first frame the prompt reads the queue (raf polling), and tap the lowest canvas point.",
+      "proof_cmd": "for i in 1 2 3 4; do timeout 300 sh -c 'while :; do :; done' & done; npx playwright test <old copy of tests/ui/slim-bar-taps.e2e.ts from HEAD~1> -g 'in 3D, a tap straight after' --project=phone --repeat-each=32 --workers=8; (same burn) npx playwright test tests/ui/slim-bar-taps.e2e.ts -g 'in 3D, a tap straight after' --project=phone --repeat-each=32|64 --workers=8; npx playwright test ... --repeat-each=40 --workers=4  (logs: hardener-42/flake-old-burn.log, flake-burn.log, flake-burn2.log, flake-w4.log)",
+      "proof_output": "old under burn: 2 failed, 30 passed (zz-old-taps.e2e.ts:86:54 Expected: 0 Received: 1)\nnew under burn: 32 passed (1.2m); 64 passed (2.4m)\nnew workers=4: 40 passed (1.4m)"
+    },
+    {
+      "text": "The full behavioural tier passes on all projects after every change, as the runner runs it. This is the step the escalation said had been skipped.",
+      "proof_cmd": "npm run test:e2e > /home/user/float/.bridgie/runs/founder/hardener-42/e2e.log 2>&1",
+      "proof_output": "60 skipped\n363 passed (24.0m)\ne2e exit 0\n(slim-bar-taps 3D test: ✓ 219 [phone] 6.5s; skipped on desktop and iphone-webkit by design: CDP touches)"
+    },
+    {
+      "text": "Mechanical and unit gates pass from a clean install. The rebuild left docs/play unchanged (git status shows no build drift).",
+      "proof_cmd": "npm ci --no-audit --no-fund && npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts  (hardener-42/gates.log); git status --short",
+      "proof_output": "exit 0\nunit: Test Files 108 passed (108), Tests 1663 passed (1663)\ncontracts: Tests 4 passed (4)\ngit status: only ?? tests/ui/notice-slot.feed.sweep.test.ts"
+    },
+    {
+      "text": "R86 feed item in the notice slot, including the de-duplication the last change added (top-ups, fines and staff mistakes are left to their own notices). New seeded sweep, tests/ui/notice-slot.feed.sweep.test.ts (seed 5786, 3000 generated feeds): empty and 60-entry lists, every money-cause kind, repeated titles, and seen sets that overlap the feed partly, wholly or not at all. feedNoticeView is compared with a simple filter-then-first model, including the singular and plural count text. Feeds where only entries with their own notice were new came up more than 50 times, and every case matched.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/notice-slot.feed.sweep.test.ts && npx eslint tests/ui/notice-slot.feed.sweep.test.ts && npx tsc --noEmit -p tsconfig.json",
+      "proof_output": "Test Files 1 passed (1)\nTests 1 passed (1)\nlint-type-ok"
+    },
+    {
+      "text": "Two writers (R70 cross-version test, shared localStorage across tabs): the test fix from the last change is green in the full run on every project. Idempotency, migrations, authz and rollback: not applicable to this attempt's changes. They are test changes and a UI-only filter, with no storage key, save field, command or entry point. Rollback is a revert of the T41 commits, and no data needs repair.",
+      "proof_cmd": "grep -E 'migrate.crossversion' /home/user/float/.bridgie/runs/founder/hardener-42/e2e.log",
+      "proof_output": "all ✓ in the full run (e2e exit 0, 0 failed)"
+    }
+  ],
+  "files_changed": [
+    "tests/ui/notice-slot.feed.sweep.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major tests/ui/slim-bar-taps.e2e.ts:86 behavioural:7: phone 3D test finds a panel open after the second tap (flake started with T41's compact stick and bottom strip).",
+      "disposition": "reproduced",
+      "evidence": "With HEAD~1's version of the test and the CPU loaded, 2 of 32 failed at line 86 (Expected 0, Received 1). With the current test under the same load, 96 of 96 passed, 40 of 40 at workers=4, and it passed in the full e2e run (363 passed, exit 0). Logs: hardener-42/flake-old-burn.log, flake-burn.log, flake-burn2.log, flake-w4.log, e2e.log."
+    }
+  ],
+  "notes": "Gap for the owner, from implementer-55's de-duplication (RAISED_ON_THEIR_OWN includes 'staffMistake'): when an incident the player has already seen or put off with Later gets a second cost, nothing is raised in the notice slot. createIncidentNotice (src/ui/incident.ts:395-404) shows again only for a newer incident id (nextId-1 > seen), not for a new cost on an open incident (src/sim/staff/incidents.ts:169-173 adds costs to the open one), and feedNoticeView now skips every staffMistake entry. The event feed still lists the cost (R57), so nothing is lost, but before that change the feed notice raised it. Two possible fixes, which need a decision on which notice owns these: skip only the first cost (key '<inc>:1') in the feed notice, or have the incident notice come back on a new cost. Not changed here. Not rerun under stress: migrate.crossversion (implementer-55: 120/120 at workers=12); it passed in the full run. My new test file is left uncommitted in the worktree for the pipeline to commit."
+}

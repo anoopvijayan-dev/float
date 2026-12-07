@@ -1,0 +1,93 @@
+{
+  "task": "T10",
+  "claims": [
+    {
+      "text": "All verify gates pass on the branch head: lint, typecheck, build (no drift in docs/play), test:unit, test:contracts, test:e2e (chromium + iphone-webkit).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && git status --short && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint/typecheck clean; build: 'CSP ok play/index.html, index.html, notes/index.html', git status empty; test:unit 'Test Files 47 passed (47) Tests 524 passed (524)'; test:contracts no files (passWithNoTests); test:e2e '126 passed (2.1m)'"
+    },
+    {
+      "text": "R40 / finding 1 (cash check inside a netted settlement batch): checkCash now judges each settlement batch by its net. Probed with a new seeded sweep (seed 20261128, 2,000 random ledgers of batches with 1-4 merchant lines, interleaved non-cash reserve holds, standalone debits/credits, cash starting at 0..£50) against an independent movement oracle: run end, debit amount, cash before and posting named all match. The sweep asserts it reached >20 cases a line-by-line check would have ended wrongly, >20 runs ended on a batch's net, >200 ended and >200 kept. Mutation check: disabling batch netting in cashMoves makes this sweep and 3 bank.test.ts cases fail; restored.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.cash.sweep.test.ts tests/sim/bank.test.ts  (and again with `batchId !== undefined && batchId === open` replaced by `false && ...` in src/sim/bank.ts)",
+      "proof_output": "real code: Test Files 2 passed; mutated: 'Tests 4 failed | 34 passed (38)' including bank.cash.sweep.test.ts and 'judges a settlement batch on its net to cash'; git diff src/ empty after restore"
+    },
+    {
+      "text": "bank.properties.test.ts asserted the old, wrong invariant (cash >= 0 after every individual posting), which contradicts netting and only passed because the bot never hit a low-cash batch with a refund-heavy first line. Replaced with cash >= 0 after every cash movement (batch lines netted), matching R40 as designed.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.properties.test.ts",
+      "proof_output": "1 passed (seed 20261128, 150 games; every outcome pass/warning/fine/termination/shortfall reached > 5 times)"
+    },
+    {
+      "text": "R37 collateral sizing/top-up, R38 ratio per monitoring period with thresholds, R39 review outcomes with figures, P11 refunds never in the ratio and never carry a chargeback fee: checked against an independent book from events in the existing seeded sweep, plus boundary unit tests (penny-short and exact-cash top-up and fine, threshold edges 5/555 vs 5/556, minimum count 4 vs 5).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.test.ts tests/sim/bank.properties.test.ts",
+      "proof_output": "all pass; part of 'Tests 524 passed'"
+    },
+    {
+      "text": "R17 full HUD (time, cutoff, next deadline, cash, reserves held, collateral required vs held, chargeback ratio, thresholds, bank note) proven in a real browser and on the model.",
+      "proof_cmd": "npm run test:e2e (tests/sim/bank.e2e.ts) ; npx vitest run --project unit tests/sim/bank.hud.test.ts tests/sim/hud.test.ts",
+      "proof_output": "bank.e2e passes in chromium and iphone-webkit; hud tests pass"
+    },
+    {
+      "text": "R40 / finding 2 (rewind to day 1 loses the company name): fixed; target() carries the ended run's name. Tested through the real store and DOM wiring.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.gameover.test.ts",
+      "proof_output": "'rewinds a run that ends on day 1 to the start of day 1 with the name typed at the open' passes"
+    },
+    {
+      "text": "R40 / finding 3 (game-over DOM and rewind/new-game wiring untested): bank.gameover.test.ts drives createRunEnd + createGameOver on a real store exactly as main.ts wires them: hidden alertdialog while playing, cause and chain as text, focus once, rewind label/hidden state, rewind and new game in the store keeping the name, no-op when the day start is not kept.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.gameover.test.ts",
+      "proof_output": "8 tests pass"
+    },
+    {
+      "text": "Idempotency: a repeated runSettlement command id takes collateral once (existing test); a repeated Rewind click rewinds once (new test: second click leaves the state object unchanged and rewindDay() is null). Commands after the run ends are rejected and tick is a no-op.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.test.ts tests/sim/bank.gameover.test.ts",
+      "proof_output": "'takes the top-up once when the same settlement command arrives twice (R21)' and 'rewinds once when Rewind is pressed twice in a row' pass"
+    },
+    {
+      "text": "Two writers on shared state: not applicable. The only state touched is the in-memory store and day-start map, written from one JS event loop (loop step and click handlers serialise); nothing in this diff writes storage, files or caches, and day starts are deliberately not saved.",
+      "proof_cmd": "git diff 62b0fd4^..HEAD -- src | grep -nE 'localStorage|sessionStorage|indexedDB|setItem'",
+      "proof_output": "no matches"
+    },
+    {
+      "text": "Migrations: not applicable yet, with reason. GameState gains `bank`; no save module exists (src/save absent) and no save format has been released, so STATE_VERSION stays 1 with nothing to migrate. PARAMS_VERSION bumped 6 -> 7 and the notes page shows it.",
+      "proof_cmd": "ls src/save; grep -n 'PARAMS_VERSION = ' src/params/params.ts; grep -n 'version 7' docs/notes/index.html",
+      "proof_output": "ls: cannot access 'src/save'; PARAMS_VERSION = 7; 'Parameter file version 7.'"
+    },
+    {
+      "text": "Authz on new entry points: not applicable (static page, no server or accounts). The new inputs are core-gated: every command is refused once runEnd is set; rewind/new game only replace the in-memory store with a state the core produced.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/bank.test.ts -t 'stops time and commands'",
+      "proof_output": "passes: commandRejected 'the run has ended'"
+    },
+    {
+      "text": "Rollback: revert the T10 commits and redeploy; no persisted data depends on the bank fields, so no data repair. The bank path has no flag (it is core, R81).",
+      "proof_cmd": "git log --oneline 62b0fd4^..HEAD",
+      "proof_output": "62b0fd4, d80161d, 002ea81, 0164894: four commits, revertible together"
+    },
+    {
+      "text": "Cost of the cash check: checkCash walks the whole ledger on every command and day transition; measured 1.35 ms per call on a 20,000-posting ledger.",
+      "proof_cmd": "node tests/perf.tmp.ts (scratch script, removed)",
+      "proof_output": "ms per checkCash @20k postings 1.35"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/bank.cash.sweep.test.ts",
+    "tests/sim/bank.properties.test.ts",
+    "tests/sim/bank.gameover.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "Per-posting cash check falsely ends the run inside one netted settlement batch (bank.ts checkCash; settlement.ts posts each merchant line separately)",
+      "disposition": "reproduced",
+      "evidence": "With netting disabled the bank.test.ts case 'judges a settlement batch on its net' and the new oracle sweep fail. With the fix in 002ea81 both pass, and the sweep (seed 20261128, 2,000 cases) matches the oracle on every case, >20 of them cases a line-by-line check would have ended."
+    },
+    {
+      "finding": "Rewind to day 1 loses the company name",
+      "disposition": "reproduced",
+      "evidence": "The day-1 start is kept before setCompanyName is applied. The fix in DayStarts.target carries the ended run's name, and bank.gameover.test.ts 'rewinds a run that ends on day 1 ... with the name typed at the open' passes through the real store."
+    },
+    {
+      "finding": "Game-over DOM and rewind/new-game wiring not exercised by any runner-run test",
+      "disposition": "reproduced",
+      "evidence": "Now covered by tests/sim/bank.gameover.test.ts (unit project, run by test:unit), which wires the screen as main.ts does. 8 tests pass, including the new repeated-click test."
+    }
+  ],
+  "notes": "Gaps for the owner, not fixed here (design or later tasks): (1) The end of a run in a real browser (alertdialog, Rewind, New game) is tested only on a stand-in document. bank.e2e.ts does not reach it because ending a run takes days of play and production has no test hooks (R78). A Playwright path needs either a short-run params flag or the debug seed in a dev build; that is a design choice. (2) checkCash and runEndChain scan the full ledger on every command (1.35 ms at 20k postings). That is fine now, but ledger compaction (R73) must keep batch posting ids or a running cash total so netting still works after folding. (3) Day starts for rewind are in memory only, so a reload loses the rewind. Whether rewind should survive a save belongs to the save task. (4) onNewGame does not check that the run has ended; it is reachable only from the game-over button, which is hidden while play goes on."
+}

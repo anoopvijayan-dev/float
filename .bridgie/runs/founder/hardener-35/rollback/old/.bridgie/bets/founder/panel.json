@@ -1,0 +1,140 @@
+{
+  "bet": "founder",
+  "date": "2026-11-27",
+  "seed": 1,
+  "n": 20,
+  "answered": 20,
+  "excluded": [],
+  "buy": 13,
+  "pass": 7,
+  "buy_rate": 0.65,
+  "purchases_first_month": 15,
+  "by_segment": [
+    {
+      "name": "Mid or senior payments engineer, product or ops peer",
+      "n": 7,
+      "buy_rate": 0.857
+    },
+    {
+      "name": "Junior payments-ops, risk or disputes analyst (6-18 months in a role)",
+      "n": 7,
+      "buy_rate": 0.714
+    },
+    {
+      "name": "Hiring manager or head of payments, engineering or platform (possible client for consulting)",
+      "n": 3,
+      "buy_rate": 0.333
+    },
+    {
+      "name": "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments",
+      "n": 3,
+      "buy_rate": 0.333
+    }
+  ],
+  "by_behaviour": [
+    {
+      "name": "Lunch-break player",
+      "n": 4,
+      "buy_rate": 1
+    },
+    {
+      "name": "Insider sceptic",
+      "n": 2,
+      "buy_rate": 1
+    },
+    {
+      "name": "Team sharer",
+      "n": 3,
+      "buy_rate": 1
+    },
+    {
+      "name": "Quiet evaluator",
+      "n": 4,
+      "buy_rate": 0.75
+    },
+    {
+      "name": "Phone clicker who bounces",
+      "n": 2,
+      "buy_rate": 0.5
+    },
+    {
+      "name": "Feed skimmer",
+      "n": 5,
+      "buy_rate": 0
+    }
+  ],
+  "reasons": [
+    {
+      "code": "habit",
+      "count": 5,
+      "quote": "I'd read it on my phone and maybe like it, but I don't open links out of the feed. 'Built by a payments engineer' doesn't tell me whose engineer, so in two seconds it looks like another vendor's recruiting or marketing gimmick.",
+      "card": "B01"
+    },
+    {
+      "code": "need",
+      "count": 1,
+      "quote": "I don't hire people for making games. I'd maybe skim the decision record to see how they think about settlement and reserves, but the game itself tells me nothing about whether they can build a ledger.",
+      "card": "B15"
+    },
+    {
+      "code": "access",
+      "count": 1,
+      "quote": "I'll tap it because it's free, but I'm in the LinkedIn app on my phone and the pitch never says it works there. If it loads slowly, the buttons are fiddly or there's a sign-up page, I'm gone.",
+      "card": "B12"
+    }
+  ],
+  "flips": [
+    {
+      "text": "A screenshot in the post showing a real chargeback window or reserve hold, plus a plain line saying it's a personal project with no employer or vendor behind it.",
+      "count": 1
+    },
+    {
+      "text": "A screenshot in the post showing a specific modelling choice I could argue with, like a reserve calculation or a chargeback timeline, because I'd open it to correct it.",
+      "count": 1
+    },
+    {
+      "text": "A line saying it loads in seconds in LinkedIn's in-app browser, with no sign-up and tap-friendly controls, plus a short version or summary I could drop into team Slack.",
+      "count": 1
+    },
+    {
+      "text": "A screenshot or 10-second clip in the post showing a fraud or chargeback moment in the first 30 seconds, plus a line like 'a round takes 3 minutes'.",
+      "count": 1
+    },
+    {
+      "text": "Point me at the engine behind the game (ledger, state machine, reconciliation logic) with a write-up I can read in ten minutes, not a game I have to play.",
+      "count": 1
+    }
+  ],
+  "objections": [
+    {
+      "text": "The pitch never says who the engineer works for or who's paying for this. 'Free, nothing to buy' is exactly what a promotional tie-in for a processor, an employer or Bridgie would say.",
+      "count": 1
+    },
+    {
+      "text": "The post doesn't say whether my progress is saved. If I lose the run after 15 minutes I won't come back, and 'built by a payments engineer' still reads a bit like every other 'I built a game with AI' post.",
+      "count": 1
+    },
+    {
+      "text": "The pitch says the flows are 'modelled on' how auth, chargebacks, settlement and reserves work, but it doesn't say which scheme rules or windows it uses, or whether it handles things like pre-arbitration, partial captures or rolling reserves versus fixed ones.",
+      "count": 1
+    },
+    {
+      "text": "It says 'browser on your phone', not the LinkedIn in-app browser, which is where I'll actually tap it. If it's cramped, loses my progress or wants me to 'open in Safari', I'll close it and probably forget to come back.",
+      "count": 1
+    },
+    {
+      "text": "The pitch never says how long until something interesting happens. 'Do every job yourself, then hire staff' sounds like a long management game, and I don't have time for that.",
+      "count": 1
+    }
+  ],
+  "price_range": {
+    "pmc": 1,
+    "opp": 1,
+    "ipp": 4.63,
+    "pme": 10,
+    "acceptable": [
+      1,
+      10
+    ]
+  }
+}

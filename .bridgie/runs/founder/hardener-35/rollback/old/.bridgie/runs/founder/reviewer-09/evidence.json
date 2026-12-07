@@ -1,0 +1,64 @@
+{
+  "task": "T07",
+  "criteria": [
+    {
+      "id": "R25",
+      "tier": "adversarial",
+      "check": "core.ts approvePayment calls scheduleChargeback only after a capture; disputes.ts:204-221 returns early unless truth.fraudulent or truth.disputed, picks fraud for fraudulent payments and a weighted non-fraud reason otherwise, and draws the delay from fraudDelayDays (1-6) or nonFraudDelayDays (2-12). It throws if the delay is <1 or >windowDays, and the arrival day is decision.day + delay. truth.disputed is drawn from the merchant profile's disputeBps (payments.ts generator). arriveChargebacks runs at the open of a day after the approval day. Covered by disputes.test.ts, disputes.sweep.test.ts and disputes.properties.test.ts; all 35 unit files ran and passed (specified:5).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R27",
+      "tier": "adversarial",
+      "check": "arriveChargebacks (disputes.ts) posts chargebackLosses +amount, chargebackFees +fee, cash -(amount+fee) at the open on the arrival day, then pushes an open Chargeback to items with reason, paymentId, approvedBy (by/day/minute from the decision), heldBy and deadlineDay = arrival + evidenceDays. The panel's disputeRow shows Reason, Original payment, Approved by, Debited, Evidence deadline and Held by (panels/disputes.ts). Staff approvers do not exist yet, so the player is the only possible approver. Asserted in disputes.test.ts and disputes-panel.test.ts; the e2e opens the station on 3 browser profiles (behavioural:7).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R28",
+      "tier": "adversarial",
+      "check": "responseError refuses a response after the deadline day or once answered. acceptChargeback records the outcome. parseEvidence limits a fight to evidence in chargeback.available, which includes threeDsResult exactly when the payment was 3DS-authenticated. winChanceBps = base + answerBps, capped at 10000; fraud with threeDsResult gives 10000, which chanceBps always wins. resolveFights runs at the open on resolveDay (fight day + 2-4), and a win posts cash +amount / chargebackLosses -amount with the fee kept. The outcome is recorded. Covered by unit tests, the sweep (no fraud fight with 3DS lost) and the properties test (win rate within 4 sd).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R30",
+      "tier": "adversarial",
+      "check": "endDisputesDay (disputes.ts), called from core.ts endDay at each cutoff, marks every open chargeback with deadlineDay <= day as lostByDefault, with text 'lost by default: deadline missed' and heldBy; fights in progress are not touched. The panel's outcomeText says 'held by you'. A long-tick test checks outcome.day == deadlineDay.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "P3",
+      "tier": "adversarial",
+      "check": "No code path creates a chargeback except approve → scheduleChargeback; declined and abandoned payments never reach it (unit test). arrivalDay is within approvedDay+1 .. approvedDay+windowDays, guarded at disputes.ts:217 and by disputeParamsErrors. The reason is fraud exactly when truth.fraudulent. The sweep (300 games) and properties test (400 games, 2622 chargebacks) check every arrival, and both ran in specified:5.",
+      "result": "pass",
+      "artifact": null
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/disputes.ts",
+      "line": 250,
+      "criterion": "R28",
+      "claim": "No test presses the panel's Accept or Fight buttons. That covers the checkbox → picked set → fightChargeback command wiring, and the one-id-per-key double-press guard. disputes-panel.test.ts tests only the model, and disputes.e2e.ts only opens and closes an empty panel. A wiring regression, such as the fight sending the wrong evidence or a double press making two command ids, would pass every runner tier.",
+      "repro": "Swap `ordered()` for `[...picked].reverse()` or drop the `commands` cache in createDisputesPanel. Then run `npm run test:unit && npm run test:e2e`: everything still passes. A Playwright test using page.clock to fast-forward to a chargeback, then ticking evidence and pressing Fight twice, would cover this."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/disputes.ts",
+      "line": 246,
+      "criterion": null,
+      "claim": "The win-chance note beside each evidence choice, e.g. '(+60.00% win chance against goods not received)', uses class `hint`, which style.css sets to font-size 15px. R8 requires panel body text of at least 16 CSS px on a phone.",
+      "repro": "Open the disputes panel at phone width with a chargeback that has evidence to choose. The computed font-size of `.chargeback label span.hint` is 15px."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

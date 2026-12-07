@@ -1,0 +1,54 @@
+{
+  "task": "T15",
+  "claims": [
+    {
+      "text": "Seeded sweep (seed 20261128, 150 random games, 12,458 payments) checks the explain module against independent reads of the ledger and records: every non-capital/collateral/fine posting belongs to a payment trail and every named posting exists; captures belong only to their payment; settlement/payout postings belong to exactly that line's payments (plus refunds netted); trails run in game time with postings in made order; account entries sum line by line to balance() and all accounts sum to 0 (P1); money causes newest-first, unique keys, one per chargeback/hold/refund/release/missed cutoff; views render with no undefined/NaN. No failures.",
+      "proof_cmd": "npx vitest run tests/sim/explain.sweep.test.ts --silent=false",
+      "proof_output": "explain sweep seed 20261128, 150 games: {\"payments\":12458,\"chargebacks\":1034,\"refunds\":1392,\"releases\":117,\"fights\":514,\"delays\":144,\"fines\":32,\"ends\":4}\n Test Files  1 passed (1)\n Tests  1 passed (1)\n Duration 13.46s"
+    },
+    {
+      "text": "The sweep can detect errors: removing the posting-order key from the trail sort makes it fail; the source was restored afterwards (git diff src/ is empty).",
+      "proof_cmd": "sed -i 's/ || a.key - b.key || a.n - b.n);/ || a.n - b.n);/' src/sim/explain.ts && npx vitest run tests/sim/explain.sweep.test.ts; (restore)",
+      "proof_output": "\"seed 254238188: pay-94 postings out of order at step 6\""
+    },
+    {
+      "text": "Full unit/property suite, lint and typecheck pass; build reproduces the committed docs/play assets byte-for-byte.",
+      "proof_cmd": "npm run -s lint; npm run -s typecheck; npm run -s test:unit; npm run -s build; git status --short",
+      "proof_output": "Test Files 60 passed (60)\nTests 692 passed (692)\n(git status shows no changed build output)"
+    },
+    {
+      "text": "Ledger and feed end-to-end in a real browser on desktop, Pixel phone and WebKit iPhone projects.",
+      "proof_cmd": "npx playwright test tests/sim/explain.e2e.ts",
+      "proof_output": "3 passed (21.9s): [desktop], [phone], [iphone-webkit]"
+    },
+    {
+      "text": "Failure modes and idempotency: the new code is read-only, issues no commands and makes no external calls; it is recomputed from state, so repeated clicks or a partial redraw can't double-count. Purity test confirms src/sim/explain.ts has no DOM, clock or random access.",
+      "proof_cmd": "npx vitest run tests/sim/purity.test.ts",
+      "proof_output": "passed (explain.ts listed among pure sim modules)"
+    },
+    {
+      "text": "Performance: in a 180-day steady game (1,796 payments, 2,966 postings), computing what the ledger shows (trails, index, account options, account view, payment view) takes 8.8 ms and the feed 1.2 ms. Panels draw only while open and only when a record they read changes (ledgerInputsChanged/feedInputsChanged, unit-tested), not on clock ticks. Lists are bounded: 30 postings, 40 feed entries, follow buttons capped at 3.",
+      "proof_cmd": "temporary bench test tests/sim/zz-bench.test.ts (deleted after the run)",
+      "proof_output": "day 181, 1796 payments, 2966 postings, ended false; ledger draw model 8.8 ms, feed 1.2 ms"
+    },
+    {
+      "text": "Security: no new entry point, input or trust boundary; every merchant name and memo is rendered with textContent only, with no innerHTML in the new UI files; no secrets; no new dependencies or lockfile changes.",
+      "proof_cmd": "grep -n 'innerHTML\\|insertAdjacentHTML\\|outerHTML' src/ui/feed.ts src/ui/panels/ledger.ts src/ui/desk.ts",
+      "proof_output": "(no matches)"
+    },
+    {
+      "text": "Data and migrations: not applicable. No change to the save format, storage keys or game state shape; views derive everything from existing records. No personal data.",
+      "proof_cmd": "git diff f62a6a1..HEAD --stat -- src/save src/sim/state.ts",
+      "proof_output": "(no changes)"
+    },
+    {
+      "text": "Operability and rollback: no flag is needed (read-only UI on the core path); rollback is reverting the T15 commits with no data to repair. Observability: there is no telemetry by design (D28); the sweep and e2e tests are the proof the behaviour runs.",
+      "proof_cmd": "git log --oneline f62a6a1..HEAD",
+      "proof_output": "c84e2f0 T15 hardener: seeded sweep...\n4addcd9 bridgie: T15 implementer (run implementer-25)"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/explain.sweep.test.ts"
+  ],
+  "notes": "Gaps for the owner: (1) R57 'the original decision and who made it' is only partly met: reserve-hold and reserve-release feed entries name the settlement batch but not who ran it (the collateral entry says 'which you ran'). Small wording fix in src/ui/feed.ts. (2) R57 staff-mistake entries are deferred to T18/T19. (3) R58 'at a station': the ledger opens from the station list over 3D; there is no ledger desk in the garage. Product call on whether that suffices. (4) The phone layout unit and P16 sweep (R84-R88) are not in this branch, so the ledger and feed sheets are not yet checked against the clear area; they must go through the layout unit when it lands. (5) The payment dropdown rebuilds all its entries whenever any payment's status changes. Fine at current sizes; revisit when long saves are compacted (R73). Docs/changelog: no changelog file in the repo; design.md already maps R57/R58 to ui/ and sim/explain."
+}

@@ -1,7 +1,13 @@
 // Settlement and reserves in a real browser (R33, R36): approve a payment, see it waiting to settle
 // with its fees, margin, reserve hold and payout, run the batch once, and change a merchant's
 // reserve from the merchants panel.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { skipTutorial } from '../app/tutorial-skip.ts';
+import { openFromList } from '../app/stations.ts';
+
+// The station list, read whether or not it is drawn: in the compact 3D layout of a phone it waits
+// behind the Stations control (R86).
+const stationList = (page: Page) => page.locator('#station-list ul.stations');
 
 test('a captured payment waits to settle with its fees and payout, and the batch runs once', async ({ page }) => {
   test.setTimeout(90_000);
@@ -12,14 +18,15 @@ test('a captured payment waits to settle with its fees and payout, and the batch
   });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByText('Not run today; nothing waiting.')).toBeVisible();
-  await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
+  await skipTutorial(page);
+  await expect(stationList(page)).toContainText('Not run today; nothing waiting.');
+  await openFromList(page, 'Authorisation queue');
   const payment = page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first();
   await expect(payment).toBeVisible({ timeout: 40_000 });
   await payment.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('Not run today; 1 capture waiting.')).toBeVisible();
+  await expect(stationList(page)).toContainText('Not run today; 1 capture waiting.');
 
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   const panel = page.getByRole('region', { name: 'Settlement' });
   await expect(panel.getByText(/^Not run today\. Run it before the 17:00 cutoff/)).toBeVisible();
   const line = panel.getByRole('article').first();
@@ -34,7 +41,7 @@ test('a captured payment waits to settle with its fees and payout, and the batch
   await expect(panel.getByRole('region', { name: 'Payouts due' }).getByText(/^Day 2 · 09:00: £[\d,]+\.\d\d to .+ \(batch-1\)$/)).toBeVisible();
   // A double press ran one batch.
   await expect(panel.getByRole('region', { name: 'Batches run' }).getByRole('listitem')).toHaveCount(1);
-  await expect(page.getByText('Ran today.')).toBeVisible();
+  await expect(stationList(page)).toContainText('Ran today.');
   expect(errors).toEqual([]);
 });
 
@@ -43,7 +50,8 @@ test('the merchants panel shows each reserve and changes it from the next batch'
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByRole('button', { name: 'Open Merchants' }).click();
+  await skipTutorial(page);
+  await openFromList(page, 'Merchants');
   const panel = page.getByRole('region', { name: 'Merchants' });
   const first = panel.getByRole('article').first();
   const reserve = first.getByText(/^Reserve$/).locator('xpath=following-sibling::dd[1]');

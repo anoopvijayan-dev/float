@@ -52,3 +52,16 @@ export function cardLast4(rng: RngState): Draw<string> {
   const draw = nextBelow(rng, 10_000);
   return { value: String(draw.value).padStart(4, '0'), rng: draw.rng };
 }
+
+/** Given names and made-up family names for candidates and staff: no real person (R76). */
+export const GIVEN_NAMES = ['Ada', 'Bilal', 'Cerys', 'Dev', 'Elif', 'Femi', 'Greta', 'Hamish', 'Ines', 'Jonah', 'Kiran', 'Lowri', 'Mateo', 'Niamh', 'Oskar', 'Priya'] as const;
+
+export const FAMILY_NAMES = ['Ashcombe', 'Brindlow', 'Carrowmere', 'Dunholt', 'Elsworth', 'Fenwray', 'Gallowfield', 'Hartlebury', 'Ivelton', 'Kestrow', 'Lanyard', 'Morrowby'] as const;
+
+/** A fictional person's name that is not in `taken`. */
+export function personName(rng: RngState, taken: ReadonlySet<string>): Draw<string> {
+  const free: string[] = [];
+  for (const given of GIVEN_NAMES) for (const family of FAMILY_NAMES) if (!taken.has(`${given} ${family}`)) free.push(`${given} ${family}`);
+  if (free.length === 0) throw new RangeError('no free person name left');
+  return pick(rng, free);
+}

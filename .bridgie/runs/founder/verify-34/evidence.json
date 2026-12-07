@@ -1,0 +1,107 @@
+{
+  "task": "T24",
+  "criteria": [
+    {
+      "id": "R66",
+      "tier": "adversarial",
+      "check": "Export: the pause menu's Save code view (src/ui/menu.ts showSaveCode, wired in src/main.ts:239-248) calls exportCode(store.state) (src/save/code.ts:136). This wraps serialiseSave in FOUNDER-SAVE-1.<z|p>.<b64url>.<fnv>, shows it in a read-only textarea and copies it through the clipboard, falling back to selecting it by hand (src/ui/save-code.ts exportPart). Import: the title screen has createTitleSaveCode (main.ts:391-401) and the pause menu has the import part. importCode is at code.ts:150. On ok, loadCode (main.ts:338-343) calls runEnd.restart(state), saves at once and closes the menu. The runner's behavioural-7.log lines 34/131/227 show code.e2e.ts:68 passing on desktop, phone and iphone-webkit: a code copied in one browser context is loaded on the title screen of a fresh context, with the same company, cash and day, and it is saved there. In the unit tier (97 files, all passing, include tests/**/*.test.ts), code.test.ts and code.properties.test.ts round-trip both methods, and code.crafted.test.ts round-trips 60 bot-played games.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R67",
+      "tier": "adversarial",
+      "check": "The checks run in order: length (code.ts:152), prefix and version (code.ts:156-160), form and checksum (code.ts:161-164), base64 (code.ts:165), inflate capped at MAX_UNPACKED_BYTES with an early cancel (code.ts:90-110, 124-133), fatal UTF-8 (code.ts:178-182), then readSave, which checks the header, version and checksum and parses with prototype keys refused (validate.ts:25-34). The full schema comes next (schema/state.ts with kit.ts obj: strayKey refuses unknown keys and __proto__/constructor/prototype, plus plain-object and plain-array checks and pinned bounds), then trialRun (validate.ts:47-56). Each refusal maps to a plain sentence (IMPORT_MESSAGES), and the UI adds 'Your current game has not been changed.' when a game is in play. onLoad runs only on ok (save-code.ts importPart). Stored saves get the same schema through readSave (serialise.ts:112-117). Text only: every value is set through textContent or .value, and code.panel.test.ts bans innerHTML, eval and similar calls across src. code.e2e.ts:109, :134 and :161 passed on all 3 projects: refused codes on the title screen and in play leave the HUD and storage unchanged, an <img onerror> company name renders as text, and a __proto__ code is refused without pollution.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "P10",
+      "tier": "adversarial",
+      "check": "tests/save/code.properties.test.ts covers 26 seeded states, export then import under both methods, compared with toStrictEqual. It also feeds in 300 random strings and real codes that are cut short, have a character swapped, or have one added; all are refused. Through the panel, refused strings never call onLoad and leave current.state the same object (toBe). code.crafted.test.ts adds 60 more bot states and 3500 seeded mutations, and each accepted one plays 10 days without throwing. All of these are in the unit tier, which passed (97 files, 1583 tests, specified-5.log). The import path cannot change the game except through onLoad on ok: importCode is pure and never throws, and trialRun works on a shallow copy whose input is checked unchanged.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-34/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 391,
+      "criterion": "R66",
+      "claim": "On the title screen, the save-code Load button is not tied to the title's once() guard. If the player taps Start or Continue while a code is still being checked, the import resolves later and its onLoad calls loadCode and then play('') a second time. play() is not idempotent: it adds a second document keydown listener (Esc shows the menu, then the second listener closes it, so Esc no longer pauses, R5), calls autosave.start() again, and silently replaces the game the player just started.",
+      "repro": "Open the title screen. Open 'Have a save code? Load it', paste a large valid code (or throttle the CPU so the import and its 3-day trialRun take noticeable time), tap 'Load save code', then tap Start straight away. When the check resolves, the started game is replaced by the code's game. Pressing Esc in the 2D desk now opens and immediately closes the pause menu, because main.ts:357-362 is registered twice."
+    },
+    {
+      "severity": "minor",
+      "file": "src/save/code.ts",
+      "line": 87,
+      "criterion": "R66",
+      "claim": "canCompress() only checks that CompressionStream exists, not that it supports 'deflate-raw'. Browsers with CompressionStream but no deflate-raw (Chromium 80-102) throw in deflate(). exportCode then rejects, and the panel shows 'The save code could not be made in this browser.' instead of falling back to the uncompressed 'p' method, which would work there. canDecompress has the same problem: such a browser reports 'damaged' rather than 'cannot unpack' for a z code, because the TypeError is caught in inflate.",
+      "repro": "In a test, stub globalThis.CompressionStream with a class whose constructor throws TypeError for 'deflate-raw' (as Chrome 80-102 does). Call exportCode(createInitialState(1, PARAMS)): it rejects instead of returning a FOUNDER-SAVE-1.p.… code."
+    },
+    {
+      "severity": "minor",
+      "file": "src/save/serialise.ts",
+      "line": 112,
+      "criterion": "R67",
+      "claim": "trialRun guards only save codes. A stored save that passes the schema but has broken cross-references (for example a payment whose merchantId names no merchant, which the producer's own sweep showed throws 'no merchant …' on the first tick) is accepted by readSave and loaded. It then throws during play on every visit, and R83 recovery reloads the same save. The producer lists this as gap (2), but it is not owner-accepted.",
+      "repro": "Take a saved game from localStorage 'float.founder.save.<current>'. Change payments.scheduled[0].merchantId to 'nobody', recompute the header checksum over the body, and reload. Continue is offered, and the first tick throws RangeError 'no merchant nobody'."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

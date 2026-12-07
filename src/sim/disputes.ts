@@ -39,8 +39,11 @@ import { chanceBps, createRng, nextBelow, nextIntBetween, type RngState } from '
 import { takeFromUnsettled, unsettledFunds } from './settlement.ts';
 import type { GameState } from './state.ts';
 
-/** Who holds a chargeback: the one whose job it is to respond. Staff arrive with hiring. */
-export type Holder = 'player';
+/** A staff member, by their id. */
+export type StaffHolder = `staff-${number}`;
+
+/** Who holds a chargeback, or made a decision: the player, or a staff member by id. */
+export type Holder = 'player' | StaffHolder;
 
 export const REASON_LABELS: Readonly<Record<ChargebackReason, string>> = Object.freeze({
   fraud: 'Fraud: the cardholder says they did not make it',
@@ -128,7 +131,7 @@ export interface Chargeback {
   readonly amount: Pence;
   readonly fee: Pence;
   /** Who approved the original payment, and when (R27). */
-  readonly approvedBy: { readonly by: 'player'; readonly day: number; readonly minute: number };
+  readonly approvedBy: { readonly by: Holder; readonly day: number; readonly minute: number };
   readonly heldBy: Holder;
   readonly arrivedDay: number;
   /** Responses are taken until this business day's cutoff (R28, R30). */
@@ -421,15 +424,15 @@ export function recoverChargeback(state: GameState, chargebackId: string, at: { 
   return replace(next, { ...current, recovery });
 }
 
-/** Accepts a chargeback: the amount and fee already debited stay lost. Check `responseError` first. */
-export function acceptChargeback(state: GameState, chargebackId: string, params: Params): { state: GameState; events: DisputeEvent[] } {
+/** Accepts a chargeback for `by`, who holds it from then on: the amount and fee already debited stay lost. Check `responseError` first. */
+export function acceptChargeback(state: GameState, chargebackId: string, params: Params, by: Holder = 'player'): { state: GameState; events: DisputeEvent[] } {
   const error = responseError(state, chargebackId);
   if (error !== null) throw new RangeError(error);
   const chargeback = state.disputes.items.find((c) => c.id === chargebackId) as Chargeback;
   const at = { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) };
-  const by = chargeback.heldBy;
   const accepted: Chargeback = {
     ...chargeback,
+    heldBy: by,
     status: 'accepted',
     response: { action: 'accept', by, ...at, evidence: [], winBps: 0, resolveDay: null },
     outcome: { result: 'accepted', ...at, text: 'accepted', heldBy: by, returnPostingId: null },
@@ -438,20 +441,24 @@ export function acceptChargeback(state: GameState, chargebackId: string, params:
   return { state: recoverChargeback(replace(state, accepted), chargebackId, at, params, events), events };
 }
 
-/** Fights a chargeback with evidence from what the merchant can supply. Check `responseError` and `parseEvidence` first. */
-export function fightChargeback(state: GameState, chargebackId: string, evidence: readonly EvidenceKind[], params: Params): { state: GameState; events: DisputeEvent[] } {
+/**
+ * Fights a chargeback for `by`, who holds it from then on, with evidence from what the merchant can
+ * supply. Check `responseError` and `parseEvidence` first. A staff member fights with whatever the
+ * merchant has, which can be nothing: the fight then has only the reason's base win chance.
+ */
+export function fightChargeback(state: GameState, chargebackId: string, evidence: readonly EvidenceKind[], params: Params, by: Holder = 'player'): { state: GameState; events: DisputeEvent[] } {
   const error = responseError(state, chargebackId);
   if (error !== null) throw new RangeError(error);
   const chargeback = state.disputes.items.find((c) => c.id === chargebackId) as Chargeback;
-  const chosen = parseEvidence(evidence, chargeback);
+  const chosen = by !== 'player' && evidence.length === 0 ? [] : parseEvidence(evidence, chargeback);
   if (typeof chosen === 'string') throw new RangeError(chosen);
   const delay = between(state.disputes.rng, params.disputes.fightResolveDays);
   const day = state.clock.day;
   const winBps = winChanceBps(chargeback.reason, chosen, params.disputes);
   const resolveDay = day + delay.value;
-  const by = chargeback.heldBy;
   const fought: Chargeback = {
     ...chargeback,
+    heldBy: by,
     status: 'fighting',
     response: { action: 'fight', by, day, minute: minuteOfDay(state.clock, params.clock), evidence: chosen, winBps, resolveDay },
   };

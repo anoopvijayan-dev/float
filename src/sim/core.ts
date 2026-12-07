@@ -12,7 +12,28 @@ import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
-import { createInitialState, type GameState } from './state.ts';
+import { dismissHirePrompt, hire, hireError, noteJob, unlockAtDayEnd, type CoreJob, type StaffEvent } from './staff/hiring.ts';
+import { finishCoaching, giveBackError, giveQueueBack, noteIncidents, respond, responseError as incidentResponseError, type IncidentEvent, type IncidentResponseKind } from './staff/incidents.ts';
+import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
+import type { RuleSet, RuleStation } from './staff/rules.ts';
+import { msToNextWork, noteMissedDeadlines, parseSetRules, setRules, workStaff, type WorkEvent } from './staff/work.ts';
+import { createInitialState, type GameState, type NewGameOptions } from './state.ts';
+import { keepPlaying, keepPlayingError, noteFirstIncident, noteFirstReview, stageFirstMistakeChargeback, startFirstMistake, type StoryEvent } from './story.ts';
+import {
+  bringChargebackForward,
+  bringsChargebackForward,
+  dismissError,
+  dismissPrompt,
+  jobDone,
+  msToNextPrompt,
+  raisePrompt,
+  skipTutorial,
+  tutorialPaused,
+  tutorialTruth,
+  type TutorialEvent,
+  type TutorialPrompt,
+  type TutorialStep,
+} from './tutorial.ts';
 
 export const MAX_COMMAND_ID_LENGTH = 64;
 export const MAX_COMPANY_NAME_LENGTH = 40;
@@ -26,6 +47,17 @@ export type CommandPayloads = {
   setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
   acceptChargeback: { readonly chargebackId: string };
   fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
+  dismissTutorialPrompt: { readonly step: TutorialPrompt };
+  skipTutorial: Readonly<Record<string, never>>;
+  hire: { readonly candidateId: string };
+  dismissHirePrompt: Readonly<Record<string, never>>;
+  setRules: { readonly staffId: string; readonly rules: RuleSet };
+  /** A response to an incident (R53); `station` only for a move. */
+  respondToIncident: { readonly incidentId: string; readonly response: IncidentResponseKind; readonly station?: RuleStation };
+  /** A staff member whose queue the player took back works it again. */
+  giveQueueBack: { readonly staffId: string };
+  /** Close the first-review report and play on in the same run (R62). */
+  keepPlaying: Readonly<Record<string, never>>;
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -42,6 +74,12 @@ export type SimEvent =
   | RefundEvent
   | MerchantEvent
   | BankEvent
+  | TutorialEvent
+  | StaffEvent
+  | PayrollEvent
+  | WorkEvent
+  | IncidentEvent
+  | StoryEvent
   | { readonly type: 'commandApplied'; readonly id: string; readonly commandType: CommandType }
   | { readonly type: 'commandIgnored'; readonly id: string; readonly reason: 'already applied' }
   | { readonly type: 'commandRejected'; readonly id: string; readonly reason: string }
@@ -60,6 +98,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every((k) => Object.hasOwn(value, k));
 }
 
 // Each handler returns the changed state and its events, or throws a Rejection.
@@ -84,9 +126,19 @@ const handlers: { [T in CommandType]: Handler<T> } = {
   approvePayment(state, payload, params) {
     // A capture settles the payment's chargeback and refund fates from its hidden truth (R25, R26).
     const result = paymentDecision(state, payload, 'approve', params);
-    const captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
+    let captured = result.state.payments.items.find((p) => p.id === payload.paymentId);
     if (captured === undefined) throw new RangeError(`no payment ${payload.paymentId}`);
-    return { state: scheduleRefund(scheduleChargeback(result.state, captured, params), captured, params), events: result.events };
+    // The tutorial's first approved payment is charged back the next business day (R61).
+    const forward = bringsChargebackForward(result.state);
+    let next = result.state;
+    if (forward) {
+      const disputed = tutorialTruth(captured);
+      next = { ...next, payments: { ...next.payments, items: next.payments.items.map((p) => (p.id === disputed.id ? disputed : p)) } };
+      captured = disputed;
+    }
+    next = scheduleChargeback(next, captured, params);
+    if (forward) next = bringChargebackForward(next, captured.id, params);
+    return { state: scheduleRefund(next, captured, params), events: result.events };
   },
   declinePayment: (state, payload, params) => paymentDecision(state, payload, 'decline', params),
   holdPayment: (state, payload, params) => paymentDecision(state, payload, 'hold', params),
@@ -113,7 +165,7 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
     const error = responseError(state, payload.chargebackId);
     if (error !== null) throw new Rejection(error);
-    return acceptChargeback(state, payload.chargebackId as string, params);
+    return acceptChargeback(state, payload.chargebackId as string, params, 'player');
   },
   fightChargeback(state, payload, params) {
     if (!isPlainObject(payload)) throw new Rejection('chargeback id must be text');
@@ -122,9 +174,79 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const chargeback = state.disputes.items.find((c) => c.id === payload.chargebackId) as Chargeback;
     const evidence = parseEvidence(payload.evidence, chargeback);
     if (typeof evidence === 'string') throw new Rejection(evidence);
-    return fightChargeback(state, chargeback.id, evidence, params);
+    return fightChargeback(state, chargeback.id, evidence, params, 'player');
+  },
+  dismissTutorialPrompt(state, payload) {
+    if (!isPlainObject(payload)) throw new Rejection('step must be a tutorial prompt');
+    const error = dismissError(state, payload.step);
+    if (error !== null) throw new Rejection(error);
+    return dismissPrompt(state, payload.step as TutorialPrompt);
+  },
+  skipTutorial(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('skipping the tutorial takes no options');
+    if (!state.tutorial.active) throw new Rejection('the tutorial is not running');
+    return skipTutorial(state);
+  },
+  hire(state, payload, params) {
+    if (!isPlainObject(payload)) throw new Rejection('candidate id must be text');
+    const error = hireError(state, payload.candidateId, params);
+    if (error !== null) throw new Rejection(error);
+    const hired = hire(state, payload.candidateId as string, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
+    // The first hire's first costly mistake is guaranteed to come within 2 business days (R52).
+    const member = hired.state.staff.members[hired.state.staff.members.length - 1];
+    return { state: startFirstMistake(hired.state, member), events: hired.events };
+  },
+  dismissHirePrompt(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('closing the hiring prompt takes no options');
+    if (!state.staff.prompt) throw new Rejection('no hiring prompt is showing');
+    return dismissHirePrompt(state);
+  },
+  setRules(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['staffId', 'rules'])) throw new Rejection('rules take a staff id and a rule set');
+    const parsed = parseSetRules(state, payload.staffId, payload.rules, params);
+    if (typeof parsed === 'string') throw new Rejection(parsed);
+    return setRules(state, parsed.staffId, parsed.ruleSet, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) });
+  },
+  respondToIncident(state, payload, params) {
+    if (!isPlainObject(payload) || !(hasOnlyKeys(payload, ['incidentId', 'response']) || hasOnlyKeys(payload, ['incidentId', 'response', 'station']))) {
+      throw new Rejection('a response takes an incident id, a response and, for a move, a station');
+    }
+    const error = incidentResponseError(state, payload.incidentId, payload.response, payload.station, params);
+    if (error !== null) throw new Rejection(error);
+    return respond(state, payload.incidentId as string, payload.response as IncidentResponseKind, (payload.station as RuleStation | undefined) ?? null, params);
+  },
+  giveQueueBack(state, payload) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['staffId'])) throw new Rejection('giving a queue back takes a staff id');
+    const error = giveBackError(state, payload.staffId);
+    if (error !== null) throw new Rejection(error);
+    return giveQueueBack(state, payload.staffId as `staff-${number}`);
+  },
+  keepPlaying(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('keeping playing takes no options');
+    const error = keepPlayingError(state);
+    if (error !== null) throw new Rejection(error);
+    return keepPlaying(state);
   },
 };
+
+// The core job each command does: its tutorial step (R61), and a step towards unlocking hiring (R45).
+const JOB_OF: Partial<Record<CommandType, TutorialStep & CoreJob>> = {
+  approvePayment: 'reviewPayment',
+  declinePayment: 'reviewPayment',
+  holdPayment: 'reviewPayment',
+  acceptChargeback: 'respondChargeback',
+  fightChargeback: 'respondChargeback',
+  runSettlement: 'runSettlement',
+};
+
+// After a command: the job it did closes its tutorial step, and the next prompt whose job is there shows.
+function followTutorial(state: GameState, type: CommandType, params: Params): StepResult {
+  const job = JOB_OF[type];
+  const done = job === undefined ? { state, events: [] } : jobDone(state, job);
+  const noted = job === undefined ? { state: done.state, events: [] } : noteJob(done.state, job, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
+  const raised = raisePrompt(noted.state, params);
+  return { state: raised.state, events: [...done.events, ...noted.events, ...raised.events] };
+}
 
 function paymentDecision(state: GameState, payload: unknown, action: PaymentAction, params: Params): StepResult {
   if (!isPlainObject(payload)) throw new Rejection('payment id must be text');
@@ -156,9 +278,12 @@ export function applyCommand(state: GameState, command: Command, params: Params)
   }
   // A command whose debit cash cannot cover ends the run (R40).
   const checked = checkCash(state, result.state);
+  // A command can follow a cost already traced: the player's accepting a chargeback staff approved recovers it (R53).
+  const incidents = noteIncidents(checked.state, result.events, params);
+  const tutorial = followTutorial(incidents.state, command.type, params);
   return {
-    state: { ...checked.state, appliedCommandIds: [...state.appliedCommandIds, id] },
-    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events],
+    state: { ...tutorial.state, appliedCommandIds: [...state.appliedCommandIds, id] },
+    events: [{ type: 'commandApplied', id, commandType: command.type }, ...result.events, ...checked.events, ...incidents.events, ...tutorial.events],
   };
 }
 
@@ -169,47 +294,93 @@ function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
   const disputes = endDisputesDay(settlement.state, day, params);
-  const review = reviewPeriod(disputes.state, day, params);
-  return { state: review.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...review.events] };
+  // A chargeback lost by default in a staff member's hands is a missed deadline, a slip (R50, R51).
+  const missed = noteMissedDeadlines(disputes.state, disputes.events);
+  // Payday comes before the review; a payroll cash cannot cover ends the run, and then no review is held.
+  const payroll = runPayroll(missed.state, day, params);
+  const review = payroll.state.bank.runEnd !== null ? { state: payroll.state, events: [] } : reviewPeriod(payroll.state, day, params);
+  // Hiring unlocks at the end of the last day it waits for, at the latest (R45).
+  const unlock = unlockAtDayEnd(review.state, day, params);
+  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...missed.events, ...payroll.events, ...review.events, ...unlock.events] };
 }
 
 // At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make
 // the refunds due, fights due resolve, chargebacks due arrive, then the day's payments are scheduled.
 function startDay(state: GameState, day: number, params: Params): StepResult {
-  const merchants = startMerchantsDay(state, day, params);
+  // Coaching due ends first, so the staff work the day at their new skill.
+  const coached = finishCoaching(state, day, params);
+  const merchants = startMerchantsDay(coached.state, day, params);
   const stopped = new Set(merchants.events.map((e) => e.merchantId));
   const withdrawn = stopped.size === 0 ? { state: merchants.state, events: [] } : withdrawPayments(merchants.state, stopped, { day, minute: params.clock.openMinute }, params);
   const payouts = payDuePayouts(withdrawn.state, day, params);
   const releases = releaseDueHolds(payouts.state, day, params);
   const refunds = makeDueRefunds(releases.state, day, params);
   const fights = resolveFights(refunds.state, day, params);
-  const chargebacks = arriveChargebacks(fights.state, day, params);
+  // A disputes analyst first hire with nothing to get wrong today is given a chargeback they can (R52).
+  const chargebacks = arriveChargebacks(stageFirstMistakeChargeback(fights.state, day, params), day, params);
   return {
     state: scheduleDay(chargebacks.state, day, params),
-    events: [...merchants.events, ...withdrawn.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
+    events: [...coached.events, ...merchants.events, ...withdrawn.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
   };
 }
 
 /**
- * Moves game time on by `ms` real milliseconds of play, until the run ends. Payments arrive as their times pass; at each
+ * Moves game time on by `ms` real milliseconds of play, until the run ends. The first sponsor bank review after the first
+ * staff mistake raises the first-review report; play goes on in the core, and the shell stops time while it shows. Payments arrive as their times pass; at each
  * cutoff the day's held payments are abandoned, a missed settlement delays its payouts,
  * unanswered chargebacks at their deadline are lost by default and a period's end is reviewed; at each open merchants fail or leave, the due payouts and
  * reserve releases are paid, refunds are made, fights resolve, chargebacks arrive and the day's payments are scheduled.
  */
 export function tick(state: GameState, ms: number, params: Params): StepResult {
+  const played = playTime(state, ms, params);
+  if (played.state === state) return played;
+  // A staff decision that cost money in this time raises an incident (R53); the first hire's first meets the guarantee (R52).
+  const incidents = noteIncidents(played.state, played.events, params);
+  const story = noteFirstIncident(incidents.state, incidents.events);
+  // The first review after the first staff mistake raises the first-review report (R62).
+  const report = noteFirstReview(story.state);
+  if (report.state === played.state) return played;
+  return { state: report.state, events: [...played.events, ...incidents.events, ...story.events, ...report.events] };
+}
+
+function playTime(state: GameState, ms: number, params: Params): StepResult {
   // Checks the elapsed time once, whole, before any of it is applied.
   const whole = advanceClock(state.clock, ms, params.clock);
   if (whole.clock === state.clock) return { state, events: whole.events };
-  // Once the run has ended, no more game time passes (R40).
-  if (state.bank.runEnd !== null) return { state, events: [] };
+  // Once the run has ended, no more game time passes (R40), nor while a tutorial prompt shows (R16).
+  if (state.bank.runEnd !== null || tutorialPaused(state)) return { state, events: [] };
   const events: SimEvent[] = [];
+  // A prompt whose job is already there shows before any time passes.
+  const first = raisePrompt(state, params);
+  if (first.events.length > 0) return first;
   let current = state;
   let left = ms;
   for (;;) {
-    const piece = Math.min(left, msToCutoff(current.clock, params.clock));
+    // Time stops where a tutorial prompt could show, so none passes once it does.
+    const prompt = msToNextPrompt(current, params);
+    // Time also stops where a staff member next works an item, so each decision is made at its moment.
+    const work = msToNextWork(current, params);
+    const piece = Math.min(left, msToCutoff(current.clock, params.clock), prompt ?? Number.MAX_SAFE_INTEGER, work ?? Number.MAX_SAFE_INTEGER);
     const arrivals: PaymentEvent[] = [];
     current = arrivePayments(current, current.clock.msIntoDay + piece, arrivals);
     events.push(...arrivals);
+    // Staff work their queues up to the end of this piece, before its cutoff (R49).
+    if (current.staff.members.length > 0) {
+      const until = current.clock.msIntoDay + piece;
+      const at = { day: current.clock.day, msIntoDay: Math.min(until, params.clock.realMsPerBusinessDay - 1) };
+      const worked = workStaff({ ...current, clock: at }, until, params);
+      const after = { ...worked.state, clock: current.clock };
+      if (worked.events.length === 0) {
+        // Chargebacks may have been given to a disputes analyst; no money moved.
+        if (worked.state.disputes !== current.disputes) current = after;
+      } else {
+        // A batch a settlement analyst runs can take collateral from cash; one cash cannot cover ends the run (R40).
+        const checked = checkCash(current, after);
+        current = checked.state;
+        events.push(...worked.events, ...checked.events);
+        if (current.bank.runEnd !== null) return { state: current, events };
+      }
+    }
     const moved = advanceClock(current.clock, piece, params.clock);
     left -= piece;
     current = { ...current, clock: moved.clock };
@@ -222,7 +393,11 @@ export function tick(state: GameState, ms: number, params: Params): StepResult {
       events.push(...result.events, ...checked.events);
       if (current.bank.runEnd !== null) return { state: current, events };
     }
-    if (left === 0) return { state: current, events };
+    // A prompt raised here stops time: the rest of `ms` is not played (R16).
+    const raised = raisePrompt(current, params);
+    current = raised.state;
+    events.push(...raised.events);
+    if (raised.events.length > 0 || left === 0) return { state: current, events };
   }
 }
 
@@ -231,8 +406,8 @@ export function step(state: GameState, input: Input, params: Params): StepResult
 }
 
 /** Plays a new game from `seed` through `inputs`. Used by tests and error reports, not by saves. */
-export function replay(seed: number, inputs: readonly Input[], params: Params): GameState {
-  let state = createInitialState(seed, params);
+export function replay(seed: number, inputs: readonly Input[], params: Params, options: NewGameOptions = {}): GameState {
+  let state = createInitialState(seed, params, options);
   for (const input of inputs) state = step(state, input, params).state;
   return state;
 }

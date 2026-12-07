@@ -1,0 +1,93 @@
+{
+  "task": "T13",
+  "criteria": [
+    {
+      "id": "R9",
+      "tier": "adversarial",
+      "check": "No WebGL2: webgl2Context returns null (src/view3d/context.ts:11-19), createView3d returns null, main.ts sets fallback='no-webgl2'. Context loss: watchContext (context.ts:50-99) cancels the loss event, waits 3 s, gives up once and ignores later events; a restore in time rebuilds the renderer and garage, keeping the pose (scene.ts:190-211); giving up disposes the view and shows the 2D desk (main.ts onContextGaveUp). 2D desk mode: displayMode (mode.ts:27-31) gives no reason for the player's choice and a reason for each fallback, shown by createSwitchNotice (ui/notice.ts). Same game: both views use one store. All 4 tests in tests/e2e/fallback.spec.ts passed in desktop, phone and iphone-webkit (behavioural-7.log lines 50-53, 112-115, 174-177), covering every station panel, clock and declined-payment carry-over, and no return to 3D after a late restore. Unit tests (598/598) include the 2000-sequence sweep against a reference model.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-17/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-17/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": null,
+      "criterion": "R9",
+      "claim": "R9 also asks for the same save across the switch. Saving (R65+) is not built yet, so no test covers it. The switch changes no game state, so nothing is lost today, but it is unproven.",
+      "repro": "rg -n 'setItem|save' src/main.ts shows no game save. Once saving lands, add an e2e test: play, save, lose the context for more than 3 s, then check the saved state loads unchanged at the 2D desk."
+    },
+    {
+      "severity": "minor",
+      "file": null,
+      "line": null,
+      "criterion": "R9",
+      "claim": "The claim's files_changed lists docs/play/assets/index-CxXMNIpo.js. That file is not in the diff or the repo; the built bundle is index-CjS8e0qu.js.",
+      "repro": "ls docs/play/assets/ lists icon-BaPJGrZL.svg, index-C9UdxkUl.css and index-CjS8e0qu.js only."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": null,
+      "criterion": "R9",
+      "claim": "If WebGL2 exists but WebGLRenderer cannot be created, createView3d returns null (scene.ts) and main.ts tells the player 'it has no WebGL2'. That reason is wrong for this case. The player still reaches the 2D desk with the same game.",
+      "repro": "Make the WebGLRenderer constructor throw while getContext('webgl2') succeeds. The switch notice shows FALLBACK_REASONS['no-webgl2']."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

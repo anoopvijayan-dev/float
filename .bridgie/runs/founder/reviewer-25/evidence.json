@@ -1,0 +1,50 @@
+{
+  "task": "T19",
+  "criteria": [
+    {
+      "id": "R52",
+      "tier": "adversarial",
+      "check": "src/sim/story.ts forceFirstMistake (lines ~82-108) and work.ts decideItem. For authorisation, a waiting first hire's first non-escalated payment is forced costly: either it is made fraud and charged back the next business day via firstMistakeMade, or a genuine decline is left to stand as a false decline. For settlement, the batch is skipped when captures are waiting. For disputes, forceFirstMistake returns null when no evidence can reach fightFromBps (for example, fraud with no 3-D Secure result). It also does nothing when no chargeback reaches the analyst within 2 business days. Nothing else stages a costly item for that role. The sweep (tests/sim/incidents.sweep.test.ts) records 42 of 42 disputes-analyst first hires missing the 2-day window. It only asserts that the payments and settlement lists are empty, so the miss is tolerated rather than failed. The requirement covers the first hire in any role.",
+      "result": "fail",
+      "artifact": "tests/sim/incidents.sweep.test.ts"
+    },
+    {
+      "id": "R53",
+      "tier": "adversarial",
+      "check": "src/sim/staff/incidents.ts noteIncidents raises or joins incidents for five causes: falseDecline, chargedBack (updated on win or recovery), chargebackAccepted, deadlineMissed (slip, no decision) and payoutsDelayed. Each traces decisionId, staffId, rule/fallback/source and postingIds. respond() implements editRule, coach (posting plus skill +1 at skillDay in finishCoaching), move, takeBack (benched staff are excluded in work.ts membersAt/workStaff/msToNextWork), hire and letGo (final pay posting, moved to staff.former). A response closes all of that member's open incidents. applyCommand runs checkCash after a response posts. These are covered by incidents.test.ts and incidents.feed.test.ts in the passing unit run and by the incidents.e2e.ts run on 3 profiles.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R57",
+      "tier": "adversarial",
+      "check": "src/sim/explain.ts moneyCauses now adds staffMistake, staffApproved and staffSettlement entries to the existing chargeback, recovery, reserve hold/release, refund, collateral, fine, founder loan, payroll and payoutsDelayed causes. src/ui/feed.ts words() names the cause, decision and staff member, and accountLines sums the postings by account. The collateral entry now names who ran the batch. Tested in incidents.feed.test.ts and the e2e feed check.",
+      "result": "pass",
+      "artifact": null
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/sim/story.ts",
+      "line": 98,
+      "criterion": "R52",
+      "claim": "The guarantee does not hold when the first hire is a disputes analyst. forceFirstMistake returns null for chargebacks that no evidence can win, such as fraud without a 3-D Secure result. When no chargeback reaches the analyst within 2 business days, nothing stages one. No other path produces a costly mistake in the window. The producer's own sweep shows 42 of 42 disputes first hires missing the window, and the sweep passes anyway because it only asserts the payments and settlement miss lists.",
+      "repro": "npx vitest run tests/sim/incidents.sweep.test.ts --silent=false reports 'disputes misses 42 (seeds 1087481041, 1643908320, ...)'. Alternatively, hire a disputes analyst as the first hire on seed 1087481041 and play to the cutoff of hiredDay+2: state.story.firstMistake.status is not 'met'."
+    },
+    {
+      "severity": "minor",
+      "file": "docs/notes/index.html",
+      "line": 110,
+      "criterion": "R52",
+      "claim": "The model notes page tells players the first costly mistake is 'guaranteed ... within 2 business days of the first hire'. That is false for a disputes-analyst first hire, so the page states a behaviour the simulation does not deliver.",
+      "repro": "Read the 'The first hire’s first costly mistake' row in docs/notes/index.html, then compare it with the sweep's disputes misses."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "task": "T22",
+  "claims": [
+    {
+      "text": "The R63 finding reproduces: the link labelled 'The maker on LinkedIn' points at LinkedIn's home page, not a profile.",
+      "proof_cmd": "rg -n \"MAKER_LINKEDIN_URL =\" src/ui/share.ts",
+      "proof_output": "20:export const MAKER_LINKEDIN_URL = 'https://www.linkedin.com/';"
+    },
+    {
+      "text": "The repository (outside run logs and worktrees) holds no LinkedIn profile URL for the maker; the only /in/ URL is a third party's cited in research.md, so the value cannot be supplied without the owner.",
+      "proof_cmd": "cd /home/user/float && rg -n -o \"linkedin\\.com/in/[\\w-]+\" --hidden -g '!node_modules' -g '!.bridgie/runs/**' -g '!.bridgie/worktrees/**' .",
+      "proof_output": "./.bridgie/bets/founder/research.md:69:linkedin.com/in/moraru-a-b57653143\n./.bridgie/bets/founder/research.md:111:linkedin.com/in/moraru-a-b57653143"
+    },
+    {
+      "text": "The minor finding (iphone-webkit touch.spec.ts:224 portrait stick timeout) does not reproduce on this branch: 5 of 5 repeats pass.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --project iphone-webkit -g 'portrait.*stick that walks' --repeat-each 5 --reporter=line",
+      "proof_output": "Running 5 tests using 2 workers ... 5 passed (24.9s)"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "major src/ui/share.ts:20 (R63): MAKER_LINKEDIN_URL is 'https://www.linkedin.com/' (LinkedIn home), so 'The maker on LinkedIn' does not reach the maker's profile; tests only assert the https://www.linkedin.com/ prefix.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced (claim 1). Not fixed: the fix needs the owner's own profile URL, which exists nowhere in the repository or the decision log (claim 2), and guessing a /in/ slug could link a stranger's profile. Once the owner supplies it, the fix is one line plus a pinned test: set MAKER_LINKEDIN_URL in src/ui/share.ts:20 to the exact URL, change tests/ui/share.test.ts:247 to expect(MAKER_LINKEDIN_URL).toBe('<url>'), and tighten tests/ui/report.e2e.ts:101 and tests/site/record.e2e.ts:90 to toHaveAttribute('href', MAKER_LINKEDIN_URL). No code changed in this attempt."
+    },
+    {
+      "finding": "minor tests/e2e/touch.spec.ts:224: [iphone-webkit] portrait 'shows a stick that walks' timed out waiting for 'Disputes: tap it to open it.'",
+      "disposition": "not_reproduced",
+      "evidence": "Ran the finding's own repro command on this branch: 5 passed out of 5 (claim 3). The diff touches no touch, 3D or prompt code, so this is a timing flake under load, outside T22."
+    }
+  ],
+  "notes": "BLOCKED ON OWNER INPUT. R63 needs 'the maker's LinkedIn profile', and the only source for that URL is the owner. Nothing in the repo, .bridgie/decisions/founder.json, the bet, or the specs gives it (claim 2). I did not guess one: a wrong slug would send hiring managers to a stranger's profile. Owner action: give the exact profile URL (https://www.linkedin.com/in/<slug>/). Applying it is the one-line change plus test pins described in the R63 disposition, and an implementer can do it in minutes. Everything else in R63 and R64 passed the last verify. I made no code changes. The worktree has an unrelated uncommitted change to docs/record/index.html (T22 status 'todo' -> 'verify'), regenerated from .bridgie state by an earlier build. I left it alone because I'm not allowed to revert it."
+}

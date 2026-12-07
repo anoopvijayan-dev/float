@@ -1,0 +1,15 @@
+{
+  "card": "B20",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "habit",
+  "reason": "I'd save the post and open it on my desktop at lunch. It's free, and chargebacks are my actual job, so I want to see whether they got the dispute windows right. If they didn't, I'll say so in the comments.",
+  "objection": "The pitch says it works on my phone, but not whether it works inside the LinkedIn in-app browser. It also doesn't say whether my progress is saved, and if I lose my company after 15 minutes I'm not coming back.",
+  "would_flip": "A clear line saying progress saves between sessions, and that it actually runs inside the LinkedIn app, would turn a one-time look into a regular lunch-break game.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 2,
+    "getting_expensive": 5,
+    "too_expensive": 10
+  }
+}

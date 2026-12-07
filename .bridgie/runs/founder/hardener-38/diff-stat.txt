@@ -1,0 +1,25 @@
+ docs/play/assets/index-BK-QeDV7.js                | Bin 0 -> 797864 bytes
+ docs/play/assets/index-C_Rq4Ebq.css               | Bin 0 -> 11846 bytes
+ docs/play/assets/index-CvdJaS0Q.js                | Bin 795242 -> 0 bytes
+ docs/play/assets/index-eCZv0uow.css               | Bin 11793 -> 0 bytes
+ docs/play/index.html                              |   4 +-
+ docs/record/index.html                            |   2 +-
+ src/main.ts                                       |  12 +-
+ src/save/code.ts                                  |   8 +-
+ src/save/load.ts                                  | 113 ++++--
+ src/save/migrate.ts                               | 127 ++++++
+ src/save/slots.ts                                 |  62 ++-
+ src/style.css                                     |   8 +-
+ src/ui/continue.ts                                |  18 +
+ tests/save/fixtures/expected.json                 | 253 ++++++++++++
+ tests/save/fixtures/make-fixtures.ts              |  89 +++++
+ tests/save/fixtures/summary.ts                    |  32 ++
+ tests/save/fixtures/v1-diligent-first-review.save |   2 +
+ tests/save/fixtures/v1-hired-with-rules.save      |   2 +
+ tests/save/fixtures/v1-new-game.save              |   2 +
+ tests/save/migrate.e2e.ts                         | 137 +++++++
+ tests/save/migrate.fixtures.test.ts               |  92 +++++
+ tests/save/migrate.probe.test.ts                  | 200 ++++++++++
+ tests/save/migrate.sweep.test.ts                  | 182 +++++++++
+ tests/save/migrate.test.ts                        | 458 ++++++++++++++++++++++
+ 24 files changed, 1753 insertions(+), 50 deletions(-)

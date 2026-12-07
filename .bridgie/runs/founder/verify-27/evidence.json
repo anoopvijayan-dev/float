@@ -1,0 +1,85 @@
+{
+  "task": "T20",
+  "criteria": [
+    {
+      "id": "R55",
+      "tier": "adversarial",
+      "check": "Board is offered only while at least one station is staffed: desk.ts keeps boardItem hidden until staff.members.length>0 and closes the board when no one is staffed, and boardModel returns null with no members. The 2D panel (src/ui/panels/board.ts) shows each staffed station's backlog, items worked today, decisions by rule, money lost by mistake kind (all MISTAKE_KINDS) and open incidents. The 3D wall board (src/view3d/board.ts WallBoard, on the right wall at BOARD_SPOT) uses the same boardModel and is hidden when there are no lines. Clicking it is raycast in scene.ts and opens the panel. main.ts recomputes the wall when staff, decisions, incidents, payments, disputes, settlement or day change. Proven by tests/ui/board.test.ts and tests/ui/board.sweep.test.ts (specified-5: 80 files, 939 tests passed), tests/ui/board.e2e.ts (passed on desktop, phone and iphone-webkit) and tests/e2e/board-3d.spec.ts (passed on desktop; skipped on mobile by design) in behavioural-7.log.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-27/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/board.ts",
+      "line": 77,
+      "criterion": "R55",
+      "claim": "Settlement backlog is 1 whenever today's batch has not run, even when there are no captures to settle, so the board overstates that station's backlog.",
+      "repro": "Hire a settlement analyst. On a day with no unsettled captures, before settlement runs, the panel shows 'today’s batch not run; 0 captures waiting' with backlog 1, and the wall shows Backlog 1."
+    },
+    {
+      "severity": "minor",
+      "file": "src/view3d/board.ts",
+      "line": 44,
+      "criterion": "R55",
+      "claim": "wallLines cuts the rows to WALL_ROWS_MAX=4 (line 16), so any staffed station beyond four is dropped from the wall board without notice. The 2D panel still shows it.",
+      "repro": "Add a fifth staffable station and staff all five. The wall board lists only the first four rows and gives no sign that more exist."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

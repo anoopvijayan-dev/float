@@ -1,0 +1,70 @@
+{
+  "task": "T03",
+  "claims": [
+    {
+      "text": "R2 on iOS: playwright.config.ts adds an iPhone 13 project with the LinkedIn iOS in-app user agent ('<iPhone 13 UA> [LinkedInApp]'). It runs on real WebKit ('iphone-webkit') when a WebKit build is installed, which it now is at /opt/pw-browsers/webkit-2388. FLOAT_REQUIRE_WEBKIT=1 makes a missing WebKit an error instead of a quiet fall-back to an 'iphone-chromium' profile. The whole e2e suite passes on desktop, phone (Pixel 7) and iphone-webkit, including the title-screen R2 tests at /off/play/ and /on/ and one-tap start.",
+      "proof_cmd": "FLOAT_REQUIRE_WEBKIT=1 npx playwright test --reporter=line  (log: /home/user/float/.bridgie/runs/founder/implementer-05/e2e.log)",
+      "proof_output": "[55/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:40:5 › title screen (R2) › says what the game is, is labelled simplified and credits its maker at /off/play/\n[56/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:40:5 › title screen (R2) › says what the game is, is labelled simplified and credits its maker at /on/\n[57/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:57:3 › title screen (R2) › starts play with one tap, and game time starts only then\n[71/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:316:1 › every control on the title screen, menu and settings is at least 44 × 44 CSS px (R6)\n  81 passed (51.0s)\nexit 0"
+    },
+    {
+      "text": "R16 / menu finding: the pause menu holds 'menu' only once it is on screen. Where <dialog> has no showModal or close (WebKit before 15.4), it opens through the open attribute with role=dialog and aria-modal, and Resume and Esc close it. A close event that arrives after the menu reopened is ignored. The new test removes showModal and close from HTMLDialogElement.prototype. It fails on the previous src and passes now on desktop, phone and iphone-webkit.",
+      "proof_cmd": "red: same tests in a scratch copy with HEAD src: FLOAT_REQUIRE_WEBKIT=1 npx playwright test --project desktop --project iphone-webkit -g \"refused|without a native modal\" (e2e-red.log); green: full run (e2e.log)",
+      "proof_output": "red: Error: expect(locator).toBeVisible() failed ... Error: element(s) not found ... 4 failed\ngreen: [64/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:170:3 › pause menu without a native modal dialog (R16) › pauses, resumes and runs again, and is never stuck ... 81 passed (51.0s)"
+    },
+    {
+      "text": "R2 / company-name finding: when the core refuses the typed name (commandRejected), play does not start. The title screen shows the reason in a role=alert ('Choose another company name: the name must not contain control characters.'), sets aria-invalid, focuses the field and lets the player try again; the once guard is reset only on a refusal. Red on the old src, green on all three projects.",
+      "proof_cmd": "same red/green runs as above",
+      "proof_output": "red: Expected: \"Choose another company name: the name must not contain control characters.\" Error: element(s) not found\ngreen: [59/81] [iphone-webkit] › tests/app/title-pause.e2e.ts:79:3 › title screen (R2) › says why a company name is refused, keeps the title screen, and lets the player fix it ... 81 passed"
+    },
+    {
+      "text": "R78 / data-hud finding: the HUD no longer sets data-hud. The e2e tests find HUD values through the Status region's <dt> term and the <dd> after it (tests/app/hud-locator.ts). no-debug.test.ts now also fails a production build that contains data-hud, dataset.hud, data-testid or dataset.testid. Against the old hud.ts it failed with 'play/assets/index-…js: dataset.hud'. The rebuilt docs/play bundle has none of the markers.",
+      "proof_cmd": "npx vitest run --project unit tests/build/no-debug.test.ts (with HEAD hud.ts), then npm run test:unit; f=$(ls docs/play/assets/*.js); for p in dataset.hud data-hud __floatDebug skipDays; do echo \"$p $(grep -oF $p $f | wc -l)\"; done",
+      "proof_output": "red: +   \"play/assets/index-Dp_I8XW_.js: dataset.hud\", +   \"assets/index-B4_DsuaQ.js: dataset.hud\", Tests  2 failed | 1 passed (3)\ngreen: Test Files  21 passed (21)  Tests  208 passed (208)\ndataset.hud 0\ndata-hud 0\n__floatDebug 0\nskipDays 0"
+    },
+    {
+      "text": "Mechanical checks pass: lint, typecheck, build (docs/play rebuilt and its asset names updated), contracts.",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && echo LINT_TYPE_OK; npm run -s build; echo build $?; npm run -s test:contracts; echo contracts $?",
+      "proof_output": "LINT_TYPE_OK\nbuild 0\ncontracts 0"
+    }
+  ],
+  "files_changed": [
+    "playwright.config.ts",
+    "src/main.ts",
+    "src/style.css",
+    "src/ui/hud.ts",
+    "src/ui/menu.ts",
+    "src/ui/title.ts",
+    "tests/app/title-pause.e2e.ts",
+    "tests/app/hud-locator.ts",
+    "tests/build/no-debug.test.ts",
+    "tests/sim/desk.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CuF9xwi0.js",
+    "docs/play/assets/index-BHDW12q3.css",
+    "docs/play/assets/index-DVe2Qa3i.js (deleted)",
+    "docs/play/assets/index-C7EKPHBx.css (deleted)"
+  ],
+  "dispositions": [
+    {
+      "finding": "R2 not_proven: no WebKit project in playwright.config.ts, so iOS (LinkedIn's in-app browser) was never run; Continue is hard-wired off until saving lands.",
+      "disposition": "reproduced",
+      "evidence": "Added an iPhone 13 project with the LinkedIn iOS user agent, on real WebKit when it is installed (FLOAT_REQUIRE_WEBKIT=1 enforces it). All 27 tests pass under iphone-webkit, including the title-screen R2 tests at /off/play/ and /on/ and one-tap start (e2e.log, 81 passed). Continue is unchanged: there is no save to continue until the R65 saving task, so only the start half can be exercised. See notes."
+    },
+    {
+      "finding": "src/ui/menu.ts:63 show() holds 'menu' before showModal(); if showModal throws (WebKit < 15.4) game time stays stopped for good.",
+      "disposition": "reproduced",
+      "evidence": "The new e2e 'pause menu without a native modal dialog (R16)' removes showModal and close and failed on the old src (menu never visible). menu.ts now holds only after the menu is open and falls back to the open attribute with role=dialog. Resume, Esc and the Pause button work, and time runs again. It passes on desktop, phone and iphone-webkit."
+    },
+    {
+      "finding": "src/main.ts:108 a refused company name (e.g. containing a tab) is dropped silently and the once guard prevents correcting it.",
+      "disposition": "reproduced",
+      "evidence": "The new e2e 'says why a company name is refused…' types 'Acme\\tPay' and failed on the old src (no alert). Now play() returns the refusal reason, and title.ts shows it in role=alert, marks the field aria-invalid, focuses it and re-arms Start. The retry with 'Acme Pay' starts at Day 1 · 09:00. It passes on all three projects."
+    },
+    {
+      "finding": "src/ui/hud.ts:47 production bundle carries data-hud attributes read only by e2e tests; this task added a new consumer.",
+      "disposition": "reproduced",
+      "evidence": "Removed dataset.hud from hud.ts. title-pause.e2e.ts and desk.e2e.ts now use hudValue(), which goes from the Status region's term to the dd after it; Playwright gives a dd no accessible name, so getByRole('definition', {name}) does not work. no-debug.test.ts now lists data-hud, dataset.hud, data-testid and dataset.testid as forbidden in production builds. It failed against the old hud.ts and passes now; the rebuilt docs/play bundle has 0 matches."
+    }
+  ],
+  "notes": "1) WebKit: at session start /opt/pw-browsers had no WebKit. A webkit-2388 build (and ffmpeg-1013) appeared there at 11:12 while I worked. I did not run `playwright install`; something outside this task installed it. The config uses it when present. Without it, the iPhone profile runs on Chromium, which checks the iPhone viewport, touch and user agent but not the WebKit engine. Set FLOAT_REQUIRE_WEBKIT=1 in verify to make a missing WebKit fail rather than fall back. Playwright WebKit is close to iOS Safari/WKWebView but is not LinkedIn's actual in-app webview; the D15 manual phone check on a real iPhone is still the only proof of that exact host. 2) Continue: canContinue stays false in main.ts because no save exists before the saving task (R65). The title screen already renders Continue plus New game when canContinue is true, but nothing can exercise it until saving lands. The 'continues' half of R2 belongs with that task. 3) iOS floor: the core (T02, src/sim/core.ts) uses Object.hasOwn, which needs Safari/iOS 15.4. The menu fallback stops the stuck pause, but the game as a whole does not support iOS 15.0–15.3, and this task does not change that. If the owner wants older iOS supported, that is a build-target and core decision. 4) Small touches outside the listed files: src/ui/hud.ts (one line), src/style.css (the fallback dialog and the refusal message), tests/sim/desk.e2e.ts (the HUD locator) and playwright.config.ts (the iPhone project). No shared contract changed."
+}

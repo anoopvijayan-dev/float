@@ -1,0 +1,33 @@
+{
+  "entries": [
+    {
+      "seat": "tiers",
+      "task": "T40",
+      "adapter": "none",
+      "model": "none",
+      "started_at": "2026-12-06T22:46:44Z",
+      "duration_s": 1437,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": null,
+      "tokens_out": null,
+      "usd": null
+    },
+    {
+      "seat": "reviewer",
+      "task": "T40",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-12-06T23:10:41Z",
+      "duration_s": 79,
+      "attempt": 36,
+      "exit_code": 0,
+      "tokens_in": 16,
+      "tokens_out": 8791,
+      "tokens_cache_read": 825458,
+      "tokens_cache_write": 107890,
+      "tokens_total": 942155,
+      "usd": 1.2040956
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "task": "T21",
+  "criteria": [
+    {
+      "id": "R46",
+      "tier": "adversarial",
+      "check": "Median and maximum time to first hire, and time to first report, in a cold human play test meet the targets",
+      "result": "not_proven",
+      "artifact": "tests/bot/playthrough.test.ts passes in specified-5.log (84/84 files, 1399/1399 tests), but it uses scripted bots with estimated READING_MS (title 20s, prompt 20s, hiring 60s, report 60s). The requirement is about a cold play test with real people; there is no record of one, so the owner has to run it."
+    },
+    {
+      "id": "R59",
+      "tier": "adversarial",
+      "check": "The report links to the notes page",
+      "result": "pass",
+      "artifact": "src/ui/report.ts notesLink(notesHref); tests/ui/report.e2e.ts:54 passed on desktop, phone and iphone-webkit (behavioural-7.log lines 56, 136, 215); tests/ui/report.test.ts in the passing unit run"
+    },
+    {
+      "id": "R62",
+      "tier": "adversarial",
+      "check": "After the first review that follows the first staff mistake, the report shows volume, margin, losses by cause, chargeback ratio, reserves, collateral and the costliest mistake; time stops; Keep playing resumes",
+      "result": "pass",
+      "artifact": "src/sim/story.ts firstReviewReport/noteFirstReview; src/main.ts pause('report'); tests/sim/first-review.test.ts and tests/ui/report.test.ts pass (specified-5.log); report.e2e.ts:54 passes on all three device projects"
+    },
+    {
+      "id": "P12",
+      "tier": "adversarial",
+      "check": "Every parameter is shown on the notes page, and changing one changes only its own row",
+      "result": "pass",
+      "artifact": "tests/site/notes-params.test.ts walks every PARAMS leaf; included by vitest.config.ts:9 and passing in specified-5.log (84/84 files)"
+    },
+    {
+      "id": "P13",
+      "tier": "adversarial",
+      "check": "For any seed: hire offered by day 3, a mistake within 2 days, and the report reached with figures that match an independent read of the books",
+      "result": "pass",
+      "artifact": "tests/bot/playthrough.test.ts runs 60 seeds for each of 2 bot styles and checks each case against an independent read of the ledger; passing in specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/bot/playthrough.test.ts",
+      "line": 1,
+      "criterion": "R46",
+      "claim": "The R46 timing targets are checked against bots using estimated reading times, not a cold human play test; the bot result stands in for real players but does not prove the requirement",
+      "repro": "Read READING_MS in tests/bot/player.ts; the timings come from the bots' modelled reading time, not measured play"
+    },
+    {
+      "severity": "minor",
+      "file": "tests/bot/playthrough.test.ts",
+      "line": 1,
+      "criterion": "P13",
+      "claim": "The claim mentions a 3000-seed sweep run from a temporary file that was later deleted; the runner never produced it, so only the 60-seeds-per-style test is verified",
+      "repro": "Search the runner logs in reviewer-28 for a 3000-seed run; there is none"
+    }
+  ],
+  "verdict": "not_proven",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

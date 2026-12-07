@@ -1,0 +1,24 @@
+{
+  "task": "T21",
+  "claims": [
+    {
+      "text": "The cold play test record is still blank. A scorer now reads the hand-filled record and judges it against R46 (median first hire <= 8 min, longest <= 12, longest report <= 25, at least 3 players with 3 from payments). Boundaries are tested on both sides. The committed record scores as pending.",
+      "proof_cmd": "npx vitest run tests/bot/cold-play-record.test.ts --reporter=verbose 2>&1 | grep -E 'R46 cold play test:|Tests '",
+      "proof_output": "R46 cold play test: pending (no cold players recorded yet)\n      Tests  11 passed (11)"
+    },
+    {
+      "text": "Lint, typecheck and the full unit tier pass with the new test.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit 2>&1 | grep -E 'Test Files|Tests '",
+      "proof_output": "Test Files  85 passed (85)\n      Tests  1411 passed (1411)"
+    }
+  ],
+  "files_changed": ["tests/bot/cold-play-record.ts", "tests/bot/cold-play-record.test.ts", "tests/bot/cold-play-test.md"],
+  "dispositions": [
+    {
+      "finding": "R46's time-to-first-hire targets are backed only by bot estimates. No cold human play test is recorded, and the requirement asks for one. (tests/bot/cold-play-test.md:1)",
+      "disposition": "reproduced",
+      "evidence": "Confirmed: the record table is empty. An implementer cannot fix this, because R46 is proven only by 3-5 real cold players (design: Requirement map 'only the play test proves it'; Rollout stage 3, week 6 launch gate). Making up rows would be false evidence. What changed: tests/bot/cold-play-record.ts plus a test now turn the owner's filled-in record into a pass or fail against R46's exact thresholds. It prints 'pending' while the record is blank. The proof is the first claim."
+    }
+  ],
+  "notes": "R46 cannot pass in this task on any attempt. The only acceptable proof is a cold human play test, which the design schedules for week 6 at the launch gate, and only the owner can run it. Today's date is 2026-12-05. Recommendation for the runner/owner: accept T21 on R59, R62, P12 and P13 (all passed in verify-29), and move R46's human proof to the launch-gate task, or mark it owner-checked as was done for R10's frame rate. Once real players are recorded in tests/bot/cold-play-test.md, `npx vitest run tests/bot/cold-play-record.test.ts` judges the result. It fails the unit tier if R46 is missed. The bot estimates stay in playthrough.test.ts: a prompted-reading median of 4.67 min, a slow-reading median of 7.33 min, at most 10.67 min to the first hire, and at most 19.33 min to the report. No game code or params changed in this attempt. Commit 1a0a11d."
+}

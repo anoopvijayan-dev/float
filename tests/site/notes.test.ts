@@ -152,6 +152,35 @@ describe('parameter table (P12)', () => {
       'Least collateral held': '£500.00',
       'Fine for an excessive period': '£1,000.00',
       'Termination after excessive periods': '2 excessive periods in a row',
+      'Tutorial: prompt to run settlement': '15:00, once: on the first day settlement has not run by then',
+      'Tutorial: first chargeback': 'on the first payment you approve in the tutorial, 1 business day later, at the open',
+      'Hiring unlocks': 'once you have reviewed a payment, responded to a chargeback and run a settlement, or at the cutoff of business day 3 at the latest',
+      'Candidates for each role': '2 to 3',
+      'Skill levels': '1 to 5',
+      'Salary spread between candidates': 'up to £50.00 either side of the rate for their skill',
+      'Payday': 'the cutoff of every 3 business days, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period',
+      'Staff role: paymentsAnalyst':
+        'Payments analyst, at the authorisation station; salary £400.00 a pay period at skill 1, plus £150.00 for each skill level above it; 20 items a business day at skill 1, plus 10 for each skill level above it',
+      'Staff role: disputesAnalyst':
+        'Disputes analyst, at the disputes station; salary £450.00 a pay period at skill 1, plus £150.00 for each skill level above it; 4 items a business day at skill 1, plus 2 for each skill level above it',
+      'Staff role: settlementAnalyst':
+        'Settlement and reconciliation analyst, at the settlement station; salary £450.00 a pay period at skill 1, plus £150.00 for each skill level above it; 1 item a business day at skill 1, plus 1 for each skill level above it',
+      'Staff role: underwriter':
+        'Underwriter, at the applications station; salary £500.00 a pay period at skill 1, plus £200.00 for each skill level above it; 2 items a business day at skill 1, plus 1 for each skill level above it',
+      'Rules for each staff member': 'up to 8 rules, in order, then a fallback; the first rule that matches decides',
+      'Conditions in one rule': 'up to 3, joined by AND',
+      'Slip rate at skill 1': '8.00% of the items a rule decides',
+      'Slip rate saved by each skill level': '1.50% less for each skill level above 1',
+      'Slips from overload': '20.00% more for each whole day’s capacity the queue is beyond it; what is not reached waits, and a chargeback whose deadline passes unworked is lost by default',
+      'Highest slip rate': '50.00%',
+      'Wrong judgement calls at skill 1': '30.00% of the items left to their judgement',
+      'Wrong judgement calls saved by each skill level': '6.00% fewer for each skill level above 1',
+      'When a chargeback is worth fighting': 'when the best evidence the merchant can supply gives at least 50.00% to win; a staff member fights with every piece that answers the reason',
+      'Settlement analyst runs the batch': '16:00, once a business day, when something waits for it',
+      'Coaching a staff member': '£300.00 from your cash when the coaching starts',
+      'Coaching takes': '2 business days, then the staff member’s skill rises by one level at the open',
+      'The first hire’s first costly mistake':
+        'guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a disputes analyst with nothing to get wrong is sent, at the next open, a chargeback on a genuine payment that the merchant’s evidence would win; a payment they approve is charged back 1 business day later, at the open',
     });
   });
 
@@ -235,6 +264,30 @@ describe('parameter table (P12)', () => {
       'bank.collateralMinPence',
       'bank.finePence',
       'bank.terminateAfterExcessive',
+      'tutorial.settlementPromptMinute',
+      'tutorial.chargebackDelayDays',
+      'staff.unlockByDay',
+      'staff.candidatesPerRole',
+      'staff.maxSkill',
+      'staff.salaryNoisePence',
+      'staff.payPeriodDays',
+      'staff.roles.paymentsAnalyst',
+      'staff.roles.disputesAnalyst',
+      'staff.roles.settlementAnalyst',
+      'staff.roles.underwriter',
+      'work.maxRules',
+      'work.maxConditions',
+      'work.slipBaseBps',
+      'work.slipPerSkillBps',
+      'work.overloadSlipBps',
+      'work.maxSlipBps',
+      'work.judgementBaseBps',
+      'work.judgementPerSkillBps',
+      'work.fightFromBps',
+      'work.settlementRunMinute',
+      'incidents.coachCostPence',
+      'incidents.coachDays',
+      'incidents.firstMistakeChargebackDays',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -264,7 +317,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 7.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 11.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

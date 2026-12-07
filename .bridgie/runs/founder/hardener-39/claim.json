@@ -1,0 +1,52 @@
+{
+  "task": "T40",
+  "claims": [
+    {
+      "text": "R84 layout choice: the viewport alone picks compact (<800 wide or <500 tall) or full, in 3D and 2D. Checked against the rule as R84 words it over 3000 viewports (seed 84), boundaries and fractional sizes included; the e2e test that switches layouts by resizing passes in 2D and 3D on all 3 projects.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/layout.sweep.test.ts tests/ui/layout.test.ts; npx playwright test tests/ui/slim-bar.e2e.ts",
+      "proof_output": "Tests 11 passed (11). layoutFor (seeded sweep) over 3000 viewports (seed 84) passed. The slim-bar.e2e 'viewport alone picks the layout' test passed on desktop, phone and iphone-webkit in the 2D desk and the 3D view (e2e-after.log)."
+    },
+    {
+      "text": "R84/P16 slim bar unclipped: a seeded sweep (seed 4084) writes Time, Cash, cutoff and warning-mark values into the bar through the game's own formatters and measures each case independently. It covers 228 cases per view: 78 boundary cases (360x560, 360x1200, 799x560, 640x280, 1000x499, 799x499 with day 999, cash of -£99,999,999.99, +£99,999,999.99, £0.00 and -£0.01, and marks 'Chargeback ratio', '3 figures' and none) plus 150 seeded cases across the P16 ranges. It checks that the bar is at y=0 and at most 56 px tall, the pause control is at least 44x44, and each value sits inside the bar and the viewport, on one line, not overflowing its group and not under the pause control. It also checks that no two of the values, the mark and the chevron overlap. No case failed in 2D or 3D on desktop, Pixel 7 or iPhone WebKit (228 x 2 x 3 = 1368 measurements).",
+      "proof_cmd": "npx playwright test tests/ui/slim-bar-sweep.e2e.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] seeded sweep (seed 4084): the slim bar stays whole at any compact viewport and value, in the 2D desk / in the 3D view (6 passed, before and after the fixes; e2e-after.log tests 72,73,197,198,322,323)"
+    },
+    {
+      "text": "R84 'a tap outside collapses it and does nothing else': found and fixed a bug. After the folding tap, hud.ts swallowed every pointerup, touchend and click for 500 ms. On touch, the browser makes no click after a touchend that was prevented, so that window always ran. A quick second tap was lost: a station's Open did nothing, and a tap on the bar did not expand it again. In 3D the view's touch drag was left stuck, because pointerdown reached the canvas but pointerup never did, so no later drag looked around. Fix: a new pointerdown ends the swallowing at once, and the timer is reset only on the folding pointerup. The regression tests in tests/ui/slim-bar-taps.e2e.ts failed before the fix (5 failed across phone and iphone-webkit; the 3D one failed with prompt 'Authorisation queue: tap it to open it.' where FREE was expected) and pass after it.",
+      "proof_cmd": "npx playwright test tests/ui/slim-bar-taps.e2e.ts tests/ui/slim-bar.e2e.ts",
+      "proof_output": "Before the fix (probe-before.log): ✘ [phone] a tap straight after the one that folds the status away acts at once; ✘ [phone] ... not lost, on the bar either; ✘ [iphone-webkit] both of these as well. The 3D drag test (Pixel 7, CDP touches) failed with: Expected 'Drag to look around…' Received 'Authorisation queue: tap it to open it.' After the fix (probe-after.log): 65 passed, 4 skipped (taps tests are phone-only; the 3D one is Chromium-only because of CDP)."
+    },
+    {
+      "text": "R87 warning mark: found and fixed a bug. statusWarnings judged the ratio on the half-up rounded ratioBps, while the sponsor bank's band (and the full status's 'now early warning' line) compare exactly. So 11/1695 (shown as 0.65%) marked the bar 'Chargeback ratio' while the full status said 'below both thresholds'. With enough chargebacks and nothing settled (ratioBps null, band excessive) it gave no warning at all. It now uses ratio.applies && ratio.band !== 'standard'. The implementer's unit test had encoded the bug (5/775, which rounds to 65 but is below the threshold). It now pins 5/769 (warns), 5/770 (shows 0.65% but does not warn) and 5 over nothing settled (warns). The seeded sweeps check statusWarnings against an oracle read from the full status's own text: 40 bot games x 12 points (seed 87), and 1500 made-up records near every limit (seed 88; covers deadline 643, collateral 598, ratio 188, and counts 0, 1, 2 and 3 all hit). Seed 88 failed at case 97 before the fix.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/layout.sweep.test.ts tests/ui/layout.test.ts --silent=false",
+      "proof_output": "Before: × over 1500 made-up records (seed 88) ... case 97: expected [ 'Chargeback ratio' ] to deeply equal [] (ratio '0.65% · 11 chargebacks / 1,695 settled', thresholds '... now below both thresholds'). After: Tests 11 passed (11); figures warned { 'Next deadline': 643, Collateral: 598, 'Chargeback ratio': 188, 'count 0': 475, 'count 1': 667, 'count 2': 312, 'count 3': 46 }"
+    },
+    {
+      "text": "R84 starts collapsed and is not saved; stays fixed above panels and as the 2D page scrolls; second tap on the bar collapses; full status drawn over the view; company name moved to the pause menu as text only; phone-profile e2e tests expand before reading hidden figures. All covered by the implementer's tests, which pass on all 3 projects in the full suite after the fixes. Two writers: not applicable. The change writes no storage; the e2e test checks that no stored key mentions 'expand', and collapse runs on every start, continue and save-code load (main.ts).",
+      "proof_cmd": "npm run build && npx playwright test",
+      "proof_output": "e2e-after.log: 327 passed, 48 skipped, 0 failed (22.5m), EXIT 0. Before the hardening edits it was 316 passed, 44 skipped (e2e-full.log); the difference is the new sweep and taps tests."
+    },
+    {
+      "text": "Mechanical gates after the edits: lint, typecheck, unit and contracts pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint: no output (clean); tsc: clean; unit: Test Files 104 passed (104), Tests 1636 passed (1636); contracts: Tests 4 passed (4)"
+    },
+    {
+      "text": "Idempotency, migrations, authz and rollback (role checklist): not a money or data path. The layout reads state and dispatches no commands of its own, adds no save field, storage key or setting, and opens no new entry point or trust boundary on a static site. The company name is still set through textContent only (title-pause and code e2e tests assert there is no injected element). Rollback is a revert of the T40 commits, with no data to repair (design Stage 1b).",
+      "proof_cmd": "git diff abceb28 -- src/save src/sim | wc -l; grep -n 'textContent = name' src/ui/menu.ts",
+      "proof_output": "0 lines changed under src/save and src/sim; menu.ts: company.textContent = name"
+    }
+  ],
+  "files_changed": [
+    "src/ui/hud.ts",
+    "src/ui/layout.ts",
+    "tests/ui/layout.test.ts",
+    "tests/ui/layout.sweep.test.ts",
+    "tests/ui/slim-bar-sweep.e2e.ts",
+    "tests/ui/slim-bar-taps.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BaML_g5d.js",
+    "docs/play/assets/index-COajnGiU.js"
+  ],
+  "notes": "No lane checklists were supplied (context.json lists failure-modes, data, security, performance, observability, operability and docs as missing), so the checklist used was R84, R87, the task title's clauses and this role's own lines. Gaps and observations for the owner: (1) The 3D tap regression test runs on Pixel 7 (Chromium, CDP touches) only. Playwright's WebKit has no moving-touch API, so iPhone WebKit is covered by the two 2D tap tests, which exercise the same swallow logic. (2) Keyboard: while the full status is expanded, Enter or Space on another focused control acts normally. R84 only names taps and clicks, so this was left as is. (3) Multi-touch: a second finger landing while the folding finger is still down ends the swallowing early. That finger's later touchend is not prevented, but no handler acts on it because its pointerdown was stopped. (4) statusWarnings runs on every HUD update beside hudModel and recomputes currentRatio and collateralRequirement, which scan the period's records. This is cheap at current sizes; profile on a 180-day save with T27. (5) tests/ui/slim-bar.e2e.ts keeps a T40_SHOT env-gated screenshot hook from the implementer; it is harmless but could be removed. (6) docs/play assets were rebuilt by npm run build, so their hash changed. (7) Edits are left uncommitted in the worktree for the pipeline to commit."
+}

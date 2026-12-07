@@ -1,7 +1,10 @@
 import './style.css';
 import './ui/styles/touch.css';
+import './ui/styles/compact.css';
+import { createAutosave } from './app/autosave.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
+import { displayMode, type Fallback } from './app/mode.ts';
 import { PauseController } from './app/pause.ts';
 import { createRunEnd } from './app/rewind.ts';
 import {
@@ -17,18 +20,48 @@ import {
 import { flags } from './params/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
+import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
+import { BUILD_ID } from './save/serialise.ts';
+import { createSaver } from './save/slots.ts';
+import { exportCode, importCode } from './save/code.ts';
+import { firstReviewOpen } from './sim/story.ts';
+import { tutorialPaused } from './sim/tutorial.ts';
+import { createContinueDetail, createNewerSave, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
+import { createHirePrompt } from './ui/hiring.ts';
+import { createIncidentNotice } from './ui/incident.ts';
+import { createBottomStrip, createLayout } from './ui/layout.ts';
+import { createBankNotice } from './ui/hud.ts';
+import { walkPromptOf } from './ui/overlay.ts';
 import { createPauseMenu } from './ui/menu.ts';
-import { createTimeNotice } from './ui/notice.ts';
+import { createReport } from './ui/report.ts';
+import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
+import { browserDevice, recordHref, shareText } from './ui/share.ts';
+import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
+import { createTutorialCard } from './ui/tutorial.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
+import { shakeFor } from './view3d/motion.ts';
+import { describeQuality } from './view3d/quality.ts';
 import { createView3d, type View3d } from './view3d/scene.ts';
+import { wallLines, type WallLine } from './view3d/board.ts';
+import { boardModel } from './ui/panels/board.ts';
+import type { StaffSeat } from './view3d/staff.ts';
+import type { GameState } from './sim/state.ts';
 
 // Entry point: the title screen, then play: the 3D garage in first person with the desk's HUD and
-// station panels over it, or the 2D desk alone where there is no WebGL2 or 2D desk mode is on. Game
-// time comes from the fixed-step loop and stops with the pause rules. Later tasks add saving and
-// continuing, and saying why the game fell back to 2D.
+// station panels over it, or the 2D desk alone where there is no WebGL2, the WebGL context was lost
+// and not restored within 3 s, or 2D desk mode is on; the desk says why when the player did not
+// choose it (R9). Either way it is the same store, so the same game. Game time comes from the
+// fixed-step loop and stops with the pause rules; a tutorial prompt and the hiring screen stop it too
+// (R16, R61). When hiring unlocks the game prompts the first hire, and each hire gets a desk in the
+// garage (R45, R47).
+// The game saves itself in this browser and offers to continue it on the next visit (R65); a
+// current save that cannot be read gives way to its backup, said so, and when neither can be read
+// the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
+// gives the game as a save code and loads one, and the title screen loads one too, so a game moves
+// to another browser or device; a code that fails any check changes nothing (R66, R67).
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -68,28 +101,88 @@ async function boot(app: HTMLElement): Promise<void> {
   const debug = import.meta.env.MODE === 'development' ? await import('./app/debug.ts') : null;
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
-  const store = createStore(createInitialState(seed, PARAMS), PARAMS);
+  // A new game starts with the tutorial (R61).
+  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true }), PARAMS);
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
   // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
   let view: View3d | null = null;
   let viewTried = false;
   let playing = false;
-  const sceneOn = () => view !== null && playing && !settings.desk2d;
+  // What has made 3D unavailable on this page, if anything; it never clears (R9).
+  let fallback: Fallback | null = null;
+  const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  // Each hire's desk in the garage, beside the station they work.
+  const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
+  // The staff board on the wall (R55), worked out again only when a record it reads has changed.
+  let boardFrom: readonly unknown[] = [];
+  let board: readonly WallLine[] = [];
+  const boardOf = (state: GameState): readonly WallLine[] => {
+    const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day];
+    if (from.some((x, i) => x !== boardFrom[i])) {
+      boardFrom = from;
+      board = wallLines(boardModel(state, PARAMS));
+    }
+    return board;
+  };
+  // Set once the pause rules exist, below.
+  let onHiringScreen: (open: boolean) => void = () => {};
+  let onRulesBuilder: (open: boolean) => void = () => {};
+  const sceneOn = () => view !== null && playing && mode().scene === '3d';
+  // Compact or full, from the viewport alone, in the 3D view and the 2D desk alike (R84). Through
+  // each change the open panel keeps its place below the slim bar, which the compact layout fixes
+  // over the top of the page (R88).
+  const layout = createLayout(window, {
+    openPanel: () => document.querySelector<HTMLElement>('main .panel:not([hidden])'),
+    topCover: () => (document.documentElement.dataset.layout === 'compact' ? (document.querySelector('.slim-bar')?.getBoundingClientRect().bottom ?? 0) : 0),
+  });
+  // Set once the pause menu exists, below.
+  let showMenu = () => {};
   const desk = createDesk(document, PARAMS, {
+    layout,
+    onPause: () => showMenu(),
     command,
     dispatch: (c) => void store.dispatch(c),
     // A station opened from the list: in 3D the player goes there too (R7).
     onStationOpen: (id) => {
       if (sceneOn()) view?.pick(id);
     },
+    onHiringScreen: (open) => onHiringScreen(open),
+    onRulesBuilder: (open) => onRulesBuilder(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
+  // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
+  // An older save is migrated in memory and its original kept until the next save (R69). A newer
+  // build's save is left untouched, and this build plays and saves in its separate slots (R70).
+  const found = loadGame(storage);
+  const saved = gameOf(found);
+  const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null, saveKeysFor(found));
+  const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
+  const saveNotice = createSaveNotice(document, PARAMS);
   const gameOver = createGameOver(document, runEnd);
-  store.subscribe((state) => gameOver.update(state, runEnd.rewindDay()));
+  store.subscribe((state, events) => {
+    gameOver.update(state, runEnd.rewindDay());
+    // Money going wrong shakes the 3D view, unless reduced motion is on (R11).
+    const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
+    if (strength > 0) view?.shake(strength);
+    view?.setStaff(seatsOf(state));
+    view?.setBoard(boardOf(state));
+  });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
+  const switchNotice = createSwitchNotice(document);
+  // The sponsor bank's reviews and collateral top-ups, raised as they arrive (R37, R39, R86).
+  // One notice for each, so a top-up at settlement and the review at that day's cutoff both wait.
+  // Items shown in the same tick rank by the order they were added, so the review, the later word
+  // on a day with both, is added last and offered first.
+  const bankNotices = [createBankNotice(document, 'topUp'), createBankNotice(document, 'review')];
+  store.subscribe((state) => {
+    for (const n of bankNotices) n.update(state);
+  });
+  // New event feed entries wait in the notice slot too, as one item that opens the feed (R57, R86).
+  const feedNotice = createFeedNotice(document, PARAMS, { openFeed: () => desk.openFeed() });
+  store.subscribe((state) => feedNotice.update(state));
 
   // Defined below; the pause rules and settings call it once the view exists.
   let syncView = () => {};
@@ -109,16 +202,106 @@ async function boot(app: HTMLElement): Promise<void> {
     },
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
+  pause.watchWorld(() => syncView());
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
-
-  const menu = createPauseMenu(document, {
+  // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosave.saveNow('hidden');
+  });
+  window.addEventListener('pagehide', () => autosave.saveNow('hidden'));
+  // No game time passes while the hiring screen is open (R16).
+  onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
+  // Nor while the rules builder is open (R16).
+  onRulesBuilder = (open) => (open ? pause.hold('rules') : pause.release('rules'));
+  // The desk is drawn each frame while time runs; while it is paused (the hiring screen open), a
+  // command still changes the game, so it is drawn then too.
+  store.subscribe((state) => {
+    if (!pause.running) desk.update(state);
+  });
+  // The prompt to make the first hire, once hiring unlocks (R45).
+  const hirePrompt = createHirePrompt(document, PARAMS, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    openHiring: () => desk.openHiring(),
+  });
+  store.subscribe((state) => hirePrompt.update(state));
+  hirePrompt.update(store.state);
+  // A staff decision that cost money raises an incident; the notice says so without stopping play (R53).
+  const incidentNotice = createIncidentNotice(document, PARAMS, { openIncidents: () => desk.openIncidents() });
+  store.subscribe((state) => incidentNotice.update(state));
+  incidentNotice.update(store.state);
+  // The first review after the first staff mistake shows the first-review report, which replaces
+  // play until the player keeps playing; no game time passes while it shows (R16, R62).
+  const shareDevice = browserDevice(navigator);
+  const report = createReport(document, PARAMS, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
     notesHref: notes,
+    recordHref: recordHref(flags.launch),
+    device: shareDevice,
+  });
+  const followReport = () => {
+    report.update(store.state);
+    if (firstReviewOpen(store.state) && store.state.bank.runEnd === null) pause.hold('report');
+    else pause.release('report');
+  };
+  store.subscribe(followReport);
+  followReport();
+  // While a tutorial prompt shows, the core plays no time and the loop stops (R16).
+  const tutorial = createTutorialCard(document, {
+    command,
+    dispatch: (c) => void store.dispatch(c),
+    openStation: (id) => {
+      if (sceneOn()) view?.pick(id);
+      else desk.openStation(id);
+    },
+  });
+  const followTutorial = () => {
+    tutorial.update(store.state);
+    if (tutorialPaused(store.state)) pause.hold('tutorial');
+    else pause.release('tutorial');
+  };
+  store.subscribe(followTutorial);
+  followTutorial();
+
+  // What the game raises waits in the notice slot, in the bottom strip beside the Stations control,
+  // so in the compact 3D layout nothing but the crosshair is drawn over the clear area (R85, R86).
+  const noticeSlot = createNoticeSlot(document);
+  noticeSlot.add(saveNotice.element, 'other');
+  noticeSlot.add(tutorial.element, 'prompt');
+  noticeSlot.add(hirePrompt.element, 'prompt');
+  noticeSlot.add(incidentNotice.element, 'incident');
+  noticeSlot.add(notice.element, 'other');
+  for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
+  noticeSlot.add(feedNotice.element, 'other');
+  const bottomStrip = createBottomStrip(document);
+  bottomStrip.append(desk.stationsControl, noticeSlot.element);
+
+  // Defined below: a loaded save code's game goes into play, with its company name in the pause menu.
+  let loadCode: (state: GameState) => void = () => {};
+  const menu = createPauseMenu(document, {
+    saveCode: () =>
+      createSaveCodePanel(document, {
+        exportCode: () => exportCode(store.state),
+        importCode,
+        onLoad: (state) => loadCode(state),
+        device: shareDevice,
+        inPlay: true,
+        idPrefix: 'menu-save-code',
+      }),
+    notesHref: notes,
+    recordHref: recordHref(flags.launch),
+    shareText: () => shareText(store.state),
+    device: shareDevice,
+    companyName: () => store.state.companyName,
     onOpen: () => pause.hold('menu'),
     onClose: () => pause.release('menu'),
     settings: () => ({
       settings,
       devicePrefersReducedMotion: motionQuery.matches,
       remembered: loaded.available,
+      // What the governor has the 3D view drawing now, when there is one (R10).
+      renderQuality: view === null ? null : describeQuality(view.renderQuality),
       onChange(key, value) {
         settings = changeSetting(storage, storedIsCurrent, settings, key, value);
         storedIsCurrent = saveSettings(storage, settings);
@@ -147,38 +330,58 @@ async function boot(app: HTMLElement): Promise<void> {
       view = createView3d(document, {
         panels: desk,
         fov: settings.fov,
+        quality: settings.quality,
         reducedMotion: () => effectiveReducedMotion(settings, motionQuery.matches),
         touch,
         onEscape: () =>
           window.setTimeout(() => {
             if (!menu.open) menu.show();
           }, 100),
+        // Lost and not back in 3 s: the 2D desk takes over the same game for the rest of the page.
+        onContextGaveUp: () => {
+          fallback = 'context-lost';
+          noticeSlot.setIdle(null);
+          view?.dispose();
+          view = null;
+          syncView();
+        },
       });
       if (view !== null) {
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
+        // The walking prompt shows in the notice slot while nothing waits there (R86).
+        const walkPrompt = walkPromptOf(view.overlay);
+        if (walkPrompt !== null) noticeSlot.setIdle(walkPrompt);
+        view.setStaff(seatsOf(store.state));
+        view.setBoard(boardOf(store.state));
+      } else {
+        fallback = 'no-webgl2';
       }
     }
     const on = sceneOn();
     document.documentElement.dataset.scene = on ? '3d' : 'none';
+    switchNotice.update(mode().reason);
     if (view === null) return;
     if (on && view.canvas.hidden) view.draw();
     view.canvas.hidden = !on;
     overlaySlot.hidden = !on;
     view.setFov(settings.fov);
-    view.setRunning(on && pause.running);
+    view.setQuality(settings.quality);
+    // A tutorial prompt waiting in the notice slot holds game time, not the world: the stick, a drag
+    // and a click that captures the pointer still work while it waits (R16, R85).
+    view.setRunning(on && pause.worldLive);
   };
 
-  const company = document.createElement('p');
-  company.className = 'company';
-  const pauseButton = document.createElement('button');
-  pauseButton.type = 'button';
-  pauseButton.className = 'pause';
-  pauseButton.textContent = 'Pause';
-  pauseButton.addEventListener('click', () => menu.show());
-  const bar = document.createElement('header');
-  bar.className = 'bar';
-  bar.append(company, pauseButton);
+  showMenu = () => menu.show();
+
+  // A game from a save code replaces the one in play, and is saved at once so the next visit
+  // continues it; storage that refuses leaves it playable in memory all the same.
+  loadCode = (state) => {
+    runEnd.restart(state);
+    desk.collapseStatus();
+    saver?.save(state);
+    menu.close();
+  };
 
   // Returns why the name was refused, and then play does not start.
   const play = (companyName: string): string | null => {
@@ -186,10 +389,13 @@ async function boot(app: HTMLElement): Promise<void> {
       const refused = store.dispatch(command('setCompanyName', { name: companyName })).find((e) => e.type === 'commandRejected');
       if (refused !== undefined) return `Choose another company name: the ${refused.reason}.`;
     }
-    // Shown as text only, never as markup.
-    company.textContent = store.state.companyName;
+    // The status starts collapsed whenever a game starts or continues, and that is never saved (R84).
+    desk.collapseStatus();
     desk.update(store.state);
-    app.replaceChildren(bar, notice.element, gameOver.element, desk.element, overlaySlot, menu.element);
+    // The bank's word already in a continued game is not news.
+    for (const n of bankNotices) n.reset(store.state);
+    feedNotice.reset(store.state);
+    app.replaceChildren(switchNotice.element, bottomStrip, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();
@@ -202,6 +408,7 @@ async function boot(app: HTMLElement): Promise<void> {
       else menu.show();
     });
     playing = true;
+    autosave.start();
     syncView();
     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
@@ -210,15 +417,34 @@ async function boot(app: HTMLElement): Promise<void> {
     return null;
   };
 
-  app.replaceChildren(
-    createTitle(document, {
-      canContinue: false,
-      preview: !flags.launch,
-      notesHref: notes,
-      onStart: play,
-      onContinue: () => void play(''),
-    }).element,
+  const title = createTitle(document, {
+    canContinue: saved.kind === 'current' || saved.kind === 'backup',
+    preview: !flags.launch,
+    notesHref: notes,
+    onStart: play,
+    onContinue: () => {
+      if (saved.kind !== 'current' && saved.kind !== 'backup') return;
+      runEnd.restart(saved.state);
+      void play('');
+      if (saved.kind === 'backup') saveNotice.showBackup(saved.state);
+    },
+  });
+  if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+  if (found.kind === 'newer') title.element.append(createNewerSave(document));
+  if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
+  // Carry on here a game copied as a save code in another browser (R66).
+  title.element.append(
+    createTitleSaveCode(document, {
+      importCode,
+      onLoad: (state) => {
+        loadCode(state);
+        void play('');
+      },
+      device: shareDevice,
+      idPrefix: 'title-save-code',
+    }),
   );
+  app.replaceChildren(title.element);
   // After the title screen is drawn, so the 3D set-up never delays it (R3).
   window.setTimeout(() => syncView(), 0);
 }

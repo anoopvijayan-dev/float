@@ -1,0 +1,43 @@
+{
+  "task": "T41",
+  "criteria": [
+    {
+      "id": "R85",
+      "tier": "adversarial",
+      "check": "Clear area: compact.css places the bottom strip (z-index 3) and the stick against --strip-bottom (safe-area plus --vv-bottom from layout.ts:66-107). The stick is clamped by --stick-size to the bottom or right quarter. Notice items show nothing until opened (compact.css '.notice-items > :not([data-open]) display:none'). The world stays live while only a tutorial prompt holds time (pause.ts worldLive, main.ts:367 setRunning(on && pause.worldLive)). Runner log behavioural-7.log shows these passing: sheets.e2e.ts:54 (hit-test and paint sweep at P16 corners, 2, 1 and 0 items waiting) on desktop, phone and iphone-webkit; touch.spec.ts:317 (drag in the clear area looks, the stick is topmost, outside the clear area and walks, tutorial skipped or waiting) on phone and iphone-webkit in both orientations; desktop-3d.spec.ts:265 (a click in the clear area captures the pointer at 700x820) on desktop. The escalated slim-bar-taps.e2e.ts:41 test passed on phone (log line 226).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-39/behavioural-7.log"
+    },
+    {
+      "id": "R86",
+      "tier": "adversarial",
+      "check": "Stations control with the backlog total (stations.ts stationsBacklog and backlogTotal; desk.ts update), with unit tests and a sweep. Sheets with their own Close (desk.ts toggleButton sheetClose, the listClose station sheet). Picking a station swaps the list for its panel (desk.ts panelSet). The notice slot is kind-then-newest with a count and role=status (notice.ts createNoticeSlot, noticeOrder), with an e2e sweep in notice-slot.sweep.e2e.ts. All passed in the runner. Gap: event feed entries for a staff mistake are filtered out of the feed notice (notice.ts RAISED_ON_THEIR_OWN includes 'staffMistake'). The incident notice re-raises only for a new incident id (incident.ts:396-398), so a further cost added to an open incident (sim/staff/incidents.ts:169-173; feed key '<inc>:2', explain.ts:336) is a new event feed entry that never appears in the notice slot. R86 requires game-raised event feed entries and incidents to appear in the slot.",
+      "result": "fail",
+      "artifact": null
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/ui/notice.ts",
+      "line": 278,
+      "criterion": "R86",
+      "claim": "RAISED_ON_THEIR_OWN drops every 'staffMistake' feed entry from the feed notice. It assumes the incident notice raises them, but createIncidentNotice (src/ui/incident.ts:396-398) shows again only when incidents.nextId grows. A new cost joined to an already-open incident (src/sim/staff/incidents.ts:169-173) adds a new feed entry ('inc-N:2', src/sim/explain.ts:336), and nothing raises it in the notice slot. In the compact 3D layout, money lost through a staff mistake then never reaches the slot, against R86's 'an event feed entry ... or an incident SHALL appear in the notice slot'. Before implementer-55's change the feed notice raised it. The producer's notes record this gap, but the owner has not accepted it.",
+      "repro": "Compact 3D (phone). Hire a payments analyst and let the first mistake raise inc-1, then press Later on the incident notice (seen = 1). Leave inc-1 open and let the same staff member make another mistake of the same kind at the same station, so addCost joins inc-1 and nextId stays 2. The event feed now holds 'Staff mistake ...: inc-1' entry 2. The incident notice stays hidden (newest 1 <= seen 1), and feedNoticeView skips the entry because its kind is 'staffMistake', so the notice slot shows nothing new. Unit-level: feedNoticeView([{key:'inc-1:2',kind:'staffMistake',title:'t',text:'x'}], new Set()) returns null (tests/ui/notice-slot.test.ts asserts exactly this)."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/ui/slim-bar-taps.e2e.ts",
+      "line": 64,
+      "criterion": "R85",
+      "claim": "The escalated flake was fixed in the test only, by releasing the stick on the first rAF that the prompt reads the queue and tapping the lowest canvas point. The test still depends on timing: it passes as long as the walk overshoot stays under about 0.4 m. The producer's stress runs (2/32 failed before the fix, 0/136 after) are in hardener-42 logs that the runner did not produce. The runner's own run shows a single pass.",
+      "repro": "Run under CPU load: npx playwright test tests/ui/slim-bar-taps.e2e.ts -g 'in 3D, a tap straight after' --project=phone --repeat-each=64 --workers=8, with background CPU burners, and watch for 'Expected 0 Received 1' at line 86."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

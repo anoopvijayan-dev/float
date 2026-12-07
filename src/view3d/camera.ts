@@ -1,7 +1,7 @@
 // The first-person camera (R4, R5): where the player stands and looks, as plain numbers. Looking
 // turns the yaw and pitch; walking moves along the floor relative to the yaw, at one speed in any
 // direction, and stops at the walls and the desks. The 3D scene copies this pose onto its camera
-// each frame; nothing here touches the DOM or three.js, so it is tested on its own.
+// each frame, with any head bob or shake added by `eye`; nothing here touches the DOM or three.js, so it is tested on its own.
 
 /** Where the player stands on the floor and which way they look. Yaw 0 looks along -z; a positive
  * yaw turns left. Pitch 0 is level; a positive pitch looks up. */
@@ -44,6 +44,28 @@ export const PITCH_LIMIT = 1.45;
 export const LOOK_SENSITIVITY = 0.0025;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Where the camera is and how it is turned: the pose at eye height, plus head bob and shake. */
+export interface Eye {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly roll: number;
+}
+
+/** The camera for this pose with `offset` added; the pitch stays inside the limit. */
+export function eye(pose: Pose, offset: { readonly y: number; readonly yaw: number; readonly pitch: number; readonly roll: number }): Eye {
+  return {
+    x: pose.x,
+    y: EYE_HEIGHT + offset.y,
+    z: pose.z,
+    yaw: pose.yaw + offset.yaw,
+    pitch: clamp(pose.pitch + offset.pitch, -PITCH_LIMIT, PITCH_LIMIT),
+    roll: offset.roll,
+  };
+}
 
 /** An angle brought into [-π, π]. */
 export function wrapAngle(a: number): number {

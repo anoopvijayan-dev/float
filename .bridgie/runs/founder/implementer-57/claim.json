@@ -1,0 +1,49 @@
+{
+  "task": "T42",
+  "claims": [
+    {
+      "text": "R88: rotating, resizing across the R84 limits and back keeps the game running (no pause menu, clock advances, cash and queue unchanged) and keeps the open Authorisation queue panel open, scrolled to the same payment, with keyboard focus on the same Approve (in view, still working with Enter), in the 3D view and the 2D desk, on desktop, Pixel 7 and iPhone on real WebKit. A simulated toolbar or on-screen keyboard (visualViewport shrinking by 300 px) moves the bottom strip clear and keeps the layout, panel and focus without pausing.",
+      "proof_cmd": "npx playwright test tests/e2e/rotation.spec.ts --reporter=line",
+      "proof_output": "9 passed (15.6s)"
+    },
+    {
+      "text": "The rotation spec catches the bug it was written for: with the new place keeper disabled (keeper.restore() commented out in createLayout), the panel loses the player's scroll place and the focused control leaves the view.",
+      "proof_cmd": "comment out `keeper.restore();` in src/ui/layout.ts, then npx playwright test tests/e2e/rotation.spec.ts --reporter=line (restored afterwards)",
+      "proof_output": "+   \"1280×800: scrolled to \\\"Payment of £4.88 at Tallowby Tea Rooms\\\" (index 1), was \\\"Payment of £417.84 at Wrenfield Tech Outlet\\\"\",\n+   \"839×412: the focused Approve is out of view\",\n+   \"390×664: the focused Approve is out of view\""
+    },
+    {
+      "text": "P16 seeded sweep (seed 1642) in the phone and iPhone-WebKit projects: 30 viewports each (own portrait/landscape, all 8 corners of both P16 ranges, 10 seeded sizes per range), in four states: nothing open, full status expanded, Disputes panel open, and several (4) real game-raised items waiting from a seeded game near day 3's cutoff. It checks clear-area hit-tests, which elements are allowed outside the clear area, that the stick is topmost at its centre, that the slim bar is ≤56 px at the top with Time/Cash/Cutoff unclipped and uncovered, that every drawn control is ≥44×44, that the status stays expanded, and that the panel stays open with the same focus. The desktop project skips the sweep with a stated reason.",
+      "proof_cmd": "npx playwright test tests/e2e/layout-sweep.spec.ts --reporter=line",
+      "proof_output": "2 skipped\n4 passed (41.1s)"
+    },
+    {
+      "text": "The sweep catches a regression: shrinking the Stations control to 40 px tall in compact.css (then restored) fails it.",
+      "proof_cmd": "set .stations-control min-height/height to 40px in src/ui/styles/compact.css, then npx playwright test tests/e2e/layout-sweep.spec.ts --project=phone",
+      "proof_output": "+   \"412×839, several items waiting: small target: button \\\"Stations 2 waiting\\\" 184.1×40.0; ...\""
+    },
+    {
+      "text": "iPhone (WebKit) portrait and landscape screenshots for all four states are saved as verify evidence in the run directory (evidence/) and by the spec in test-results/evidence/.",
+      "proof_cmd": "ls /home/user/float/.bridgie/runs/founder/implementer-57/evidence",
+      "proof_output": "iphone-webkit-landscape-nothing-open.png\niphone-webkit-landscape-panel-open.png\niphone-webkit-landscape-several-items-waiting.png\niphone-webkit-landscape-status-expanded.png\niphone-webkit-portrait-nothing-open.png\niphone-webkit-portrait-panel-open.png\niphone-webkit-portrait-several-items-waiting.png\niphone-webkit-portrait-status-expanded.png"
+    },
+    {
+      "text": "Unit tests for the place-keeping arithmetic (firstBelow, restoreDelta, revealDelta) check both sides of every edge with exact values.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/viewport.test.ts tests/ui/layout.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  15 passed (15)"
+    },
+    {
+      "text": "All verify scripts pass: lint, typecheck, build, unit, contracts and the full e2e suite across desktop, phone and iphone-webkit.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "eslint: no output; tsc: no errors; build: CSP ok index.html / notes / record; unit: Test Files 111 passed (111), Tests 1673 passed (1673); contracts: Tests 4 passed (4); e2e: 62 skipped, 379 passed (25.7m)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/layout.ts",
+    "src/main.ts",
+    "src/ui/panels/auth.ts",
+    "tests/ui/viewport.test.ts",
+    "tests/e2e/rotation.spec.ts",
+    "tests/e2e/layout-sweep.spec.ts"
+  ],
+  "notes": "Two real bugs were found by the new rotation test and fixed. (1) The open panel lost its scroll place on any viewport change that reflowed it (a phone rotation, or a switch between compact and full). The layout unit now has a place keeper: createLayout(win, { openPanel, topCover }). It notes the element at the top of what the player sees of the open panel, below the slim bar, whenever they scroll or move focus. After each resize it puts that element back at the same offset, whichever element scrolls the panel in the new layout, then brings the focused control into view if the reflow pushed it out. A note taken in a changed viewport restores first, so the order of scroll and resize events does not matter. (2) The authorisation queue rebuilt its list with replaceChildren whenever a payment arrived, which dropped keyboard focus. It now puts focus back on the same control. Other panels (disputes, settlement and others) also rebuild with replaceChildren when their data changes, which can drop focus inside them. That is not caused by a viewport change, so I left it outside this task. The main.ts change only passes the open panel and the slim bar's bottom edge to createLayout; main.ts is not in the task's touches list, but this is wiring for the layout unit, not a shared contract. playwright.config.ts needed no change. The on-screen keyboard is simulated by overriding visualViewport.height and dispatching resize, because Playwright cannot raise a real keyboard; the layout unit reads exactly those values. WebKit's screenshot driver injects a style that the page's CSP refuses; the sweep ignores that one console message, and only during its own screenshot calls. The docs/ build output that `npm run build` regenerated was restored and is not part of this change."
+}

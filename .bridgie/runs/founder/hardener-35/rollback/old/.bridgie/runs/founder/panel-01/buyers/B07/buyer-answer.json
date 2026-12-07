@@ -1,0 +1,15 @@
+{
+  "card": "B07",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "It's free, it runs on my phone, and I'll see it on LinkedIn on the commute anyway. If settlement and reserves actually behave the way they do at work, it goes straight into the team chat for the new joiner, because our wiki doesn't explain this.",
+  "objection": "It's a game, so it tells me the builder can do front-end, not the back-end payments work. The pitch also doesn't say whether it teaches anything or just uses payments as a theme. If the chargeback windows are made up, I'm not risking my name by sharing it.",
+  "would_flip": "If the first five minutes show settlement or the chargeback timeline wrong compared with what I see at work, I close it and don't share it.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

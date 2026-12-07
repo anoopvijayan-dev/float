@@ -1,0 +1,15 @@
+{
+  "card": "B10",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "I work disputes, so a game where I fight chargebacks and watch the reserve is close enough to my day that I'll give it a lunch break, mostly to see whether the chargeback windows are right. It's the 'say where the model is wrong' line that gets me to click, not the fact that it's a game.",
+  "objection": "Everyone has posted an AI-built game by now, and this pitch never says whether my progress saves. If I lose my company when I close the tab, I won't open it a second time.",
+  "would_flip": "Say plainly that progress saves between sessions, and show one concrete flow, such as the reason codes or the dispute timeline, so I can tell it isn't generic.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 8,
+    "too_expensive": 15
+  }
+}

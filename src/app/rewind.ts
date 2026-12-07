@@ -78,6 +78,8 @@ export interface RunEndControls {
   onRewind(): void;
   /** Starts a new game with the same company name. */
   onNewGame(): void;
+  /** Plays on from `state` (a continued saved game), forgetting the day starts of the game before. */
+  restart(state: GameState): void;
   /** The day a rewind goes back to, or null while the run goes on or when it cannot rewind. */
   rewindDay(): number | null;
 }
@@ -99,9 +101,13 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params);
+      let next = createInitialState(deps.newSeed(), params, { tutorial: true });
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
+      starts.reset(next);
+      store.replace(next);
+    },
+    restart(next) {
       starts.reset(next);
       store.replace(next);
     },

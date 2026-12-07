@@ -1,0 +1,54 @@
+{
+  "task": "T21",
+  "claims": [
+    {
+      "text": "Static checks and the build pass on HEAD 5ff8630. The build reproduces the committed docs/play bundle with no diff.",
+      "proof_cmd": "npm run typecheck && npm run lint && npm run build && git status --short",
+      "proof_output": "tsc --noEmit clean; eslint clean; build: CSP ok play/index.html, index.html, notes/index.html; git status empty"
+    },
+    {
+      "text": "All unit and contract tests pass.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts; echo $?",
+      "proof_output": "unit: Test Files 84 passed (84), Tests 1400 passed (1400); contracts exit 0"
+    },
+    {
+      "text": "Report raising (R62): it appears once, from the first review on or after the first staff mistake's day (including a review on that same day). It is not raised before a mistake, from a review before the mistake, from a later incident, or after the run ends. A later review leaves the report as it is.",
+      "proof_cmd": "npx vitest run tests/sim/first-review.test.ts",
+      "proof_output": "passes: 'is raised by a review at the cutoff of the very day of the first mistake', 'waits past a review before the mistake...', 'counts from the first incident, not a later one', 'is raised once...', 'raises none once the run has ended'"
+    },
+    {
+      "text": "Report figures (R59): volume, margin, losses by cause, ratio, reserves and collateral are checked against an independent reading of the ledger. The test sweeps a fixed seed, 20261205, over 1500 games for each of 2 styles (3000 cases). Only costs up to the review's minute count. A chargeback-loss posting that has no chargeback throws an error instead of being dropped silently. For the costliest mistake, money lost plus margin forgone count but delayed payouts do not, and the earlier incident wins a tie.",
+      "proof_cmd": "npx vitest run tests/bot tests/sim/first-review.test.ts --reporter=verbose",
+      "proof_output": "✓ prompted player (seed 20261205, 1500 games) > reports figures that agree with an independent read of the books at the review; ✓ diligent player (seed 20261205, 1500 games) > same; first-review.test.ts: 'counts only costs up to the review: at its minute, not one after, nor the next day', 'refuses a posting that moves chargeback losses for no chargeback', 'ranks by money lost and margin forgone together, not payouts delayed', 'takes the earlier incident on a tie'"
+    },
+    {
+      "text": "Keep playing: the command closes the report, keeps it on record and continues the same run. It is refused when no report is showing or once the report is closed. A repeated command id changes the game only once (R21 idempotency). Any payload other than {} is refused.",
+      "proof_cmd": "npx vitest run tests/sim/first-review.test.ts tests/bot",
+      "proof_output": "passes: 'closes the report and keeps it on record in the same run', 'is refused while no report shows, and once it is closed', 'changes the game once for a repeated id (R21)', 'takes no options', bot 'keeps playing in the same run after the report' (both styles, 1500 seeds each)"
+    },
+    {
+      "text": "UI (R59, R62): in a real browser the report shows, stops game time, links to the notes and lets the player keep playing. This was checked on desktop Chromium, a phone viewport and iPhone WebKit. The report renders as text only; this is covered by the unit tests.",
+      "proof_cmd": "npx playwright test tests/ui/report.e2e.ts && npx vitest run tests/ui/report.test.ts tests/app/pause.test.ts",
+      "proof_output": "3 passed (26.8s) incl. [phone] and [iphone-webkit]; vitest targeted run: Test Files 5 passed, Tests 472 passed"
+    },
+    {
+      "text": "P12: the notes page shows every parameter leaf. This is checked by a test that walks src/params.",
+      "proof_cmd": "npx vitest run tests/site/notes-params.test.ts",
+      "proof_output": "passes (part of the 472 passed in the targeted run)"
+    },
+    {
+      "text": "P13 / R46 bot estimate, with fixed seed 20261205 and 1500 games per style. Every seed is offered the first hire by the end of business day 3, sees the first staff mistake within 2 business days of the hire, and reaches the report. Timings use the parameter file plus the stated reading times. Prompted player: first hire median 4.67 min, max 8.33; report median 9.67, max 15.67. Diligent player: hire 4.67/4.67, report 9.67/9.67. Slow reader (every screen takes 2x as long, 200 seeds): hire median 7.33, max 10.67, report max 19.33. All are within the targets of median ≤8, max ≤12 and report ≤25. A test with a longer business day misses the targets, which shows the timing follows the parameters.",
+      "proof_cmd": "npx vitest run tests/bot --reporter=verbose --silent=false",
+      "proof_output": "bot balance (prompted): first hire median 4.67 min, max 8.33; report median 9.67 min, max 15.67; bot balance (diligent): first hire median 4.67 min, max 4.67; report median 9.67 min, max 9.67; slow readers: first hire median 7.33 min, max 10.67; report max 19.33; Tests 15 passed (15)"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "R46 not_proven: median and maximum time to first hire, and time to first report, in a cold human play test meet the targets",
+      "disposition": "reproduced",
+      "evidence": "Still true and cannot be closed by code. The design says only a cold human play test proves R46. The bot runs (3000 games plus 200 at 2x reading time) are an estimate with margin, not proof. tests/bot/cold-play-test.md is the record sheet for the owner's play test, which has not been run."
+    }
+  ],
+  "notes": "Gaps: (1) R46 needs the owner's cold human play test, recorded on tests/bot/cold-play-test.md, against the live build in docs/play. Agents cannot produce this evidence, so it should go to the owner rather than another build attempt. Not applicable, with reasons: authz, because there is no server and everything runs in the browser. Migrations and save format, because no game state is persisted: only settings are stored (src/app/settings-store.ts) and rewind snapshots are in memory only (src/app/rewind.ts); the new story.firstReview field starts as null in STORY_START. Two-writer shared state, because the sim is single-threaded and deterministic, with all changes made through id'd commands; idempotency is covered above. Rollback: revert commits 339243e, e008a64 and 5ff8630. This run changed no code."
+}

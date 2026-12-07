@@ -1,0 +1,28 @@
+{
+  "task": "T15",
+  "criteria": [
+    {
+      "id": "R58",
+      "tier": "adversarial",
+      "check": "At a station: STATIONS now lists the ledger (src/ui/stations.ts:15), and PLACEMENTS gives it its own desk and screen in the 3D garage by the roller door (src/view3d/stations.ts:56). Key 5 goes to it (DIGIT_STATION is built from STATIONS) and the desk wires its panel through the toggles map (src/ui/desk.ts:108, 131-136). The runner ran the desktop e2e test 'the ledger is a station in the garage: key 5, E at its desk, or the list open the ledger' and it passed (behavioural-7.log:59). The spawn point (-1.2, 2.2) is outside the ledger desk's box (x 0.4 to 2.0), so the new desk does not block it; view3d.test.ts checks this and passed in the unit run. In 2D desk mode: the same createDesk list holds the Ledger row and the Event feed row. By account: accountView/accountOptions over accountEntries/ledgerAccounts (src/ui/panels/ledger.ts, src/sim/explain.ts) give each account's running balance in BigInt. By payment: paymentTrails follows arrived, decided, captured, settled, reserveHeld, payout, refund, chargeback, fought, resolved and recovered. explain.e2e.ts passed on desktop, phone and iphone-webkit (log lines 38, 109, 181). The seeded sweep and the unit tests ran inside the 694-test unit run, which passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-21/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/desktop-3d.spec.ts",
+      "line": 219,
+      "criterion": "R58",
+      "claim": "The test that opens the ledger from its 3D station is skipped on the phone and iphone-webkit projects (log lines 128, 199), so tapping the ledger desk on touch is not exercised by this test. touch.spec.ts covers tapping stations in general.",
+      "repro": "grep -n 'ledger is a station' /home/user/float/.bridgie/runs/founder/reviewer-21/behavioural-7.log"
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

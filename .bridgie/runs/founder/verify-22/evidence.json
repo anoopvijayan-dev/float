@@ -1,0 +1,85 @@
+{
+  "task": "T16",
+  "criteria": [
+    {
+      "id": "R61",
+      "tier": "adversarial",
+      "check": "A new game starts with the tutorial on (src/main.ts:79, src/app/rewind.ts onNewGame passes tutorial:true). The welcome and one prompt per core job are defined in src/sim/tutorial.ts (PROMPTS). raisePrompt shows a job's prompt when the job is first there to do: a payment in the queue, a chargeback in the disputes queue, or 15:00 with settlement not yet run. Each prompt can be dismissed (dismissTutorialPrompt) and the whole tutorial skipped (skipTutorial), both in src/sim/core.ts handlers. Doing a job closes its step (followTutorial and JOB_OF in core.ts). The first payment approved has its chargeback moved to the approval day plus chargebackDelayDays=1 (approvePayment calls bringChargebackForward), staying within P3: a genuine payment gets a non-fraud reason and no refund. No game time passes while a prompt shows: tick returns early and stops where a prompt could appear (core.ts tick, msToNextPrompt), and the shell holds the pause (main.ts followTutorial). In 3D the pointer lock is released through setRunning(false). The runner ran the unit suite (744 passed; it includes tests/sim/tutorial*.test.ts) and e2e tests/sim/tutorial.e2e.ts, which passed on desktop, phone and iphone-webkit (behavioural-7.log lines 42, 45, 115, 116, 188, 196).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-22/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-22/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/tutorial.ts",
+      "line": 205,
+      "criterion": "R61",
+      "claim": "The tutorial's chargeback lands by day 2 only if a payment is approved on day 1. bringsChargebackForward fires on the first approval whenever it happens, and arrival is approvedDay + 1. A player who declines or holds every payment on day 1 meets the tutorial chargeback on day 3 or later, short of R61's 'arrives by day 2'.",
+      "repro": "Start a new game with the tutorial. Dismiss the welcome. Decline or hold every payment on day 1, then approve the first payment on day 2. disputes.scheduled shows that payment's arrivalDay = 3."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 117,
+      "criterion": "R61",
+      "claim": "Panels redraw only on the loop's frame (onFrame: desk.update), and the loop stops while the 'tutorial' pause is held. Commands still apply from panels that were already open when a prompt was raised, for example approving from the open Authorisation queue while the 15:00 settlement prompt shows. The panel stays stale until the prompt closes.",
+      "repro": "With the Authorisation queue open, let the clock reach 15:00 so the settlement prompt appears. Click Approve on a listed payment: the state changes, but the payment stays in the list until 'Show me' or 'Skip tutorial' is clicked."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

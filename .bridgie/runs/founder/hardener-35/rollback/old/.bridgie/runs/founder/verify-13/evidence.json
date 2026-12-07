@@ -1,0 +1,136 @@
+{
+  "task": "T10",
+  "criteria": [
+    {
+      "id": "R17",
+      "tier": "adversarial",
+      "check": "src/ui/hud.ts hudModel/ROWS: time, cutoff, next evidence deadline, cash, total reserve (sum of reserveHeld over merchants), collateral required vs held (collateralRequirement/collateralHeld), period ratio vs thresholds (currentRatio, thresholdsText); all derived from ledger/records each draw. Covered by tests/sim/hud.test.ts, bank.hud.test.ts and bank.e2e.ts (ran in all 3 browser projects per behavioural-7.log).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R37",
+      "tier": "adversarial",
+      "check": "src/sim/bank.ts collateralRequirement (3-day settled volume x band bps, min £500, band = higher of current period and last review) and settleCollateral called from core.ts runSettlement handler; difference posted collateral/cash; reasons first/volume/band explained by hud.ts collateralText. Sweep in bank.properties.test.ts checks every top-up against an independent book; idempotent duplicate command tested.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R38",
+      "tier": "adversarial",
+      "check": "bank.ts periodOfDay/periodRatio/ratioBand: chargebacks by arrivedDay over batch.paymentIds settled in period; exact integer threshold comparison at 65/90 bps; thresholds apply from 5 chargebacks; boundary tests 5/555, 5/556, 5/769, 5/770 in bank.test.ts.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R39",
+      "tier": "adversarial",
+      "check": "bank.ts reviewPeriod at the cutoff of the period's last day (core.ts endDay): pass/warning/fine/termination after 2 excessive in a row, with the figures stored in the review record and explained by hud.ts reviewText; fine posted fines/cash or run ended when short. Tested in bank.test.ts and bank.properties.test.ts.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R40",
+      "tier": "adversarial",
+      "check": "bank.ts settleCollateral/reviewPeriod/checkCash/endRun/runEndChain, core.ts:158 and :220, ui/gameover.ts, app/rewind.ts, main.ts wiring. Per-posting cash check falsely ends the run inside one netted settlement batch (finding 1); rewind to day 1 loses the company name (finding 2); the game-over DOM and rewind/new-game wiring are not exercised by any runner-run test.",
+      "result": "fail",
+      "artifact": null
+    },
+    {
+      "id": "P11",
+      "tier": "adversarial",
+      "check": "bank.properties.test.ts (150 seeded games) checks after every step that currentRatio and the HUD ratio text equal the book's chargebacks received over payments settled in the period, and that refund postings carry no chargebackFees/chargebackLosses lines; periodRatio counts only disputes.items and settlement batches, never refunds.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-13/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/sim/bank.ts",
+      "line": 382,
+      "criterion": "R40",
+      "claim": "checkCash ends the run at the first posting that takes cash below zero, and runSettlement posts each merchant's line separately (src/sim/settlement.ts:273-292, cash line gross - interchange - refunds). A merchant line with refunds exceeding captures, posted before another merchant's positive line, therefore ends the run although the settlement batch as a whole is a net credit to cash and cash can cover it.",
+      "repro": "State with cash £10.00 (setCash), merchant m1 with one pending £50.00 refund and no unsettled captures, merchant m2 with £100.00 of unsettled captures. Apply runSettlement: m1's posting takes cash to -£40.00, so checkCash (core.ts:158) sets runEnd cashShortfall with debit memo 'Settlement batch-1: <m1>...', although the batch nets about +£59 to cash before the collateral check."
+    },
+    {
+      "severity": "minor",
+      "file": "src/app/rewind.ts",
+      "line": 33,
+      "criterion": "R40",
+      "claim": "record() keeps only the first state seen at a day's open. main.ts creates DayStarts from the pre-title state, and the title's setCompanyName command lands at day 1 msIntoDay 0, so the kept day-1 start has companyName ''. Rewinding to day 1 drops the player's company name, and a later New game reuses the empty name.",
+      "repro": "Start with company name 'Acme'. End the run on day 1 or 2 (e.g. cash below the £500 collateral at the first settlement), then press Rewind: store.state.companyName === ''. bank.hud.test.ts 'keeps the first state seen at a day's open' asserts this behaviour."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/gameover.ts",
+      "line": 66,
+      "criterion": "R40",
+      "claim": "The end-of-run screen (createGameOver DOM, focus, rewind button label and hidden state) and main.ts's onRewind/onNewGame wiring are not exercised by any test the runner ran; only gameOverModel and DayStarts/store are unit-tested.",
+      "repro": "grep tests for createGameOver or onRewind: no matches. A DOM or e2e test reaching runEnd (e.g. a dev-only path) would prove it."
+    },
+    {
+      "severity": "minor",
+      "file": null,
+      "line": null,
+      "criterion": null,
+      "claim": "The producer's performance figures (0.13 ms per frame, 1.9 ms at 20k postings) and the 300-game rewind probe come from scripts in the producer's scratchpad that are not in the repo and were not run by the runner, so both claims are unproven. files_changed also names docs/play/assets/index-BlD6NYl2.js, which is not in the diff (the built asset is index-D508DWqI.js).",
+      "repro": "ls <scratchpad>/probe.ts and perf.ts in the worktree: absent. The runner logs contain no such run."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

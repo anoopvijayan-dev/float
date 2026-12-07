@@ -1,0 +1,2 @@
+# Generated build output (minified bundles): keep it out of text diffs so review prompts stay small.
+docs/**/assets/** -diff

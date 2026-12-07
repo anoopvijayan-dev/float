@@ -1,0 +1,68 @@
+{
+  "task": "T07",
+  "claims": [
+    {
+      "text": "R25/P3: an approved fraudulent payment always gets a fraud chargeback, a disputed genuine one a non-fraud chargeback (goods not received, not as described, duplicate processing, credit not processed) by the parameter weights, and no other payment does (declined, abandoned and undisputed genuine payments never). Each arrives at the open of approvalDay + a delay drawn from params: never on the approval day, never after windowDays. Boundaries tested exactly (delay 1 → day 2 not day 1; delay 12 → day 13 not day 12; a delay of 0 or 13 throws).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  37 passed (37)"
+    },
+    {
+      "text": "P3 property: a seeded sweep of 300 games of 18 days with random approve/decline/hold, settlement, accept, fight (including evidence the merchant cannot supply) and ticks checks after every step that no chargeback is on an uncaptured payment, on its approval day or after its window, that fraud reason ⇔ fraudulent payment, that no payment is charged back twice, that the ledger balances and the chargebackFees/chargebackLosses balances equal a book kept from the events, and that no open chargeback outlives its deadline. At the end, every due payment whose window has closed was charged back exactly once, and every fraud fight with the 3-D Secure result was won.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.sweep.test.ts --reporter verbose",
+      "proof_output": "disputes sweep seed 20261207: {\"arrived\":338,\"fraud\":315,\"nonFraud\":23,\"accepted\":89,\"fought\":165,\"won\":39,\"lost\":105,\"lostByDefault\":37,\"threeDsWins\":11}\n ✓ |unit| tests/sim/disputes.sweep.test.ts > chargebacks against the rules of P3 (seed 20261207, 300 games of 18 days) > raises chargebacks only where and when they may arrive, debits them at once, and resolves every one 707ms"
+    },
+    {
+      "text": "R27: when a chargeback arrives, one balanced posting debits chargebackLosses by the amount and chargebackFees by the fee (£20.00) and credits cash by both, at 09:00 that day. The chargeback joins the disputes queue with its reason, the original payment, approvedBy {by: 'player', day, minute}, heldBy, and deadlineDay = arrival + evidenceDays. The panel shows each of these in words (e.g. 'Day 5 · 17:00 (in 3 business days). Unanswered by then, it is lost by default.'), and the desk backlog shows the count and the first deadline.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts tests/sim/disputes-panel.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  48 passed (48)"
+    },
+    {
+      "text": "R28: before the deadline's cutoff the holder can accept (the loss stands, no posting) or fight with evidence chosen from what the merchant can supply. The 3-D Secure result is available exactly when the payment was authenticated; other kinds come by supply chance. Fights with no evidence, unknown kinds, repeated kinds or kinds the merchant cannot supply are refused. Win chance = base[reason] + sum(answer[reason][evidence]), capped at 100% (9,999 stays 9,999), and fraud + 3-D Secure result = 100%. A fight resolves at the open of day + fightResolveDays. A win posts cash +amount / chargebackLosses −amount, so cash ends at start − fee: the fee is not returned. The outcome is recorded either way, and the panel shows the win chance before fighting, fights waiting, and outcomes.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts -t \"responding to a chargeback|the win chance\"",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  12 passed | 25 skipped (37)"
+    },
+    {
+      "text": "R30: a chargeback still open at the cutoff of its deadline day becomes lostByDefault, with outcome {result: 'lostByDefault', day: deadlineDay, minute: 1020, text: 'lost by default: deadline missed', heldBy: 'player'} and a chargebackLostByDefault event that names the holder. A response just before that cutoff (17:59 → minute 1019) is still taken, and the chargeback stays open through the previous day's cutoff. A chargeback being fought is never lost by default. The panel says, for example, 'lost by default: deadline missed, held by you, at Day 5 · 17:00. £23.00 lost.'",
+      "proof_cmd": "npx vitest run --project unit tests/sim/disputes.test.ts -t \"evidence deadline\"",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  5 passed | 32 skipped (37)"
+    },
+    {
+      "text": "Mutation self-check: 27 hand mutations of the new code (> to >=, < to <=, +1 on the deadline, dropping the 100% cap, && to ||, the fee added to a win's return, min to max on the backlog). 26 are caught by the tests. The one survivor, left === 0 → left <= 0 in deadlineText, is equivalent: an open chargeback cannot be past its deadline.",
+      "proof_cmd": "python3 /tmp/claude-0/-home-user-float--bridgie-worktrees-founder-T07/22f19d9a-781d-427d-807e-1eaf65b7e789/scratchpad/mut.py",
+      "proof_output": "26 lines 'killed | …', 1 'SKIP const disputed = 0;', 1 'SURVIVED | left === 0 ? 'today' -> left <= 0 ? 'today'' (equivalent mutant); files restored after each run"
+    },
+    {
+      "text": "All the verify scripts pass: lint, typecheck, build, test:unit (389 tests), test:contracts (no files) and test:e2e. The e2e run includes the new disputes station check on desktop, phone and iPhone WebKit.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint: eslint . (no output); typecheck: tsc --noEmit (no output); build: '  CSP ok  notes/index.html'; test:unit: 'Test Files  34 passed (34) / Tests  389 passed (389)'; test:contracts: 'No test files found, exiting with code 0'; test:e2e: '123 passed (1.8m)', including tests/sim/disputes.e2e.ts on desktop, phone and iphone-webkit (run alone: '3 passed (3.0s)')"
+    }
+  ],
+  "files_changed": [
+    "src/sim/disputes.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/params/params.ts",
+    "src/ui/panels/disputes.ts",
+    "src/ui/desk.ts",
+    "src/style.css",
+    "scripts/build-notes.ts",
+    "tests/sim/disputes.test.ts",
+    "tests/sim/disputes-panel.test.ts",
+    "tests/sim/disputes.sweep.test.ts",
+    "tests/sim/disputes.e2e.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/payments.sweep.test.ts",
+    "tests/sim/settlement.sweep.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-BV-P-PMn.js",
+    "docs/play/assets/index-WUNusfwv.css",
+    "docs/play/assets/index-CK7VNHgK.js (deleted)",
+    "docs/play/assets/index-DaX-6mna.css (deleted)"
+  ],
+  "notes": "Files outside the listed touches, and why. (1) src/sim/core.ts: it is the only place commands and the day's open and cutoff are dispatched. It gains acceptChargeback and fightChargeback, calls scheduleChargeback on approve, and calls resolveFights/arriveChargebacks at the open and endDisputesDay at the cutoff. (2) scripts/build-notes.ts: the notes generator fails the build for any parameter without a note (P12), so the new params.disputes values have notes there. (3) src/ui/desk.ts and src/style.css: these wire the disputes station panel and its backlog, and style the cards (labels and checkboxes at least 44px). (4) Existing tests: params version 3→4; purity module list; the notes rows and values; the notes sweep's Params literal; the payments sweep now counts capture postings as those touching networkSettlement; and the settlement sweep's independent cash book now takes chargeback debits and win returns from the events. The last two are the only oracle changes. (5) docs/ is rebuilt output, as in earlier tasks.\n\nDesign choices. Chargebacks draw from their own seeded generator in state.disputes.rng, seeded from the game seed. This keeps the payments stream byte-identical whether or not a payment is charged back, so existing seeded tests are unaffected (R20 still holds: it is in the state). STATE_VERSION stays 1 because no save format has been released yet (T23); T23/T25 should count the disputes field in v1. Holder and approver are 'player' only, because staff arrive in T17/T18, which should widen the Holder type. The immediate debit comes from cash, with the amount in chargebackLosses and the fee in chargebackFees. The R31 waterfall (unsettled funds, then reserve, then cash) is T08's job and will move the source of the debit. Pre-arbitration (R29, T31) is not modelled: a won fight is final for now. P3's 'after its window has closed' is enforced by disputes.windowDays (12, matching reserves.fixedReleaseAfterDays) and a test that the delay ranges fit inside it.\n\nNo findings were passed to this run, so there are no dispositions."
+}

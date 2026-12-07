@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "grill",
+      "adapter": "claude-code",
+      "model": "opus",
+      "started_at": "2026-11-27T22:02:46Z",
+      "duration_s": 158,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 4,
+      "tokens_out": 15869,
+      "tokens_cache_read": 81749,
+      "tokens_cache_write": 31970,
+      "tokens_total": 129592,
+      "usd": 0.5895058
+    }
+  ]
+}

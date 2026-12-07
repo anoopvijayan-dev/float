@@ -20,8 +20,12 @@ export const DISPUTE_HISTORY_SHOWN = 5;
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
-export function holderText(holder: Holder): string {
-  return holder === 'player' ? 'you' : holder;
+/** Who held or decided something, as the panels name them: you, or a staff member by name and role. */
+export function holderText(holder: Holder, state: Pick<GameState, 'staff'>, params?: Params): string {
+  if (holder === 'player') return 'you';
+  const member = state.staff.members.find((m) => m.id === holder) ?? state.staff.former?.find((m) => m.id === holder);
+  if (member === undefined) return holder;
+  return params === undefined ? member.name : `${member.name} (${params.staff.roles[member.role].name.toLowerCase()})`;
 }
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -79,7 +83,7 @@ export function disputeRow(state: GameState, chargeback: Chargeback, params: Par
     fields: [
       { label: 'Reason', value: REASON_LABELS[chargeback.reason] },
       { label: 'Original payment', value: `${chargeback.paymentId}: ${formatMoney(chargeback.amount)} at ${merchant.name}${card}, approved ${formatGameTime(approved.day, approved.minute)}` },
-      { label: 'Approved by', value: capitalise(holderText(approved.by)) },
+      { label: 'Approved by', value: capitalise(holderText(approved.by, state)) },
       {
         label: 'Debited',
         value:
@@ -87,7 +91,7 @@ export function disputeRow(state: GameState, chargeback: Chargeback, params: Par
           `If it is lost, both are recovered from ${merchant.name}’s unsettled funds first, then its reserve, and only the rest from your cash.`,
       },
       { label: 'Evidence deadline', value: deadlineText(chargeback, state.clock.day, params) },
-      { label: 'Held by', value: capitalise(holderText(chargeback.heldBy)) },
+      { label: 'Held by', value: capitalise(holderText(chargeback.heldBy, state)) },
     ],
     evidence: chargeback.available.map((kind) => ({
       kind,
@@ -117,9 +121,9 @@ function outcomeText(state: GameState, c: Chargeback): string {
     case 'lost':
       return `${head}: fight lost on ${at}. ${recoveryText(c, merchant)}`;
     case 'accepted':
-      return `${head}: accepted by ${holderText(o.heldBy)} on ${at}. ${recoveryText(c, merchant)}`;
+      return `${head}: accepted by ${holderText(o.heldBy, state)} on ${at}. ${recoveryText(c, merchant)}`;
     case 'lostByDefault':
-      return `${head}: ${o.text}, held by ${holderText(o.heldBy)}, at ${at}. ${recoveryText(c, merchant)}`;
+      return `${head}: ${o.text}, held by ${holderText(o.heldBy, state)}, at ${at}. ${recoveryText(c, merchant)}`;
   }
 }
 

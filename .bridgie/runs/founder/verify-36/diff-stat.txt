@@ -1,0 +1,25 @@
+ docs/play/assets/index-BaML_g5d.js  | Bin 0 -> 800758 bytes
+ docs/play/assets/index-C_Rq4Ebq.css | Bin 11846 -> 0 bytes
+ docs/play/assets/index-Csf1M_px.js  | Bin 797977 -> 0 bytes
+ docs/play/assets/index-ckmknJBV.css | Bin 0 -> 15467 bytes
+ docs/play/index.html                |   4 +-
+ docs/record/index.html              |   2 +-
+ src/main.ts                         |  29 ++--
+ src/style.css                       | 153 +++++++++++++++++-
+ src/ui/desk.ts                      |  12 +-
+ src/ui/hud.ts                       | 194 ++++++++++++++++++++--
+ src/ui/layout.ts                    |  82 ++++++++++
+ src/ui/menu.ts                      |  13 +-
+ tests/app/hud-locator.ts            |  40 ++++-
+ tests/app/title-pause.e2e.ts        |  13 +-
+ tests/e2e/touch.spec.ts             |   2 +
+ tests/save/code.e2e.ts              |  10 +-
+ tests/save/core.e2e.ts              |   7 +-
+ tests/save/migrate.e2e.ts           |   3 +-
+ tests/sim/bank.e2e.ts               |   8 +-
+ tests/ui/layout.sweep.test.ts       | 124 +++++++++++++++
+ tests/ui/layout.test.ts             | 117 ++++++++++++++
+ tests/ui/slim-bar-sweep.e2e.ts      | 150 +++++++++++++++++
+ tests/ui/slim-bar-taps.e2e.ts       | 107 +++++++++++++
+ tests/ui/slim-bar.e2e.ts            | 310 ++++++++++++++++++++++++++++++++++++
+ 24 files changed, 1321 insertions(+), 59 deletions(-)

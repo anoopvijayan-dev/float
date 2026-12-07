@@ -1,0 +1,43 @@
+{
+  "task": "T40",
+  "criteria": [
+    {
+      "id": "R84",
+      "tier": "adversarial",
+      "check": "Layout: src/ui/layout.ts:20-22 layoutFor is compact when w<800 or h<500, written to html[data-layout] and followed on window and visualViewport resize (layout.ts:62-81). It is created once in main.ts:130 and passed to the desk HUD, which is used in 3D and in the 2D desk. Slim bar: style.css .hud is fixed at top: env(safe-area-inset-top) with height 56px and z-index 6. The bar holds the pause control plus Time, Cash and Settlement cutoff (hud.ts SLIM_ROWS) on two nowrap lines. Tap or click to expand: the toggle covers the bar under the pause control (hud.ts toggle, CSS inset:0, pause z-index 1). A second tap on the toggle collapses it. A tap outside collapses it, and a capture-phase pointerdown/pointerup/mouse/touchend/click swallow stops anything else acting. The 3D touch input (src/view3d/input/touch.ts:106-151) is pointer-based, so the swallow covers it. Starts collapsed: desk.collapseStatus() is called in play() at main.ts:354 (start and continue) and in loadCode at main.ts:342. Expanded state is a closure variable and is never stored. Company name moved to the pause menu as textContent (menu.ts). Runner behavioural-7.log shows slim-bar.e2e.ts (layout switch, 360px day 999 ±£99,999,999.99, expand/collapse, outside tap in 2D and 3D, fixed above an open panel and while scrolling, starts collapsed on continue), slim-bar-sweep.e2e.ts (2D and 3D) and slim-bar-taps.e2e.ts passing on desktop, phone and iphone-webkit (the 3D CDP tap test runs on Chromium only). Unit tier (104 files, 1636 tests) includes layout.test.ts and layout.sweep.test.ts. Minor gaps are listed in findings.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R87",
+      "tier": "adversarial",
+      "check": "statusWarnings (layout.ts:33-43) checks three things. Deadline: an open chargeback with deadlineDay <= today; a deadline is at that day's cutoff. Collateral: held < required. Ratio: ratio.applies && band !== 'standard', which compares exactly and covers the excessive case with nothing settled. warningLabel names one figure or gives 'N figures'. hud.ts show() draws the mark only while compact and folded, as a dt 'Warning' term with the label in a dd. The mark has a ⚠ sign and a solid border in CSS, so it does not rely on colour, and it sits on the bar's second line, so the bar is no taller. The toggle's aria-describedby points at it. Unit sweeps compare it with the full status's own text (seeds 87 and 88, all labels hit). slim-bar.e2e 'a folded figure in warning marks the bar' and the sweep passed on 3 projects in the runner log. Pre-arbitration deadlines are not modelled in src/sim yet, so they have nothing to cover.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/hud.ts",
+      "line": 270,
+      "criterion": "R84",
+      "claim": "The outside-tap swallow treats only an open <dialog> as a screen that replaces play. The first-review report (.report: a fixed div, z-index 8) and the game-over alertdialog (a div) are not <dialog> elements. The report is drawn over the expanded full status (z-index 6), so the player cannot see it. Their first tap on the report's buttons is silently eaten to fold a status they cannot see.",
+      "repro": "Phone profile: expand the status. Let time run until the first-review report appears; it is raised by the game, and expanding does not pause. Tap 'Keep playing' or a link. Nothing happens on the first tap, because pointerdown finds no dialog[open] ancestor, so it calls setExpanded(false) and stops the event. A second tap works."
+    },
+    {
+      "severity": "minor",
+      "file": "src/app/rewind.ts",
+      "line": 102,
+      "criterion": "R84",
+      "claim": "R84 says the status starts collapsed whenever a game is started. 'New game' and 'Rewind' on the end-of-run screen go through runEnd.onNewGame/onRewind (store.replace) and never call desk.collapseStatus(). Only play() and loadCode do (main.ts:342, 354). The expanded flag is also kept while in the full layout (hud.ts setExpanded), and in the full layout clicks do not collapse it.",
+      "repro": "Compact layout: expand the status. Resize to the full layout, where the expanded state is kept per R88. Let the run end and click 'New game' (or press Enter on it from the keyboard in compact). Resize back to compact. The new game's status shows expanded (aria-expanded=true)."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

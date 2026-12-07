@@ -6,7 +6,7 @@ describe('the 3D prompt', () => {
   const free = { locked: false, inView: null, hasWork: false, panel: null };
 
   it('asks for a click to look around while the pointer is free, and names the other ways to move', () => {
-    expect(promptText(free)).toBe('Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.');
+    expect(promptText(free)).toBe('Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.');
   });
 
   it('says how to walk and look, and that Esc pauses, once the pointer is captured', () => {

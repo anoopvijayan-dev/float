@@ -1,7 +1,8 @@
 // The title screen (R2), the pause menu and its rules (R16), the settings record and touch
 // targets (R6), driven through accessible roles and labels as the UI test contract says.
 import { expect, test, type Page } from '@playwright/test';
-import { hudValue } from './hud-locator.ts';
+import { expectCompanyName, hudValue } from './hud-locator.ts';
+import { skipTutorial } from './tutorial-skip.ts';
 
 const PREVIEW = '/off/play/';
 const LAUNCHED = '/on/';
@@ -20,7 +21,9 @@ const clock = (page: Page) => hudValue(page, 'Time');
 
 async function start(page: Page, name = '') {
   if (name !== '') await page.getByLabel('Company name (optional)').fill(name);
-  await page.getByRole('button', { name: 'Start' }).click();
+  // After a reload the game played before is saved, and the title offers a new game beside Continue (R65).
+  await page.getByRole('button', { name: /^(Start|New game)$/ }).click();
+  await skipTutorial(page);
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
 }
 
@@ -71,8 +74,9 @@ test.describe('title screen (R2)', () => {
     const input = page.getByLabel('Company name (optional)');
     await expect(input).toHaveAttribute('maxlength', '40');
     await start(page, '  <img src=x onerror=alert(1)> Ltd ');
-    await expect(page.locator('.company')).toHaveText('<img src=x onerror=alert(1)> Ltd');
+    await page.getByRole('button', { name: 'Pause' }).click();
     await expect(page.locator('.company img')).toHaveCount(0);
+    await expectCompanyName(page, '<img src=x onerror=alert(1)> Ltd');
   });
 
   // Verify finding: a refused name was dropped in silence and the once guard stopped a retry.
@@ -91,8 +95,9 @@ test.describe('title screen (R2)', () => {
     await expect(page.getByRole('region', { name: 'Status' })).toHaveCount(0);
     await input.fill('Acme Pay');
     await page.getByRole('button', { name: 'Start' }).click();
-    await expect(page.locator('.company')).toHaveText('Acme Pay');
+    await skipTutorial(page);
     await expect(clock(page)).toHaveText('Day 1 · 09:00');
+    await expectCompanyName(page, 'Acme Pay');
     await expectRunning(page);
     expect(errors).toEqual([]);
   });
@@ -101,7 +106,9 @@ test.describe('title screen (R2)', () => {
     await page.goto(PREVIEW);
     await page.getByLabel('Company name (optional)').fill('Garage Pay');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.company')).toHaveText('Garage Pay');
+    await skipTutorial(page, 'keyboard');
+    await page.keyboard.press('Escape');
+    await expectCompanyName(page, 'Garage Pay');
     await expectRunning(page);
   });
 });
@@ -283,9 +290,16 @@ test.describe('two tabs share one settings record', () => {
     // Tab B sees tab A's change without reloading.
     await expect(b.locator('html')).toHaveAttribute('data-view', '2d');
     await b.getByRole('slider', { name: /Field of view/ }).fill('90');
+    // WebKit hands one page's localStorage write to another page a moment later under load, so tab A
+    // must see B's change before it makes its own, as a person switching tabs would.
+    await expect
+      .poll(async () => JSON.parse((await a.evaluate(() => localStorage.getItem('float.founder.settings'))) ?? 'null')?.fov)
+      .toBe(90);
     await a.getByLabel('Render quality').selectOption('high');
-    const stored = await a.evaluate(() => localStorage.getItem('float.founder.settings'));
-    expect(JSON.parse(stored ?? 'null')).toEqual({ version: 1, desk2d: true, reducedMotion: false, fov: 90, quality: 'high', sound: false });
+    // Polled: under load the select's change event can land a moment after selectOption returns.
+    await expect
+      .poll(async () => JSON.parse((await a.evaluate(() => localStorage.getItem('float.founder.settings'))) ?? 'null'))
+      .toEqual({ version: 1, desk2d: true, reducedMotion: false, fov: 90, quality: 'high', sound: false });
     for (const p of [a, b]) await expect(p.locator('html')).toHaveAttribute('data-view', '2d');
   });
 });
@@ -307,19 +321,23 @@ test('a double tap on Start starts one game', async ({ page }) => {
   await page.goto(PREVIEW);
   await page.getByLabel('Company name (optional)').fill('Garage Pay');
   await page.getByRole('button', { name: 'Start' }).dblclick();
-  await expect(page.locator('.company')).toHaveText('Garage Pay');
+  await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Paused' }).locator('.company')).toHaveText('Garage Pay');
   expect(errors).toEqual([]);
 });
 
 test('every control on the title screen, menu and settings is at least 44 × 44 CSS px (R6)', async ({ page }, info) => {
   // Phones in portrait and landscape (Pixel 7 and iPhone 13 sizes); desktop as it is.
   const vp = info.project.use.viewport;
-  for (const viewport of info.project.use.isMobile && vp ? [vp, { width: vp.height, height: vp.width }] : [null]) {
+  const views = info.project.use.isMobile && vp ? [vp, { width: vp.height, height: vp.width }] : [null];
+  for (const [round, viewport] of views.entries()) {
     if (viewport !== null) await page.setViewportSize(viewport);
     await page.goto(PREVIEW);
-    const targets = [page.getByRole('button', { name: 'Start' }), page.getByLabel('Company name (optional)')];
+    // The second time round the first game is saved, so the title offers Continue and New game (R65).
+    const targets = [page.getByRole('button', { name: /^(Start|New game)$/ }), page.getByLabel('Company name (optional)')];
+    if (round > 0) targets.push(page.getByRole('button', { name: 'Continue' }));
     for (const t of targets) await expectTarget(t);
     await start(page);
     await expectTarget(page.getByRole('button', { name: 'Pause' }));

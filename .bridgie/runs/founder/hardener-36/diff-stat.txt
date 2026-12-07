@@ -1,0 +1,22 @@
+ docs/play/assets/index-C2H4SbHo.css | Bin 10470 -> 0 bytes
+ docs/play/assets/index-TuaDt_U_.js  | Bin 0 -> 794822 bytes
+ docs/play/assets/index-eCZv0uow.css | Bin 0 -> 11793 bytes
+ docs/play/assets/index-i-cXntVr.js  | Bin 770468 -> 0 bytes
+ docs/play/index.html                |   4 +-
+ docs/record/index.html              |   4 +-
+ src/main.ts                         |  38 +++-
+ src/save/code.ts                    | 192 +++++++++++++++++
+ src/save/schema/kit.ts              | 187 +++++++++++++++++
+ src/save/schema/state.ts            | 400 ++++++++++++++++++++++++++++++++++++
+ src/save/serialise.ts               |  58 +-----
+ src/save/validate.ts                |  32 +++
+ src/style.css                       |  11 +
+ src/ui/menu.ts                      |  17 +-
+ src/ui/save-code.ts                 | 175 ++++++++++++++++
+ tests/save/code.e2e.ts              | 184 +++++++++++++++++
+ tests/save/code.fake-dom.ts         |  82 ++++++++
+ tests/save/code.panel.test.ts       | 183 +++++++++++++++++
+ tests/save/code.properties.test.ts  | 134 ++++++++++++
+ tests/save/code.schema.test.ts      | 251 ++++++++++++++++++++++
+ tests/save/code.test.ts             | 250 ++++++++++++++++++++++
+ 21 files changed, 2145 insertions(+), 57 deletions(-)

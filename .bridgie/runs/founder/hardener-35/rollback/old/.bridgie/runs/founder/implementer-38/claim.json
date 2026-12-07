@@ -1,0 +1,49 @@
+{
+  "task": "T21",
+  "claims": [
+    {
+      "text": "R62: the core raises the first-review report at the first sponsor bank review held at or after the day of the first incident (boundaries tested: same day raises, earlier review does not, later review not chosen, raised once, none when the run has ended); its figures (volume, margin, losses by reason category net of recoveries/wins plus fines, ratio via the review, reserves, collateral held and required, costliest mistake) are the ledger's as at the review's cutoff, with exact expected values; keepPlaying closes it, is refused when none shows and is idempotent by id.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/first-review.test.ts tests/ui/report.test.ts tests/site/notes-params.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  446 passed (446)"
+    },
+    {
+      "text": "P13 and R46: over 60 seeded seeds, a prompted-only player and a diligent player are each offered the first hire by the end of day 3, see the first staff mistake within 2 business days of the hire, reach the report (figures matching an independent read of the ledger) and keep playing. Estimated cold-player time (game time plus stated reading estimates): first hire median 4.67 min, max 8.33 min; report max 15.67 min. These meet 8/12/25 min at the current params, so no param was changed.",
+      "proof_cmd": "npx vitest run --project unit tests/bot --silent=false 2>&1 | grep -E 'bot balance|Tests '",
+      "proof_output": "bot balance (prompted): first hire median 4.67 min, max 8.33; report median 9.67 min, max 15.67; days played 6–9; ...\nbot balance (diligent): first hire median 4.67 min, max 4.67; report median 9.67 min, max 9.67; days played 6–6; ...\n      Tests  14 passed (14)"
+    },
+    {
+      "text": "P12: every leaf of the parameter file (400+) appears in the notes row that covers it in one of the game's display formats (a 0 evidence weight is checked as that evidence being omitted from its reason's list), and changing any numeric leaf changes exactly its own row.",
+      "proof_cmd": "npx vitest run --project unit tests/site/notes-params.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  415 passed (415)"
+    },
+    {
+      "text": "R59/R62 in a real browser (desktop, Pixel 7, iPhone WebKit): after the first hire and the first mistake, the report dialog shows every figure under its term, stops game time, links the model notes in a new tab (/off/notes/) and Keep playing resumes the same run.",
+      "proof_cmd": "npx playwright test tests/ui/report.e2e.ts",
+      "proof_output": "✓ [desktop] ... (15.0s)\n✓ [phone] ... (22.5s)\n✓ [iphone-webkit] ... (10.5s)\n3 passed (28.0s)"
+    },
+    {
+      "text": "No regressions: lint, typecheck, build, the unit suite and the full e2e suite pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint ok\ntypecheck ok\nCSP ok  play/index.html / index.html / notes/index.html\nTest Files  84 passed (84)\n      Tests  1399 passed (1399)\ne2e: 41 skipped, 196 passed (21.6m), exit 0"
+    }
+  ],
+  "files_changed": [
+    "src/sim/story.ts",
+    "src/sim/core.ts",
+    "src/ui/report.ts",
+    "src/main.ts",
+    "src/app/pause.ts",
+    "src/style.css",
+    "docs/play/index.html",
+    "docs/play/assets/index-DE97fQxR.js",
+    "docs/play/assets/index-DPi1CDLJ.css",
+    "tests/app/pause.test.ts",
+    "tests/bot/player.ts",
+    "tests/bot/playthrough.test.ts",
+    "tests/sim/first-review.test.ts",
+    "tests/site/notes-params.test.ts",
+    "tests/ui/report.test.ts",
+    "tests/ui/report.e2e.ts"
+  ],
+  "notes": "Committed as 339243e on bridgie-task/founder/T21. Outside the listed touches, needed to wire the report in: src/sim/core.ts (keepPlaying command; tick calls noteFirstReview), src/main.ts (mounts the report and holds a new 'report' pause reason), src/app/pause.ts plus tests/app/pause.test.ts (that test enumerates the pause reasons), src/style.css, and the rebuilt docs/play. New unit and e2e tests are in tests/sim and tests/ui beside the code they cover. StoryState.firstReview is optional (STORY_START sets null) so existing tests that build story state by hand still typecheck. 'First staff mistake' is taken as the first incident (the first staff decision that cost money); a review on the same day counts because reviews come at the cutoff. Losses by cause means chargebacks by reason category net of merchant recoveries and won fights, plus sponsor bank fines; the total reconciles with the chargebackLosses, chargebackFees and fines ledger balances. Time in the core is not stopped by the report; the shell pauses it, as for the hiring screen. Parameter tuning: the bots show the current params meet R46 and P13, so params.ts is unchanged. Bot timings use stated reading estimates (READING_MS in tests/bot/player.ts); only the cold play test proves R46. Share, build record and LinkedIn links on the report are R63 (T22), not done here. The notes page leaves out evidence that adds 0%; the P12 test checks those zeros as omissions. During testing, an e2e run of mine that hit the tool timeout left its own static server on port 4173 (cwd was this worktree); I killed it and reran the suite to completion."
+}

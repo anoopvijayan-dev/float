@@ -1,0 +1,18 @@
+ src/app/autosave.ts                |  71 +++++++++++
+ src/app/rewind.ts                  |   6 +
+ src/main.ts                        |  46 +++++--
+ src/save/load.ts                   |  93 ++++++++++++++
+ src/save/serialise.ts              | 160 ++++++++++++++++++++++++
+ src/save/slots.ts                  | 100 +++++++++++++++
+ src/save/storage.ts                |  41 ++++++
+ src/style.css                      |  17 ++-
+ src/ui/continue.ts                 | 123 ++++++++++++++++++
+ tests/app/title-pause.e2e.ts       |  10 +-
+ tests/e2e/motion.spec.ts           |   3 +-
+ tests/save/core.autosave.test.ts   | 156 +++++++++++++++++++++++
+ tests/save/core.e2e.ts             | 175 ++++++++++++++++++++++++++
+ tests/save/core.properties.test.ts | 135 ++++++++++++++++++++
+ tests/save/core.serialise.test.ts  | 148 ++++++++++++++++++++++
+ tests/save/core.slots.test.ts      | 248 +++++++++++++++++++++++++++++++++++++
+ tests/save/memory-storage.ts       |  24 ++++
+ 17 files changed, 1536 insertions(+), 20 deletions(-)

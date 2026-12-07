@@ -11,6 +11,12 @@ import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
 import { createRng, type RngState } from './rng.ts';
 import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
+import { createStaff, type StaffState } from './staff/hiring.ts';
+import { EMPTY_INCIDENTS, type IncidentsState } from './staff/incidents.ts';
+import { EMPTY_PAYROLL, type PayrollState } from './staff/payroll.ts';
+import { createWork, type WorkState } from './staff/work.ts';
+import { STORY_START, type StoryState } from './story.ts';
+import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
 export const STATE_VERSION = 1;
@@ -38,17 +44,34 @@ export interface GameState {
   readonly refunds: RefundsState;
   /** The sponsor bank: collateral assessments, monitoring reviews and the run's end (R37–R40). */
   readonly bank: BankState;
+  /** The tutorial's prompts and progress (R61). */
+  readonly tutorial: TutorialState;
+  /** Hiring: the core jobs done, when hiring unlocked, the candidates on offer and the staff hired (R45, R47). */
+  readonly staff: StaffState;
+  /** Every payday's salaries (R47). */
+  readonly payroll: PayrollState;
+  /** Staff rules, every staff decision with the rule behind it, and escalations to the player (R48–R51, R54). */
+  readonly work: WorkState;
+  /** Incidents raised when staff decisions cost money, the responses to them, coaching and leavers (R53). */
+  readonly incidents: IncidentsState;
+  /** The first hire's guaranteed costly mistake (R52). */
+  readonly story: StoryState;
   /** Ids of every command already applied, oldest first (R21). */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
   readonly companyName: string;
 }
 
+export interface NewGameOptions {
+  /** Whether the game starts with the tutorial (R61). The shell's new games do; tests of other systems need not. */
+  readonly tutorial?: boolean;
+}
+
 /**
  * A new game: day 1 at 09:00, the founder's starting cash paid in through the ledger, the starting
  * merchants signed up, and day 1's payments scheduled.
  */
-export function createInitialState(seed: number, params: Params): GameState {
+export function createInitialState(seed: number, params: Params, options: NewGameOptions = {}): GameState {
   const started = createStartingMerchants(createRng(seed), params.merchants, params.reserves);
   const amount = params.money.startingCashPence;
   const { ledger } = post(EMPTY_LEDGER, {
@@ -75,6 +98,12 @@ export function createInitialState(seed: number, params: Params): GameState {
     disputes: createDisputes(seed),
     refunds: createRefunds(seed),
     bank: EMPTY_BANK,
+    tutorial: options.tutorial === true ? TUTORIAL_START : TUTORIAL_OFF,
+    staff: createStaff(seed),
+    payroll: EMPTY_PAYROLL,
+    work: createWork(seed),
+    incidents: EMPTY_INCIDENTS,
+    story: STORY_START,
     appliedCommandIds: [],
     companyName: '',
   };

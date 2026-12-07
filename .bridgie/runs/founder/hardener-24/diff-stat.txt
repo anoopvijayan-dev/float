@@ -1,0 +1,37 @@
+ docs/notes/index.html                              |   12 +-
+ docs/play/assets/index-BXf8AzHA.js                 | 4225 --------------------
+ docs/play/assets/index-ChPwubQv.js                 | 4225 ++++++++++++++++++++
+ .../{index-C5QGIhNw.css => index-D4xkO3Cz.css}     |    2 +-
+ docs/play/index.html                               |    4 +-
+ scripts/build-notes.ts                             |   60 +
+ src/main.ts                                        |    4 +
+ src/params/params.ts                               |   40 +-
+ src/sim/core.ts                                    |   45 +-
+ src/sim/disputes.ts                                |   27 +-
+ src/sim/payments.ts                                |   16 +-
+ src/sim/settlement.ts                              |   11 +-
+ src/sim/staff/mistakes.ts                          |   76 +
+ src/sim/staff/rules.ts                             |  329 ++
+ src/sim/staff/stations/auth.ts                     |   63 +
+ src/sim/staff/stations/disputes.ts                 |   83 +
+ src/sim/staff/stations/settlement.ts               |   51 +
+ src/sim/staff/work.ts                              |  365 ++
+ src/sim/state.ts                                   |    4 +
+ src/style.css                                      |   14 +
+ src/ui/desk.ts                                     |   61 +-
+ src/ui/feed.ts                                     |   12 +-
+ src/ui/panels/disputes.ts                          |   16 +-
+ src/ui/panels/escalations.ts                       |  158 +
+ src/ui/panels/ledger.ts                            |   10 +-
+ src/ui/rules-builder.ts                            |  521 +++
+ tests/sim/bank.fixtures.ts                         |    8 +-
+ tests/sim/core.test.ts                             |    2 +-
+ tests/sim/params.test.ts                           |    2 +-
+ tests/sim/rules-builder.test.ts                    |  217 +
+ tests/sim/rules.e2e.ts                             |  122 +
+ tests/sim/rules.properties.test.ts                 |  183 +
+ tests/sim/rules.test.ts                            |  243 ++
+ tests/sim/rules.work.test.ts                       |  380 ++
+ tests/site/notes.sweep.test.ts                     |    1 +
+ tests/site/notes.test.ts                           |   22 +-
+ 36 files changed, 7320 insertions(+), 4294 deletions(-)

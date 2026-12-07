@@ -1,0 +1,11 @@
+{
+  "id": "B12",
+  "name": "Ben",
+  "age": 52,
+  "segment": "Fintech-adjacent reader: compliance, sales, recruiter or founder who does not work in payments",
+  "income": 44100,
+  "behaviour": "Phone clicker who bounces",
+  "how": "Taps the link inside LinkedIn's in-app browser. Leaves if the first screen loads slowly, the touch controls are awkward or there is a sign-up wall.",
+  "habit": "Shares useful explainers in team Slack or Teams rather than reposting in public.",
+  "objection": "It will not work properly on my phone inside the LinkedIn app."
+}

@@ -17,6 +17,8 @@ export interface SettingsPanelOptions {
   readonly devicePrefersReducedMotion: boolean;
   /** Storage works, so changes are remembered on this device. */
   readonly remembered: boolean;
+  /** What the 3D view draws now, in words, or null with no 3D view (R10). */
+  readonly renderQuality?: string | null;
   readonly onChange: <K extends SettingKey>(key: K, value: Settings[K]) => void;
 }
 
@@ -100,7 +102,8 @@ export function createSettingsPanel(doc: Document, options: SettingsPanelOptions
   const qualityLabel = doc.createElement('label');
   qualityLabel.htmlFor = quality.id;
   qualityLabel.textContent = 'Render quality';
-  const qualityNote = hint('Automatic lowers detail to keep the 3D view smooth.');
+  const now = options.renderQuality ?? null;
+  const qualityNote = hint(`Automatic lowers detail to keep the 3D view smooth.${now === null ? '' : ` Now drawing at ${now}.`}`);
   quality.setAttribute('aria-describedby', qualityNote.id);
   quality.addEventListener('change', () => change('quality', quality.value as Quality));
   qualityRow.append(qualityLabel, quality, qualityNote);

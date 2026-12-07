@@ -1,0 +1,16 @@
+ docs/play/assets/index-A5O4k-x3.js  | 4225 -----------------------------------
+ docs/play/assets/index-BDJQQ5jS.css |    1 +
+ docs/play/assets/index-DjG790DH.js  | 4225 +++++++++++++++++++++++++++++++++++
+ docs/play/assets/index-KCvZfGdI.css |    1 -
+ docs/play/index.html                |    4 +-
+ src/main.ts                         |   15 +
+ src/style.css                       |    1 +
+ src/ui/desk.ts                      |   30 +-
+ src/ui/panels/board.ts              |  247 ++
+ src/view3d/board.ts                 |  122 +
+ src/view3d/scene.ts                 |   40 +-
+ tests/e2e/board-3d.spec.ts          |  104 +
+ tests/ui/board.e2e.ts               |   78 +
+ tests/ui/board.sweep.test.ts        |  209 ++
+ tests/ui/board.test.ts              |  296 +++
+ 15 files changed, 5359 insertions(+), 4239 deletions(-)

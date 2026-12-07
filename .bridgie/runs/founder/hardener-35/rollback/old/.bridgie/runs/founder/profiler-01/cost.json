@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "profiler",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-27T22:25:42Z",
+      "duration_s": 62,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 4,
+      "tokens_out": 6587,
+      "tokens_cache_read": 90037,
+      "tokens_cache_write": 36305,
+      "tokens_total": 132933,
+      "usd": 0.4402034
+    }
+  ]
+}

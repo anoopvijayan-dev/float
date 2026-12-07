@@ -1,0 +1,92 @@
+{
+  "task": "T41",
+  "criteria": [
+    {
+      "id": "R85",
+      "tier": "adversarial",
+      "check": "Clear area and bottom strip: compact.css places .bottom-strip fixed against --strip-bottom (safe-area + --vv-bottom from layout.ts:visualViewportInset/createLayout), stick in the bottom/right quarter; sheets-check.ts hit-tests and paint-checks the clear area at P16 corners, passing on desktop, phone and iphone-webkit (behavioural-7.log). Drag-look and click-capture tests (touch.spec.ts:314, desktop-3d.spec.ts:263) run only after the tutorial is skipped. But while a game-raised tutorial prompt merely waits in the notice slot (nothing the player opened showing), main.ts:252 holds pause ('tutorial'), main.ts:360 sets view.setRunning(false), so TouchControls.sync (src/view3d/input/touch.ts:163) hides the stick and the canvas pointerdown handler (touch.ts:127) ignores drags. The stick is not drawn or responsive, and a drag in the clear area does not look. The sweep in sheets.e2e.ts:73 and notice-slot.e2e.ts:62 passes only because it calls overViewProblems(..., stickAway=true), which skips this check.",
+      "result": "fail",
+      "artifact": null
+    },
+    {
+      "id": "R86",
+      "tier": "adversarial",
+      "check": "Stations control in the bottom strip with backlog total (stations.ts:stationsBacklog/backlogTotal, desk.ts update), unit and sweep tests passed. Station list, panels and books open as sheets below the bar with their own Close (desk.ts sheetCloseButton/toggleButton, compact.css), and picking a station swaps the list for its panel (desk.ts panelSet); sheets.e2e.ts:89 passed on 3 projects. Notice slot (notice.ts createNoticeSlot) queues tutorial, hire, incident, bank (two notices), time and save notices one at a time with a count, kind-then-newest, as role=status, opening on tap; notice-slot.e2e.ts and the sweep passed. Gap: event feed entries, which R86 names as game-raised content for the slot, are never raised into it (main.ts:261-267 adds no feed source), and no later task in tasks.json covers it. The R85 failure (a waiting prompt freezes the view) also affects R86's 'world usable while items wait'.",
+      "result": "not_proven",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-37/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/main.ts",
+      "line": 252,
+      "criterion": "R85",
+      "claim": "A tutorial prompt that only waits, unopened, in the compact notice slot still holds game time. The 3D view stops running, so on a touch device the stick is hidden (touch.ts:163 sync), drags in the clear area are ignored (touch.ts:127, hooks.active() false), and on desktop a click in the clear area does not capture the pointer. R85 requires the stick to be uncovered and responsive and a drag in the clear area to look whenever nothing the player opened is showing. P16 requires the stick to be topmost at its centre 'with any number of game-raised items waiting'. The new tests hide this by passing stickAway=true to overViewProblems (tests/ui/sheets.e2e.ts:73, tests/ui/notice-slot.e2e.ts:62,70). This is the first screen of every new game on a phone, and the state recurs at each tutorial step ('Review a payment', 'Respond to a chargeback').",
+      "repro": "Phone project (Pixel 7), /off/play/, tap Start. Do not open the 'Your first day' notice. Evaluate document.querySelector('.stick').hidden: it is true. Drag at (0.4w, 0.4h) by 100 px: the canvas screenshot does not change. Equivalently, call overViewProblems(page, true) without stickAway: it reports 'no stick'."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 261,
+      "criterion": "R86",
+      "claim": "R86 lists 'an event feed entry' as game-raised content that SHALL appear in the notice slot. No feed source is added to the slot, so new feed entries (chargebacks, recoveries, reserve holds and releases) never surface there. The task title omits feed entries, and no later task in tasks.json picks them up. The producer's note (3) acknowledges the gap but defers it to T15+, which already exists and does not mention the slot.",
+      "repro": "grep -n 'noticeSlot.add' src/main.ts: only save, tutorial, hire, incident, time and bank notices are added. Play to a chargeback in the compact 3D layout: the feed gains an entry and the slot shows nothing new for it."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

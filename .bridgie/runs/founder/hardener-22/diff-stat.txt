@@ -1,0 +1,36 @@
+ docs/notes/index.html                              |   4 +-
+ .../{index-CLv70K8V.js => index-BYsKo4MD.js}       |  66 +--
+ docs/play/assets/index-C9UdxkUl.css                |   1 -
+ docs/play/assets/index-ChsjV9Yk.css                |   1 +
+ docs/play/index.html                               |   4 +-
+ scripts/build-notes.ts                             |  12 +
+ src/app/rewind.ts                                  |   2 +-
+ src/main.ts                                        |  26 +-
+ src/params/params.ts                               |  16 +-
+ src/sim/core.ts                                    |  89 ++-
+ src/sim/state.ts                                   |  11 +-
+ src/sim/tutorial.ts                                | 231 ++++++++
+ src/style.css                                      |  13 +-
+ src/ui/tutorial.ts                                 | 110 ++++
+ tests/app/title-pause.e2e.ts                       |  15 +-
+ tests/app/tutorial-skip.ts                         |  13 +
+ tests/e2e/desktop-3d.spec.ts                       |   2 +
+ tests/e2e/fallback.spec.ts                         |   2 +
+ tests/e2e/motion.spec.ts                           |   3 +
+ tests/e2e/touch.spec.ts                            |   2 +
+ tests/sim/bank.e2e.ts                              |   2 +
+ tests/sim/core.test.ts                             |   2 +-
+ tests/sim/desk.e2e.ts                              |   3 +
+ tests/sim/disputes.e2e.ts                          |   2 +
+ tests/sim/explain.e2e.ts                           |   2 +
+ tests/sim/params.test.ts                           |   2 +-
+ tests/sim/payments.e2e.ts                          |   2 +
+ tests/sim/purity.test.ts                           |   2 +-
+ tests/sim/settlement.e2e.ts                        |   3 +
+ tests/sim/tutorial-prompt.test.ts                  |  44 ++
+ tests/sim/tutorial.e2e.ts                          |  72 +++
+ tests/sim/tutorial.test.ts                         | 595 +++++++++++++++++++++
+ tests/site/notes.e2e.ts                            |   5 +
+ tests/site/notes.sweep.test.ts                     |   1 +
+ tests/site/notes.test.ts                           |   6 +-
+ 35 files changed, 1300 insertions(+), 66 deletions(-)

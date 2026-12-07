@@ -1,0 +1,13 @@
+{
+  "inputs": [
+    "bet",
+    "living_spec",
+    "gotchas",
+    "repo_readonly"
+  ],
+  "missing": [
+    "requirements",
+    "design",
+    "agents_md"
+  ]
+}

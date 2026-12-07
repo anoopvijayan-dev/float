@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "evidence",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-27T22:30:51Z",
+      "duration_s": 51,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 2,
+      "tokens_out": 4067,
+      "tokens_cache_read": 28692,
+      "tokens_cache_write": 29373,
+      "tokens_total": 62134,
+      "usd": 0.3220704
+    }
+  ]
+}

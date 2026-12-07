@@ -12,6 +12,8 @@ import { currentRatio, periodOfDay } from '../../src/sim/bank.ts';
 import { applyCommand, tick, type SimEvent } from '../../src/sim/core.ts';
 import { balance, trialBalance } from '../../src/sim/ledger.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
+// The run can end only after the first hire (R41); these tests are about how it ends.
+import { hired } from './bank.fixtures.ts';
 import { hudModel, ratioText } from '../../src/ui/hud.ts';
 
 const SEED = 20261128;
@@ -52,7 +54,7 @@ describe(`sponsor bank against an independent book (seed ${SEED}, ${GAMES} games
     const stats = { steps: 0, topUps: 0, volumeTopUps: 0, bandTopUps: 0, refunds: 0, pass: 0, warning: 0, fine: 0, termination: 0, shortfalls: 0, applied: 0, notApplied: 0 };
     for (let g = 0; g < GAMES; g++) {
       const p = [PARAMS, HOT, WIDE][g % 3];
-      let s: GameState = createInitialState(int(r, 1, 0xffff_ffff), p);
+      let s: GameState = hired(createInitialState(int(r, 1, 0xffff_ffff), p));
       const approveShare = 0.5 + r() / 2;
       const days = int(r, 4, 12);
       // The book.

@@ -1,0 +1,15 @@
+{
+  "card": "B11",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "It's free and it shows me how this engineer thinks about the whole pipeline, so I'll play one round and read the decision record without saying anything. I'm judging the person, not looking for a game.",
+  "objection": "The pitch says the flows are 'modelled on' how auth, chargebacks, settlement and reserves work, but nothing tells me how closely. I don't know if it handles auth vs capture, dispute stages and network time limits, settlement delays or rolling reserves, or if it's a simplified toy.",
+  "would_flip": "If one of the core flows, say chargebacks or reserves, turns out to be just a timer with a penalty and the decision record never explains that simplification, I close the tab and never follow up.",
+  "prices": {
+    "too_cheap": 0,
+    "bargain": 3,
+    "getting_expensive": 10,
+    "too_expensive": 20
+  }
+}

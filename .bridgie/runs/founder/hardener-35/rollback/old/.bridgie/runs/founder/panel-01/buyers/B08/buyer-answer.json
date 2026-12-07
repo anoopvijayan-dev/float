@@ -1,0 +1,15 @@
+{
+  "card": "B08",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "Chargebacks and reserves are literally my day job, so I'd save the post and try it once at lunch on desktop. If it asks me to sign up or my run is gone when I come back, that's the end of it.",
+  "objection": "The pitch never says whether I need an account, whether it tracks me, or whether my progress is saved between sessions. I only come back to things that remember where I was.",
+  "would_flip": "One line in the post: 'no account, no tracking, progress saves in your browser'. That gets me coming back every lunch instead of trying it once.",
+  "prices": {
+    "too_cheap": 0.5,
+    "bargain": 2,
+    "getting_expensive": 6,
+    "too_expensive": 12
+  }
+}

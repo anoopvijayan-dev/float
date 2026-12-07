@@ -1,0 +1,85 @@
+{
+  "task": "T15",
+  "criteria": [
+    {
+      "id": "R58",
+      "tier": "adversarial",
+      "check": "By account: src/ui/panels/ledger.ts accountView/accountOptions over src/sim/explain.ts accountEntries/ledgerAccounts lists every account with running balance (tests explain.test.ts, explain-views.test.ts; sweep checks every account and the zero sum). By payment: paymentTrails in explain.ts follows arrived->decided->captured->settled->reserveHeld->payout->refund->chargeback->fought->resolved->recovered, each step with its posting; paymentOptions lists every arrived payment. 2D desk: src/ui/desk.ts adds Ledger and Event feed rows; tests/sim/explain.e2e.ts passed on desktop, phone and iphone-webkit (behavioural-7.log lines 38, 108, 179). 'At a station': src/ui/stations.ts defines only authorisation, disputes, settlement and applications, so the ledger opens only from the station list, never from a station in the 3D garage.",
+      "result": "not_proven",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-20/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-20/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/ui/stations.ts",
+      "line": 9,
+      "criterion": "R58",
+      "claim": "R58 requires the ledger view 'at a station', but there is no ledger station: STATIONS has four ids and none is the ledger. The ledger is a row in the station list only. The producer flags this as an open product call; until the owner accepts the list row as a station, the requirement is not met.",
+      "repro": "In 3D, walk the garage or press 1-4: no station opens the ledger. It opens only from the 'Open Ledger' button in the station list."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/feed.ts",
+      "line": 78,
+      "criterion": null,
+      "claim": "Reserve hold and release feed entries do not say who ran the settlement that caused them (R57 asks for the original decision and who made it). The producer already raised this; it is not part of R58.",
+      "repro": "feedEntries(story()): the hold-1:held entry names batch-1 but not who ran it."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

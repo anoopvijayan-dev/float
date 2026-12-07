@@ -1,0 +1,92 @@
+{
+  "task": "T22",
+  "criteria": [
+    {
+      "id": "R63",
+      "tier": "adversarial",
+      "check": "Report and pause menu both render createLinks + createShareControl (src/ui/report.ts createReport; src/ui/menu.ts showMain). Notes link via notesLink, record link via recordHref ('../record/' before launch, 'record/' after; src/ui/share.ts:27-29), both target=_blank so the run is kept. Share: shareResult tries navigator.share, then clipboard.writeText, then a read-only textarea (share.ts:72-90); shareText holds day, cash, staff count, the typed company name (or 'My payments company') and optional first-review outcome, ending with GAME_URL, which matches the site root used by docs/index.html:12. Runner e2e record.e2e.ts:82/107/116/129/144 and report.e2e.ts:54 passed on desktop, phone and iphone-webkit (behavioural-7.log lines 55-63, 142-150, 228-236); share.test.ts in passing unit tier. GAP: the 'maker's LinkedIn profile' link is MAKER_LINKEDIN_URL = 'https://www.linkedin.com/' (src/ui/share.ts:20), LinkedIn's home page, not the maker's profile; no profile URL exists anywhere in the repository (only a third party's in research.md).",
+      "result": "fail",
+      "artifact": "src/ui/share.ts:20"
+    },
+    {
+      "id": "R64",
+      "tier": "adversarial",
+      "check": "scripts/build.ts calls writeRecord inside the locked build and audits docs/record/index.html (build log: 'CSP ok record/index.html'). site/record/publish.json lists bet, decision log, requirements, design, test results and acceptance (optional), strictly validated to .bridgie/ paths (parsePublishList). renderDecisions drops D14/D21 entries; leaveOutMarkdown drops D14/D21-led list items/rows and 'LinkedIn analytics' sections; renderRecord runs findLeaks over every left-out decision's context/options/answer and removed section lines and throws before writing, and writeRecord removes docs/record first so a failed build leaves no record. Committed docs/record/index.html: the bet's open questions and decision log skip D14 and D21; remaining D14/D21 mentions are only id references (left-out sentence, R64 text, D18/D29 questions, design). CSP meta and noindex present, no <script> (no-debug.test.ts asserts). record.test.ts (38 tests incl. seeded sweeps) in passing unit tier; record.e2e.ts:59 passed on all three projects for launch off and on.",
+      "result": "pass",
+      "artifact": "docs/record/index.html"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-31/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/ui/share.ts",
+      "line": 20,
+      "criterion": "R63",
+      "claim": "R63 requires a link to the maker's LinkedIn profile on the report and pause menu, but MAKER_LINKEDIN_URL is 'https://www.linkedin.com/' (LinkedIn home), so the link labelled 'The maker on LinkedIn' does not reach the maker's profile. The tests only assert the href starts with https://www.linkedin.com/, so they pass against the placeholder. No profile URL exists in the repository to supply it.",
+      "repro": "Start a game at /off/play/, press Pause, follow 'The maker on LinkedIn': it opens https://www.linkedin.com/ (LinkedIn's feed/login), not a /in/<maker> profile. Same link on the first-review report. Fix needs the owner's profile URL set in src/ui/share.ts and a test pinning the exact URL."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/touch.spec.ts",
+      "line": 224,
+      "criterion": null,
+      "claim": "The runner's behavioural tier failed on one case outside this task's change: [iphone-webkit] touch.spec.ts:224 portrait 'shows a stick that walks' timed out waiting for the prompt 'Disputes: tap it to open it.' The diff touches no touch input, 3D or prompt code; the producer reports this case as flaky. It still leaves the behavioural row red.",
+      "repro": "npx playwright test tests/e2e/touch.spec.ts --project iphone-webkit -g 'portrait.*stick that walks' --repeat-each 5"
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

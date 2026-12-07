@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 7;
+export const PARAMS_VERSION = 11;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -213,6 +213,78 @@ export interface BankParams {
   readonly terminateAfterExcessive: number;
 }
 
+/** The tutorial a new game starts with (R61). */
+export interface TutorialParams {
+  /** On a day settlement has not run, the prompt to run it comes at this minute after midnight, before the cutoff. */
+  readonly settlementPromptMinute: number;
+  /** The first payment approved in the tutorial is charged back this many business days later, at the open (by day 2). */
+  readonly chargebackDelayDays: number;
+}
+
+/** The four roles, one per station (R47). */
+export const STAFF_ROLES = ['paymentsAnalyst', 'disputesAnalyst', 'settlementAnalyst', 'underwriter'] as const;
+
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export interface StaffRoleParams {
+  readonly name: string;
+  /** The station whose queue the role works. */
+  readonly station: 'authorisation' | 'disputes' | 'settlement' | 'applications';
+  /** A candidate's salary for each pay period: the base, plus this much for each skill level above 1. */
+  readonly salaryBasePence: number;
+  readonly salaryPerSkillPence: number;
+  /** Items a day a skill-1 hire works, plus this many for each skill level above 1. */
+  readonly capacityBase: number;
+  readonly capacityPerSkill: number;
+}
+
+/** Hiring and payroll (R41, R45, R47). */
+export interface StaffParams {
+  /** Hiring unlocks at the cutoff of this business day at the latest, if the core jobs have not unlocked it first (R45). */
+  readonly unlockByDay: number;
+  /** How many candidates each role's slate offers, from `min` to `max`. */
+  readonly candidatesPerRole: { readonly min: number; readonly max: number };
+  /** Skill runs from 1 to this. */
+  readonly maxSkill: number;
+  /** Each candidate's salary moves by a whole number of pence from −noise to +noise around its skill's rate. */
+  readonly salaryNoisePence: number;
+  /** Payday is the cutoff of every business day that is a multiple of this; a salary is paid for each pay period. */
+  readonly payPeriodDays: number;
+  readonly roles: { readonly [R in StaffRole]: StaffRoleParams };
+}
+
+/** How staff work their queue by the player's rules, and how they make mistakes (R48–R51). */
+export interface WorkParams {
+  /** The most rules one staff member's list holds, before its fallback (R48). */
+  readonly maxRules: number;
+  /** The most conditions one rule joins with AND. */
+  readonly maxConditions: number;
+  /** A slip (applying a rule wrongly) at skill 1, and how much less likely it is for each skill level above 1 (R50). */
+  readonly slipBaseBps: number;
+  readonly slipPerSkillBps: number;
+  /** Added to the slip rate for each whole daily capacity of overload: a queue that much larger than the day's capacity (R51). */
+  readonly overloadSlipBps: number;
+  /** The slip rate never rises above this, however overloaded. */
+  readonly maxSlipBps: number;
+  /** A wrong call on a “use your judgement” item at skill 1, and how much less likely for each skill level above 1 (R50). */
+  readonly judgementBaseBps: number;
+  readonly judgementPerSkillBps: number;
+  /** The right call on a chargeback is to fight it when the best evidence the merchant can supply gives at least this win chance. */
+  readonly fightFromBps: number;
+  /** The settlement analyst runs the day's batch at this minute after midnight, before the cutoff. */
+  readonly settlementRunMinute: number;
+}
+
+/** Incidents, the responses to them, and the first hire's guaranteed costly mistake (R52, R53). */
+export interface IncidentParams {
+  /** What coaching a staff member costs, paid from cash when the coaching starts. */
+  readonly coachCostPence: number;
+  /** Business days of coaching before the staff member's skill rises by one level, at the open. */
+  readonly coachDays: number;
+  /** The first hire's first costly mistake is a payment whose chargeback arrives this many business days after they approve it, at the open. */
+  readonly firstMistakeChargebackDays: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -223,6 +295,10 @@ export interface Params {
   readonly disputes: DisputeParams;
   readonly refunds: RefundParams;
   readonly bank: BankParams;
+  readonly tutorial: TutorialParams;
+  readonly staff: StaffParams;
+  readonly work: WorkParams;
+  readonly incidents: IncidentParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -363,5 +439,46 @@ export const PARAMS: Params = deepFreeze({
     collateralMinPence: 50_000,
     finePence: 100_000,
     terminateAfterExcessive: 2,
+  },
+  tutorial: {
+    // 15:00 leaves two game hours, a quarter of the day, to open Settlement and run it before 17:00.
+    settlementPromptMinute: 15 * 60,
+    chargebackDelayDays: 1,
+  },
+  staff: {
+    unlockByDay: 3,
+    candidatesPerRole: { min: 2, max: 3 },
+    maxSkill: 5,
+    salaryNoisePence: 5_000,
+    // 3 business days stand for about a month, the monitoring period: salaries are paid monthly.
+    payPeriodDays: 3,
+    roles: {
+      paymentsAnalyst: { name: 'Payments analyst', station: 'authorisation', salaryBasePence: 40_000, salaryPerSkillPence: 15_000, capacityBase: 20, capacityPerSkill: 10 },
+      disputesAnalyst: { name: 'Disputes analyst', station: 'disputes', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 4, capacityPerSkill: 2 },
+      settlementAnalyst: { name: 'Settlement and reconciliation analyst', station: 'settlement', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 1, capacityPerSkill: 1 },
+      underwriter: { name: 'Underwriter', station: 'applications', salaryBasePence: 50_000, salaryPerSkillPence: 20_000, capacityBase: 2, capacityPerSkill: 1 },
+    },
+  },
+  work: {
+    maxRules: 8,
+    maxConditions: 3,
+    // A skill-1 hire slips on 8% of the items their rules decide, a skill-5 hire on 2%.
+    slipBaseBps: 800,
+    slipPerSkillBps: 150,
+    overloadSlipBps: 2_000,
+    maxSlipBps: 5_000,
+    // A skill-1 hire gets 30% of their judgement calls wrong, a skill-5 hire 6%.
+    judgementBaseBps: 3_000,
+    judgementPerSkillBps: 600,
+    fightFromBps: 5_000,
+    // 16:00 leaves an hour before the 17:00 cutoff.
+    settlementRunMinute: 16 * 60,
+  },
+  incidents: {
+    coachCostPence: 30_000,
+    // 2 business days stand for about three weeks of coaching.
+    coachDays: 2,
+    // A day later, so the first hire's mistake costs money within 2 business days of their start (R52).
+    firstMistakeChargebackDays: 1,
   },
 });

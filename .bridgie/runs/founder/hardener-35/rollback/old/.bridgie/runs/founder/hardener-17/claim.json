@@ -1,0 +1,21 @@
+{
+  "task": "T13",
+  "claims": [
+    {"text": "Context-loss state machine (3 s grace, rebuild on restore, give up once, ignore after give-up) matches an independent reference model over a seeded sweep of 2000 random lose/restore/tick sequences, including ticks at 2999/3000/3001 ms. Kept as a test.", "proof_cmd": "npx vitest run tests/view3d/context.test.ts", "proof_output": "Test Files 1 passed (1); Tests 15 passed (15) — includes 'matches the model on 2000 sequences (seed 29001)' (seed 0x7131); no divergence found"},
+    {"text": "WebGL2 detection: null when no webgl2, when getContext throws, or when the context is already lost; display mode picks 2D with a stated reason only when the player did not choose it.", "proof_cmd": "npx vitest run tests/view3d/context.test.ts tests/app/mode.test.ts tests/site/notice.test.ts", "proof_output": "Test Files 3 passed; 26+ tests passed"},
+    {"text": "End to end on desktop Chromium (SwiftShader), phone emulation and iPhone WebKit: no-WebGL2 starts at 2D desk with reason and reaches every station; loss restored within 3 s rebuilds 3D at the same pose; loss not restored in 3 s switches the same game (clock and decided payment carry over) to 2D with reason; player-chosen 2D desk mode shows no reason. Zero console errors.", "proof_cmd": "npx playwright test tests/e2e/fallback.spec.ts --reporter=line", "proof_output": "12 passed (49.0s)"},
+    {"text": "Hardening fix: if the WebGLRenderer cannot be constructed on a restored context, the view now falls back to the 2D desk (onContextGaveUp) instead of throwing in the event handler and leaving a blank 3D view forever. A restore that finds the context lost again returns and lets the next loss event start its own 3 s.", "proof_cmd": "grep -n 'A context back but unusable' -B3 -A3 src/view3d/scene.ts", "proof_output": "try { renderer = new WebGLRenderer(...) } catch { options.onContextGaveUp(); return; }"},
+    {"text": "Typecheck, lint, build, full unit suite and contracts pass after the changes; built docs/play bundle regenerated from source.", "proof_cmd": "npm run -s typecheck && npm run -s lint && npm run -s build && npm run -s test:unit && npm run -s test:contracts", "proof_output": "typecheck/lint clean; build exit 0; Tests 598 passed (598); contracts passed"},
+    {"text": "Same game and save: not applicable as a separate risk — both presentations read the one store; the switch never touches game state (verified by the e2e clock/decided-payment checks). Saving itself is not built yet (later task), so save continuity across the switch can only be checked once save lands.", "proof_cmd": "grep -n 'same store\\|Later tasks add saving' src/main.ts", "proof_output": "main.ts comments: 'it is the same store, so the same game'; 'Later tasks add saving and continuing.'"},
+    {"text": "Two-writers / shared state: not applicable — this change adds no storage, lock, log or cache writes; settings writes are unchanged from T11.", "proof_cmd": "git diff HEAD~1 -- src | grep -n 'setItem\\|localStorage' || echo none", "proof_output": "none"},
+    {"text": "Authz / money path / migration / idempotency: not applicable — client-only presentation switch, no new entry points, no ledger or save-format change. Rollback: revert the T13 commit; no data written.", "proof_cmd": "git diff --stat HEAD~1 -- src/sim src/save src/params", "proof_output": "(empty: no core, save or params changes)"}
+  ],
+  "files_changed": [
+    "src/view3d/scene.ts",
+    "tests/view3d/context.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CjS8e0qu.js",
+    "docs/play/assets/index-CxXMNIpo.js"
+  ],
+  "notes": "Gaps for the owner: (1) An unsupported-renderer failure in createView3d (constructor throws) is labelled 'no-webgl2' in the reason text; accurate enough but not exact. (2) Old garage geometry/textures are not explicitly disposed on rebuild (their GPU side is gone with the context; JS objects are GC'd) — fine for a rare event. (3) Save continuity across the switch cannot be proved until the save system (R65+) exists; add an e2e then. (4) Real iOS in-app-browser backgrounding is only simulated via WEBGL_lose_context; the D15 phone check should include backgrounding LinkedIn's in-app browser."
+}

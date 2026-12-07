@@ -1,0 +1,38 @@
+{
+  "task": "T15",
+  "claims": [
+    {
+      "text": "src/sim/explain.ts (pure, reads only existing records) follows any payment from authorisation through capture, settlement, reserve hold, payout and release to refund, chargeback, fight, win/loss and recovery, each step naming the posting it made; inverts that to the payments each posting belongs to; lists every posting on an account with a running balance equal to the ledger balance; and lists money causes (chargeback, recovery, win, reserve hold/release, refund, collateral top-up, fine, payout delay) newest first. Boundaries tested: payout due/withheld at recovered = payout-1 vs payout, tie ordering by posting seq, 3 seeded played games checking every account's balance and posting count against the ledger.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/explain tests/sim/purity.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  46 passed (46)"
+    },
+    {
+      "text": "The ledger panel (src/ui/panels/ledger.ts) and event feed (src/ui/feed.ts) word those records with exact pounds-and-pence text: lines shown as '+£x debit' / '−£x credit', the account view newest first capped at ENTRIES_SHOWN (30) with a 'Showing the latest' note only past it, follow buttons up to FOLLOW_SHOWN (3) payments per posting and a count past it, 'Shared with N other payments' on batch postings, and feed entries that name the cause, the original decision and who made it, the amounts and the accounts affected, capped at FEED_SHOWN (40). Covered by the explain*.test.ts files in the proof above, which use exact expected strings.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/explain-views.test.ts",
+      "proof_output": "Tests  16 passed (16)"
+    },
+    {
+      "text": "Ledger and Event feed open from the station list. The same desk list and panels are used in the 2D desk and over the 3D view. In a real browser on the desktop, Pixel 7 and iPhone WebKit profiles, the test approves and settles a payment, reads the cash postings with their running balance, switches account, follows the payment from its settlement posting through Authorisation request, Approved, Captured, Settled in batch-1 and Payout due, and reads the collateral top-up feed entry with the accounts it affected.",
+      "proof_cmd": "npx playwright test tests/sim/explain.e2e.ts",
+      "proof_output": "3 passed (14.2s)"
+    },
+    {
+      "text": "All verify scripts pass in the worktree.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e",
+      "proof_output": "lint, typecheck: no output (clean)\nbuild: CSP ok  play/index.html / index.html / notes/index.html\ntest:unit: Test Files  59 passed (59)  Tests  691 passed (691)\ntest:contracts: No test files found, exiting with code 0\ntest:e2e: 37 skipped, 173 passed (6.0m)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/explain.ts",
+    "src/ui/feed.ts",
+    "src/ui/panels/ledger.ts",
+    "src/ui/desk.ts",
+    "tests/sim/explain.test.ts",
+    "tests/sim/explain-views.test.ts",
+    "tests/sim/explain.e2e.ts",
+    "tests/sim/purity.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CZDWLr_7.js"
+  ],
+  "notes": "Three files outside the task's touches list: (1) src/ui/desk.ts gains the Ledger and Event feed rows and panels in the station list. The desk is what both presentations show, so that is the only way to reach the panels at a station in 3D and in the 2D desk. Following a payment from the feed swaps the feed for the ledger. (2) tests/sim/purity.test.ts has a fixed list of src/sim modules, and explain.ts, a module the design names, is added to it. The purity check itself runs on explain.ts and passes. (3) The e2e test is tests/sim/explain.e2e.ts, because the explain*.test.ts glob covers unit tests only. src/sim/state.ts was not changed: the feed and trails are derived from records the state already holds (each posting is named by the record that made it), so a reloaded game shows the same feed and nothing is added to the save. R57's feed covers today's money events; staff decisions and incidents belong to T19. Payouts and settlement postings are not feed entries, because the player runs settlement. They appear in the ledger. In the compact layout (T40/T41) the two new panels are ordinary .panel sheets like Merchants, and the layout unit will place them. docs/play holds the rebuilt preview from `npm run build`, as in earlier tasks. The 37 skipped e2e tests are skips by project that the existing specs declare; this task adds none."
+}

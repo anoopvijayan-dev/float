@@ -1,0 +1,49 @@
+{
+  "task": "T40",
+  "claims": [
+    {
+      "text": "Layout unit (src/ui/layout.ts) picks compact under 800 CSS px wide or under 500 tall, full otherwise, tested on both sides of each limit; the R87 warning figures (deadline today, collateral held < required, ratio >= early warning while thresholds apply) are tested at and either side of each boundary, with the label naming one figure or counting several.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/layout.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  8 passed (8)"
+    },
+    {
+      "text": "Slim bar e2e on desktop, Pixel 7 and iPhone (WebKit), in the 2D desk and the 3D view: viewport alone picks the layout; at 360 px the bar is on the top edge, <=56 px, with pause (44x44), Time, Cash and Settlement cutoff unclipped for day 999 and +/- £99,999,999.99; a tap on the bar expands the full status over the view and a second tap folds it; a tap outside only folds it (no panel opens, no pointer lock); bar stays fixed above an open panel and while scrolling; starts collapsed on continue and is not saved; labelled non-colour warning mark (⚠ + bordered text, toggle's accessible description) that does not grow the bar; company name in the pause menu as text. Consumer tests (title-pause, bank, desk, save, touch) pass with the status expanded before reading hidden figures.",
+      "proof_cmd": "npx playwright test tests/ui/slim-bar.e2e.ts tests/app/title-pause.e2e.ts tests/sim/bank.e2e.ts tests/sim/desk.e2e.ts tests/save/ tests/e2e/touch.spec.ts --reporter=line --workers=8; npx playwright test tests/save/migrate.crossversion.e2e.ts --repeat-each=3",
+      "proof_output": "1 failed\n    [iphone-webkit] › tests/save/migrate.crossversion.e2e.ts:22:1 (R70, two writers across versions)\n  12 skipped\n  176 passed (2.3m)\n--- rerun of that one test in isolation:\n  9 passed (10.9s)"
+    },
+    {
+      "text": "Static gates pass: typecheck, lint, all unit and contract tests, and the build (CSP ok on every page).",
+      "proof_cmd": "npm run typecheck && npm run lint && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "tsc: no errors; eslint: no errors\nunit: Test Files  103 passed (103) / Tests  1633 passed (1633)\ncontracts: Test Files  1 passed (1) / Tests  4 passed (4)\nbuild: CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    },
+    {
+      "text": "Full e2e suite (before the save-test fix below): 298 passed, 18 failed, all 18 in tests/save/{code,core,migrate}.e2e.ts reading the company name off the removed status bar; these were updated to read it from the pause menu and then passed (90 passed, 3 skipped across tests/save and title-pause).",
+      "proof_cmd": "npx playwright test tests/save/ tests/app/title-pause.e2e.ts --reporter=line --workers=8",
+      "proof_output": "3 skipped\n  90 passed (54.8s)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/layout.ts",
+    "src/ui/hud.ts",
+    "src/ui/menu.ts",
+    "src/ui/desk.ts",
+    "src/main.ts",
+    "src/style.css",
+    "tests/ui/layout.test.ts",
+    "tests/ui/slim-bar.e2e.ts",
+    "tests/app/hud-locator.ts",
+    "tests/app/title-pause.e2e.ts",
+    "tests/sim/bank.e2e.ts",
+    "tests/e2e/touch.spec.ts",
+    "tests/save/code.e2e.ts",
+    "tests/save/core.e2e.ts",
+    "tests/save/migrate.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-COajnGiU.js",
+    "docs/play/assets/index-ckmknJBV.css",
+    "docs/play/assets/index-C_Rq4Ebq.css (deleted)",
+    "docs/play/assets/index-Csf1M_px.js (deleted)",
+    "docs/record/index.html"
+  ],
+  "notes": "Continues the interrupted attempt's work, which was finished and verified here. (1) Outside the listed touches: tests/save/code.e2e.ts, core.e2e.ts and migrate.e2e.ts checked the company name as visible text during play. The design moves it to the pause menu, so they now use a shared helper, expectCompanyName in tests/app/hud-locator.ts, which opens the menu, checks the name as text with no markup, and resumes. No shared contract beyond what the design lists was changed. (2) tests/site/notes.e2e.ts:94 ('appears with the first shown cutoff… does not stop the clock') fails intermittently on desktop and phone because of a SwiftShader console warning ('GPU stall due to ReadPixels'). It fails the same way on the untouched base commit (checked in a temporary detached worktree, which has since been removed), so it is pre-existing and not caused by T40. It passed in the full-suite run. (3) tests/save/migrate.crossversion.e2e.ts on iphone-webkit failed once with 8 workers and passed 9 of 9 alone. It does not read the HUD. (4) Scope: in the 3D view only the status changed. The station-list sheet, the notice slot and the clear-area work (R85/R86) are not in this task. desk.ts keeps its 2D order. (5) A new game starts with collateral held (£0) below the requirement (£500), so the Collateral warning mark shows from the start until the first settlement. That is R87 applied as written. format.ts needed no change: the slim bar uses the existing formatters."
+}

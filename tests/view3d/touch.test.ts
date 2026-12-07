@@ -106,7 +106,7 @@ describe('the 3D prompt on a touch device (R6)', () => {
   });
 
   it('keeps the keyboard and mouse wording where touch is off', () => {
-    expect(promptText({ ...free, touch: false })).toBe('Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 4 to go to a station.');
+    expect(promptText({ ...free, touch: false })).toBe('Click the view to look around. Walk with WASD or the arrow keys, or press 1 to 5 to go to a station.');
     expect(promptText({ ...free, touch: false, inView: 'Disputes', hasWork: true })).toBe('Disputes: press E or click to open it.');
   });
 });

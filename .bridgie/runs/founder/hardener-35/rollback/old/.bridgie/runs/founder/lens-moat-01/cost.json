@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "lens-moat",
+      "adapter": "claude-code",
+      "model": "opus",
+      "started_at": "2026-11-27T22:08:21Z",
+      "duration_s": 126,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 4,
+      "tokens_out": 13234,
+      "tokens_cache_read": 88236,
+      "tokens_cache_write": 38664,
+      "tokens_total": 140138,
+      "usd": 0.5916552
+    }
+  ]
+}

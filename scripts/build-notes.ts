@@ -7,7 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Flags } from '../src/params/flags.ts';
-import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, RATIO_BANDS, type MerchantTypeId, type Params, type RatioBand } from '../src/params/params.ts';
+import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, NON_FRAUD_REASONS, RATIO_BANDS, STAFF_ROLES, type MerchantTypeId, type Params, type RatioBand, type StaffRole } from '../src/params/params.ts';
 import { EVIDENCE_LABELS, REASON_LABELS } from '../src/sim/disputes.ts';
 import { formatClockTime, formatMoney } from '../src/ui/format.ts';
 import { formatCompression, formatRealDuration, timeCompressionText } from '../src/ui/notice.ts';
@@ -86,6 +86,23 @@ function merchantTypeNote(type: MerchantTypeId): ParamNote {
     },
     standsFor: 'A merchant segment with its pricing and a typical underwriting risk profile; each merchant draws its own hidden rates from these ranges.',
     simplified: 'Three types; rates are per payment (failure per business day) and fixed for the merchant’s life.',
+  };
+}
+
+function staffRoleNote(role: StaffRole): ParamNote {
+  const path = `staff.roles.${role}`;
+  return {
+    name: `Staff role: ${role}`,
+    show: (v) => {
+      const at = (key: string) => field(v, key, path);
+      return [
+        `${String(at('name'))}, at the ${String(at('station'))} station`,
+        `salary ${formatMoney(whole(at('salaryBasePence'), `${path}.salaryBasePence`))} a pay period at skill 1, plus ${formatMoney(whole(at('salaryPerSkillPence'), `${path}.salaryPerSkillPence`))} for each skill level above it`,
+        `${count(whole(at('capacityBase'), `${path}.capacityBase`), 'item')} a business day at skill 1, plus ${whole(at('capacityPerSkill'), `${path}.capacityPerSkill`)} for each skill level above it`,
+      ].join('; ');
+    },
+    standsFor: 'A payments operations role: the analyst or underwriter who works one queue for you.',
+    simplified: 'Salaries are scaled down to a garage start-up’s volume; capacity is a fixed number of items a day, set by skill.',
   };
 }
 
@@ -434,6 +451,132 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     show: (v) => `${count(whole(v, 'bank.terminateAfterExcessive'), 'excessive period')} in a row`,
     standsFor: 'A sponsor bank ending the relationship when the ratio stays excessive.',
     simplified: 'Termination ends the run at once; there is no remediation plan.',
+  },
+  'tutorial.settlementPromptMinute': {
+    name: 'Tutorial: prompt to run settlement',
+    show: (v) => `${formatClockTime(whole(v, 'tutorial.settlementPromptMinute'))}, once: on the first day settlement has not run by then`,
+    standsFor: 'Nothing in the real world: a new game’s guide to the daily settlement job, which pauses the clock while it shows.',
+    simplified: 'The tutorial prompts each core job once, and every prompt can be dismissed or skipped.',
+  },
+  'tutorial.chargebackDelayDays': {
+    name: 'Tutorial: first chargeback',
+    show: (v) => `on the first payment you approve in the tutorial, ${count(whole(v, 'tutorial.chargebackDelayDays'), 'business day')} later, at the open`,
+    standsFor: 'Nothing in the real world: chargebacks come when cardholders dispute, often weeks later. The tutorial brings one forward so you meet one by day 2.',
+    simplified: 'A fraudulent payment is charged back for fraud; a genuine one for a non-fraud reason, never fraud. It still costs the amount and the fee.',
+  },
+  'staff.unlockByDay': {
+    name: 'Hiring unlocks',
+    show: (v) => `once you have reviewed a payment, responded to a chargeback and run a settlement, or at the cutoff of business day ${whole(v, 'staff.unlockByDay')} at the latest`,
+    standsFor: 'The point a founder doing every job alone needs help.',
+    simplified: 'Until your first hire the run cannot end: a founder loan covers any cash shortfall and a sponsor bank termination waits for the first review after the hire.',
+  },
+  'staff.candidatesPerRole': {
+    name: 'Candidates for each role',
+    show: (v) => {
+      const min = whole(field(v, 'min', 'staff.candidatesPerRole'), 'staff.candidatesPerRole.min');
+      const max = whole(field(v, 'max', 'staff.candidatesPerRole'), 'staff.candidatesPerRole.max');
+      return min === max ? `${min}` : `${min} to ${max}`;
+    },
+    standsFor: 'A shortlist after screening.',
+    simplified: 'Every candidate is fictional; no interviews, notice periods or recruiters’ fees.',
+  },
+  'staff.maxSkill': {
+    name: 'Skill levels',
+    show: (v) => `1 to ${whole(v, 'staff.maxSkill')}`,
+    standsFor: 'How experienced an analyst is: higher skill works more items a day and costs more.',
+    simplified: 'One number for all of a person’s experience.',
+  },
+  'staff.salaryNoisePence': {
+    name: 'Salary spread between candidates',
+    show: (v) => `up to ${formatMoney(whole(v, 'staff.salaryNoisePence'))} either side of the rate for their skill`,
+    standsFor: 'Candidates of the same skill asking for different pay.',
+    simplified: 'No negotiation, raises or bonuses.',
+  },
+  'staff.payPeriodDays': {
+    name: 'Payday',
+    show: (v) => `the cutoff of every ${count(whole(v, 'staff.payPeriodDays'), 'business day')}, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period`,
+    standsFor: 'A monthly payroll run.',
+    simplified: 'Salaries are paid from cash with no tax, pension or national insurance; a payroll cash cannot cover ends the run once you have staff.',
+  },
+  ...Object.fromEntries(STAFF_ROLES.map((role) => [`staff.roles.${role}`, staffRoleNote(role)])),
+  'work.maxRules': {
+    name: 'Rules for each staff member',
+    show: (v) => `up to ${count(whole(v, 'work.maxRules'), 'rule')}, in order, then a fallback; the first rule that matches decides`,
+    standsFor: 'The written decision rules an operations team gives its analysts: a fraud or disputes playbook.',
+    simplified: 'Rules test only the signals the station shows; OR is written as two rules.',
+  },
+  'work.maxConditions': {
+    name: 'Conditions in one rule',
+    show: (v) => `up to ${whole(v, 'work.maxConditions')}, joined by AND`,
+    standsFor: 'A rule in a playbook combining a few signals.',
+    simplified: 'No OR, no brackets, no scores of your own.',
+  },
+  'work.slipBaseBps': {
+    name: 'Slip rate at skill 1',
+    show: (v) => `${formatBps(v, 'work.slipBaseBps')} of the items a rule decides`,
+    standsFor: 'An analyst misapplying a rule: approving what it declines, accepting what it fights.',
+    simplified: 'One chance per item, the same at every station.',
+  },
+  'work.slipPerSkillBps': {
+    name: 'Slip rate saved by each skill level',
+    show: (v) => `${formatBps(v, 'work.slipPerSkillBps')} less for each skill level above 1`,
+    standsFor: 'Experienced analysts misapplying rules less often.',
+    simplified: 'Skill lowers the rate in equal steps.',
+  },
+  'work.overloadSlipBps': {
+    name: 'Slips from overload',
+    show: (v) => `${formatBps(v, 'work.overloadSlipBps')} more for each whole day’s capacity the queue is beyond it; what is not reached waits, and a chargeback whose deadline passes unworked is lost by default`,
+    standsFor: 'Mistakes and missed deadlines when a team is short-handed.',
+    simplified: 'Overload is the queue against one day’s capacity; there is no overtime.',
+  },
+  'work.maxSlipBps': {
+    name: 'Highest slip rate',
+    show: (v) => formatBps(v, 'work.maxSlipBps'),
+    standsFor: 'However overloaded, most items are still done as the rule says.',
+    simplified: 'A hard cap.',
+  },
+  'work.judgementBaseBps': {
+    name: 'Wrong judgement calls at skill 1',
+    show: (v) => `${formatBps(v, 'work.judgementBaseBps')} of the items left to their judgement`,
+    standsFor: 'An analyst deciding a case no rule covers.',
+    simplified: 'A judgement call is right or wrong at a fixed rate; it does not read the signals.',
+  },
+  'work.judgementPerSkillBps': {
+    name: 'Wrong judgement calls saved by each skill level',
+    show: (v) => `${formatBps(v, 'work.judgementPerSkillBps')} fewer for each skill level above 1`,
+    standsFor: 'Experience improving judgement.',
+    simplified: 'Skill lowers the rate in equal steps.',
+  },
+  'work.fightFromBps': {
+    name: 'When a chargeback is worth fighting',
+    show: (v) => `when the best evidence the merchant can supply gives at least ${formatBps(v, 'work.fightFromBps')} to win; a staff member fights with every piece that answers the reason`,
+    standsFor: 'A disputes team’s threshold for representment.',
+    simplified: 'Accepting a chargeback above it is counted as a costly “your rule” mistake when a rule did it.',
+  },
+  'work.settlementRunMinute': {
+    name: 'Settlement analyst runs the batch',
+    show: (v) => `${formatClockTime(whole(v, 'work.settlementRunMinute'))}, once a business day, when something waits for it`,
+    standsFor: 'The daily settlement run before the network’s cutoff.',
+    simplified: 'One run a day; a slip leaves it unrun, and the cutoff passes.',
+  },
+  'incidents.coachCostPence': {
+    name: 'Coaching a staff member',
+    show: (v) => `${formatMoney(whole(v, 'incidents.coachCostPence'))} from your cash when the coaching starts`,
+    standsFor: 'Training and supervision for an analyst after a costly mistake.',
+    simplified: 'One flat price; coaching raises skill by exactly one level and nothing else.',
+  },
+  'incidents.coachDays': {
+    name: 'Coaching takes',
+    show: (v) => `${count(whole(v, 'incidents.coachDays'), 'business day')}, then the staff member’s skill rises by one level at the open`,
+    standsFor: 'The weeks it takes training to show in an analyst’s work.',
+    simplified: 'Skill rises in one step at the end, not gradually; capacity and salary stay as they were.',
+  },
+  'incidents.firstMistakeChargebackDays': {
+    name: 'The first hire’s first costly mistake',
+    show: (v) =>
+      `guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a disputes analyst with nothing to get wrong is sent, at the next open, a chargeback on a genuine payment that the merchant’s evidence would win; a payment they approve is charged back ${count(whole(v, 'incidents.firstMistakeChargebackDays'), 'business day')} later, at the open`,
+    standsFor: 'The mistakes every new analyst makes in their first weeks.',
+    simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
   },
 };
 

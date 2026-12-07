@@ -36,6 +36,19 @@ describe('station placements', () => {
     close(facing(0, 0, { x: 0, y: EYE_HEIGHT - 1, z: -1 }).pitch, -Math.PI / 4);
   });
 
+  it('puts the ledger station at its own desk by the roller door, facing into the room (R58)', () => {
+    const p = placement('ledger');
+    expect(p.desk).toEqual({ minX: 0.4, maxX: 2.0, minZ: 2.1, maxZ: 2.9 });
+    expect(p.target).toEqual({ x: 1.2, y: 1.1, z: 2.6 });
+    expect(p.stand.x).toBe(1.2);
+    expect(p.stand.z).toBe(1.2);
+    // Facing +z, towards the roller door: yaw ±π.
+    close(Math.abs(p.stand.yaw), Math.PI);
+    // Only the ledger is in view from its spot, and the walk from the door does not run into it.
+    expect(stationInView(p.stand, PLACEMENTS)).toBe('ledger');
+    expect(resolveCollision(SPAWN.x, SPAWN.z, GARAGE)).toEqual({ x: SPAWN.x, z: SPAWN.z });
+  });
+
   it('looks up a placement by id and refuses an unknown one', () => {
     expect(placement('settlement').id).toBe('settlement');
     expect(() => placement('nope' as never)).toThrow(RangeError);
@@ -230,7 +243,7 @@ describe('keys (R5, R7, R8)', () => {
     expect(Object.keys(MOVE_KEYS).sort()).toEqual(['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyS', 'KeyW']);
   });
 
-  it('picks a station with number keys 1 to 4, on the top row and the number pad', () => {
+  it('picks a station with number keys 1 to 5, on the top row and the number pad', () => {
     expect(stationForKey('Digit1')).toBe('authorisation');
     expect(stationForKey('Digit2')).toBe('disputes');
     expect(stationForKey('Digit3')).toBe('settlement');
@@ -238,7 +251,9 @@ describe('keys (R5, R7, R8)', () => {
     expect(stationForKey('Numpad1')).toBe('authorisation');
     expect(stationForKey('Numpad4')).toBe('applications');
     expect(stationForKey('Digit0')).toBeNull();
-    expect(stationForKey('Digit5')).toBeNull();
+    expect(stationForKey('Digit5')).toBe('ledger');
+    expect(stationForKey('Numpad5')).toBe('ledger');
+    expect(stationForKey('Digit6')).toBeNull();
     expect(stationForKey('KeyW')).toBeNull();
     expect(Object.keys(DIGIT_STATION)).toHaveLength(STATIONS.length);
   });

@@ -1,0 +1,53 @@
+{
+  "seat": "lens-offer",
+  "summary_md": "FUND IF (5/10). Biggest risk: the showcase names no offer a reader can hire, and a game may read as a toy to payments back-end hirers (D11); run the mock-post test with 3–5 hirers before building.",
+  "artifact_md": "Score: 5 | Vote: FUND IF\n## What is strong\n\n- **The gap is real and sits on the owner's ground.** Research found no game that runs a payment processor end to end (research: Not found, first bullet); the nearest are bank tycoons, crime-side fraud games and Finsimco's strategy simulation (research: How crowded). The builder works in payments (D3), so for payments readers the certainty lever ('is this how it really works?') is backed by who made it.\n- **In money, the price is a small fraction of what the player pays today.** It ships as a public browser link (bet: Expected outcome) and nothing in the bet charges for it. Against that: £55–£192 per course, €195 for 4–8 hours of e-learning and $2,495 for a 3-day boot camp (research: Prices), or $9.99–$14.99 for the tycoon games gamers buy (research: Prices).\n- **Effort and switching cost are low for payments staff.** A browser game for a lunch break (bet: Who) adds to onboarding docs and shadowing rather than replacing them (bet: What they do today), so it only has to earn one lunch break, not displace a habit.\n- **An honest risk reversal costs almost nothing.** Free, no sign-up, no install, nothing personally identifying collected (bet: Expected outcome, last bullet). The owner can claim all of it and keep it.\n- **Short dodges the category's loudest complaint.** Tycoon games turn repetitive in the late game (research: Loudest complaint; Startup Company reviews). A 2-week build has no late game to drag.\n- **No invented urgency so far.** The bet says plainly that nothing changed on the player's side (bet: Why now; D3). That honesty is worth keeping in the post.\n\n## What would kill it\n\n1. **The showcase sells nothing a reader can hire.** The customer is a LinkedIn reader and the goal is attention and possibly freelance work (D6, D10), but no offer is named. A browser game mostly shows front-end and game work, so someone hiring for payments back-end work may see a toy (D11). Test: the D11 mock post (a screenshot plus a two-line pitch) shown to 3–5 people who have hired a freelancer, asking what they would hire the owner for. If they don't name the work the owner wants, the offer fails however good the game is.\n2. **The value arrives too late for the person who clicks.** Of the four levers (what they get, how fast, how little effort, how much certainty), 'how fast' is the weakest. The core idea is the first hire (bet: Expected outcome), but the player first does every job alone (bet: Idea), and the bet's own assumed target accepts that up to 70% of players never get there ('at least 30% of them reach the first hire'). The phone makes it worse: a LinkedIn reader may open the link on a phone inside LinkedIn's in-app browser, where a desktop management game may lose them on the first screen (D15). Test: 3–5 first-time players open the link from a LinkedIn DM on a phone; time them from link to first hire against a minute target the owner sets beforehand.\n3. **Payments readers count the value differently, or call it wrong.** 'Seeing the whole pipeline' has no quotes behind it (bet: Problem in their words; research: Not found, junior staff complaints). Free substitutes already exist: Stripe and Checkout.com explainers (research: Indirect and substitutes) and MRC Payment Essentials, free to members (research: Prices). Paid courses are often employer-paid (D8), so the analyst's own money cost is already near zero; the game has to win on 'faster to understand', not 'cheaper'. If the simplification reads as wrong, the showcase reverses into a payments expert's game corrected by payments people in the comments. Test: 3 payments people outside the owner's team play the core slice and answer two questions: what did you learn about settlement or reserves that you didn't know, and what is wrong?\n\nAlso dangerous, lower down:\n- **It reads as an ad.** The one payments game on record was reviewed as a 'half-baked, messy, promotional tie-in' (research: Loudest complaint, Fraud Tycoon). This game exists to show off Bridgie, with the Bridgie record public beside it (D3, D5). If the tool is the headline, it inherits that complaint.\n- **Two first sentences.** Payments people ('see how your stage connects') and tycoon gamers ('something that feels like a real business', D2) need different hooks, and the channel mostly reaches the first group (D10). Gamers' alternatives are polished and cheap: Game Dev Tycoon at $9.99 with about 39.7k reviews, Papers, Please at $3.39 on sale with about 72k (research: Indirect and substitutes). An offer with two first sentences lands neither.\n- **Novelty is not value.** 'I built a game with AI' may be a common post by 2026 (D12, unchecked), and cheap building, the only why-now (D3), is just as true for everyone else.\n\n## Questions for the owner\n\n- In one line: what should a reader who likes the post hire you for, and which action counts (a DM, a call booked, a profile view)? (D10, D11)\n- Which first sentence leads the post: the payments pipeline, or the tycoon setting?\n- Is the game free with no sign-up? The bet implies it but never says so.\n- How many minutes from opening the link to the first hire will you commit to, and does that hold on a phone? (D13, D15)\n- Will you label the game 'simplified, not any real processor's rules'? (D14)\n- Does your employment contract allow freelance work? If not, the 'possibly freelance work' half of the offer (D6) can't be made, and the showcase sells audience only. (D14)\n- Is there a real limit on freelance capacity you would state? You're employed full-time (D3), so one probably exists; otherwise state none.\n\n## Conditions\n\n1. **Name the offer, then test it, before building.** Write in one line what the showcase sells and run the D11 mock-post test with 3–5 hirers. Go ahead if most name that work; if they name something else, change the line or the game.\n2. **One reader leads.** The post's first sentence targets payments and fintech people, the group the channel reaches (D10). The tycoon framing is the second line, not a co-lead.\n3. **The first hire is the cut line (D13).** It must be reachable in a first session within a minute target the owner sets, and that target goes into the acceptance test. Nobody has the number yet; the phone play test in kill #2 (evidence step) produces it.\n4. **Payments play test before any accuracy claim.** Run the kill #3 test with 3 payments people. Until it passes, claim only 'simplified', never 'learn how payments really work'.\n5. **Claim only the risk reversals you can keep:** free, no sign-up, no install, nothing personally identifying, not any real processor's rules.\n6. **Game first, tool second.** The post leads with the game; the Bridgie record sits behind a link, not inside the play.\n7. **No invented urgency.** No countdowns or 'limited' or 'launch week' framing on a free game. Any stated freelance capacity must be true, and only after the D14 policy check allows outside work.\n8. **Commit to one delivery after the D15 phone check** (a one-screen prototype opened from a LinkedIn DM on a phone).\n",
+  "questions": [
+    {
+      "context": "What does the showcase sell? The bet's customer is a LinkedIn reader (D10) and the goal includes possibly freelance work (D6), but no offer is named, and a game may read as a toy to payments back-end hirers (D11). Pick the one thing a reader who likes the post should hire you for.",
+      "options": [
+        "Payments back-end or platform freelance work",
+        "Building products with AI for domain experts (the Bridgie angle)",
+        "Front-end or game work",
+        "Nothing yet: audience only, no hire offer"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Which reader does the post's first sentence speak to? Payments staff and tycoon gamers need different hooks, and LinkedIn mostly reaches the first group (D10).",
+      "options": [
+        "Payments and fintech people (pipeline hook)",
+        "Tycoon gamers (setting hook)",
+        "Two separate posts, one per audience"
+      ],
+      "allow_free_text": true
+    },
+    {
+      "context": "Which promises will the post make, knowing each must hold? Free, no sign-up and no personal data cost almost nothing to keep; an accuracy claim needs a payments play test first; a stated freelance capacity limit must be true and allowed by your employment policy (D14).",
+      "options": [
+        "Free, no sign-up, no personal data, labelled 'simplified'",
+        "Those, plus an accuracy claim once a payments play test passes",
+        "Those, plus a stated freelance capacity limit after the D14 policy check"
+      ],
+      "allow_free_text": true
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "test",
+      "text": "Acceptance: on a phone, opened from a LinkedIn DM in the in-app browser, a first-time player reaches the first hire within the owner-set minute target (D13, D15)."
+    },
+    {
+      "kind": "task",
+      "text": "Before the build starts, run the D11 mock-post test with 3–5 people who have hired a freelancer; record what each says they would hire the owner for."
+    },
+    {
+      "kind": "task",
+      "text": "Payments play test: 3 payments people outside the owner's team play the core slice; record what they learned about settlement or reserves and what they say is wrong."
+    },
+    {
+      "kind": "gotcha",
+      "text": "2026-11-27 For a free offer, the price is the reader's minutes and the click out of the feed; score time-to-value, not the $0."
+    }
+  ]
+}

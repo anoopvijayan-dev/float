@@ -1,0 +1,107 @@
+{
+  "task": "T05",
+  "criteria": [
+    {
+      "id": "R22",
+      "tier": "adversarial",
+      "check": "Queue item model src/ui/panels/auth.ts:46-74 (authRow) shows amount, merchant with type and risk category, months trading (merchant age), card age, card vs IP country, 3-D Secure result, 24h velocity and risk score, plus the approve margin (MSC minus interchange, src/sim/payments.ts:268-277), the fraud chargeback cost, and what declining earns and costs. Approve/Decline/Hold buttons at auth.ts:181-186, A/D/H shortcuts at auth.ts:201-209. Payments enter the queue on arrival (arrivePayments, core.ts tick). Proven by payments-panel.test.ts (in the 27/27 unit files passed) and payments.e2e.ts passing on desktop, phone and iphone-webkit in behavioural-7.log.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R23",
+      "tier": "adversarial",
+      "check": "decidePayment src/sim/payments.ts:325-351: approve posts a balanced capture (networkSettlement / merchant unsettled) and records capturePostingId for the next settlement batch. Decline posts nothing and, for a genuine payment, lowers satisfaction by falseDeclinePenalty (decline(), payments.ts:309-322). Hold keeps the payment in authorisationQueue. endPaymentsDay (payments.ts:354-362) declines every held payment as abandoned on dayEnded. The tick loop cuts at msToCutoff, so no piece crosses more than one day boundary. Covered by payments.test.ts 'deciding a payment (R23)' and the 200-run independent-book sweep; unit run 292/292 passed.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R24",
+      "tier": "adversarial",
+      "check": "Each merchant's hidden profile is drawn from its type's ranges (src/sim/merchants.ts:43-76). generatePayment (payments.ts:166-205) draws the truth from that profile (fraud, then a dispute only if genuine), then each signal from likelihoods that differ by truth and lie strictly between 0 and 100% (params.ts). The risk score is signal points plus a fraud uplift plus noise of up to 15 either way, capped at 0-99, so a genuine payment can score 99 and a fraud 0. payments.test.ts checks the rates and that each signal is wrong both ways; a params test asserts no likelihood is certain.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-07/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/auth.ts",
+      "line": 201,
+      "criterion": "R22",
+      "claim": "The A/D/H shortcut handler does not ignore auto-repeat (event.repeat). After each decision the panel selects the next payment on the next frame, and each new selection gets a fresh command id. Holding a key down therefore decides one queued payment after another.",
+      "repro": "Open the authorisation queue with 5 or more payments waiting and hold 'd' for about a second. Every payment is declined, and each merchant loses 5 satisfaction points per genuine payment."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/panels/auth.ts",
+      "line": 74,
+      "criterion": "R22",
+      "claim": "The decline outlook always says the merchant 'loses 5 satisfaction points', even when satisfaction is below 5 or already 0. withSatisfaction clamps at 0, so the real cost is smaller or nothing and the shown cost is overstated.",
+      "repro": "Set merchant m1's satisfaction to 3 with one queued payment. authQueueModel(...)[0].decline reads 'loses 5 satisfaction points (now 3 of 100)', but declining moves satisfaction from 3 to 0."
+    },
+    {
+      "severity": "minor",
+      "file": "src/style.css",
+      "line": 22,
+      "criterion": null,
+      "claim": "The panel's key hint uses class hint at 15px, below the 16 CSS px body text R8 requires for panels on a phone. The .panel rule sets 16px, but .hint overrides it.",
+      "repro": "Open the authorisation panel at phone width. The computed font-size of #panel-authorisation p.hint is 15px."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

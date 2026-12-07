@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "seat": "implementer",
+      "task": "T15",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-11-28T22:01:15Z",
+      "duration_s": 1292,
+      "attempt": 25,
+      "exit_code": 0,
+      "tokens_in": 8,
+      "tokens_out": 4529,
+      "tokens_cache_read": 726531,
+      "tokens_cache_write": 3605,
+      "tokens_total": 734673,
+      "usd": 5.2075038,
+      "sandbox": "none"
+    }
+  ]
+}

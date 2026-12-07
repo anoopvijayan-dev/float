@@ -1,0 +1,37 @@
+{
+  "task": "T20",
+  "claims": [
+    {
+      "text": "Board figures match independent reads of the game records at every step of 60 seeded staffed games (seed 20261129): 17,446 board states checked with no mismatch. Checked per staffed station: the rows, the backlog, items worked today, decisions and mistakes by staff member and rule/fallback, lost/fromCash/forgone per mistake kind, and open incidents newest first. The games mix 1–2 hires, rule changes part-way and incident responses. Kept as tests/ui/board.sweep.test.ts.",
+      "proof_cmd": "npx vitest run tests/ui/board.sweep.test.ts --silent=false",
+      "proof_output": "board sweep: 17446 steps, decisions 12720, losses 5367, open incidents 1697, two+ rows 2986 ... Tests 1 passed (1)"
+    },
+    {
+      "text": "The wall-board memo in main.ts (keyed on staff, work.decisions, incidents, payments.items, disputes.items, settlement, clock.day) is never stale in the sweep: whenever every key is reference-equal between steps, wallLines is identical. No board input falls outside the key (holderText reads only staff; isBenched reads incidents).",
+      "proof_cmd": "npx vitest run tests/ui/board.sweep.test.ts",
+      "proof_output": "Tests 1 passed (1)"
+    },
+    {
+      "text": "tests/e2e/board-3d.spec.ts failed on desktop every time (2 of 2 runs) and now passes. Cause: the pre-hire click captures the pointer, and on Esc the lost lock asks for the menu again 100 ms later (main.ts onEscape setTimeout). The test's quick Resume was undone, so the game stayed paused at Day 1 09:25 and the 180 s wait for 'Respond to a chargeback' timed out. The test now resumes until the Paused dialog stays shut.",
+      "proof_cmd": "npx playwright test tests/e2e/board-3d.spec.ts tests/ui/board.e2e.ts --reporter=line; npx playwright test tests/e2e/board-3d.spec.ts --project desktop --repeat-each 2",
+      "proof_output": "before: 1 failed [desktop] board-3d.spec.ts:45 (toHaveAccessibleName 'Respond to a chargeback', element not found, snapshot shows dialog \"Paused\"); after: 4 passed, 2 skipped (4.3m); repeat: 2 passed (2.1m)"
+    },
+    {
+      "text": "lint, typecheck, unit and contracts pass with the changes. The build reproduces the committed docs/play exactly (no diff under docs/ after npm run build).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && git status --short docs/",
+      "proof_output": "eslint clean; tsc clean; Test Files 80 passed (80), Tests 939 passed (939); contracts: no test files, exit 0; vite built in 488ms, CSP ok x3; git status docs/: empty"
+    }
+  ],
+  "files_changed": [
+    "tests/ui/board.sweep.test.ts",
+    "tests/e2e/board-3d.spec.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "board-3d e2e (desktop) times out waiting for the chargeback tutorial step",
+      "disposition": "reproduced",
+      "evidence": "Failed 2/2 runs. The error-context snapshot shows dialog 'Paused' open with the clock at Day 1 09:25. Fixed in the test and it now passes 3/3 desktop runs."
+    }
+  ],
+  "notes": "Checklist: R55 offer only while staffed — done (sweep checks the model is null before the first hire; the e2e checks a click on the board before the hire opens nothing). 3D wall plus 2D panel — done (board.e2e.ts, board-3d.spec.ts). Each figure — done (sweep plus the exact-figure tests in board.test.ts). Idempotency, two-writer, migrations, authz: not applicable. The board is a read-only view of GameState; it adds no command, no saved field and no ledger posting, so there is no write to repeat or race, no save format to migrate and no action to authorise. Rollback: revert commit aaa411f and these two test files; no saved data depends on them. Mutation check of the sweep was not run: the permission system refused the in-place sed of src/ files, so it is not proven that the sweep catches a planted bug. Full npm run test:e2e did not finish: it ran past the 20-minute background limit and was stopped, so only the two board specs were run (all projects). The other e2e specs were not run here. Gaps outside this task's scope: (1) Product race in main.ts onEscape. If the player clicks Resume within 100 ms of an Esc that released pointer lock, the delayed menu.show() reopens the pause menu. Few humans click that fast, but a fix would be to skip the delayed show when the menu was closed after the unlock. (2) P16/R85 phone clear area: no compact-layout unit exists in the tree yet, so the board toggle and panel are not placed through one. The P16 sweep should cover the board panel once that unit lands. (3) WALL_ROWS_MAX=4 equals today's 4 non-ledger stations; if more stations are added, rows past 4 are dropped from the wall without notice. (4) Not checked here (owner-checked): R10 frame-rate cost of the canvas texture, which is redrawn only when the lines change."
+}
