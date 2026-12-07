@@ -3,7 +3,7 @@
 // newest first within each kind, with a count of the others. Tested on exact orders and on both
 // sides of each comparison.
 import { describe, expect, it } from 'vitest';
-import { NOTICE_KINDS, feedMoreText, feedNoticeView, moreText, noticeOrder, type NoticeKind } from '../../src/ui/notice.ts';
+import { NOTICE_KINDS, RAISED_ON_THEIR_OWN, feedMoreText, feedNoticeView, moreText, noticeOrder, type NoticeKind } from '../../src/ui/notice.ts';
 
 const item = (kind: NoticeKind, seq: number) => ({ kind, seq, id: `${kind}-${seq}` });
 const ids = (items: readonly { id: string }[]) => items.map((i) => i.id);
@@ -65,6 +65,22 @@ describe('the event feed in the notice slot (R57, R86)', () => {
 
   it('skips a newer entry already seen for the newest one not seen', () => {
     expect(feedNoticeView([entry('c'), entry('b'), entry('a')], new Set(['c']))).toEqual({ heading: 'Title b', text: 'Text b. 1 more new entry is in the event feed.' });
+  });
+
+  it('leaves to their own notices the entries they raise: top-ups and fines (the bank), staff mistakes (incidents)', () => {
+    // Raised once each in the slot, not again as a feed entry, so the count is of distinct items.
+    expect([...RAISED_ON_THEIR_OWN].sort()).toEqual(['collateralToppedUp', 'fined', 'staffMistake']);
+    const as = (key: string, kind: string) => ({ ...entry(key), kind });
+    for (const kind of RAISED_ON_THEIR_OWN) {
+      expect(feedNoticeView([as('t', kind)], new Set()), kind).toBeNull();
+      // Newest, but raised elsewhere: the next one is offered, and not counted.
+      expect(feedNoticeView([as('t', kind), as('b', 'reserveHeld'), as('a', 'payroll')], new Set()), kind).toEqual({ heading: 'Title b', text: 'Text b. 1 more new entry is in the event feed.' });
+    }
+    // Every other kind is still raised and counted.
+    for (const kind of ['chargebackArrived', 'reserveHeld', 'payoutsDelayed', 'founderLoan', 'payroll', 'refundMade']) {
+      expect(feedNoticeView([as('t', kind)], new Set()), kind).toEqual({ heading: 'Title t', text: 'Text t.' });
+      expect(feedNoticeView([as('t', kind), as('s', kind)], new Set()), kind).toEqual({ heading: 'Title t', text: 'Text t. 1 more new entry is in the event feed.' });
+    }
   });
 
   it('says how many more new entries wait, in words, and nothing for none', () => {

@@ -6,10 +6,10 @@
 // When nothing waits the slot shows the walking prompt. In the full layout the same items show in
 // full, as they always have. Driven through roles and names, with no test hooks (R78).
 import { expect, test, type Page } from '@playwright/test';
-import { FEED_NOTICE_OPEN, NOTICE_HEADING } from '../../src/ui/notice.ts';
+import { NOTICE_HEADING } from '../../src/ui/notice.ts';
 import { BANK_NOTICE_HEADINGS } from '../../src/ui/hud.ts';
 import { PROMPTS } from '../../src/sim/tutorial.ts';
-import { noticeSlot, openNotice, openStationList } from '../app/stations.ts';
+import { noticeSlot, openFromList, openNotice, openStationList } from '../app/stations.ts';
 import { CHROMIUM_3D_LAUNCH, overViewProblems } from './sheets-check.ts';
 
 test.use({
@@ -68,10 +68,11 @@ test('game-raised items wait in the slot one at a time, kind first and then newe
   await press('Open Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await press('Close Settlement');
-  // The prompt still comes first, though the bank's word and the feed's new entry are newer: kind
-  // before age.
+  // The prompt still comes first, though the bank's word is newer: kind before age. The top-up is
+  // one item: its feed entry is not raised again beside the bank's notice, so the count is 2 (the
+  // top-up and the time notice), not 3.
   await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${WELCOME}`);
-  await expect(more(page)).toHaveText('3 more waiting');
+  await expect(more(page)).toHaveText('2 more waiting');
   // The stick comes back on the view's next frame after the sheet closes.
   if (hasTouch) await expect(page.locator('.stick')).toBeVisible();
   expect(await overViewProblems(page, hasTouch)).toEqual([]);
@@ -86,26 +87,22 @@ test('game-raised items wait in the slot one at a time, kind first and then newe
   expect(sheet!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 0.5);
   await press('Close notice');
   await expect(welcome).toBeHidden();
-  await expect(more(page)).toHaveText('3 more waiting');
+  await expect(more(page)).toHaveText('2 more waiting');
 
   // Skipped, it leaves; the bank's top-up is next, before the older time notice.
   await openNotice(page, how);
   await press('Skip tutorial');
   await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${BANK_NOTICE_HEADINGS.topUp}`);
-  await expect(more(page)).toHaveText('2 more waiting');
+  await expect(more(page)).toHaveText('1 more waiting');
   await openNotice(page, how);
   await expect(page.getByRole('heading', { name: BANK_NOTICE_HEADINGS.topUp })).toBeVisible();
   await expect(page.locator('.bank-notice:not([hidden]) p')).toHaveText(/^Collateral required rose to £500\.00 .*so £500\.00 was taken from cash\./);
   await press('Got it');
 
-  // Then the event feed's new entry (R57): the newer of the two left in 'everything else'.
+  // The feed keeps the top-up's entry (R57), though the slot raised it once, as the bank's word.
   const topUpEntry = 'Collateral top-up: £500.00 from your cash';
-  await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${topUpEntry}`);
-  await expect(more(page)).toHaveText('1 more waiting');
-  await openNotice(page, how);
-  await expect(page.getByRole('heading', { name: topUpEntry })).toBeVisible();
-  // It opens the feed itself, as a sheet, and leaves the slot.
-  await press(FEED_NOTICE_OPEN);
+  await expect(page.getByRole('heading', { name: topUpEntry })).toHaveCount(0);
+  await openFromList(page, 'Event feed', how);
   const feed = page.getByRole('region', { name: 'Event feed' });
   await expect(feed).toBeVisible();
   await expect(feed.getByRole('article', { name: topUpEntry })).toBeVisible();

@@ -5,6 +5,7 @@
 
 import type { Params } from '../params/params.ts';
 import type { GameState } from '../sim/state.ts';
+import type { MoneyCauseKind } from '../sim/explain.ts';
 import { feedEntries, feedInputsChanged, type FeedEntry } from './feed.ts';
 import { formatClockTime } from './format.ts';
 import { notesLink } from './title.ts';
@@ -252,9 +253,19 @@ export function feedMoreText(others: number): string {
   return others === 1 ? '1 more new entry is in the event feed.' : `${others.toLocaleString('en-GB')} more new entries are in the event feed.`;
 }
 
+/**
+ * Feed entries whose news the slot already holds as an item of its own: the sponsor bank's top-ups
+ * and fines (its bank notices) and staff mistakes (the incident notice). The feed still lists them;
+ * the feed's item does not raise them again, so the slot's count is of distinct news (R86).
+ */
+export const RAISED_ON_THEIR_OWN: ReadonlySet<string> = new Set<MoneyCauseKind>(['collateralToppedUp', 'fined', 'staffMistake']);
+
 /** The newest entry not yet seen, with how many other new ones there are; null when none is new. */
-export function feedNoticeView(entries: readonly Pick<FeedEntry, 'key' | 'title' | 'text'>[], seen: ReadonlySet<string>): { heading: string; text: string } | null {
-  const fresh = entries.filter((e) => !seen.has(e.key));
+export function feedNoticeView(
+  entries: readonly (Pick<FeedEntry, 'key' | 'title' | 'text'> & { readonly kind?: string })[],
+  seen: ReadonlySet<string>,
+): { heading: string; text: string } | null {
+  const fresh = entries.filter((e) => !seen.has(e.key) && (e.kind === undefined || !RAISED_ON_THEIR_OWN.has(e.kind)));
   const newest = fresh[0];
   if (newest === undefined) return null;
   const more = feedMoreText(fresh.length - 1);

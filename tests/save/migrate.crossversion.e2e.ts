@@ -51,6 +51,11 @@ test('a tab of this build still open when a newer build saves in another tab nev
     },
     [MAIN[into], newer, MAIN.meta, newerMeta] as const,
   );
+  // The newer save has reached the first tab. WebKit hands one tab's storage writes to another
+  // asynchronously; under load the first tab could otherwise save before it can see them, which is
+  // the two tabs saving at once, not a newer build that has already saved.
+  await expect.poll(async () => (await stored(page))[MAIN.meta]).toBe(newerMeta);
+  await expect.poll(async () => (await stored(page))[MAIN[into]]).toBe(newer);
 
   // The first tab goes to the background again, and saves.
   for (let i = 0; i < 3; i++) {
