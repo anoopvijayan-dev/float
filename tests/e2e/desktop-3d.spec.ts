@@ -40,13 +40,14 @@ const prompt = (page: Page) => page.getByRole('status', { name: 'Garage' });
 const view = (page: Page) => page.getByRole('img', { name: 'The garage, seen in first person' });
 const pointerLocked = (page: Page) => page.evaluate(() => document.pointerLockElement?.tagName ?? null);
 
-async function start(page: Page) {
+/** Starts a new game; with `tutorial: 'waiting'` its first prompt is left waiting, unopened, in the notice slot. */
+async function start(page: Page, tutorial: 'skipped' | 'waiting' = 'skipped') {
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).click();
-  await skipTutorial(page);
+  if (tutorial === 'skipped') await skipTutorial(page);
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await expect(view(page)).toBeVisible();
-  await expect(prompt(page)).toHaveText(FREE);
+  if (tutorial === 'skipped') await expect(prompt(page)).toHaveText(FREE);
 }
 
 async function hold(page: Page, key: string, ms: number) {
@@ -257,5 +258,74 @@ test('2D desk mode turns the 3D view off, and turning it off again brings it bac
   await expect(page.getByRole('dialog', { name: /Paused|Settings/ })).toBeHidden();
   await expect(view(page)).toBeVisible();
   await expect(prompt(page)).toHaveText(FREE);
+  expect(errors).toEqual([]);
+});
+
+for (const tutorial of ['skipped', 'waiting'] as const) {
+test(`in a narrow window (the compact layout) a click in the clear area captures the pointer, and the mouse looks, with the tutorial ${tutorial} (R5, R85)`, async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 700, height: 820 });
+  await start(page, tutorial);
+  if (tutorial === 'waiting') await expect(page.getByRole('button', { name: 'Open notice: Your first day' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'compact');
+  // Points in the clear area, the centred half-viewport rectangle, from its top row down: the first
+  // that is not a station captures the pointer.
+  const vp = page.viewportSize()!;
+  let captured = false;
+  for (let y = vp.height / 4 + 10; y < (3 * vp.height) / 4 && !captured; y += 40) {
+    const x = vp.width / 2 - 60;
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector('canvas'), { x, y })).toBe(true);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(300);
+    captured = (await pointerLocked(page)) === 'CANVAS';
+    // A click that landed on a station opened it instead: close it and try lower.
+    const close = page.getByRole('button', { name: /^Close (Authorisation queue|Disputes|Settlement|Ledger)$/ });
+    if (!captured && (await close.count()) > 0) await close.first().click();
+  }
+  expect(captured).toBe(true);
+  // The walking prompt shows in the notice slot only while nothing waits there.
+  if (tutorial === 'skipped') await expect(prompt(page)).toHaveText(LOCKED);
+  const before = await shot(view(page));
+  await page.mouse.move(vp.width / 2 + 200, vp.height / 2, { steps: 5 });
+  await expect.poll(async () => (await shot(view(page))).equals(before)).toBe(false);
+  if (tutorial === 'waiting') {
+    // The waiting prompt still holds game time (R16), and nothing opened itself.
+    await expect(hudValue(page, 'Time')).toHaveText('Day 1 · 09:00');
+    await expect(page.getByRole('button', { name: 'Skip tutorial' })).toBeHidden();
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+}
+
+// The same in the full layout, on purpose: a tutorial prompt waiting holds game time (R16), not the
+// view, in either layout, so a resize across the limit (R88) never freezes or frees the world.
+test('in the full layout, with the first tutorial prompt showing, a click on the view still captures the pointer, and game time stays held (R5, R16, R88)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await start(page, 'waiting');
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'full');
+  await expect(page.getByRole('heading', { name: 'Your first day' })).toBeVisible();
+  const box = (await view(page).boundingBox())!;
+  let captured = false;
+  for (let y = box.y + box.height / 4; y < box.y + (3 * box.height) / 4 && !captured; y += 40) {
+    for (let x = box.x + box.width / 2; x < box.x + box.width - 20 && !captured; x += 80) {
+      if (!(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector('canvas'), { x, y }))) continue;
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(300);
+      captured = (await pointerLocked(page)) === 'CANVAS';
+      const close = page.getByRole('button', { name: /^Close (Authorisation queue|Disputes|Settlement|Ledger)$/ });
+      if (!captured && (await close.count()) > 0) await close.first().click();
+    }
+  }
+  expect(captured).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(hudValue(page, 'Time')).toHaveText('Day 1 · 09:00');
+  await expect(page.getByRole('heading', { name: 'Your first day' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(errors).toEqual([]);
 });

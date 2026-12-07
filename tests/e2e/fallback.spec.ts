@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
 import { FALLBACK_REASONS } from '../../src/app/mode.ts';
 import { CONTEXT_RESTORE_GRACE_MS } from '../../src/view3d/context.ts';
+import { openFromList } from '../app/stations.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
@@ -97,9 +98,12 @@ async function shot(page: Page): Promise<Buffer> {
   }
 }
 
-/** Declines the first payment in the queue and returns its name, so the same game can be checked later. */
+/**
+ * Declines the first payment in the queue and returns its name, so the same game can be checked
+ * later. In the compact 3D layout of a phone the list waits behind the Stations control (R86).
+ */
 async function declineOne(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
+  await openFromList(page, 'Authorisation queue');
   const panel = page.getByRole('region', { name: 'Authorisation queue' });
   const first = panel.getByRole('article').first();
   await expect(first).toBeVisible({ timeout: 40_000 });
@@ -185,7 +189,7 @@ test('a context lost and restored within 3 s is rebuilt in 3D, with the player w
   await expect(switchNotice(page)).toBeHidden();
   await expect(hudValue(page, 'Cash')).toHaveText(cash ?? '');
   // And it still draws what the player does: a station picked from the list moves the view.
-  await page.getByRole('button', { name: 'Open Disputes' }).click();
+  await openFromList(page, 'Disputes');
   await expect(page.getByRole('region', { name: 'Disputes' })).toBeVisible();
   await expect.poll(async () => (await shot(page)).equals(before), { timeout: 10_000 }).toBe(false);
   expect(errors).toEqual([]);

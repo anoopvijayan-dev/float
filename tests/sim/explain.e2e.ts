@@ -3,6 +3,7 @@
 // payment from a posting to its steps, and open the event feed.
 import { expect, test } from '@playwright/test';
 import { skipTutorial } from '../app/tutorial-skip.ts';
+import { openFromList } from '../app/stations.ts';
 
 test('the ledger lists postings by account and follows a payment through settlement', async ({ page }) => {
   test.setTimeout(90_000);
@@ -14,16 +15,16 @@ test('the ledger lists postings by account and follows a payment through settlem
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
   await skipTutorial(page);
-  await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
+  await openFromList(page, 'Authorisation queue');
   const payment = page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first();
   await expect(payment).toBeVisible({ timeout: 40_000 });
   await payment.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('button', { name: 'Close Authorisation queue' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await page.getByRole('button', { name: 'Close Settlement' }).click();
 
-  await page.getByRole('button', { name: 'Open Ledger' }).click();
+  await openFromList(page, 'Ledger');
   const ledger = page.getByRole('region', { name: 'Ledger' });
   await expect(ledger.getByText(/^\d+ postings\. Every posting balances: its debits \(\+\) and credits \(−\) sum to £0\.00/)).toBeVisible();
   const byAccount = ledger.getByRole('region', { name: 'Postings by account' });
@@ -54,7 +55,7 @@ test('the ledger lists postings by account and follows a payment through settlem
   await expect(steps.nth(1).getByText('No posting: no money moved at this step.')).toBeVisible();
   await expect(steps.nth(2).getByText(/^Posting p\d+: Capture pay-\d+ for /)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Open Event feed' }).click();
+  await openFromList(page, 'Event feed');
   const feed = page.getByRole('region', { name: 'Event feed' });
   await expect(feed.getByText('Money that moved for a reason you did not just choose, newest first, with why.')).toBeVisible();
   const topUp = feed.getByRole('article', { name: /^Collateral top-up: £[\d,]+\.\d\d from your cash$/ });

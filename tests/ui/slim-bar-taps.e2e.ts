@@ -61,18 +61,28 @@ test('in 3D, a tap straight after the folding one leaves dragging to look workin
   const prompt = page.getByRole('status', { name: 'Garage' });
   const FREE = 'Drag to look around and walk with the stick, or tap a station to go to it.';
   const QUEUE = 'Authorisation queue: tap it to open it.';
-  // Walk up to the queue with the stick, as touch.spec.ts does.
+  // Walk up to the queue with the stick, as touch.spec.ts does, and let go as soon as it comes into
+  // reach. The walk is about 1.8 m a second, and when the prompt first reads the queue the floor at
+  // the foot of the view is only about 0.4 m short of its desk: wait on every frame, not on
+  // expect's back-off (up to a second), or the walk carries the player on until the low point
+  // picked below lands on the desk, and the tap that should go nowhere opens the queue.
   const s = await page.getByRole('group', { name: 'Walk stick' }).boundingBox();
   const [sx, sy] = [s!.x + s!.width / 2, s!.y + s!.height / 2];
   await touch('touchStart', sx, sy);
   await touch('touchMove', sx, sy - 30);
   await touch('touchMove', sx, sy - 60);
-  await expect(prompt).toHaveText(QUEUE, { timeout: 15_000 });
+  await page.waitForFunction(
+    (text) => [...document.querySelectorAll('[role="status"][aria-label="Garage"]')].some((el) => el.textContent?.trim() === text),
+    QUEUE,
+    { polling: 'raf', timeout: 15_000 },
+  );
   await touch('touchEnd', sx, sy - 60);
+  await expect(prompt).toHaveText(QUEUE);
   await expandStatus(page);
-  // A point on the view below the expanded status, on the stick's far side.
+  // The lowest point on the view below the expanded status, on the stick's far side: the floor
+  // nearest the player's feet, short of the desk.
   const at = await page.evaluate(() => {
-    for (let y = innerHeight - 30; y > 60; y -= 20) for (let x = 20; x < innerWidth / 2; x += 20) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return [x, y];
+    for (let y = innerHeight - 10; y > 60; y -= 4) for (let x = 20; x < innerWidth / 2; x += 20) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return [x, y];
     return null;
   });
   expect(at).not.toBeNull();

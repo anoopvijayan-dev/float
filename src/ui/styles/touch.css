@@ -1,9 +1,10 @@
 /* Touch controls over the 3D garage (R6). The stick sits at the bottom right, in reach of a thumb in
-   portrait and in landscape, and never over the HUD, the station list or a panel: in portrait the
-   page column stops above a strip at the bottom, which holds the stick and the prompt and is free
-   to drag in; in landscape the column is on the left and the stick on the right. Nothing asks the
-   player to turn the device: both orientations lay out. The stick is put away while a panel is
-   open, and the column then has the whole height. */
+   portrait and in landscape, and never over the HUD, the station list or a panel. In the full layout,
+   in portrait the page column stops above a strip at the bottom, which holds the stick and the prompt
+   and is free to drag in; in landscape the column is on the left and the stick on the right. The
+   compact layout places the stick in its bottom strip (compact.css). Nothing asks the player to turn
+   the device: both orientations lay out. The stick is put away while a panel is open, and the column
+   then has the whole height. */
 .stick { display: none; }
 :root[data-touch="on"][data-scene="3d"] .stick:not([hidden]) {
   display: block;
@@ -35,7 +36,7 @@
 }
 
 /* The prompt shares the bottom strip with the stick, to its left. */
-:root[data-touch="on"][data-scene="3d"] .overlay3d .prompt {
+:root[data-touch="on"][data-scene="3d"][data-layout="full"] .walk-prompt {
   left: 16px;
   right: 168px;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -46,11 +47,11 @@
 }
 
 @media (orientation: portrait) {
-  :root[data-touch="on"][data-scene="3d"] main { bottom: 168px; }
-  :root[data-touch="on"][data-scene="3d"]:has(.panel:not([hidden])) main { bottom: 0; }
+  :root[data-touch="on"][data-scene="3d"][data-layout="full"] main { bottom: 168px; }
+  :root[data-touch="on"][data-scene="3d"][data-layout="full"]:has(.panel:not([hidden])) main { bottom: 0; }
 }
 
 @media (orientation: landscape) {
   /* Right of the 436 px column where the screen is wide enough; over it, never under the stick, where not. */
-  :root[data-touch="on"][data-scene="3d"] .overlay3d .prompt { left: max(16px, min(452px, calc(100vw - 368px))); }
+  :root[data-touch="on"][data-scene="3d"][data-layout="full"] .walk-prompt { left: max(16px, min(452px, calc(100vw - 368px))); }
 }

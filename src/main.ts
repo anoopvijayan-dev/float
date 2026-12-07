@@ -1,5 +1,6 @@
 import './style.css';
 import './ui/styles/touch.css';
+import './ui/styles/compact.css';
 import { createAutosave } from './app/autosave.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
@@ -30,12 +31,14 @@ import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
-import { createLayout } from './ui/layout.ts';
+import { createBottomStrip, createLayout } from './ui/layout.ts';
+import { createBankNotice } from './ui/hud.ts';
+import { walkPromptOf } from './ui/overlay.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
 import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
 import { browserDevice, recordHref, shareText } from './ui/share.ts';
-import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
+import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
@@ -164,6 +167,17 @@ async function boot(app: HTMLElement): Promise<void> {
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
   const switchNotice = createSwitchNotice(document);
+  // The sponsor bank's reviews and collateral top-ups, raised as they arrive (R37, R39, R86).
+  // One notice for each, so a top-up at settlement and the review at that day's cutoff both wait.
+  // Items shown in the same tick rank by the order they were added, so the review, the later word
+  // on a day with both, is added last and offered first.
+  const bankNotices = [createBankNotice(document, 'topUp'), createBankNotice(document, 'review')];
+  store.subscribe((state) => {
+    for (const n of bankNotices) n.update(state);
+  });
+  // New event feed entries wait in the notice slot too, as one item that opens the feed (R57, R86).
+  const feedNotice = createFeedNotice(document, PARAMS, { openFeed: () => desk.openFeed() });
+  store.subscribe((state) => feedNotice.update(state));
 
   // Defined below; the pause rules and settings call it once the view exists.
   let syncView = () => {};
@@ -183,6 +197,7 @@ async function boot(app: HTMLElement): Promise<void> {
     },
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
+  pause.watchWorld(() => syncView());
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
   // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
   document.addEventListener('visibilitychange', () => {
@@ -243,6 +258,19 @@ async function boot(app: HTMLElement): Promise<void> {
   };
   store.subscribe(followTutorial);
   followTutorial();
+
+  // What the game raises waits in the notice slot, in the bottom strip beside the Stations control,
+  // so in the compact 3D layout nothing but the crosshair is drawn over the clear area (R85, R86).
+  const noticeSlot = createNoticeSlot(document);
+  noticeSlot.add(saveNotice.element, 'other');
+  noticeSlot.add(tutorial.element, 'prompt');
+  noticeSlot.add(hirePrompt.element, 'prompt');
+  noticeSlot.add(incidentNotice.element, 'incident');
+  noticeSlot.add(notice.element, 'other');
+  for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
+  noticeSlot.add(feedNotice.element, 'other');
+  const bottomStrip = createBottomStrip(document);
+  bottomStrip.append(desk.stationsControl, noticeSlot.element);
 
   // Defined below: a loaded save code's game goes into play, with its company name in the pause menu.
   let loadCode: (state: GameState) => void = () => {};
@@ -307,6 +335,7 @@ async function boot(app: HTMLElement): Promise<void> {
         // Lost and not back in 3 s: the 2D desk takes over the same game for the rest of the page.
         onContextGaveUp: () => {
           fallback = 'context-lost';
+          noticeSlot.setIdle(null);
           view?.dispose();
           view = null;
           syncView();
@@ -315,6 +344,9 @@ async function boot(app: HTMLElement): Promise<void> {
       if (view !== null) {
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
+        // The walking prompt shows in the notice slot while nothing waits there (R86).
+        const walkPrompt = walkPromptOf(view.overlay);
+        if (walkPrompt !== null) noticeSlot.setIdle(walkPrompt);
         view.setStaff(seatsOf(store.state));
         view.setBoard(boardOf(store.state));
       } else {
@@ -330,7 +362,9 @@ async function boot(app: HTMLElement): Promise<void> {
     overlaySlot.hidden = !on;
     view.setFov(settings.fov);
     view.setQuality(settings.quality);
-    view.setRunning(on && pause.running);
+    // A tutorial prompt waiting in the notice slot holds game time, not the world: the stick, a drag
+    // and a click that captures the pointer still work while it waits (R16, R85).
+    view.setRunning(on && pause.worldLive);
   };
 
   showMenu = () => menu.show();
@@ -353,7 +387,10 @@ async function boot(app: HTMLElement): Promise<void> {
     // The status starts collapsed whenever a game starts or continues, and that is never saved (R84).
     desk.collapseStatus();
     desk.update(store.state);
-    app.replaceChildren(switchNotice.element, saveNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
+    // The bank's word already in a continued game is not news.
+    for (const n of bankNotices) n.reset(store.state);
+    feedNotice.reset(store.state);
+    app.replaceChildren(switchNotice.element, bottomStrip, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
     notice.deadlineShown();

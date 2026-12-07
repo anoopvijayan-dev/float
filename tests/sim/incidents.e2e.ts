@@ -6,6 +6,7 @@
 // postings. Taking the queue back closes the incident, and the feed has the staff mistake.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { openFromList, showNotice } from '../app/stations.ts';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -27,15 +28,19 @@ async function expectTouchSized(control: Locator) {
 async function hireAPaymentsAnalyst(page: Page): Promise<string> {
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment', { timeout: 40_000 });
+  await showNotice(page, 'Review a payment', 'click', 40_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
+  await showNotice(page, 'Respond to a chargeback', 'click', 180_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const prompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await prompt.getByRole('button', { name: 'Choose a hire' }).click();
   const first = page.getByRole('region', { name: 'Hiring' }).getByRole('region', { name: 'Payments analyst' }).getByRole('article').first();
@@ -52,8 +57,10 @@ test('the first hire’s guaranteed mistake raises an incident that traces its c
   const hiredOn = Number(/^Day (\d+)/.exec((await hudValue(page, 'Time').textContent()) ?? '')?.[1]);
 
   // Within 2 business days the game raises the incident in a notice, and play goes on.
+  // In the compact 3D layout of a phone it waits in the notice slot until the player opens it (R86).
+  await showNotice(page, 'A staff decision cost money', 'click', 330_000);
   const notice = page.getByRole('complementary', { name: 'A staff decision cost money' });
-  await expect(notice).toBeVisible({ timeout: 330_000 });
+  await expect(notice).toBeVisible();
   await expect(notice.getByRole('status')).toContainText(`${name} (payments analyst): judgement.`);
   const raisedOn = Number(/^Day (\d+)/.exec((await hudValue(page, 'Time').textContent()) ?? '')?.[1]);
   expect(raisedOn - hiredOn).toBeLessThanOrEqual(2);
@@ -91,7 +98,7 @@ test('the first hire’s guaranteed mistake raises an incident that traces its c
   await page.getByRole('button', { name: 'Close Incidents' }).click();
 
   // The feed has the staff mistake, naming who made it.
-  await page.getByRole('button', { name: 'Open Event feed' }).click();
+  await openFromList(page, 'Event feed');
   const feed = page.getByRole('region', { name: 'Event feed' });
   await expect(feed.getByRole('article', { name: `Staff mistake (judgement): ${name}, inc-1` })).toBeVisible();
   await expect(feed.getByRole('article', { name: new RegExp(`^Approved by ${name}: \\d+ payments?, £`) }).first()).toBeVisible();

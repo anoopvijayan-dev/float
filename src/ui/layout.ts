@@ -56,13 +56,46 @@ export interface LayoutUnit {
   onChange(listener: (layout: Layout) => void): void;
 }
 
-/** Follows the viewport of `win` and keeps data-layout on its root element up to date. */
+/**
+ * How far the bottom of the visual viewport sits above the bottom of the layout viewport, in CSS px:
+ * the part an in-app browser's toolbar or the on-screen keyboard covers. Never negative.
+ */
+export function visualViewportInset(layoutHeight: number, visualTop: number, visualHeight: number): number {
+  return Math.max(0, Math.round(layoutHeight - (visualTop + visualHeight)));
+}
+
+/**
+ * The bottom strip (R85, R86): the Stations control and the notice slot, which the compact 3D layout
+ * draws along the bottom edge, outside the clear area and beside the stick, against the visual
+ * viewport and the safe-area insets. Elsewhere it draws nothing of its own and its contents sit in
+ * the page as before.
+ */
+export function createBottomStrip(doc: Document): HTMLElement {
+  const strip = doc.createElement('div');
+  strip.className = 'bottom-strip';
+  return strip;
+}
+
+/**
+ * Follows the viewport of `win` and keeps data-layout on its root element up to date, with the
+ * visual viewport's bottom inset in the --vv-bottom custom property for the bottom strip and stick.
+ */
 export function createLayout(win: Window): LayoutUnit {
   const root = win.document.documentElement;
   const listeners: ((layout: Layout) => void)[] = [];
   let current = layoutFor(win.innerWidth, win.innerHeight);
   root.dataset.layout = current;
+  let inset = -1;
+  const place = () => {
+    const vv = win.visualViewport;
+    const next = vv === null || vv === undefined ? 0 : visualViewportInset(win.innerHeight, vv.offsetTop, vv.height);
+    if (next === inset) return;
+    inset = next;
+    root.style.setProperty('--vv-bottom', `${next}px`);
+  };
+  place();
   const follow = () => {
+    place();
     const next = layoutFor(win.innerWidth, win.innerHeight);
     if (next === current) return;
     current = next;
@@ -71,6 +104,7 @@ export function createLayout(win: Window): LayoutUnit {
   };
   win.addEventListener('resize', follow);
   win.visualViewport?.addEventListener('resize', follow);
+  win.visualViewport?.addEventListener('scroll', place);
   return {
     get current() {
       return current;

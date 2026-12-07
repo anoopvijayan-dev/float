@@ -6,6 +6,7 @@
 // to me” rule in force, the analyst's escalations land in the player's own queue with their deadline.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { openFromList, showNotice } from '../app/stations.ts';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -34,15 +35,19 @@ async function expectTouchSized(control: Locator) {
 async function hireAPaymentsAnalyst(page: Page): Promise<string> {
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment', { timeout: 40_000 });
+  await showNotice(page, 'Review a payment', 'click', 40_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
+  await showNotice(page, 'Respond to a chargeback', 'click', 180_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const prompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await prompt.getByRole('button', { name: 'Choose a hire' }).click();
   const first = page.getByRole('region', { name: 'Hiring' }).getByRole('region', { name: 'Payments analyst' }).getByRole('article').first();
@@ -57,7 +62,7 @@ test('the rules builder builds rules as sentences on any screen, and escalations
   const errors = watchErrors(page);
   const name = await hireAPaymentsAnalyst(page);
 
-  await page.getByRole('button', { name: 'Open Staff rules' }).click();
+  await openFromList(page, 'Staff rules');
   const builder = page.getByRole('region', { name: 'Staff rules' });
   await expect(builder).toBeVisible();
   await expect(builder.getByRole('combobox', { name: 'Staff member' })).toHaveValue(/^staff-\d+$/);
@@ -108,13 +113,13 @@ test('the rules builder builds rules as sentences on any screen, and escalations
   await page.getByRole('button', { name: 'Close Staff rules' }).click();
 
   // The analyst hands every payment back: it waits in the player's own queue with its deadline (R54).
-  await page.getByRole('button', { name: 'Open Escalated to you' }).click();
+  await openFromList(page, 'Escalated to you');
   const queue = page.getByRole('region', { name: 'Escalated to you' });
   const item = queue.getByRole('article').first();
   await expect(item).toBeVisible({ timeout: 60_000 });
   await expect(item.getByText(new RegExp(`^Escalated to you by ${name} \\(payments analyst\\) at Day \\d+ · \\d\\d:\\d\\d by rule 1: “If the amount is at least £0\\.00, escalate it to me\\.”$`))).toBeVisible();
   await expect(item.getByText(/^Deadline: Day \d+ · 17:00; left, it is declined as abandoned\.$/)).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: 'What your staff handed back' }).getByText(/^\d+ waiting; first deadline Day \d+ · 17:00\.$/)).toBeVisible();
+  await expect(page.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'What your staff handed back' })).toContainText(/\d+ waiting; first deadline Day \d+ · 17:00\./);
   // Its button opens the station where it is decided.
   await item.getByRole('button', { name: /^Open Authorisation queue for pay-\d+$/ }).click();
   await expect(page.getByRole('region', { name: 'Authorisation queue' })).toBeVisible();

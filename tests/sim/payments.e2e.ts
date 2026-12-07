@@ -2,6 +2,7 @@
 // signals and what each decision earns or costs, and approve, decline and hold it by button and by key.
 import { expect, test, type Page } from '@playwright/test';
 import { skipTutorial } from '../app/tutorial-skip.ts';
+import { openFromList, openStationList } from '../app/stations.ts';
 
 async function openQueue(page: Page) {
   const errors: string[] = [];
@@ -12,10 +13,14 @@ async function openQueue(page: Page) {
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
   await skipTutorial(page);
+  // In the compact 3D layout of a phone the list waits behind the Stations control (R86).
+  await openStationList(page);
   const open = page.getByRole('button', { name: 'Open Authorisation queue' });
   await expect(open).toHaveAttribute('aria-expanded', 'false');
   await open.click();
-  await expect(page.getByRole('button', { name: 'Close Authorisation queue' })).toHaveAttribute('aria-expanded', 'true');
+  // The list's own button says the panel is open, whether or not the list is drawn now.
+  const listToggle = page.locator('#station-list').getByRole('button', { name: 'Close Authorisation queue', includeHidden: true });
+  await expect(listToggle).toHaveAttribute('aria-expanded', 'true');
   const panel = page.getByRole('region', { name: 'Authorisation queue' });
   await expect(panel).toBeVisible();
   // Day 1's payments are spread one to each slot of the day, so the first is due within half a minute.
@@ -33,7 +38,8 @@ test('a queued payment shows its signals and outlook, and approve, decline and h
   await expect(first.getByText(/^Approve earns £\d+\.\d\d margin\. If it is fraud, a chargeback costs £[\d,]+\.\d\d/)).toBeVisible();
   await expect(first.getByText(/^Decline earns nothing\. If it is genuine, it is a false decline/)).toBeVisible();
   await expect(first.getByText(/^Card age$/).locator('xpath=following-sibling::dd[1]')).toHaveText(/^First seen /);
-  await expect(page.getByText(/^\d+ waiting\.$/)).toBeVisible();
+  // The list's backlog, read whether or not it is drawn (in the compact 3D layout it waits behind Stations).
+  await expect(page.locator('#station-list ul.stations')).toContainText(/\b\d+ waiting\./);
 
   // Hold: it stays in the queue, says it is held, and loses its hold button.
   const label = await first.getAttribute('aria-label');
@@ -62,7 +68,7 @@ test('A and D act on the selected payment while the panel is open, and not once 
   const next = (await payments.first().getAttribute('aria-label')) ?? '';
   await page.getByRole('button', { name: 'Close Authorisation queue' }).click();
   await page.keyboard.press('a');
-  await page.getByRole('button', { name: 'Open Authorisation queue' }).click();
+  await openFromList(page, 'Authorisation queue');
   await expect(page.getByRole('article', { name: next })).toBeVisible();
   await page.keyboard.press('A');
   await expect(page.getByRole('article', { name: next })).toHaveCount(0);

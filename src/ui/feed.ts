@@ -9,7 +9,7 @@
 
 import type { Params } from '../params/params.ts';
 import { REASON_LABELS } from '../sim/disputes.ts';
-import { moneyCauses, type MoneyCause } from '../sim/explain.ts';
+import { moneyCauses, type MoneyCause, type MoneyCauseKind } from '../sim/explain.ts';
 import { findMerchant } from '../sim/payments.ts';
 import type { GameState } from '../sim/state.ts';
 import { formatGameTime, formatMoney } from './format.ts';
@@ -25,6 +25,8 @@ export const FEED_SHOWN = 40;
 
 export interface FeedEntry {
   readonly key: string;
+  /** What moved the money. */
+  readonly kind: MoneyCauseKind;
   readonly when: string;
   readonly title: string;
   readonly text: string;
@@ -175,6 +177,7 @@ export function feedEntries(state: GameState, params: Params): FeedEntry[] {
     .slice(0, FEED_SHOWN)
     .map((cause) => ({
       key: cause.key,
+      kind: cause.kind,
       when: formatGameTime(cause.day, cause.minute),
       ...words(state, cause, params),
       accounts: accountLines(state, cause.postings),

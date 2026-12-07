@@ -6,6 +6,7 @@
 // The chargeback arrives a business day after approval, so this test plays about 2 real minutes.
 import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { openFromList, showNotice } from '../app/stations.ts';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -30,22 +31,26 @@ test('doing each core job unlocks hiring and prompts the first hire; the hiring 
   const errors = watchErrors(page);
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
-  const hiringItem = page.getByRole('listitem').filter({ hasText: 'Staff to work a station’s queue.' });
-  await expect(hiringItem.getByText('Not open yet.')).toBeVisible();
+  // Read whether or not the list is drawn: in the compact 3D layout of a phone it waits behind the
+  // Stations control (R86).
+  const hiringItem = page.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Staff to work a station’s queue.' });
+  await expect(hiringItem).toContainText('Not open yet.');
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
 
   // Review a payment.
-  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment', { timeout: 40_000 });
+  await showNotice(page, 'Review a payment', 'click', 40_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   const auth = page.getByRole('region', { name: 'Authorisation queue' });
   await auth.getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
 
   // Run a settlement.
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
 
   // Before the last job, the screen says what unlocks it.
-  await page.getByRole('button', { name: 'Open Hiring' }).click();
+  await openFromList(page, 'Hiring');
   const screen = page.getByRole('region', { name: 'Hiring' });
   await expect(screen.getByText('Hiring opens once you respond to a chargeback, or at the end of Day 3 at the latest. Done so far: review a payment, run a settlement.')).toBeVisible();
   // The clock stops while the hiring screen is open (R16).
@@ -53,15 +58,17 @@ test('doing each core job unlocks hiring and prompts the first hire; the hiring 
   await page.getByRole('button', { name: 'Close Hiring' }).click();
 
   // Respond to the chargeback the tutorial brings to day 2's open.
-  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
+  await showNotice(page, 'Respond to a chargeback', 'click', 180_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
 
   // Hiring unlocks, and the game prompts the first hire.
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const prompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await expect(prompt).toBeVisible();
   await expect(prompt.getByText('You have done each job once: reviewed a payment, answered a chargeback and run settlement.', { exact: false })).toBeVisible();
-  await expect(hiringItem.getByText('Open: nobody on staff yet.')).toBeVisible();
+  await expect(hiringItem).toContainText('Open: nobody on staff yet.');
   for (const name of ['Choose a hire', 'Later']) {
     const box = await prompt.getByRole('button', { name }).boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -92,7 +99,7 @@ test('doing each core job unlocks hiring and prompts the first hire; the hiring 
   await expect(screen.getByRole('listitem').filter({ hasText: `${name}, payments analyst at the Authorisation queue desk since Day 2` })).toHaveCount(1);
   await expect(screen.getByText('1 person on staff. Hire more to take on more queues.')).toBeVisible();
   await expect(screen.getByText(/^Next payday: Day 3 · 17:00, £[\d,]+\.\d\d in salaries from your cash\.$/)).toBeVisible();
-  await expect(hiringItem.getByText('1 person on staff.')).toBeVisible();
+  await expect(hiringItem).toContainText('1 person on staff.');
   // The role's slate is drawn afresh, without the hire.
   await expect(analysts.getByRole('heading', { name, exact: true })).toHaveCount(0);
   await expect(analysts.getByRole('article').first()).toBeVisible();

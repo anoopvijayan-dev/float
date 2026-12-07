@@ -13,6 +13,7 @@ import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { collapseStatus, expandStatus, hudValue, statusToggle } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 import { setCash } from '../sim/bank.fixtures.ts';
+import { openFromList } from '../app/stations.ts';
 
 const PREVIEW = '/off/play/';
 
@@ -224,8 +225,7 @@ for (const view of ['2d', '3d'] as const) {
     test('the bar stays fixed on the top edge above an open panel and as the page scrolls (R84)', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 664 });
       await startNew(page, view);
-      await page.getByRole('button', { name: 'Open Ledger' }).click();
-      await expect(page.getByRole('region', { name: 'Ledger' })).toBeVisible();
+      await openFromList(page, 'Ledger');
       await page.evaluate(() => {
         window.scrollTo(0, document.body.scrollHeight);
         document.querySelector('main')?.scrollTo(0, 100_000);
@@ -278,7 +278,7 @@ for (const view of ['2d', '3d'] as const) {
       await collapseStatus(page);
       await expect(mark).toBeVisible();
       // Settlement takes the collateral, so the warning and its mark go.
-      await page.getByRole('button', { name: 'Open Settlement' }).click();
+      await openFromList(page, 'Settlement');
       await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
       await expect(mark).toHaveCount(0);
       await expect(toggle).toHaveAccessibleDescription('');
