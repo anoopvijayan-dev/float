@@ -4,6 +4,8 @@
 // page states the same wording, from the same parameters. Shown as text only; it never stops play.
 
 import type { Params } from '../params/params.ts';
+import type { GameState } from '../sim/state.ts';
+import { feedEntries, feedInputsChanged, type FeedEntry } from './feed.ts';
 import { formatClockTime } from './format.ts';
 import { notesLink } from './title.ts';
 
@@ -224,13 +226,108 @@ export function createNoticeSlot(doc: Document): NoticeSlot {
     add(item, kind) {
       entries.push({ element: item, kind, seq: 0, shown: false });
       items.append(item);
-      watch.observe(item, { attributes: true, attributeFilter: ['hidden'] });
+      // Its heading can change while it waits (newer word of the same kind): the slot follows that too.
+      watch.observe(item, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true, characterData: true });
       refresh();
     },
     setIdle(prompt) {
       if (idle !== null && idle !== prompt) idle.remove();
       idle = prompt;
       if (prompt !== null && prompt.parentElement !== element) element.append(prompt);
+    },
+  };
+}
+
+// The event feed's new entries as one item for the notice slot (R57, R86): money that moved without
+// the player's say waits there, newest first, with how many more new entries the feed holds, and
+// opens the feed on tap. The feed keeps every entry, so one item stands for them all and the slot
+// never fills with them. Entries already there when the game is started or continued are not news.
+// It waits in the compact 3D layout only; elsewhere the feed is a click away in the station list.
+
+export const FEED_NOTICE_OPEN = 'Open event feed';
+
+/** "2 more new entries are in the event feed."; '' for none. */
+export function feedMoreText(others: number): string {
+  if (others < 1) return '';
+  return others === 1 ? '1 more new entry is in the event feed.' : `${others.toLocaleString('en-GB')} more new entries are in the event feed.`;
+}
+
+/** The newest entry not yet seen, with how many other new ones there are; null when none is new. */
+export function feedNoticeView(entries: readonly Pick<FeedEntry, 'key' | 'title' | 'text'>[], seen: ReadonlySet<string>): { heading: string; text: string } | null {
+  const fresh = entries.filter((e) => !seen.has(e.key));
+  const newest = fresh[0];
+  if (newest === undefined) return null;
+  const more = feedMoreText(fresh.length - 1);
+  return { heading: newest.title, text: more === '' ? newest.text : `${newest.text} ${more}` };
+}
+
+export interface FeedNotice {
+  readonly element: HTMLElement;
+  update(state: GameState): void;
+  /** The game is starting or continuing: what the feed holds already is not raised. */
+  reset(state: GameState): void;
+}
+
+export function createFeedNotice(doc: Document, params: Params, actions: { readonly openFeed: () => void }): FeedNotice {
+  const element = doc.createElement('aside');
+  element.className = 'feed-notice';
+  element.hidden = true;
+  element.setAttribute('aria-labelledby', 'feed-notice-heading');
+  const live = doc.createElement('div');
+  live.setAttribute('role', 'status');
+  const heading = doc.createElement('h2');
+  heading.id = 'feed-notice-heading';
+  const body = doc.createElement('p');
+  live.append(heading, body);
+  const open = doc.createElement('button');
+  open.type = 'button';
+  open.textContent = FEED_NOTICE_OPEN;
+  const dismiss = doc.createElement('button');
+  dismiss.type = 'button';
+  dismiss.textContent = 'Got it';
+  const buttons = doc.createElement('div');
+  buttons.className = 'actions';
+  buttons.append(open, dismiss);
+  element.append(live, buttons);
+  // Keys of the entries seen; null until play starts, when nothing is raised.
+  let seen: Set<string> | null = null;
+  let entries: FeedEntry[] = [];
+  let drawnFrom: GameState | null = null;
+  const read = (state: GameState) => {
+    if (!feedInputsChanged(drawnFrom, state)) return;
+    drawnFrom = state;
+    entries = feedEntries(state, params);
+  };
+  const hide = () => {
+    seen = new Set(entries.map((e) => e.key));
+    element.hidden = true;
+  };
+  open.addEventListener('click', () => {
+    hide();
+    actions.openFeed();
+  });
+  dismiss.addEventListener('click', hide);
+  return {
+    element,
+    update(state) {
+      if (seen === null) return;
+      if (state.bank.runEnd !== null) {
+        element.hidden = true;
+        return;
+      }
+      read(state);
+      const view = feedNoticeView(entries, seen);
+      if (view === null) {
+        element.hidden = true;
+        return;
+      }
+      if (heading.textContent !== view.heading) heading.textContent = view.heading;
+      if (body.textContent !== view.text) body.textContent = view.text;
+      element.hidden = false;
+    },
+    reset(state) {
+      read(state);
+      hide();
     },
   };
 }

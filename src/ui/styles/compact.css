@@ -177,4 +177,4 @@
   pointer-events: auto;
 }
 :root[data-layout="compact"][data-scene="3d"] .notice-items > [data-open] { padding-top: 60px; }
-:root[data-layout="compact"][data-scene="3d"] .bank-notice:not([hidden]) { display: block; }
+:root[data-layout="compact"][data-scene="3d"] :is(.bank-notice, .feed-notice):not([hidden]) { display: block; }

@@ -99,3 +99,51 @@ describe('pause rules (R16)', () => {
     expect(pauseLabel(pause)).toBe('Paused: menu open, page hidden');
   });
 });
+
+describe('the world while game time is held (R16, R85)', () => {
+  it('stays live while only a tutorial prompt holds game time, so the player can still walk and look', () => {
+    const { pause } = setup();
+    expect(pause.worldLive).toBe(true);
+    pause.hold('tutorial');
+    expect(pause.running).toBe(false);
+    expect(pause.worldLive).toBe(true);
+    pause.release('tutorial');
+    expect(pause.worldLive).toBe(true);
+  });
+
+  it('stops for every other reason, alone or beside a tutorial prompt', () => {
+    for (const reason of PAUSE_REASONS.filter((r) => r !== 'tutorial')) {
+      const { pause } = setup();
+      pause.hold(reason);
+      expect(pause.worldLive, reason).toBe(false);
+      pause.hold('tutorial');
+      expect(pause.worldLive, reason).toBe(false);
+      pause.release(reason);
+      expect(pause.worldLive, reason).toBe(true);
+    }
+  });
+
+  it('starts stopped by an initial reason other than the tutorial', () => {
+    expect(setup(['title']).pause.worldLive).toBe(false);
+    expect(setup(['tutorial']).pause.worldLive).toBe(true);
+  });
+
+  it('tells its watchers each time the world stops or goes live again, and only then', () => {
+    const { pause, changes } = setup();
+    const world: boolean[] = [];
+    pause.watchWorld((live) => world.push(live));
+    pause.hold('tutorial');
+    expect(world).toEqual([]);
+    // A menu over a waiting prompt: game time was already held, but the world now stops.
+    pause.hold('menu');
+    expect(world).toEqual([false]);
+    pause.hold('hidden');
+    pause.release('menu');
+    expect(world).toEqual([false]);
+    pause.release('hidden');
+    expect(world).toEqual([false, true]);
+    pause.release('tutorial');
+    expect(world).toEqual([false, true]);
+    expect(changes).toEqual([false, true]);
+  });
+});

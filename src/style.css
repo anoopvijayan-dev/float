@@ -85,7 +85,7 @@ output { color: var(--amber); }
 a { color: var(--amber); }
 .notes-link { margin: 16px 0 0; }
 .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
-.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice, .bank-notice {
+.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice, .bank-notice, .feed-notice {
   margin: 0 0 16px;
   padding: 12px 16px;
   background: #151a21;
@@ -93,10 +93,10 @@ a { color: var(--amber); }
   border-left: 4px solid var(--amber);
   border-radius: 8px;
 }
-.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden], .bank-notice[hidden] { display: none; }
-.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .bank-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
-.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .bank-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
-.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .bank-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
+.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden], .bank-notice[hidden], .feed-notice[hidden] { display: none; }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .bank-notice h2, .feed-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .bank-notice p, .feed-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
+.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .bank-notice .actions, .feed-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
 .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
 
 /* Station panels (R8): body text at least 16 CSS px on a phone. */
@@ -263,6 +263,8 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 .stations-control, .notice-summary, .notice-close, .sheet-close { display: none; }
 /* The sponsor bank's word is in the status in the full layout and the 2D desk (R17). */
 .bank-notice { display: none; }
+/* New feed entries wait in the notice slot of the compact 3D layout only; elsewhere the feed is in the station list. */
+.feed-notice { display: none; }
 
 /* The hiring screen (R47): each candidate's skill, salary and capacity as a short list, with a 44 px Hire button (R6). */
 .hiring .role { margin-top: 12px; }

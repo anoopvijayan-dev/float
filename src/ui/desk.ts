@@ -46,6 +46,8 @@ export interface Desk {
   openHiring(): void;
   /** Opens the incidents panel and closes the other panels. */
   openIncidents(): void;
+  /** Opens the event feed and closes the other panels. */
+  openFeed(): void;
   /** Opens the staff board and closes the other panels; false while no station is staffed (R55). */
   openBoard(): boolean;
   /** Folds the full status away, as whenever a game is started or continued (R84). */
@@ -241,7 +243,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     },
   });
   // A panel opened from another, as the incidents panel opens the rules builder or the hiring screen.
-  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents' | 'board') => {
+  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents' | 'board' | 'feed') => {
     const target = toggles.get(key) as Toggle;
     only(target);
     if (!target.panel.open) target.set(true);
@@ -396,6 +398,9 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     openStation,
     openIncidents() {
       show('incidents');
+    },
+    openFeed() {
+      show('feed');
     },
     openBoard() {
       if (boardItem.hidden) return false;

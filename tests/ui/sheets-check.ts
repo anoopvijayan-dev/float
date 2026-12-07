@@ -44,11 +44,10 @@ export function frames(page: Page): Promise<unknown> {
 /**
  * What is wrong with what is drawn over the view now, as lines of text; [] when nothing is. With
  * `touch`, the stick must be drawn, uncovered and topmost at its centre, outside the clear area,
- * unless `stickAway`: the view puts the stick away while game time is held (a tutorial prompt
- * waiting, R16), as it does while a panel is open.
+ * however many game-raised items wait (P16): a tutorial prompt waiting holds game time, not the view.
  */
-export function overViewProblems(page: Page, touch: boolean, stickAway = false): Promise<string[]> {
-  return page.evaluate(({ touch, stickAway }) => {
+export function overViewProblems(page: Page, touch: boolean): Promise<string[]> {
+  return page.evaluate(({ touch }) => {
     const problems: string[] = [];
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -111,7 +110,7 @@ export function overViewProblems(page: Page, touch: boolean, stickAway = false):
     const stick = document.querySelector('.stick');
     if (touch) {
       if (stick === null || stick.getClientRects().length === 0) {
-        if (!stickAway) problems.push('no stick');
+        problems.push('no stick');
       } else {
         const r = stick.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -120,5 +119,5 @@ export function overViewProblems(page: Page, touch: boolean, stickAway = false):
       }
     } else if (stick !== null && stick.getClientRects().length > 0) problems.push('a stick without touch');
     return problems;
-  }, { touch, stickAway });
+  }, { touch });
 }

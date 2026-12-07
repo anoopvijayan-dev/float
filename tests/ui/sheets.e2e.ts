@@ -58,20 +58,20 @@ test('with nothing opened, nothing but the crosshair is drawn over the clear are
   const home = isMobile ? page.viewportSize()! : { width: 700, height: 820 };
   await start(page, isMobile);
   const sizes = compactViewports(home, hasTouch);
-  const sweep = async (state: string, stickAway = false) => {
+  const sweep = async (state: string) => {
     const failures: string[] = [];
     for (const size of sizes) {
       await page.setViewportSize(size);
       await frames(page);
-      const problems = await overViewProblems(page, hasTouch, stickAway);
+      const problems = await overViewProblems(page, hasTouch);
       if (problems.length > 0) failures.push(`${size.width}×${size.height}, ${state}: ${problems.join('; ')}`);
     }
     expect(failures).toEqual([]);
   };
   // The tutorial's welcome and the time notice both wait in the slot: one shows, with a count.
   await expect(page.getByRole('status', { name: 'Notices' })).toContainText('1 more waiting');
-  // The welcome holds game time, and the view puts the stick away until it goes (R16).
-  await sweep('two items waiting', true);
+  // The welcome holds game time (R16), but not the view: the stick stays drawn and uncovered (R85).
+  await sweep('two items waiting');
   await page.setViewportSize(home);
   await skipTutorial(page, how(isMobile));
   await expect(page.getByRole('status', { name: 'Notices' })).not.toContainText('more waiting');

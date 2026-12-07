@@ -75,15 +75,17 @@ async function orient(page: Page, o: Orientation) {
   await page.setViewportSize(o === 'portrait' ? { width: short, height: long } : { width: long, height: short });
 }
 
-async function start(page: Page, o: Orientation) {
+/** Starts a new game; with `tutorial: 'waiting'` its first prompt is left waiting, unopened, in the notice slot. */
+async function start(page: Page, o: Orientation, tutorial: 'skipped' | 'waiting' = 'skipped') {
   await orient(page, o);
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).tap();
-  await skipTutorial(page, 'tap');
+  if (tutorial === 'skipped') await skipTutorial(page, 'tap');
+  else await expect(page.getByRole('button', { name: 'Open notice: Your first day' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
   await expect(view(page)).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-scene', '3d');
-  await expect(prompt(page)).toHaveText(FREE);
+  if (tutorial === 'skipped') await expect(prompt(page)).toHaveText(FREE);
   await expect(stick(page)).toBeVisible();
 }
 
@@ -311,10 +313,11 @@ for (const o of ORIENTATIONS) {
       expect(errors).toEqual([]);
     });
 
-    test(`a drag in the clear area looks around, and the stick beside it is uncovered and walks (R85)`, async ({ page, browserName }) => {
+    for (const tutorial of ['skipped', 'waiting'] as const) {
+    test(`a drag in the clear area looks around, and the stick beside it is uncovered and walks, with the tutorial ${tutorial} (R85)`, async ({ page, browserName }) => {
       test.setTimeout(90_000);
       const errors = watchErrors(page);
-      await start(page, o);
+      await start(page, o, tutorial);
       const f = await fingers(page, browserName);
       const vp = page.viewportSize()!;
       // A point in the clear area, off the crosshair: the view is what a finger there touches.
@@ -334,9 +337,24 @@ for (const o of ORIENTATIONS) {
       expect(outside, `stick at ${box.x},${box.y} ${box.width}×${box.height} in ${vp.width}×${vp.height}`).toBe(true);
       // Turned back the way they faced, the stick walks them up to the queue.
       await drag(f, p.x + 100, p.y, -100, 0);
-      await walkUntil(page, f, 0, -60, inView('Authorisation queue'));
+      if (tutorial === 'skipped') await walkUntil(page, f, 0, -60, inView('Authorisation queue'));
+      else {
+        // The prompt waits with the walking prompt put away, so the walk shows in the view itself.
+        const still = await shot(view(page));
+        const b = await centre(stick(page));
+        await f.down(2, b.x, b.y);
+        await f.move(2, b.x, b.y - 60);
+        await page.waitForTimeout(600);
+        await f.up(2);
+        expect((await shot(view(page))).equals(still)).toBe(false);
+        // The waiting prompt still holds game time (R16), and nothing opened itself.
+        await expect(hudValue(page, 'Time')).toHaveText('Day 1 · 09:00');
+        await expect(page.getByRole('button', { name: 'Open notice: Your first day' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Skip tutorial' })).toBeHidden();
+      }
       expect(errors).toEqual([]);
     });
+    }
 
     test(`every touch target is at least 44 × 44 CSS px, with each panel open or none`, async ({ page }) => {
       test.setTimeout(90_000);

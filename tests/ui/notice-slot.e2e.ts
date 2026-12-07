@@ -6,7 +6,7 @@
 // When nothing waits the slot shows the walking prompt. In the full layout the same items show in
 // full, as they always have. Driven through roles and names, with no test hooks (R78).
 import { expect, test, type Page } from '@playwright/test';
-import { NOTICE_HEADING } from '../../src/ui/notice.ts';
+import { FEED_NOTICE_OPEN, NOTICE_HEADING } from '../../src/ui/notice.ts';
 import { BANK_NOTICE_HEADINGS } from '../../src/ui/hud.ts';
 import { PROMPTS } from '../../src/sim/tutorial.ts';
 import { noticeSlot, openNotice, openStationList } from '../app/stations.ts';
@@ -58,18 +58,23 @@ test('game-raised items wait in the slot one at a time, kind first and then newe
   // Nothing raised opens itself: the welcome's buttons are not drawn until the player opens it.
   await expect(page.getByRole('button', { name: 'Skip tutorial' })).toBeHidden();
   await expect(page.getByRole('heading', { name: NOTICE_HEADING })).toBeHidden();
-  // The welcome holds game time, and the view puts the stick away until it goes (R16).
-  expect(await overViewProblems(page, hasTouch, true)).toEqual([]);
+  // The welcome holds game time (R16), but not the view: the stick is drawn from the view's first
+  // frames and stays uncovered while it waits (R85).
+  if (hasTouch) await expect(page.locator('.stick')).toBeVisible();
+  expect(await overViewProblems(page, hasTouch)).toEqual([]);
 
   // A collateral top-up from the bank arrives after both, with the first settlement.
   await openStationList(page, how);
   await press('Open Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await press('Close Settlement');
-  // The prompt still comes first, though the bank's word is newer: kind before age.
+  // The prompt still comes first, though the bank's word and the feed's new entry are newer: kind
+  // before age.
   await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${WELCOME}`);
-  await expect(more(page)).toHaveText('2 more waiting');
-  expect(await overViewProblems(page, hasTouch, true)).toEqual([]);
+  await expect(more(page)).toHaveText('3 more waiting');
+  // The stick comes back on the view's next frame after the sheet closes.
+  if (hasTouch) await expect(page.locator('.stick')).toBeVisible();
+  expect(await overViewProblems(page, hasTouch)).toEqual([]);
 
   // A tap opens it in full, as a sheet below the bar; Close folds it back, still waiting.
   await openNotice(page, how);
@@ -81,17 +86,31 @@ test('game-raised items wait in the slot one at a time, kind first and then newe
   expect(sheet!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 0.5);
   await press('Close notice');
   await expect(welcome).toBeHidden();
-  await expect(more(page)).toHaveText('2 more waiting');
+  await expect(more(page)).toHaveText('3 more waiting');
 
   // Skipped, it leaves; the bank's top-up is next, before the older time notice.
   await openNotice(page, how);
   await press('Skip tutorial');
   await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${BANK_NOTICE_HEADINGS.topUp}`);
-  await expect(more(page)).toHaveText('1 more waiting');
+  await expect(more(page)).toHaveText('2 more waiting');
   await openNotice(page, how);
   await expect(page.getByRole('heading', { name: BANK_NOTICE_HEADINGS.topUp })).toBeVisible();
   await expect(page.locator('.bank-notice:not([hidden]) p')).toHaveText(/^Collateral required rose to £500\.00 .*so £500\.00 was taken from cash\./);
   await press('Got it');
+
+  // Then the event feed's new entry (R57): the newer of the two left in 'everything else'.
+  const topUpEntry = 'Collateral top-up: £500.00 from your cash';
+  await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${topUpEntry}`);
+  await expect(more(page)).toHaveText('1 more waiting');
+  await openNotice(page, how);
+  await expect(page.getByRole('heading', { name: topUpEntry })).toBeVisible();
+  // It opens the feed itself, as a sheet, and leaves the slot.
+  await press(FEED_NOTICE_OPEN);
+  const feed = page.getByRole('region', { name: 'Event feed' });
+  await expect(feed).toBeVisible();
+  await expect(feed.getByRole('article', { name: topUpEntry })).toBeVisible();
+  await press('Close Event feed');
+  await expect(feed).toBeHidden();
 
   // Last, the time notice, with nothing behind it.
   await expect(openButton(page)).toHaveAccessibleName(`Open notice: ${NOTICE_HEADING}`);

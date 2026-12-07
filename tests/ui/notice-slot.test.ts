@@ -3,7 +3,7 @@
 // newest first within each kind, with a count of the others. Tested on exact orders and on both
 // sides of each comparison.
 import { describe, expect, it } from 'vitest';
-import { NOTICE_KINDS, moreText, noticeOrder, type NoticeKind } from '../../src/ui/notice.ts';
+import { NOTICE_KINDS, feedMoreText, feedNoticeView, moreText, noticeOrder, type NoticeKind } from '../../src/ui/notice.ts';
 
 const item = (kind: NoticeKind, seq: number) => ({ kind, seq, id: `${kind}-${seq}` });
 const ids = (items: readonly { id: string }[]) => items.map((i) => i.id);
@@ -45,5 +45,32 @@ describe('moreText (R86)', () => {
     expect(moreText(2)).toBe('2 more waiting');
     expect(moreText(12)).toBe('12 more waiting');
     expect(moreText(1234)).toBe('1,234 more waiting');
+  });
+});
+
+describe('the event feed in the notice slot (R57, R86)', () => {
+  const entry = (key: string) => ({ key, title: `Title ${key}`, text: `Text ${key}.` });
+
+  it('raises nothing while every entry has been seen, or there are none', () => {
+    expect(feedNoticeView([], new Set())).toBeNull();
+    expect(feedNoticeView([entry('a'), entry('b')], new Set(['a', 'b']))).toBeNull();
+  });
+
+  it('raises the newest unseen entry, with how many other new ones the feed holds', () => {
+    // Newest first, as the feed lists them.
+    expect(feedNoticeView([entry('c'), entry('b'), entry('a')], new Set(['a']))).toEqual({ heading: 'Title c', text: 'Text c. 1 more new entry is in the event feed.' });
+    expect(feedNoticeView([entry('c'), entry('b'), entry('a')], new Set())).toEqual({ heading: 'Title c', text: 'Text c. 2 more new entries are in the event feed.' });
+    expect(feedNoticeView([entry('c'), entry('b'), entry('a')], new Set(['a', 'b']))).toEqual({ heading: 'Title c', text: 'Text c.' });
+  });
+
+  it('skips a newer entry already seen for the newest one not seen', () => {
+    expect(feedNoticeView([entry('c'), entry('b'), entry('a')], new Set(['c']))).toEqual({ heading: 'Title b', text: 'Text b. 1 more new entry is in the event feed.' });
+  });
+
+  it('says how many more new entries wait, in words, and nothing for none', () => {
+    expect(feedMoreText(0)).toBe('');
+    expect(feedMoreText(1)).toBe('1 more new entry is in the event feed.');
+    expect(feedMoreText(2)).toBe('2 more new entries are in the event feed.');
+    expect(feedMoreText(1200)).toBe('1,200 more new entries are in the event feed.');
   });
 });

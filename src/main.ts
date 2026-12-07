@@ -38,7 +38,7 @@ import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
 import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
 import { browserDevice, recordHref, shareText } from './ui/share.ts';
-import { createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
+import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
@@ -175,6 +175,9 @@ async function boot(app: HTMLElement): Promise<void> {
   store.subscribe((state) => {
     for (const n of bankNotices) n.update(state);
   });
+  // New event feed entries wait in the notice slot too, as one item that opens the feed (R57, R86).
+  const feedNotice = createFeedNotice(document, PARAMS, { openFeed: () => desk.openFeed() });
+  store.subscribe((state) => feedNotice.update(state));
 
   // Defined below; the pause rules and settings call it once the view exists.
   let syncView = () => {};
@@ -194,6 +197,7 @@ async function boot(app: HTMLElement): Promise<void> {
     },
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
+  pause.watchWorld(() => syncView());
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
   // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
   document.addEventListener('visibilitychange', () => {
@@ -264,6 +268,7 @@ async function boot(app: HTMLElement): Promise<void> {
   noticeSlot.add(incidentNotice.element, 'incident');
   noticeSlot.add(notice.element, 'other');
   for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
+  noticeSlot.add(feedNotice.element, 'other');
   const bottomStrip = createBottomStrip(document);
   bottomStrip.append(desk.stationsControl, noticeSlot.element);
 
@@ -357,7 +362,9 @@ async function boot(app: HTMLElement): Promise<void> {
     overlaySlot.hidden = !on;
     view.setFov(settings.fov);
     view.setQuality(settings.quality);
-    view.setRunning(on && pause.running);
+    // A tutorial prompt waiting in the notice slot holds game time, not the world: the stick, a drag
+    // and a click that captures the pointer still work while it waits (R16, R85).
+    view.setRunning(on && pause.worldLive);
   };
 
   showMenu = () => menu.show();
@@ -382,6 +389,7 @@ async function boot(app: HTMLElement): Promise<void> {
     desk.update(store.state);
     // The bank's word already in a continued game is not news.
     for (const n of bankNotices) n.reset(store.state);
+    feedNotice.reset(store.state);
     app.replaceChildren(switchNotice.element, bottomStrip, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
