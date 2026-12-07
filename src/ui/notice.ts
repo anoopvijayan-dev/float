@@ -89,6 +89,142 @@ export function createTimeNotice(doc: Document, params: Params, options: TimeNot
   };
 }
 
+// The notice slot (R85, R86). Content the game raises itself (the tutorial and hiring prompts,
+// incident notices, the sponsor bank's reviews and collateral top-ups, the time-compression notice
+// and the backup-loaded notice) waits here. In the compact 3D layout the slot sits in the bottom
+// strip, outside the clear area and off the stick, and shows one item at a time, by its heading,
+// with a count of the others, as a live status region; a tap opens the item in full, as a sheet
+// below the slim bar, where its own buttons act on it and Close folds it back into the slot. The
+// order is kind first (prompts, incidents, the bank, everything else), newest first within a kind.
+// When nothing waits, the slot shows the walking prompt instead. In the full layout and the 2D desk
+// the items show in full where they always have, one under another, and the slot draws nothing.
+// Each item keeps its own state: it waits while it is shown and leaves when it hides itself.
+
+export type NoticeKind = 'prompt' | 'incident' | 'bank' | 'other';
+
+/** The kinds in the order the slot offers them. */
+export const NOTICE_KINDS: readonly NoticeKind[] = Object.freeze(['prompt', 'incident', 'bank', 'other']);
+
+/** Kind first, in NOTICE_KINDS order, then the newest (highest `seq`) first; a new array. */
+export function noticeOrder<T extends { readonly kind: NoticeKind; readonly seq: number }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => NOTICE_KINDS.indexOf(a.kind) - NOTICE_KINDS.indexOf(b.kind) || b.seq - a.seq);
+}
+
+/** "2 more waiting" behind the item shown; '' when it is the only one. */
+export function moreText(others: number): string {
+  return others < 1 ? '' : `${others.toLocaleString('en-GB')} more waiting`;
+}
+
+export const NOTICES_NAME = 'Notices';
+export const OPEN_NOTICE_PREFIX = 'Open notice: ';
+export const CLOSE_NOTICE_NAME = 'Close notice';
+
+export interface NoticeSlot {
+  readonly element: HTMLElement;
+  /** Puts a game-raised item in the slot. It waits there whenever it is not hidden. */
+  add(item: HTMLElement, kind: NoticeKind): void;
+  /** The walking prompt, which the slot shows while nothing waits; null takes it away. */
+  setIdle(prompt: HTMLElement | null): void;
+}
+
+interface Entry {
+  readonly element: HTMLElement;
+  readonly kind: NoticeKind;
+  seq: number;
+  shown: boolean;
+}
+
+const headingOf = (item: HTMLElement) => (item.querySelector('h2')?.textContent ?? '').trim();
+
+export function createNoticeSlot(doc: Document): NoticeSlot {
+  const element = doc.createElement('div');
+  element.className = 'notice-slot';
+  const summary = doc.createElement('div');
+  summary.className = 'notice-summary';
+  // A polite status: what waits is announced as it changes, and it never takes focus from play.
+  summary.setAttribute('role', 'status');
+  summary.setAttribute('aria-label', NOTICES_NAME);
+  const open = doc.createElement('button');
+  open.type = 'button';
+  open.className = 'notice-open';
+  const title = doc.createElement('span');
+  title.className = 'notice-title';
+  open.append(title);
+  const more = doc.createElement('span');
+  more.className = 'notice-more';
+  summary.append(open, more);
+  const items = doc.createElement('div');
+  items.className = 'notice-items';
+  const close = doc.createElement('button');
+  close.type = 'button';
+  close.className = 'notice-close';
+  close.textContent = 'Close';
+  close.setAttribute('aria-label', CLOSE_NOTICE_NAME);
+  element.append(summary, items, close);
+
+  const entries: Entry[] = [];
+  let next = 1;
+  let top: Entry | null = null;
+  let opened: Entry | null = null;
+  let idle: HTMLElement | null = null;
+
+  const refresh = () => {
+    for (const e of entries) {
+      const shown = !e.element.hidden;
+      // Each time an item shows again it is the newest of its kind.
+      if (shown && !e.shown) e.seq = next++;
+      e.shown = shown;
+    }
+    if (opened !== null && !opened.shown) opened = null;
+    const waiting = noticeOrder(entries.filter((e) => e.shown));
+    top = waiting[0] ?? null;
+    element.dataset.waiting = String(waiting.length);
+    element.classList.toggle('has-open', opened !== null);
+    for (const e of entries) {
+      if (e === opened) e.element.dataset.open = '';
+      else delete e.element.dataset.open;
+    }
+    const heading = top === null ? '' : headingOf(top.element);
+    if (title.textContent !== heading) title.textContent = heading;
+    open.setAttribute('aria-label', `${OPEN_NOTICE_PREFIX}${heading}`);
+    const others = moreText(waiting.length - 1);
+    if (more.textContent !== others) more.textContent = others;
+    summary.hidden = top === null;
+  };
+  // An item hides or shows itself; the slot follows.
+  const watch = new MutationObserver(refresh);
+
+  open.addEventListener('click', () => {
+    if (top === null) return;
+    opened = top;
+    refresh();
+    // Into the item, so a keyboard or screen reader is where the player looked.
+    opened.element.tabIndex = -1;
+    opened.element.focus({ preventScroll: true });
+  });
+  close.addEventListener('click', () => {
+    opened = null;
+    refresh();
+    open.focus({ preventScroll: true });
+  });
+
+  refresh();
+  return {
+    element,
+    add(item, kind) {
+      entries.push({ element: item, kind, seq: 0, shown: false });
+      items.append(item);
+      watch.observe(item, { attributes: true, attributeFilter: ['hidden'] });
+      refresh();
+    },
+    setIdle(prompt) {
+      if (idle !== null && idle !== prompt) idle.remove();
+      idle = prompt;
+      if (prompt !== null && prompt.parentElement !== element) element.append(prompt);
+    },
+  };
+}
+
 export const SWITCH_HEADING = 'Playing at the 2D desk';
 
 export interface SwitchNotice {

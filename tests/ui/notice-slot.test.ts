@@ -1,0 +1,49 @@
+// The notice slot's queue (R86): game-raised items wait one at a time, tutorial and hiring prompts
+// first, then incidents, then sponsor bank reviews and collateral top-ups, then everything else,
+// newest first within each kind, with a count of the others. Tested on exact orders and on both
+// sides of each comparison.
+import { describe, expect, it } from 'vitest';
+import { NOTICE_KINDS, moreText, noticeOrder, type NoticeKind } from '../../src/ui/notice.ts';
+
+const item = (kind: NoticeKind, seq: number) => ({ kind, seq, id: `${kind}-${seq}` });
+const ids = (items: readonly { id: string }[]) => items.map((i) => i.id);
+
+describe('noticeOrder (R86)', () => {
+  it('ranks the kinds prompt, incident, bank, other', () => {
+    expect(NOTICE_KINDS).toEqual(['prompt', 'incident', 'bank', 'other']);
+  });
+
+  it('puts kind first, whatever arrived when', () => {
+    // The oldest prompt still comes before the newest of anything else.
+    const items = [item('other', 9), item('bank', 8), item('incident', 7), item('prompt', 1)];
+    expect(ids(noticeOrder(items))).toEqual(['prompt-1', 'incident-7', 'bank-8', 'other-9']);
+    // And reversed input gives the same order.
+    expect(ids(noticeOrder([...items].reverse()))).toEqual(['prompt-1', 'incident-7', 'bank-8', 'other-9']);
+  });
+
+  it('puts the newest first within a kind', () => {
+    expect(ids(noticeOrder([item('other', 1), item('other', 3), item('other', 2)]))).toEqual(['other-3', 'other-2', 'other-1']);
+    expect(ids(noticeOrder([item('incident', 5), item('prompt', 2), item('incident', 6), item('prompt', 4)]))).toEqual(['prompt-4', 'prompt-2', 'incident-6', 'incident-5']);
+    // Adjacent sequence numbers either way round.
+    expect(ids(noticeOrder([item('bank', 10), item('bank', 11)]))).toEqual(['bank-11', 'bank-10']);
+    expect(ids(noticeOrder([item('bank', 11), item('bank', 10)]))).toEqual(['bank-11', 'bank-10']);
+  });
+
+  it('leaves the input as it was and handles none or one', () => {
+    const items = [item('other', 1), item('prompt', 2)];
+    noticeOrder(items);
+    expect(ids(items)).toEqual(['other-1', 'prompt-2']);
+    expect(noticeOrder([])).toEqual([]);
+    expect(ids(noticeOrder([item('bank', 4)]))).toEqual(['bank-4']);
+  });
+});
+
+describe('moreText (R86)', () => {
+  it('counts the others waiting behind the one shown, and says nothing for none', () => {
+    expect(moreText(0)).toBe('');
+    expect(moreText(1)).toBe('1 more waiting');
+    expect(moreText(2)).toBe('2 more waiting');
+    expect(moreText(12)).toBe('12 more waiting');
+    expect(moreText(1234)).toBe('1,234 more waiting');
+  });
+});

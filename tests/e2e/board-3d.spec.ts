@@ -10,6 +10,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { BOARD_SPOT } from '../../src/view3d/board.ts';
 import { EYE_HEIGHT } from '../../src/view3d/camera.ts';
 import { placement } from '../../src/view3d/stations.ts';
+import { openFromList, showNotice } from '../app/stations.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 
@@ -52,11 +53,13 @@ test('the staff board hangs on the wall once a station is staffed, and a click o
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('img', { name: 'The garage, seen in first person' })).toBeVisible();
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment', { timeout: 40_000 });
+  await showNotice(page, 'Review a payment', 'click', 40_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await page.getByRole('button', { name: 'Close Settlement' }).click();
 
@@ -79,9 +82,11 @@ test('the staff board hangs on the wall once a station is staffed, and a click o
     await expect(paused).toBeHidden({ timeout: 100 });
   }).toPass({ timeout: 10_000 });
 
-  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
+  await showNotice(page, 'Respond to a chargeback', 'click', 180_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const hirePrompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await hirePrompt.getByRole('button', { name: 'Choose a hire' }).click();
   const first = page.getByRole('region', { name: 'Hiring' }).getByRole('region', { name: 'Payments analyst' }).getByRole('article').first();

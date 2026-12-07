@@ -259,3 +259,33 @@ test('2D desk mode turns the 3D view off, and turning it off again brings it bac
   await expect(prompt(page)).toHaveText(FREE);
   expect(errors).toEqual([]);
 });
+
+test('in a narrow window (the compact layout) a click in the clear area captures the pointer, and the mouse looks (R5, R85)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 700, height: 820 });
+  await start(page);
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'compact');
+  // Points in the clear area, the centred half-viewport rectangle, from its top row down: the first
+  // that is not a station captures the pointer.
+  const vp = page.viewportSize()!;
+  let captured = false;
+  for (let y = vp.height / 4 + 10; y < (3 * vp.height) / 4 && !captured; y += 40) {
+    const x = vp.width / 2 - 60;
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector('canvas'), { x, y })).toBe(true);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(300);
+    captured = (await pointerLocked(page)) === 'CANVAS';
+    // A click that landed on a station opened it instead: close it and try lower.
+    const close = page.getByRole('button', { name: /^Close (Authorisation queue|Disputes|Settlement|Ledger)$/ });
+    if (!captured && (await close.count()) > 0) await close.first().click();
+  }
+  expect(captured).toBe(true);
+  await expect(prompt(page)).toHaveText(LOCKED);
+  const before = await shot(view(page));
+  await page.mouse.move(vp.width / 2 + 200, vp.height / 2, { steps: 5 });
+  await expect.poll(async () => (await shot(view(page))).equals(before)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

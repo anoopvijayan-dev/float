@@ -1,6 +1,8 @@
 // Touch controls for the 3D garage on phones (R6, R7), in portrait and in landscape: an on-screen
 // stick walks, a drag anywhere else on the view looks, and a tap on a station goes there and opens
-// its panel. Every touch target is at least 44 × 44 CSS px and nothing asks the player to rotate
+// its panel. Phones get the compact layout (R85, R86): the station list waits behind the Stations
+// control, so the tests open it first; a drag in the clear area looks, and the stick there is
+// uncovered and topmost at its centre. Every touch target is at least 44 × 44 CSS px and nothing asks the player to rotate
 // the device. Driven as a player drives it, through accessible roles and labels and real touches:
 // CDP touch events in Chromium (Pixel 7), and touch pointer events in WebKit (iPhone 13), whose
 // Playwright build has no API for a touch that moves. No test hooks in the page (R78).
@@ -8,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
 import { GLIDE_MS } from '../../src/view3d/travel.ts';
+import { openFromList, stationsControl } from '../app/stations.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
@@ -290,7 +293,7 @@ for (const o of ORIENTATIONS) {
       // The player stands at the queue, looking at it.
       await expect(prompt(page)).toHaveText(inView('Authorisation queue'));
       // The station list still works by tap, and takes the player there too.
-      await page.getByRole('button', { name: 'Open Disputes' }).tap();
+      await openFromList(page, 'Disputes', 'tap');
       await expect(page.getByRole('region', { name: 'Disputes' })).toBeVisible();
       await expect(stick(page)).toBeHidden();
       await page.getByRole('button', { name: 'Close Disputes' }).tap();
@@ -308,18 +311,46 @@ for (const o of ORIENTATIONS) {
       expect(errors).toEqual([]);
     });
 
+    test(`a drag in the clear area looks around, and the stick beside it is uncovered and walks (R85)`, async ({ page, browserName }) => {
+      test.setTimeout(90_000);
+      const errors = watchErrors(page);
+      await start(page, o);
+      const f = await fingers(page, browserName);
+      const vp = page.viewportSize()!;
+      // A point in the clear area, off the crosshair: the view is what a finger there touches.
+      const p = { x: Math.round(vp.width * 0.4), y: Math.round(vp.height * 0.4) };
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector('canvas'), p)).toBe(true);
+      const before = await shot(view(page));
+      await drag(f, p.x, p.y, 100, 0);
+      expect((await shot(view(page))).equals(before)).toBe(false);
+      // A drag opens nothing and captures no pointer.
+      for (const name of PANELS) await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
+      expect(await lockedElement(page)).toBeNull();
+      // The stick is the topmost element at its centre, outside the clear area, and walks.
+      const c = await centre(stick(page));
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.stick') !== null, c)).toBe(true);
+      const box = (await stick(page).boundingBox())!;
+      const outside = box.y >= (3 * vp.height) / 4 || box.x >= (3 * vp.width) / 4;
+      expect(outside, `stick at ${box.x},${box.y} ${box.width}×${box.height} in ${vp.width}×${vp.height}`).toBe(true);
+      // Turned back the way they faced, the stick walks them up to the queue.
+      await drag(f, p.x + 100, p.y, -100, 0);
+      await walkUntil(page, f, 0, -60, inView('Authorisation queue'));
+      expect(errors).toEqual([]);
+    });
+
     test(`every touch target is at least 44 × 44 CSS px, with each panel open or none`, async ({ page }) => {
       test.setTimeout(90_000);
       const errors = watchErrors(page);
       await start(page, o);
       await expectTargets(page, 'no panel');
       // The queue's payments arrive over the first minutes of the day.
-      await page.getByRole('button', { name: 'Open Authorisation queue' }).tap();
+      await openFromList(page, 'Authorisation queue', 'tap');
       await expect(page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first()).toBeVisible({ timeout: 40_000 });
       await expectTargets(page, 'Authorisation queue');
-      for (const name of ['Disputes', 'Settlement', 'Merchants']) {
-        await page.getByRole('button', { name: `Open ${name}` }).tap();
-        await expect(page.getByRole('region', { name })).toBeVisible();
+      for (const [previous, name] of [['Authorisation queue', 'Disputes'], ['Disputes', 'Settlement'], ['Settlement', 'Merchants']]) {
+        // Each sheet closes with one tap on its own Close, and the Stations control is in reach again.
+        await page.getByRole('button', { name: `Close ${previous}`, exact: true }).tap();
+        await openFromList(page, name, 'tap');
         await expectTargets(page, name);
       }
       await page.getByRole('button', { name: 'Pause' }).tap();
@@ -348,8 +379,8 @@ test('turning the phone mid-game keeps playing in both orientations, with no pro
     await expect(prompt(page)).toHaveText(inView('Authorisation queue'));
     await expect(stick(page)).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/rotate|turn your (phone|device)/i);
-    // The stick and the station list do not overlap, so neither covers the other's controls.
-    await expectApart(stick(page), page.getByRole('button', { name: 'Open Authorisation queue' }));
+    // The stick and the Stations control do not overlap, so neither covers the other's controls.
+    await expectApart(stick(page), stationsControl(page));
     await expectApart(stick(page), page.getByRole('button', { name: 'Pause' }));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

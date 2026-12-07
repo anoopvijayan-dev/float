@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { collapseStatus, expandStatus, hudValue } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
+import { openFromList } from '../app/stations.ts';
 
 test('the HUD shows the sponsor bank’s figures, and the first settlement takes collateral from cash', async ({ page }) => {
   const errors: string[] = [];
@@ -28,7 +29,7 @@ test('the HUD shows the sponsor bank’s figures, and the first settlement takes
   await expect(page.getByLabel('Sponsor bank')).toBeHidden();
 
   await collapseStatus(page);
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await expandStatus(page);
   await expect(hudValue(page, 'Collateral')).toHaveText('£500.00 required · £500.00 held');

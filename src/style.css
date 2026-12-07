@@ -85,7 +85,7 @@ output { color: var(--amber); }
 a { color: var(--amber); }
 .notes-link { margin: 16px 0 0; }
 .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
-.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice {
+.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice, .bank-notice {
   margin: 0 0 16px;
   padding: 12px 16px;
   background: #151a21;
@@ -93,10 +93,10 @@ a { color: var(--amber); }
   border-left: 4px solid var(--amber);
   border-radius: 8px;
 }
-.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden] { display: none; }
-.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
-.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
-.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
+.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden], .bank-notice[hidden] { display: none; }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .bank-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .bank-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
+.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .bank-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
 .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
 
 /* Station panels (R8): body text at least 16 CSS px on a phone. */
@@ -188,15 +188,16 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
   overflow-y: auto;
   pointer-events: none;
 }
-:root[data-scene="3d"] main > *, :root[data-scene="3d"] .desk > * { pointer-events: auto; max-width: 420px; }
-:root[data-scene="3d"] .desk, :root[data-scene="3d"] main > .overlay-slot { pointer-events: none; max-width: none; }
-:root[data-scene="3d"][data-layout="full"] .hud, :root[data-scene="3d"] .stations, :root[data-scene="3d"] .desk > h2 {
+:root[data-scene="3d"] main > *, :root[data-scene="3d"] .desk > *, :root[data-scene="3d"] .notice-items > * { pointer-events: auto; max-width: 420px; }
+:root[data-scene="3d"] .desk, :root[data-scene="3d"] main > .overlay-slot, :root[data-scene="3d"] main > .bottom-strip, :root[data-scene="3d"] .desk > .station-sheet { pointer-events: none; max-width: none; }
+:root[data-scene="3d"] .station-sheet > * { pointer-events: auto; max-width: 420px; }
+:root[data-scene="3d"][data-layout="full"] .hud, :root[data-scene="3d"] .stations, :root[data-scene="3d"] .station-sheet > h2 {
   background: rgb(11 13 16 / 0.82);
   border-radius: 8px;
 }
 :root[data-scene="3d"][data-layout="full"] .hud { padding: 8px 12px; font-size: 15px; }
 :root[data-scene="3d"][data-layout="full"] .hud dl > div { grid-template-columns: 11em 1fr; }
-:root[data-scene="3d"] .desk > h2 { display: inline-block; margin: 12px 0 0; padding: 4px 12px; font-size: 18px; }
+:root[data-scene="3d"] .station-sheet > h2 { display: inline-block; margin: 12px 0 0; padding: 4px 12px; font-size: 18px; }
 :root[data-scene="3d"] .stations { margin: 0; padding: 8px 12px; list-style: none; }
 :root[data-scene="3d"] .panel:not([hidden]) {
   padding: 16px;
@@ -231,7 +232,7 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
   border-radius: 50%;
   pointer-events: none;
 }
-.overlay3d .prompt {
+.walk-prompt {
   position: fixed;
   left: 50%;
   bottom: 16px;
@@ -249,9 +250,19 @@ canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
 }
 /* With a panel open the panel's own hint says what its keys do, so the prompt is kept for screen
    readers only and nothing is drawn over the panel or the HUD. */
-:root[data-scene="3d"]:has(.panel:not([hidden])) .overlay3d .prompt {
+:root[data-scene="3d"]:has(.panel:not([hidden])) .walk-prompt {
   width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+
+/* The walking prompt lives in the notice slot (R86) and belongs to the 3D view alone. */
+:root:not([data-scene="3d"]) .walk-prompt { display: none; }
+/* What only the compact 3D layout draws (src/ui/styles/compact.css): the Stations control, the
+   notice slot's summary and Close, and each sheet's own Close. Elsewhere the bottom strip and the
+   notice slot draw nothing of their own, and the notices sit in the page as they always have. */
+.bottom-strip, .notice-slot, .notice-items { display: contents; }
+.stations-control, .notice-summary, .notice-close, .sheet-close { display: none; }
+/* The sponsor bank's word is in the status in the full layout and the 2D desk (R17). */
+.bank-notice { display: none; }
 
 /* The hiring screen (R47): each candidate's skill, salary and capacity as a short list, with a 44 px Hire button (R6). */
 .hiring .role { margin-top: 12px; }

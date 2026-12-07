@@ -7,6 +7,7 @@
 // figures themselves are checked exactly in report.test.ts and tests/sim/first-review.test.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { openFromList, showNotice } from '../app/stations.ts';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -27,22 +28,30 @@ async function playFor(page: Page, ms: number): Promise<void> {
 /** Plays time until the tutorial prompt `name` shows, at most two business days. */
 async function waitForPrompt(page: Page, name: string): Promise<void> {
   const card = page.getByRole('complementary', { name });
-  for (let i = 0; i < 50 && !(await card.isVisible()); i++) await playFor(page, 5_000);
+  // Or, in the compact 3D layout of a phone, offered in the notice slot (R86), where a tap opens it.
+  const offered = page.getByRole('button', { name: `Open notice: ${name}`, exact: true });
+  // A station's sheet covers the slot; the player closes it to see what waits there.
+  const sheetClose = page.locator('.panel > .sheet-close:visible');
+  if ((await sheetClose.count()) > 0) await sheetClose.first().click();
+  for (let i = 0; i < 50 && !(await card.isVisible()) && !(await offered.isVisible()); i++) await playFor(page, 5_000);
+  if (await offered.isVisible()) await offered.click();
 }
 
 async function hireAPaymentsAnalyst(page: Page): Promise<void> {
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
   await waitForPrompt(page, 'Review a payment');
   await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   // The tutorial's chargeback arrives at the next business day's open.
   await waitForPrompt(page, 'Respond to a chargeback');
   await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const prompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await prompt.getByRole('button', { name: 'Choose a hire' }).click();
   const first = page.getByRole('region', { name: 'Hiring' }).getByRole('region', { name: 'Payments analyst' }).getByRole('article').first();

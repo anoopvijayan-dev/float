@@ -6,6 +6,7 @@
 // figures themselves are checked exactly in board.test.ts; the wall board in 3D in
 // tests/e2e/board-3d.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openFromList, openStationList, showNotice } from '../app/stations.ts';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -25,15 +26,19 @@ async function expectTouchSized(control: Locator) {
 }
 
 async function hireAPaymentsAnalyst(page: Page): Promise<string> {
+  await showNotice(page, 'Your first day');
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment', { timeout: 40_000 });
+  await showNotice(page, 'Review a payment', 'click', 40_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Review a payment');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Authorisation queue' }).getByRole('article').first().getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('button', { name: 'Open Settlement' }).click();
+  await openFromList(page, 'Settlement');
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
-  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback', { timeout: 180_000 });
+  await showNotice(page, 'Respond to a chargeback', 'click', 180_000);
+  await expect(tutorialCard(page)).toHaveAccessibleName('Respond to a chargeback');
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.getByRole('region', { name: 'Disputes' }).getByRole('button', { name: 'Accept' }).first().click();
+  await showNotice(page, 'Make your first hire', 'click', 30_000);
   const prompt = page.getByRole('complementary', { name: 'Make your first hire' });
   await prompt.getByRole('button', { name: 'Choose a hire' }).click();
   const first = page.getByRole('region', { name: 'Hiring' }).getByRole('region', { name: 'Payments analyst' }).getByRole('article').first();
@@ -52,6 +57,8 @@ test('once a station is staffed the staff board is offered, with each figure for
   await expect(page.getByRole('button', { name: 'Open Staff board' })).toHaveCount(0);
 
   const name = await hireAPaymentsAnalyst(page);
+  // In the compact 3D layout of a phone the list waits behind the Stations control (R86).
+  await openStationList(page);
   const open = page.getByRole('button', { name: 'Open Staff board' });
   await expect(open).toBeVisible();
   await expectTouchSized(open);

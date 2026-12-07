@@ -121,16 +121,83 @@ export function reviewText(r: BankReview): string {
   return `Sponsor bank review of period ${r.period} (${days(r.fromDay, r.toDay)}): ${figures}. ${against} ${outcome}`;
 }
 
-/** The sponsor bank's latest word: the later of the last review and the last collateral top-up, or ''. */
-export function bankNote(state: GameState): string {
+/** The sponsor bank's latest word: the later of the last review and the last collateral top-up, or null. */
+export function bankLatest(state: GameState): { readonly kind: 'review' | 'topUp'; readonly text: string } | null {
   const review = state.bank.reviews[state.bank.reviews.length - 1];
   let topUp: CollateralAssessment | undefined;
   for (const a of state.bank.assessments) if (a.topUp > 0) topUp = a;
-  if (review === undefined && topUp === undefined) return '';
-  if (topUp === undefined) return reviewText(review as BankReview);
-  if (review === undefined) return collateralText(topUp);
+  if (review === undefined && topUp === undefined) return null;
+  const asReview = (r: BankReview) => ({ kind: 'review' as const, text: reviewText(r) });
+  const asTopUp = (a: CollateralAssessment) => ({ kind: 'topUp' as const, text: collateralText(a) });
+  if (topUp === undefined) return asReview(review as BankReview);
+  if (review === undefined) return asTopUp(topUp);
   // A review is at a cutoff, after any settlement that day.
-  return review.day >= topUp.day ? reviewText(review) : collateralText(topUp);
+  return review.day >= topUp.day ? asReview(review) : asTopUp(topUp);
+}
+
+/** The sponsor bank's latest word, as text, or ''. */
+export function bankNote(state: GameState): string {
+  return bankLatest(state)?.text ?? '';
+}
+
+export const BANK_NOTICE_HEADINGS = Object.freeze({ review: 'Bank review', topUp: 'Collateral top-up' });
+
+export interface BankNotice {
+  readonly element: HTMLElement;
+  update(state: GameState): void;
+  /** Takes the bank's word in `state` as already known, as when a game is started or continued. */
+  reset(state: GameState): void;
+}
+
+/**
+ * The sponsor bank's latest word as a notice for the notice slot (R86): raised when a review or a
+ * collateral top-up arrives during play, until the player says Got it. Word already there when the
+ * game is started or continued is not raised again. The full status keeps the same text (R17).
+ */
+export function createBankNotice(doc: Document): BankNotice {
+  const element = doc.createElement('aside');
+  element.className = 'bank-notice';
+  element.hidden = true;
+  element.setAttribute('aria-labelledby', 'bank-notice-heading');
+  const live = doc.createElement('div');
+  live.setAttribute('role', 'status');
+  const heading = doc.createElement('h2');
+  heading.id = 'bank-notice-heading';
+  const body = doc.createElement('p');
+  live.append(heading, body);
+  const dismiss = doc.createElement('button');
+  dismiss.type = 'button';
+  dismiss.textContent = 'Got it';
+  const actions = doc.createElement('div');
+  actions.className = 'actions';
+  actions.append(dismiss);
+  element.append(live, actions);
+  // The text last raised or already there; a different one is new word from the bank.
+  let seen: string | null = null;
+  dismiss.addEventListener('click', () => {
+    element.hidden = true;
+  });
+  return {
+    element,
+    update(state) {
+      // Not in play yet, or the run has ended: nothing to raise.
+      if (seen === null) return;
+      if (state.bank.runEnd !== null) {
+        element.hidden = true;
+        return;
+      }
+      const latest = bankLatest(state);
+      if (latest === null || latest.text === seen) return;
+      seen = latest.text;
+      heading.textContent = BANK_NOTICE_HEADINGS[latest.kind];
+      body.textContent = latest.text;
+      element.hidden = false;
+    },
+    reset(state) {
+      seen = bankNote(state);
+      element.hidden = true;
+    },
+  };
 }
 
 /** The figures the slim bar always shows, in the compact layout as in the full (R84). */

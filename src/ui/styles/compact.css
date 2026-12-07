@@ -1,0 +1,180 @@
+/* The compact layout over the 3D view (R85, R86): the slim bar on the top edge (style.css), the bottom
+   strip along the bottom edge, and between them the clear area, where nothing but the crosshair is
+   drawn while nothing the player opened is showing. The clear area is the centred rectangle half the
+   viewport each way, so the strip stays in the bottom quarter, and the stick stays in the bottom
+   quarter (portrait) or the right quarter (landscape). The strip and the stick are placed against the
+   visual viewport (--vv-bottom, from the layout unit) and the safe-area insets, so an in-app
+   browser's toolbar or the home indicator never sits over them. What the player opens (the station
+   list, a station's panel, a notice in full) is a sheet below the slim bar with its own Close. */
+:root[data-layout="compact"][data-scene="3d"] {
+  --strip-left: max(12px, env(safe-area-inset-left, 0px));
+  --strip-right: max(12px, env(safe-area-inset-right, 0px));
+  --strip-bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + var(--vv-bottom, 0px));
+  /* Never more than a quarter of the viewport's longer side, less the margins, so the stick is out of
+     the clear area below it in portrait and beside it in landscape; never under 88 px. */
+  --stick-size: clamp(88px, calc(max(25vw, 25dvh) - 28px), 112px);
+  --sheet-top: calc(env(safe-area-inset-top, 0px) + 56px);
+}
+
+/* The bottom strip: the Stations control and the notice slot, beside the stick. In portrait they
+   stack, the control above the slot; in landscape they share one row. */
+:root[data-layout="compact"][data-scene="3d"] main > .bottom-strip {
+  position: fixed;
+  left: var(--strip-left);
+  right: var(--strip-right);
+  bottom: var(--strip-bottom);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: none;
+  pointer-events: none;
+}
+:root[data-touch="on"][data-layout="compact"][data-scene="3d"] main > .bottom-strip { right: calc(var(--strip-right) + var(--stick-size) + 12px); }
+/* Under an open sheet the strip is out of reach, so it is out of the way of the keyboard and screen
+   readers too; a notice opened in full stays, as it is a sheet itself, and the walking prompt stays
+   a status that is read out but not drawn. */
+:root[data-layout="compact"][data-scene="3d"]:has(.panel:not([hidden]), .desk.list-open) main > .bottom-strip { visibility: hidden; }
+:root[data-layout="compact"][data-scene="3d"] .notice-slot.has-open :is(.notice-items > [data-open], .notice-close) { visibility: visible; }
+/* The walking prompt stays a status for screen readers, as in the full layout, though not drawn. */
+:root[data-layout="compact"][data-scene="3d"] .notice-slot .walk-prompt { visibility: visible; }
+/* A notice opened in full is a sheet inside the strip: the strip then stacks over the stick too. */
+:root[data-layout="compact"][data-scene="3d"] main > .bottom-strip:has(.notice-slot.has-open) { z-index: 5; }
+@media (orientation: landscape) {
+  :root[data-layout="compact"][data-scene="3d"] main > .bottom-strip { flex-direction: row; align-items: flex-end; }
+}
+
+:root[data-layout="compact"][data-scene="3d"] .stations-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+  white-space: nowrap;
+  background: rgb(11 13 16 / 0.88);
+  pointer-events: auto;
+}
+/* The total waiting, in words beside the name; a box around it, not colour alone, when work waits. */
+.stations-control .count { font-weight: 400; color: var(--muted); }
+.stations-control.busy .count { padding: 0 6px; color: var(--text); border: 1px solid var(--amber); border-radius: 4px; }
+
+/* The notice slot: one item by its heading, with how many more wait; or the walking prompt. */
+:root[data-layout="compact"][data-scene="3d"] .notice-slot {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-items { display: block; }
+:root[data-layout="compact"][data-scene="3d"] .notice-summary:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: auto;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-open {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+  background: #151a21;
+  border-left: 4px solid var(--amber);
+}
+.notice-open .notice-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+:root[data-layout="compact"][data-scene="3d"] .notice-more {
+  flex: none;
+  max-width: 5.5em;
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text);
+  background: rgb(11 13 16 / 0.88);
+  border-radius: 4px;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-more:empty { display: none; }
+/* Items wait out of sight until the player opens one. */
+:root[data-layout="compact"][data-scene="3d"] .notice-items > :not([data-open]) { display: none !important; }
+
+/* The walking prompt, in the slot while nothing waits; read out, not drawn, while something does. */
+:root[data-layout="compact"][data-scene="3d"] .notice-slot .walk-prompt {
+  position: static;
+  transform: none;
+  width: auto;
+  max-width: 100%;
+  padding: 4px 10px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-slot:not([data-waiting="0"]) .walk-prompt,
+:root[data-layout="compact"][data-scene="3d"]:has(.panel:not([hidden]), .desk.list-open) .walk-prompt {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* The stick, in the bottom right corner of the strip. */
+:root[data-touch="on"][data-layout="compact"][data-scene="3d"] .stick:not([hidden]) {
+  right: var(--strip-right);
+  bottom: var(--strip-bottom);
+  width: var(--stick-size);
+  height: var(--stick-size);
+}
+:root[data-layout="compact"] .stick .knob { width: 44%; height: 44%; margin: -22% 0 0 -22%; }
+
+/* Sheets: the station list, a station's panel and a notice opened in full, below the slim bar, over
+   the clear area and the strip, each scrolling on its own. */
+:root[data-layout="compact"][data-scene="3d"] .station-sheet { display: none; }
+:root[data-layout="compact"][data-scene="3d"] .desk.list-open > .station-sheet,
+:root[data-layout="compact"][data-scene="3d"] .panel:not([hidden]),
+:root[data-layout="compact"][data-scene="3d"] .notice-items > [data-open] {
+  display: block;
+  position: fixed;
+  top: var(--sheet-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(11 13 16 / 0.97);
+  border: 0;
+  border-top: 1px solid #3a4655;
+  border-radius: 0;
+  pointer-events: auto;
+}
+:root[data-layout="compact"][data-scene="3d"] .station-sheet > * { max-width: none; }
+:root[data-layout="compact"][data-scene="3d"] .station-sheet > h2 { display: block; margin: 0 0 8px; padding: 0; background: none; }
+:root[data-layout="compact"][data-scene="3d"] .stations { padding: 0; background: none; }
+/* Each sheet's own Close, at its top right, staying in reach as the sheet scrolls. */
+:root[data-layout="compact"][data-scene="3d"] .station-sheet > .sheet-close,
+:root[data-layout="compact"][data-scene="3d"] .panel > .sheet-close {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 4px auto;
+  background: #1d2430;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-slot.has-open .notice-close {
+  display: block;
+  position: fixed;
+  top: calc(var(--sheet-top) + 8px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 5;
+  pointer-events: auto;
+}
+:root[data-layout="compact"][data-scene="3d"] .notice-items > [data-open] { padding-top: 60px; }
+:root[data-layout="compact"][data-scene="3d"] .bank-notice:not([hidden]) { display: block; }
