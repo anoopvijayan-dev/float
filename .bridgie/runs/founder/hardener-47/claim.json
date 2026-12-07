@@ -1,0 +1,71 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "P15 seeded sweep (failure-modes/data): 442 save points over seeds 100-129 x 3 play styles (unstaffed, staffed, staffed with rules) x days 14,15,22,37,58,90,121,150,181. At each point: every ledger balance unchanged, every payment with an open chargeback window kept as the same object, disputes untouched, compacting twice equals once, the save reads back through the full schema, and trialRun passes. On days 58 and 121 the game continued from the compacted save matches the uninterrupted game 5 days later (balances, and toStrictEqual after compaction). Kept as tests/save/compact.sweep.test.ts. No failures found.",
+      "proof_cmd": "npx vitest run tests/save/compact.sweep.test.ts",
+      "proof_output": "Test Files 1 passed; 3 tests (one per style) passed. In the exploratory run: {\"cases\":442,\"maxBytes\":475237,\"maxGross\":12501194,\"maxMs\":9}. Staffed runs end between day 16 and day 46 under the current balance, so they reach at most day 37 or 46."
+    },
+    {
+      "text": "R73 size (performance/data): with today's two starting merchants and unstaffed play, the 180-day save is under 512 KB in every seed tried. The largest was 475,237 bytes (93% of the limit), across 30 sweep seeds and the 6 seeds in compact.test.ts.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts tests/save/compact.sweep.test.ts",
+      "proof_output": "compact.test.ts R73 seeds 1,2,4,6,9,10 passed; sweep's day-181 points passed. Max 181-day save 475,237 bytes < 524,288."
+    },
+    {
+      "text": "GAP (R73 headroom, data/performance): the size bound depends on the number of merchants and stops holding past day 180. With one more merchant (subscriptions startingCount 1, so 3 merchants), the day-181 save is 434/599/606/669/693 KB for seeds 1/2/4/9/10, so 4 of 5 are over the limit. With 6 merchants it is 878-1404 KB. With 2 merchants, size grows about 1.7 KB a day and passes 512 KB by day 241 in 5 of 10 seeds (seed 10: 818 KB at day 361). Breakdown of seed 10 with 3 merchants at day 181 (693 KB): ledger 345 KB (505 folded daily postings = 149 KB; the other 805 postings are kept because a kept record names them), payments 93, settlement 69 (74 batches kept because each holds a chargebacked payment), reserves 64 (272 holds, kept through those batches), disputes 56 (82 chargebacks kept forever), appliedCommandIds 39 (2,720 ids, never trimmed). Measured with throwaway probes; no code changed (needs design, see notes).",
+      "proof_cmd": "throwaway vitest probes (deleted after measuring): longRunner(seed, params with merchants.types.subscriptions.startingCount=1 or every type startingCount=2, {hire:false}).until(181) -> serialiseSave byte length; and the same with default params up to day 361",
+      "proof_output": "[{n:1,seed:1,merchants:3,kb:434},{n:1,seed:2,kb:599},{n:1,seed:4,kb:606},{n:1,seed:9,kb:669},{n:1,seed:10,kb:693},{n:2,seed:1,merchants:6,kb:878},{n:2,seed:2,kb:1346},{n:2,seed:4,kb:1404},{n:2,seed:9,kb:1236},{n:2,seed:10,kb:1315}]; default params seed 10: 181->438, 241->582, 301->694, 361->818 KB"
+    },
+    {
+      "text": "Two writers, for real (shared state): two Node processes continue the same compacted day-30 save at the same time. Each plays to day 75 or day 90 and saves a compacted game each day through createTabSaver/createSaver into one file-backed store (atomic rename per key, like localStorage per key). The second writer starts 0, 40 or 400 ms later. Each time the store loads as 'current', the loaded game is past the fold horizon, it is the game of the writer still saving with that writer's exact balances, and when the runs overlapped the other writer ends 'other-tab'. 6 repeated runs gave 18/18 passing. The diagnostic logs show T26's known residual race: between one tab's stillMine check and its write, both tabs can write for a few saves around a second claim, and then they settle on one writer.",
+      "proof_cmd": "for i in 1 2 3 4 5 6; do npx vitest run tests/save/compact.twowriters.test.ts; done",
+      "proof_output": "Tests 3 passed (3) x6"
+    },
+    {
+      "text": "Idempotency: compact(compact(s)) equals compact(s) at all 442 sweep points. Saving a reloaded compacted game gives byte-identical text (compact.test.ts). foldPostings is idempotent, and folding in parts equals folding all at once, over 3 seeded random ledgers (compact.ledger.test.ts).",
+      "proof_cmd": "npx vitest run tests/save/compact",
+      "proof_output": "Test Files 4 passed (4); Tests 57 passed (57)"
+    },
+    {
+      "text": "Rollback path / reversibility: the save format is unchanged (SAVE_VERSION 1, same schema), so no migration is needed. The pre-T27 build (git archive HEAD~1 src) reads saves compacted by this build at days 40, 120 and 181 for seeds 1, 4 and 9: readSave ok, balances identical (order-independent), trialRun null, and 1000 s of ticks play on. Rolling back means reverting the T27 commit; no data needs repair. Caveat in notes: the old build's first-review report counts settled payments from paymentIds.",
+      "proof_cmd": "node --experimental-strip-types .bridgie/runs/founder/hardener-47/rollback/make.ts saves.json && node --experimental-strip-types .bridgie/runs/founder/hardener-47/rollback/check.ts saves.json rollback/old",
+      "proof_output": "1-40/1-120/1-181/4-40/4-120/4-181/9-40/9-120/9-181: read ok, balances same: true, trialRun: null, plays 1000 s: day 48/128/189"
+    },
+    {
+      "text": "Authz / new entry points (security): there is no new entry point. compactState is called only from serialiseSave (the write path), and foldPostings only from compactState. Nothing read from a save reaches compaction before readSave's schema check, and compaction output passes the same schema (sweep read-back). The page has no server or identity, so there is no caller to authorise (design: Security notes).",
+      "proof_cmd": "grep -rn \"compactState\\|foldPostings\" src",
+      "proof_output": "src/save/serialise.ts:53 JSON.stringify(compactState(state, params)); src/save/compact.ts:71 foldPostings(state.ledger, dailyGroups(next, old), MAX_AMOUNT_PENCE)"
+    },
+    {
+      "text": "Schema bounds on folded figures (data): folded ledger lines are capped at MAX_AMOUNT_PENCE (a group is left unfolded rather than exceed it; tested). The carried batch's merchant-line sums (addLines) have no cap, but the largest seen at day 181 is 12,501,194 pence against the 10,000,000,000 schema bound (about 800x headroom). Every sweep save passed the full schema.",
+      "proof_cmd": "npx vitest run tests/save/compact.sweep.test.ts (exploratory run printed maxGross)",
+      "proof_output": "maxGross 12501194"
+    },
+    {
+      "text": "Performance of the save path: serialiseSave with compaction takes at most 9 ms on the container CPU at any sweep point, day 181 included (it runs on autosave, hide and pagehide). Not measured on a phone; a phone is likely several times slower.",
+      "proof_cmd": "exploratory sweep timing around serialiseSave",
+      "proof_output": "maxMs 9"
+    },
+    {
+      "text": "No regressions: lint, typecheck, full unit and contracts suites, the build (byte-reproducible: docs/play unchanged after rebuild), and the save and two-tab e2e specs on desktop.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && git status --short && npx playwright test tests/save tests/e2e/tabs.spec.ts --project=desktop",
+      "proof_output": "lint ok; tsc ok; unit 119 files / 1773 tests passed; contracts 4 passed; build CSP ok, git status shows only the 3 new test files; playwright 22 passed (29.2s)"
+    },
+    {
+      "text": "Observability: not applicable in the page (design: no telemetry, D28). The build-time signal is the R73 size tests and the sweep's 512 KB check, which fail the build if a save outgrows the limit at day 181 under default params.",
+      "proof_cmd": "n/a",
+      "proof_output": "compact.test.ts 'R73: a save stays under 512 KB' and compact.sweep.test.ts day-181 assertion"
+    },
+    {
+      "text": "Docs: compact.ts's header documents every fold rule and the horizon; serialise.ts notes compaction on write. No other docs needed. The lane checklists (failure-modes, data, security, performance, observability, operability, docs) were listed as missing inputs, so each line above is mapped from the seat's own criteria.",
+      "proof_cmd": "cat .bridgie/runs/founder/hardener-47/inputs.json",
+      "proof_output": "\"missing\": [\"lane_checklist:failure-modes\", ... \"lane_checklist:docs\"]"
+    }
+  ],
+  "files_changed": [
+    "tests/save/compact.sweep.test.ts",
+    "tests/save/compact.twowriters.test.ts",
+    "tests/save/compact.writer.ts"
+  ],
+  "notes": "Gaps for the owner. (1) R73 holds only for today's 2-merchant game. One more merchant (likely once T29 onboarding lands) puts the 180-day save at 434-693 KB, 4 of 5 seeds over 512 KB. With 2 merchants, saves pass 512 KB after about day 240 (R73 asks for 'at least 180', so that is met). The cause is a chain: a chargebacked payment is kept forever, which keeps its batch, which keeps the batch's reserve hold, which keeps the hold's postings. Add the per-merchant daily folded postings, which grow linearly, and appliedCommandIds, never trimmed (2,720 ids, 39 KB). Fixing it needs design decisions: fold resolved chargebacks past the horizon, cut a kept batch down to its kept payments, trim old command ids (affects P8), or fold to weekly totals (R73 says daily). T29 should add a 3+ merchant case to the R73 size test. (2) The staffed bot runs all end before day 47, so no staffed game was measured at 180 days. Staff decisions do fold, but the size claim for staffed play is unproven. (3) Compaction runs inside Saver.write, after tabs.ts's stillMine check, so it widens T26's residual two-writer window by the compaction time (at most 9 ms on desktop, more on a phone). The two-process test shows it settles on one writer; tightening it needs a change to tabs.ts/slots.ts, outside T27's touches. (4) addLines sums the carried batch lines without a cap. There is about 800x headroom to the schema bound at day 181, but a run long enough to pass it would write a save the schema refuses. A cheap guard would skip folding a batch whose sums would pass MAX_AMOUNT_PENCE. (5) On rollback, the pre-T27 build's firstReviewReport counts settled payments from batch paymentIds, so the carried batch (paymentIds []) undercounts if a report is rebuilt after day 14. Balances and play are unaffected."
+}
