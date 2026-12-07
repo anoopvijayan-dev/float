@@ -170,6 +170,7 @@ Every answer and decision, dated.
 - 2026-11-28 D33 (question): Only the screens that replace play: title, pause menu and settings, end of a run, first-review report, crash recovery (recommended) → recorded [anoop through claude-code (relayed)]
 - 2026-11-28 D34 (question): Keep the warning mark (recommended) → recorded [anoop through claude-code (relayed)]
 - 2026-11-28 D35 (approve_design): approve → design approved [anoop through claude-code (relayed)]
+- 2026-12-07 D36 (unblock): retry with guidance — Raise the notice in the notice slot when a further cost joins an incident that is already open (the event feed entry such as inc-N:2 must reach the slot, as R86 requires), without raising the same event twice (keep the collateral top-up de-duplication). Keep every other fix from attempts 2 and 3 and change nothing else. → task T41 gets one more attempt [anoop through claude-code (relayed)]
 
 ## Idea
 
