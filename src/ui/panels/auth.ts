@@ -250,6 +250,9 @@ export function createAuthPanel(doc: Document, params: Params, options: AuthPane
       if (ids.join() !== order.join()) {
         order = ids;
         list.replaceChildren(...ids.map((id) => cards.get(id)!.item));
+        // Taking a card out to put it back drops keyboard focus from the control in it: a payment
+        // arriving must not move the player's focus (R12, R88).
+        if (active instanceof HTMLElement && active !== doc.activeElement && list.contains(active)) active.focus({ preventScroll: true });
       }
       empty.hidden = rows.length > 0;
       select(selected !== null && cards.has(selected) ? selected : (ids[0] ?? null));

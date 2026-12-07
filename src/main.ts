@@ -129,8 +129,13 @@ async function boot(app: HTMLElement): Promise<void> {
   let onHiringScreen: (open: boolean) => void = () => {};
   let onRulesBuilder: (open: boolean) => void = () => {};
   const sceneOn = () => view !== null && playing && mode().scene === '3d';
-  // Compact or full, from the viewport alone, in the 3D view and the 2D desk alike (R84).
-  const layout = createLayout(window);
+  // Compact or full, from the viewport alone, in the 3D view and the 2D desk alike (R84). Through
+  // each change the open panel keeps its place below the slim bar, which the compact layout fixes
+  // over the top of the page (R88).
+  const layout = createLayout(window, {
+    openPanel: () => document.querySelector<HTMLElement>('main .panel:not([hidden])'),
+    topCover: () => (document.documentElement.dataset.layout === 'compact' ? (document.querySelector('.slim-bar')?.getBoundingClientRect().bottom ?? 0) : 0),
+  });
   // Set once the pause menu exists, below.
   let showMenu = () => {};
   const desk = createDesk(document, PARAMS, {
