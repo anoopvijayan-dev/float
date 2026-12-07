@@ -1,0 +1,65 @@
+{
+  "task": "T26",
+  "claims": [
+    {
+      "text": "Failure modes / partial failure + idempotency (R72): a seeded sweep of 600 random histories x 60 steps (2-4 tabs on one storage, claims, saves, storage filled/torn/freed at random, storage events delivered late) checks that only the tab whose claim went through last writes, the next visit continues the last write that went through, refused saves never move the meta record, and the generation only rises. At seed 0x7a26 (1,500 runs) the sweep FOUND a bug at history seed 1515769498: a tab whose claim storage refused later saved on the position it had loaded and overwrote the save of the tab whose claim had gone through. FIXED in src/save/tabs.ts: a refused claim is retried at the next save only while the meta record is as the refused attempt found it, otherwise the tab stops and says so (other-tab). The failing seed is kept as its own test; two deterministic unit tests describe both branches.",
+      "proof_cmd": "npx vitest run tests/save/storage.sweep.test.ts tests/save/storage.tabs.test.ts",
+      "proof_output": "Before fix: 'seed 1515769498: op 32: tab 3 saved but tab 1 owns the save' (1 of 1500 histories, seed 31270). After fix: storage.sweep 2 passed (seed 1515769498 + 600 histories); storage.tabs 16 passed (incl. 'a claim storage refused does not hold the save...' and '...is tried again at the next save while nobody else has saved')."
+    },
+    {
+      "text": "Two writers for real (R72): the actual tabs.ts/slots.ts code, bundled with vite, runs in two Chromium tabs of one browser context on the game's origin, saving every 25-75 ms (about 1000x the real rate) with seeded random claims and real storage events. Once storage settles, only the tab whose claim went through last saves, the other is 'other-tab', and the next visit continues the saving tab's game. Kept as a test in tests/e2e/tabs.spec.ts (desktop project).",
+      "proof_cmd": "for i in 1 2 3 4 5; do npx playwright test tests/e2e/tabs.spec.ts --project=desktop -g racing; done; T26_RACE_GAP=0 npx playwright test tests/e2e/tabs.spec.ts --project=desktop -g racing",
+      "proof_output": "5/5 passed: 'gap 25-75 ms: 159 attempts, 82 writes, 11 claims, 0-1 generations written twice, 0 writes out of turn; after settling A saving, B other-tab, next visit A-final-2'. Hot loop (no gap): '1889 attempts, 1132 writes, 97 claims, 180 generations written twice, 329 writes out of turn; after settling A other-tab, B saving, next visit B-final' -> passed (settles correctly; the window is a gap, see notes)."
+    },
+    {
+      "text": "R71 storage unavailable or full: play goes on in memory, the warning says progress will not survive closing the page and offers the save code, and saving picks up again when there is room. Covered by unit tests and real-browser e2e (quota throws, localStorage throws, compact 3D notice slot) on desktop, phone (Pixel 7) and real WebKit iPhone.",
+      "proof_cmd": "npx playwright test tests/e2e/tabs.spec.ts tests/save; npx vitest run tests/save",
+      "proof_output": "58 passed, 2 skipped (the race test runs on desktop only) across desktop, phone, iphone-webkit; vitest tests/save: 182 passed."
+    },
+    {
+      "text": "Failure modes / external calls and retries: storage is the only external call; every read/write goes through readKey/writeKey, which never throw. A refused save is retried at the next autosave trigger (day end, hidden, 60 s of play), not every frame (autosave sets lastAt before saving). No network call, so no timeout and no dead-letter path apply.",
+      "proof_cmd": "npx vitest run tests/save/storage.unavailable.test.ts",
+      "proof_output": "passed: 'no storage at all', 'refuses every write', 'refuses reads: unavailable, never mistaken for another tab', 'fills up mid-game ... resumes when there is room', 'play goes on in memory ... autosave keeps trying without throwing'."
+    },
+    {
+      "text": "Data / migration reversible + additive: T26 changes no save format, meta record field or storage key, so a rollback by revert reads every save this build writes. No server data and no backfill. PII unchanged: the company name stays on the device.",
+      "proof_cmd": "git diff c68f6ba --stat -- src/save/serialise.ts src/save/load.ts src/save/migrate.ts src/save/storage.ts package.json package-lock.json; git diff c68f6ba -U0 -- src/save/slots.ts | grep -E 'META_KEYS|META_VERSION ='",
+      "proof_output": "(empty: no changes to format, keys, meta fields or dependencies)"
+    },
+    {
+      "text": "Security: the only new input is another tab's storage event (same origin). Its value goes through parseMeta (512-char cap, exact keys, prototype check) before use. The warning's text is set as text, never markup. No secrets, no new dependencies, and no authz surface (static site, no server).",
+      "proof_cmd": "npx vitest run tests/save/storage.tabs.test.ts tests/save/storage.unavailable.test.ts -t 'storage event|sets no markup'; git diff c68f6ba -- src/save src/ui/save-warning.ts | grep -inE '^\\+.*(secret|token|password|apikey)'",
+      "proof_output": "passed ('damaged' meta and unrelated keys ignored; markupWrites === 0); grep empty; package.json/package-lock.json unchanged."
+    },
+    {
+      "text": "Performance: a plain save now reads the meta record once more (no measurable cost). A claim parses both slots (currentPosition) but runs only on start, continue, a loaded code or 'Save this tab instead'.",
+      "proof_cmd": "temporary vitest bench (scratch/perf.test.ts copied into tests/save then removed): 50 iterations on a day-31 save",
+      "proof_output": "day 31, save 106570 chars: Saver.write 0.43 ms, TabSaver.save 0.34 ms, TabSaver.claim 3.60 ms (mean of 50)"
+    },
+    {
+      "text": "Observability: not applicable in the page. D28 forbids telemetry, and the design says nothing is sent. The behaviour's signal is the player-facing save warning (role=status in the notice slot). No alert or dashboard exists to update; the synthetic check (R82) plays a single tab.",
+      "proof_cmd": "grep -n 'Analytics (D28: none)\\|In the page:\\*\\* nothing is sent' .bridgie/specs/founder/design.md",
+      "proof_output": "design.md Out of scope: 'Analytics (D28: none).'; Observability: 'In the page: nothing is sent.'"
+    },
+    {
+      "text": "Operability: no flag, because saving is on the core path (design: the core has no flag, R81). Rollback is a revert of the T26 commits plus a Pages redeploy, safe because no format or key changed. No config or secrets change. No runbook, because there is no alert.",
+      "proof_cmd": "git diff c68f6ba --stat -- src/save/serialise.ts src/save/load.ts src/save/migrate.ts src/save/storage.ts",
+      "proof_output": "(empty)"
+    },
+    {
+      "text": "Gates after hardening: lint, typecheck, unit, contracts and build pass; docs/play rebuilt from the fixed source. Full e2e: 403 passed, 61 skipped, 1 failed: rotation.spec.ts 'storm of resizes (seed 9001)' [phone], a T42 layout test outside T26's files. Run alone it failed 1 of 10.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e; npx playwright test tests/e2e/rotation.spec.ts --project=phone -g 'storm of resizes' --repeat-each=5",
+      "proof_output": "lint/typecheck clean; unit 115 files / 1704 tests passed; contracts 4 passed; build CSP ok; e2e '1 failed ... 61 skipped, 403 passed (27.4m)'; rotation rerun '1 failed, 9 passed' (Expected 'Payment of £4.88 at Tallowby Tea Rooms', received '£417.84 at Wrenfield Tech Outlet')."
+    }
+  ],
+  "files_changed": [
+    "src/save/tabs.ts",
+    "tests/save/storage.sweep.test.ts",
+    "tests/save/storage.tabs.test.ts",
+    "tests/e2e/tabs.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BAfpE8Dw.js",
+    "docs/play/assets/index-BlV3P2N-.js (deleted)"
+  ],
+  "notes": "GAPS FOR THE OWNER: (1) Design gap, R72 propagation window: localStorage is only eventually consistent between browser processes, and there is no compare-and-set. A claim in one tab and a save in another within the propagation window (measured: tens of ms under load) can both pass the generation check. The older tab can then make one more write, or a generation is written twice. The race test shows it always settles on the tab whose claim went through last, and that tab's own next save puts its game back. The hot loop measured 180 duplicated generations and 329 out-of-turn writes in 1,132 writes; at 25-75 ms spacing, 0-1 and 0. Closing it fully needs a design change (e.g. Web Locks, which is async and cannot cover the synchronous pagehide save, or a claimant id in the meta record, which changes the meta format that R70 reads). The design's Failure modes row for two tabs should mention the window. Not coded. (2) A refused claim followed by another tab's save makes the claiming tab show 'saving in another tab' rather than 'not being saved'. That is the rule the sweep fix chose: storage was full, so the claim could not be recorded. (3) rotation.spec.ts 'storm of resizes (seed 9001)' on phone is flaky (1 in 10 alone), a T42 test outside T26's files. Not run against the base commit (checking out the base was refused here), so whether it predates T26 is unconfirmed. (4) The lane checklists were reported missing from context and read from /home/user/bridgie/lanes/engineering/checklists. Docs: no changelog in the repo; the protocol is documented at the top of src/save/tabs.ts. Nothing committed; changes are in the worktree."
+}

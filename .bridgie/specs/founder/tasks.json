@@ -896,8 +896,8 @@
         "tests/save/storage*.test.ts",
         "tests/e2e/tabs.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T26",
       "evidence": null,
