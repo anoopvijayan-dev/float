@@ -896,12 +896,12 @@
         "tests/save/storage*.test.ts",
         "tests/e2e/tabs.spec.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T26",
-      "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-42/evidence.json",
+      "escalation": "attempt 1 of 3 fail: R72 fail (The generation check in tabs.ts stillMine (src/save/tabs.ts:60-66), the storage event (src/main.ts:335-337, tabs.ts:105-111) and claims on start, continue, a loaded code and 'Save this tab instead' (src/main.ts:169-173, 410, 439, 182) do make a superseded tab stop saving and say so. That is proven by tabs.spec.ts:71 and :111 and code.twotab.e2e.ts on all three projects, and by the racing test on desktop (behavioural-7.log:33, 37, 40, 44). But 'active' only ever changes on an explicit claim. A tab the player returns to and plays in is never treated as the most recently active one: no visibilitychange or focus handler claims (src/main.ts:226-231). So the most recently active tab can be the one that does not save (see finding).); major: The tab the player is using most recently can be the one that does not save. A tab becomes the saver only by an explicit claim (start, Continue, loading a code, 'Save this tab instead'). Making a tab visible again or playing in it never claims, so R72's 'only the most recently active tab saves' is not met. The game is lost silently once the warning has been dismissed. 'Got it' keeps it hidden for as long as the status stays 'other-tab' (src/ui/save-warning.ts:56-58, 70). at src/main.ts:228; reviewer verdict fail"
     },
     {
       "id": "T27",
