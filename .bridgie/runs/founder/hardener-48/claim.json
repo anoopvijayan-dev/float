@@ -1,0 +1,73 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "Guidance: the R73 work from the earlier attempts (src/save/compact.ts, serialise.ts, ledger.ts foldPostings, story.ts, tests/save/compact*.test.ts) is still in the worktree and kept. No symlink and no node_modules copy exists anywhere under .bridgie/ outside the task worktrees. The run folder holds only probe scripts and logs; the pre-T27 source copy used for the rollback probe was deleted.",
+      "proof_cmd": "find /home/user/float/.bridgie -path /home/user/float/.bridgie/worktrees -prune -o \\( -type l -o -name node_modules \\) -print | wc -l",
+      "proof_output": "0 (checked at the start and again at the end of the run)"
+    },
+    {
+      "text": "Gap found and fixed: 'saved several times = saved once' failed. The earlier tests only saved at the start of a day; a seeded sweep of mid-day save points found 1 failure in 200 cases (probe seed 482026: game seed 7493, approving every payment, saved on day 28 at +113651 ms, compared on day 31). Root cause: an old batch kept trimmed by an earlier save (for one merchant's still-needed payment) sits before the carried batch, so on the next save addLines took the carried line's older payoutPostingId by array order. That kept a stale payout posting unfolded and made the compacted state differ from the uninterrupted game's. Balances were never affected. Fix in src/save/compact.ts: the carried line names the payout posting with the higher ledger seq.",
+      "proof_cmd": "node --experimental-strip-types .bridgie/runs/founder/hardener-48/probe.ts <worktree> 200 (seed 482026) before/after the fix; then 600 cases with seed 7",
+      "proof_output": "before: {\"seed\":482026,\"cases\":200,\"points\":111,\"fails\":[\"seed 7493 style {hire:false,approveAll:true} day 28+113651ms: continued compacted state differs\"]}; after: {\"seed\":482026,\"cases\":200,\"points\":111,\"fails\":[]} and {\"seed\":7,\"cases\":600,\"points\":361,\"fails\":[]}. Each point checks balances unchanged, trial balance 0, idempotent, readSave ok, trialRun ok, and continued-from-save equals uninterrupted (balances and compacted state). Points < cases because staffed runs end early."
+    },
+    {
+      "text": "The fix is kept as a test with the failing seed: tests/save/compact.resave.test.ts pins seed 7493 day 28 +113651 ms, plus a case that reverses the order of the folding batches and expects the same payout postings. Both tests fail without the fix and pass with it.",
+      "proof_cmd": "git stash the compact.ts fix; npx vitest run --project unit tests/save/compact.resave; restore; rerun",
+      "proof_output": "without fix: × seed 7493 ... compared on day 31; × names the latest payout posting ... ; Tests 2 failed (2). With fix: Test Files 1 passed (1), Tests 2 passed (2)"
+    },
+    {
+      "text": "P15: every ledger balance is unchanged and the trial balance stays 0 over seeded sweeps. Also: compact.ledger.test.ts (random ledgers, seeds 1, 7, 20261207), compact.sweep.test.ts (30 seeds x 4 styles x 9 save days) and the hardener probe (mid-day points, 311+ checked across two seeds).",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact",
+      "proof_output": "Test Files 5 passed (5), Tests 90 passed (90) before the new file; with compact.resave: 6 files, 92 tests passing inside the full unit run"
+    },
+    {
+      "text": "R73: a 180-day save is under 512 KB. Size and save cost on a day-181 unstaffed game (seed 1): 288,563 bytes compacted vs 1,648,537 uncompacted. serialiseSave takes 6-10 ms, so the save on pagehide or hide stays cheap. The test suite asserts < 512 KB for 6 seeds x 4 styles, including approve-everything (< 0.85 x limit).",
+      "proof_cmd": "probe.ts timing section; tests/save/compact.test.ts 'R73' describe",
+      "proof_output": "{\"day\":181,\"bytes\":288563,\"uncompactedBytes\":1648537,\"msFullState\":[6,7,6,6,6],\"msAlreadyCompacted\":10}"
+    },
+    {
+      "text": "Idempotency: compacting twice equals compacting once. Saving, loading, playing on and saving again equals saving once at the end (now true for mid-day saves too, after the fix).",
+      "proof_cmd": "probe.ts idempotence + continuation checks; compact.test.ts / compact.sweep.test.ts toStrictEqual(compactState(c), c)",
+      "proof_output": "0 fails over 361+111 mid-day points; unit tier passes"
+    },
+    {
+      "text": "Rollback path / reversible migration: compaction changes no format version, so it needs no migration. The build before T27 (6d8de10, the T26 verify commit) reads every compacted save the T27 build writes through its full schema, plays its 3 trial days, and gets the same balances. A revert of the T27 commits is therefore safe for players' saves.",
+      "proof_cmd": "git archive 6d8de10 src into the run dir; node --experimental-strip-types rollback.ts <worktree> <old> (4 styles x 5 seeds x days 20/45/90/181)",
+      "proof_output": "{\"oldBuild\":\"6d8de10\",\"savePoints\":50,\"fails\":[]}"
+    },
+    {
+      "text": "Two writers for real: tests/save/compact.twowriters.test.ts spawns two node processes that continue one compacted save and write compacted saves into one file-backed store at gaps of 0, 40 and 400 ms. The store always loads one writer's game whole, and the superseded writer stops.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact",
+      "proof_output": "compact.twowriters.test.ts passes (3 tests) within the 90 passing compact tests"
+    },
+    {
+      "text": "Authz on new entry points: there is no new entry point; T27 adds no input path and no server. Compaction runs inside serialiseSave on the game's own state. Compacted saves and save codes come back through the existing full schema (unknown and prototype keys refused) and trialRun, which code.crafted / code.properties still exercise.",
+      "proof_cmd": "grep -n compactState src -r; npm run test:unit",
+      "proof_output": "compactState is called only from src/save/serialise.ts:53; unit tier Test Files 121 passed (121), Tests 1808 passed (1808)"
+    },
+    {
+      "text": "Screens read the compacted state the same way: the ledger account order (ledgerAccounts) is unchanged by compaction (seeds 1-3, day 60). HUD, merchants, disputes, settlement history, losses by reason and the first-review report are equal (existing compact.test.ts).",
+      "proof_cmd": "node --experimental-strip-types order.ts <worktree>",
+      "proof_output": "1 same order / 2 same order / 3 same order"
+    },
+    {
+      "text": "Mechanical gates pass: lint, typecheck, build (rebuilt docs/play bundle hash for the compact.ts change, CSP ok), test:unit and test:contracts.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint clean; tsc clean; CSP ok play/index.html, index.html, notes/index.html, record/index.html; unit 121 files / 1808 tests passed; contracts 1 file / 4 tests passed"
+    },
+    {
+      "text": "Behavioural tier, partial: the full `npm run test:e2e` run exceeded this session's tool time limit and was stopped after 365 of 471 tests (324 passed, one failure: rotation.spec.ts:239 on phone, a layout resize storm). On rerun alone it passed 3 out of 3 (--repeat-each 3). The save, code, migrate and two-tab specs passed on desktop, phone and iphone-webkit (64 passed, 2 skipped). The iphone-webkit project run alone: 134 passed, 22 skipped, 1 failed (incidents.e2e.ts:53, a feed strict-mode duplicate). That one passed 3 out of 3 on rerun. Neither can come from T27: compaction only touches the text written to storage, and the state in memory that the feed and layout read is never compacted.",
+      "proof_cmd": "npm run test:e2e (log: runs/founder/hardener-48/e2e.log); npx playwright test tests/save tabs.spec; npx playwright test --project iphone-webkit (e2e-iphone.log); reruns with --repeat-each 3",
+      "proof_output": "save specs: 64 passed (1.3m), 2 skipped; rotation.spec.ts:239 phone: 6 passed (both variants x3); incidents.e2e.ts:53 iphone-webkit: 3 passed (4.9m)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "tests/save/compact.resave.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-D31b6cGB.js",
+    "docs/play/assets/index-C3PSuQEg.js"
+  ],
+  "notes": "1) Verify should run the full e2e tier itself. This session's 20-minute tool limit cut the full run short; the save-related specs and the whole iphone-webkit project were run separately. 2) Two intermittent e2e failures, rotation.spec.ts:239 [phone] and incidents.e2e.ts:53 [iphone-webkit] (the feed showed the inc-1 article twice), each passed 3 out of 3 on rerun and do not touch saving. The feed duplicate may be worth an owner ticket for T15/T19 if it recurs. 3) Accepted by design, not code: the game in memory is not compacted (only the save is), so one very long session grows in memory until a reload. 4) The ledger's balances() Map keeps insertion order, and folded postings put accounts in sorted order, so after a reload the Map's key order can differ. Values are identical, and ledgerAccounts() order was unchanged in the probe; tests that compare balances with toEqual on Maps are unaffected."
+}

@@ -927,8 +927,8 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "failed",
-      "attempts": 3,
+      "status": "verify",
+      "attempts": 4,
       "max_attempts": 4,
       "branch": "bridgie-task/founder/T27",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-44/evidence.json",

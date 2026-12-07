@@ -1,0 +1,53 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "R73: the day-181 save is under 512 KB for every play style measured, seeds 1,2,4,6,9,10. Unstaffed, deciding by risk score: max 338 KB. Unstaffed, approving every payment (more than 60 chargebacks per run, asserted): max 404 KB, tested against 0.85 x 512 KB. Staffed on rules: max 155 KB; staffed using judgement: max 96 KB; both tested against 0.5 x 512 KB. Staffed runs start with GBP 500,000 (startingCashPence 50,000,000) because at the current balance settings payroll ends every staffed bot run by about day 45. HEAD's compact.ts gives 530-592 KB when every payment is approved. New tests: compact.test.ts 'R73: ... approving every payment / staffed on rules / staffed using judgement, seed N' (18 cases) plus the 6 existing cases. The sweep gains a fourth style, approving every payment, seeds 100-129, with a day-181 size check.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts -t R73; npx vitest run tests/save/compact.sweep.test.ts; sizes from a throwaway probe (deleted) run with the new and with HEAD's compact.ts, written to implementer-63/sizes.txt",
+      "proof_output": "Tests 35 passed | 32 skipped (67). Sweep: Tests 4 passed (4), 33.06s. sizes.txt: new unstaffed 282,330,326,302,334,338 (max 338 of 512); new approveAll 346,371,404,378,383,402 (max 404); new staffed-rules(£500k) 155,128,130,128,136,132 (max 155); new staffed-judgement(£500k) 95,86,75,81,96,82 (max 96); HEAD approveAll 530,533,592,538,560,580 (max 592 of 512)"
+    },
+    {
+      "text": "P15 still holds. Every ledger balance is unchanged, every payment with an open chargeback window is kept as the same object, disputes are never rewritten, and compacting twice equals compacting once. New boundary tests on crafted records cover chargebackDone (each day boundary for arrival, outcome and recovery, and fromNextBatch with and without batchId), holds used up by recoveries (exactly used up versus a penny left, a use after the horizon, taken after the horizon, uses on another hold), the last KEEP_LAST_BATCHES batches kept whole while the one before them folds, a withheld batch (payout - recovered 101/100/99), trimmed old batches, and a payment named by an incident.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts tests/save/compact.code.test.ts tests/save/compact.sweep.test.ts tests/save/compact.ledger.test.ts tests/save/compact.twowriters.test.ts",
+      "proof_output": "Test Files 5 passed (5); Tests 90 passed (90)"
+    },
+    {
+      "text": "Full gates pass: lint, typecheck, build, unit, contracts and e2e.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e (log: implementer-63/e2e.log)",
+      "proof_output": "lint ok; typecheck ok; build: CSP ok play/index.html, index.html, notes/index.html, record/index.html; unit: Test Files 120 passed (120), Tests 1806 passed (1806); contracts: Test Files 1 passed, Tests 4 passed; e2e: 61 skipped, 410 passed (26.2m), exit=0"
+    },
+    {
+      "text": "No symlink or node_modules is left anywhere under .bridgie/ outside the worktrees.",
+      "proof_cmd": "find /home/user/float/.bridgie -path /home/user/float/.bridgie/worktrees -prune -o \\( -type l -o -name node_modules \\) -print",
+      "proof_output": "(no output)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "tests/save/compact.test.ts",
+    "tests/save/compact.sweep.test.ts",
+    "tests/save/compact.code.test.ts",
+    "tests/save/compact.play.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-D31b6cGB.js",
+    "docs/play/assets/index-DK4Bo4As.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major tests/save/compact.test.ts:443 R73: the 180-day/512 KB bound is proven only for the unstaffed bot with 2 merchants (93% of the limit). Staffed play never reached day 180, no style with many chargebacks was measured, each chargeback keeps its payment, batch, hold and postings forever, and appliedCommandIds is never folded.",
+      "disposition": "reproduced",
+      "evidence": "Measured with HEAD's compact.ts: approving every payment gives 530-592 KB at day 181 (sizes.txt). Changes in src/save/compact.ts. (1) chargebackDone: once a chargeback arrived, was resolved and was recovered on folded days, with its next-batch netting run, it no longer keeps its payment. The chargeback record and its postings stay. (2) foldHolds: holds used up by recoveries on folded days fold with their uses, and a kept batch no longer pins a released hold. (3) foldBatches: an old batch kept for a payment keeps only that merchant's lines; the other lines join the carried totals. New tests: R73 at day 181 for seeds 1,2,4,6,9,10 x {approving every payment (bound 0.85 x 512 KB), staffed on rules, staffed using judgement (bound 0.5 x 512 KB, starting with GBP 500,000)}, and the sweep's fourth style. Max now 404 KB. appliedCommandIds is still not trimmed (see notes)."
+    },
+    {
+      "finding": "major src/save/compact.ts:114 Compaction nulls payoutPostingId on kept and carried paid batches, so explain shows payoutWithheld ('merchant has failed') and the settlement panel reports payouts as withheld.",
+      "disposition": "reproduced",
+      "evidence": "New test 'a compacted save tells the same story of every payment it keeps (R58)' runs on unstaffed, staffed and approve-everything games. For each kept payment, the trail stages, days, minutes and posting ids match the uncompacted game (reserve-hold steps excluded, since those holds fold). It also checks that paymentView's 'has failed' text matches and that settlementModel(compacted) equals the original. The carried batch read alone shows no 'withheld'. On HEAD's compact.ts all 3 cases fail (pay-59, pay-40, pay-41 trail mismatch); they pass now. The fix: kept old batches keep their postings. Each carried line names the last payout posting folded into it. A batch that withheld a failed merchant's payout, and the last KEEP_LAST_BATCHES (5, the panel's HISTORY_SHOWN) batches, are never changed. Boundary tests cover the withheld check (101/100/99) and the 5-batch limit."
+    },
+    {
+      "finding": "major src/save/serialise.ts:53 Export codes now compact, so the P10 round trip no longer gives the same state from day 14 on. The P10 tests stop before the fold horizon, and this was not reconciled.",
+      "disposition": "reproduced",
+      "evidence": "Confirmed: importCode(exportCode(s)) gives compactState(s), not s, once anything is past the horizon. Codes must compact, because an uncompacted long game is several times 512 KB. New tests/save/compact.code.test.ts. Before the horizon, the 'z' and 'p' round trips are toStrictEqual(state). For seed 4 day 40 unstaffed, seed 9 day 30 staffed on rules, and seed 2 day 90 approving every payment: the import equals compactState(state); seed, rng, clock, merchants, merchantRng, disputes, staff, incidents, story, appliedCommandIds, companyName, rules and balances are equal; open-window payments are equal; re-exporting gives the same state; and the imported game plays 5 more days to the same balances and compacted state as the uninterrupted one. 4 tests pass."
+    }
+  ],
+  "notes": "(1) The worktree had been reset to 8d73b6a (hardener-47), so implementer-62's work was gone. Their final compact.ts was in /tmp/probe/compact.new.ts and is restored unchanged. Their tests were lost and are rewritten here, with more boundary tests. (2) P10 against R73: an exported code gives the compacted state, as a stored save does (design: 'The save code wraps the same body'; save contents are 'compacted'). The tests prove P10 holds up to folded detail, as P7 does. A reviewer should decide whether P10's 'same state' allows this; making it exact would mean uncompacted codes, which break R73's size limit and the code length limit. (3) Still growing after the horizon: the daily per-merchant totals, the chargebacks (record plus postings, kept for losses by reason and the feed) and appliedCommandIds (about 0.15 KB a day). Trimming appliedCommandIds could let an old command id apply twice (R21), so it is not trimmed. (4) Headroom for T29: implementer-62's probe found that 3 starting merchants with every payment approved gives 349-575 KB at day 181 (4 of 6 seeds over). T29 should re-run the R73 tests with onboarding on. (5) After a reload past the horizon, a chargeback settled for good on a folded day keeps its record and postings, but paymentView returns null for its folded payment, as for any folded payment. Steps of folded reserve holds drop out of kept payments' trails; the settle step still shows the reserve-hold amount. (6) Staffed R73 runs start with GBP 500,000 because payroll ends every staffed bot run by about day 45 at today's balance settings. (7) tests/save/compact.play.ts gains an approveAll option. docs/play was rebuilt by npm run build. (8) My scratch copies in /tmp/probe are deleted."
+}

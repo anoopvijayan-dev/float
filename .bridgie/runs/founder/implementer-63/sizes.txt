@@ -1,0 +1,8 @@
+new unstaffed: day-181 KB seeds 1,2,4,6,9,10 = 282,330,326,302,334,338; max 338 of 512
+new approveAll: day-181 KB seeds 1,2,4,6,9,10 = 346,371,404,378,383,402; max 404 of 512
+new staffed-rules(£500k): day-181 KB seeds 1,2,4,6,9,10 = 155,128,130,128,136,132; max 155 of 512
+new staffed-judgement(£500k): day-181 KB seeds 1,2,4,6,9,10 = 95,86,75,81,96,82; max 96 of 512
+HEAD unstaffed: day-181 KB seeds 1,2,4,6,9,10 = 371,427,412,375,445,438; max 445 of 512
+HEAD approveAll: day-181 KB seeds 1,2,4,6,9,10 = 530,533,592,538,560,580; max 592 of 512
+HEAD staffed-rules(£500k): day-181 KB seeds 1,2,4,6,9,10 = 170,134,134,129,146,133; max 170 of 512
+HEAD staffed-judgement(£500k): day-181 KB seeds 1,2,4,6,9,10 = 95,74,62,74,91,74; max 95 of 512
