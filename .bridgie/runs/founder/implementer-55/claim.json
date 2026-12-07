@@ -1,0 +1,65 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "The phone 3D test 'a tap straight after the folding one leaves dragging to look working' no longer flakes. Cause, reproduced on the T41 head (7 of 12 failed with --repeat-each=12): the stick walk was stopped by expect().toHaveText, which backs off up to 1 s between checks. At 1.8 m/s the player kept walking towards the queue desk. Once the walk passed the roughly 0.4 m margin between the floor at the foot of the view and the desk, the low canvas point the test picks (now above the bottom strip) landed on the desk, so the second tap opened the queue. Fix in the test: let go of the stick on the first frame the prompt reads the queue (waitForFunction with raf polling), and pick the lowest canvas point below the expanded status (4 px steps). No app code changed.",
+      "proof_cmd": "npx playwright test tests/ui/slim-bar-taps.e2e.ts -g 'in 3D, a tap straight after' --project=phone --repeat-each=20; npx playwright test tests/ui/slim-bar-taps.e2e.ts --project=phone --repeat-each=15 --workers=12",
+      "proof_output": "20 passed (1.3m)\n45 passed (56.2s)"
+    },
+    {
+      "text": "A collateral top-up is now raised in the notice slot once, as the sponsor bank's notice, and not again as a feed notice, so the slot's count counts each piece of news once (R86). The feed notice skips entries that already have their own notice: collateralToppedUp and fined (bank notices) and staffMistake (incident notice). The feed itself still lists every entry (R57). Unit tests cover both sides for each kind, and notice-slot.e2e now expects '2 more waiting', where it used to expect 3, and checks that the top-up's article is still in the Event feed.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/notice-slot.test.ts; npx playwright test tests/ui/notice-slot.e2e.ts tests/ui/notice-slot.sweep.e2e.ts tests/ui/sheets.e2e.ts",
+      "proof_output": "Tests  10 passed (10)\n2 skipped\n25 passed (59.3s)"
+    },
+    {
+      "text": "The R70 two-writers test no longer flakes. Reproduced under load: 2 of 60 failed with --workers=12. WebKit passes one page's localStorage writes to another page asynchronously, so the first tab sometimes saved before it could see the newer build's save. The test now waits until the first tab can see the newer save, which is the scenario the test describes.",
+      "proof_cmd": "npx playwright test tests/save/migrate.crossversion.e2e.ts --project=iphone-webkit --project=phone --repeat-each=60 --workers=12",
+      "proof_output": "120 passed (1.5m)"
+    },
+    {
+      "text": "In the full layout, a tutorial prompt that is showing holds game time but not the view. This is now pinned by a desktop test: at 1280x720 with 'Your first day' showing, a click on the view captures the pointer and the clock stays at Day 1 · 09:00.",
+      "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts --project=desktop -g 'full layout, with the first tutorial'",
+      "proof_output": "1 passed (3.7s)"
+    },
+    {
+      "text": "The whole gate passes, including the full e2e suite on all projects (runner tiers: lint, typecheck, build, unit, contracts, e2e).",
+      "proof_cmd": "(npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts) > gates.log 2>&1; npm run test:e2e > e2e.log 2>&1  (logs in /home/user/float/.bridgie/runs/founder/implementer-55)",
+      "proof_output": "unit: Test Files 108 passed (108), Tests 1663 passed (1663)\ncontracts: Tests 4 passed (4)\ngates exit 0\ne2e: 60 skipped, 363 passed (24.6m)\ne2e exit 0"
+    }
+  ],
+  "files_changed": [
+    "tests/ui/slim-bar-taps.e2e.ts",
+    "src/ui/feed.ts",
+    "src/ui/notice.ts",
+    "tests/ui/notice-slot.test.ts",
+    "tests/ui/notice-slot.e2e.ts",
+    "tests/e2e/desktop-3d.spec.ts",
+    "tests/save/migrate.crossversion.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BgvRAQUI.js",
+    "docs/play/assets/index-DvTQZmWz.js (deleted; replaced by the rebuilt bundle)"
+  ],
+  "dispositions": [
+    {
+      "finding": "major tests/ui/slim-bar-taps.e2e.ts:86 (R85): phone test 'in 3D, a tap straight after the folding one leaves dragging to look working' finds a panel open after the second tap; flake started with T41's compact stick and bottom strip.",
+      "disposition": "reproduced",
+      "evidence": "On the T41 head, 7 of 12 phone runs failed at line 86. Root cause: expect().toHaveText's back-off let the stick walk overshoot by up to about 1.8 m. Once it passed the roughly 0.4 m margin, the low canvas point the test picks (pushed higher by T41's bottom strip) landed on the queue desk. The test now lets go of the stick on the first frame the prompt reads the queue (waitForFunction with raf polling) and takes the lowest canvas point (y from innerHeight-10, 4 px steps). Result: 20/20 at --repeat-each=20, 45/45 at --repeat-each=15 --workers=12, and passing in the full e2e run (363 passed). The stick layout was left as it is: its size is what R85 and P16 require, and it was not a defect."
+    },
+    {
+      "finding": "minor src/main.ts:271 (R86): one collateral top-up is raised in the notice slot twice (bank notice and feed notice), so the count over-counts.",
+      "disposition": "reproduced",
+      "evidence": "The FeedEntry type now has a kind field. feedNoticeView skips kinds that already have their own notice (RAISED_ON_THEIR_OWN in src/ui/notice.ts: collateralToppedUp, fined, staffMistake). New unit test in tests/ui/notice-slot.test.ts: each excluded kind alone gives null; when the newest entry is excluded, the next one is offered and the excluded one is not counted; six other kinds are still raised and counted. notice-slot.e2e.ts now expects '2 more waiting' after the first settlement (it pinned 3) and checks the feed still lists 'Collateral top-up: £500.00 from your cash'. It passes on desktop, phone and iphone-webkit."
+    },
+    {
+      "finding": "minor src/app/pause.ts:23 (R85): WORLD_LIVE_REASONS applies in the full layout too; there a click on the view while the welcome card shows captures the pointer. Unspecified and untested.",
+      "disposition": "reproduced",
+      "evidence": "The behaviour is as described. I kept it on purpose and did not change the code. Freezing the world only in the full layout would let a resize across the 800/500 limit freeze or free the world mid-play, which conflicts with R88 ('without pausing or changing the game'). R16 only requires game time to stop, and it does. The behaviour is now specified by a test: tests/e2e/desktop-3d.spec.ts 'in the full layout, with the first tutorial prompt showing, a click on the view still captures the pointer, and game time stays held (R5, R16, R88)' (1 passed; also green in the full e2e run). If the owner wants the full layout frozen instead, that is a spec decision."
+    },
+    {
+      "finding": "minor tests/save/migrate.crossversion.e2e.ts:62: the R70 two-writers test fails intermittently on iphone-webkit (and phone in hardener-40); not caused by T41 but keeps the behavioural tier red.",
+      "disposition": "reproduced",
+      "evidence": "Passed 15/15 alone, but 2 of 60 failed with --workers=12 on iphone-webkit. The failing slot held this build's v1 gen-2 save: WebKit's cross-page localStorage sync is asynchronous, so the first tab saved before it could see the newer build's writes (two tabs saving at once, not the R70 scenario). Test-only fix: after the other tab writes, poll until the first tab can see the newer meta and slot, then continue. 120/120 at --repeat-each=60 --workers=12; green in the full e2e run. No change to src/save."
+    }
+  ],
+  "notes": "1) The tests/ui/slim-bar-taps.e2e.ts and tests/save/migrate.crossversion.e2e.ts edits are outside T41's 'touches' list. The findings required them, and both are test-only. The slim-bar fix was one of the two the reviewer proposed (test picks a floor point). 2) FeedEntry gained a required 'kind' field (src/ui/feed.ts). It is an internal ui type and its only consumers are notice.ts and the feed panel; no shared contract changed. 3) npm run build rewrites docs/play (new hashed bundle); those changes are build output. 4) The full e2e suite was rerun after all changes: 363 passed, 60 skipped, exit 0 (e2e.log in the run directory)."
+}
