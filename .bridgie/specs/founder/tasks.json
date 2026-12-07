@@ -927,12 +927,12 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "verify",
+      "status": "blocked",
       "attempts": 4,
       "max_attempts": 4,
       "branch": "bridgie-task/founder/T27",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-44/evidence.json",
-      "escalation": "blocked after 3 attempts. Last: implementer run failed (see .bridgie/runs/founder) | guidance: The last two attempts failed only because hardener-47 left a node_modules symlink to this worktree in its run folder, so the test cache counted as a write to Bridgie state; that link is now removed. Keep the R73 work from the last attempt (implementer-62) if it is still in the worktree, re-run the checks, and do not leave any symlink or node_modules copy anywhere under .bridgie/."
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-45/evidence.json",
+      "escalation": "blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e)"
     },
     {
       "id": "T28",
