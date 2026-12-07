@@ -1344,10 +1344,10 @@
         "tests/e2e/rotation.spec.ts",
         "playwright.config.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T42",
       "evidence": null,
       "escalation": null
     }

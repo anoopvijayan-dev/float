@@ -1,0 +1,75 @@
+{
+  "task": "T42",
+  "claims": [
+    {
+      "text": "Gates: lint, typecheck, unit (all), contracts pass on the hardened branch.",
+      "proof_cmd": "npm run -s lint && npm run -s typecheck && npm run -s test:unit && npm run -s test:contracts",
+      "proof_output": "lint/typecheck OK; unit: Test Files 112 passed (112), Tests 1676 passed (1676); contracts: Tests 4 passed (4)"
+    },
+    {
+      "text": "failure-modes (R88, P16): both new e2e specs pass in desktop, phone (Pixel 7) and real WebKit iPhone (FLOAT_REQUIRE_WEBKIT=1, so no silent Chromium fallback); the layout-sweep runs 30 viewports (2 own orientations + 8 range corners + 20 seeded, seed 1642/1643) in each of the four states.",
+      "proof_cmd": "FLOAT_REQUIRE_WEBKIT=1 npx playwright test tests/e2e/layout-sweep.spec.ts tests/e2e/rotation.spec.ts",
+      "proof_output": "13 passed, 2 skipped (sweep skipped on desktop by design: !isMobile) (57.4s)"
+    },
+    {
+      "text": "failure-modes, probe: seeded sweep of the place-keeping arithmetic (firstBelow, restoreDelta, revealDelta) against independent brute-force checks, 3,000 cases each, seed 4242, including empty lists, zero-height boxes, zero-height views, boxes taller than the view and lines on exact edges. Nothing found; kept as a test.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/viewport",
+      "proof_output": "Test Files 2 passed (2); Tests 10 passed (10)"
+    },
+    {
+      "text": "Two writers, run for real: (a) 24 seeded resizes (seed 9001) across both P16 ranges and the full layout fired back to back with no frame between them; (b) 12 more resizes (seed 9002) while an in-page rAF loop scrolls the panel's scroller 40 times, so the player and the place keeper write the same scroll position concurrently. Panel stays open, focus is the same element and in view, the game does not pause, the clock runs and Enter still approves the focused payment. 3D and 2D, all three projects, repeated 3 times with no flakes. Kept as tests.",
+      "proof_cmd": "FLOAT_REQUIRE_WEBKIT=1 npx playwright test tests/e2e/rotation.spec.ts --repeat-each 3",
+      "proof_output": "45 passed (2.1m)"
+    },
+    {
+      "text": "Mutation check, auth focus fix (src/ui/panels/auth.ts): with the refocus line removed, rotation specs fail in all three projects with 'focus moved', so the fix is guarded by tests.",
+      "proof_cmd": "sed out the active.focus(...) line in src/ui/panels/auth.ts; FLOAT_REQUIRE_WEBKIT=1 npx playwright test tests/e2e/rotation.spec.ts; restore",
+      "proof_output": "11 ✘ incl. desktop/phone/iphone-webkit; e.g. \"700×820: focus moved\", \"839×412: focus moved\"; file restored (git diff clean)"
+    },
+    {
+      "text": "Mutation check, place keeper (keeper.restore() in src/ui/layout.ts): removing it fails the 2D desk rotation test on desktop and iPhone WebKit (scrolled to the wrong payment, focused Approve out of view). It does NOT fail in the 3D view on any project or in the 2D desk on Pixel 7. That is a GAP in test sensitivity, recorded in notes.",
+      "proof_cmd": "sed out keeper.restore() in src/ui/layout.ts; FLOAT_REQUIRE_WEBKIT=1 npx playwright test tests/e2e/rotation.spec.ts -g 'rotating and resizing'; restore",
+      "proof_output": "2 failed (desktop 2D, iphone-webkit 2D), 4 passed (all 3D, phone 2D); e.g. \"390×664: scrolled to 'Payment of £4.88 at Tallowby Tea Rooms' (index 1), was 'Payment of £417.84 at Wrenfield Tech Outlet'\"; \"the focused Approve is out of view\""
+    },
+    {
+      "text": "No regression across the whole e2e suite. One failure under 4-worker load was the R10 software-rendered frame-rate test, which passes when run alone. The gotcha of 2026-11-28 makes R10's fps an owner-checked figure.",
+      "proof_cmd": "FLOAT_REQUIRE_WEBKIT=1 npx playwright test --workers 4; then npx playwright test tests/e2e/motion.spec.ts:330 --project desktop",
+      "proof_output": "full: 1 failed [desktop] motion.spec.ts:330 (laterFps < 30), 62 skipped, 384 passed (15.0m); rerun alone: 1 passed (1.1m)"
+    },
+    {
+      "text": "performance: the place keeper's capture-phase scroll listener costs, per scroll event (including the forced layout from scrollBy), 0.03–0.28 ms with the real 8-card queue and 1.8–2.2 ms with 508 cards, in Pixel 7 Chromium and iPhone WebKit on the container CPU. This was a throwaway probe, deleted after the run. Acceptable today; a long feed or ledger on a slow phone is a gap (see notes).",
+      "proof_cmd": "temporary tests/e2e/zz-scroll-cost.spec.ts (200 scrollBy+scroll events, 2D desk, queue panel; then 500 cloned cards) --project phone --project iphone-webkit; file removed",
+      "proof_output": "PROBE waiting=8 cards=508 per-scroll-ms=0.135 / 0.029; PROBE long per-scroll-ms=2.150 / 1.837"
+    },
+    {
+      "text": "data: not applicable to the data path. The change adds no storage key, save field or setting (design: 'The phone layout changes no data'), so idempotency, migration and data rollback have nothing to act on. restore() is idempotent: the window resize and the visualViewport resize both call it, and the second call finds the anchor already at its offset (|delta| < 0.5, no scroll). The two-writer storm test covers that.",
+      "proof_cmd": "git diff a655baf..HEAD -- src | grep -nE 'localStorage|sessionStorage|indexedDB|save' ; echo exit=$?",
+      "proof_output": "no matches (exit=1)"
+    },
+    {
+      "text": "security: no new entry point, input or trust boundary. The keeper reads DOM geometry only, and the diff adds no innerHTML or markup injection. Authz is not applicable because the site is static with no server or accounts (design: Security notes). The CSP error seen during WebKit screenshots comes from the driver and is filtered only within the screenshot window.",
+      "proof_cmd": "git diff a655baf..HEAD -- src | grep -nE 'innerHTML|insertAdjacentHTML|eval\\(|new Function' ; echo exit=$?",
+      "proof_output": "no matches (exit=1)"
+    },
+    {
+      "text": "observability: P16 sweep and rotation specs run on every build in all three projects. iPhone WebKit portrait and landscape screenshots in all four states were regenerated and copied to the run directory as verify evidence. No in-page telemetry, by design (D28).",
+      "proof_cmd": "ls /home/user/float/.bridgie/runs/founder/hardener-44/evidence/",
+      "proof_output": "iphone-webkit-{portrait,landscape}-{nothing-open,status-expanded,panel-open,several-items-waiting}.png (8 files); visually checked: slim bar whole, stick and strip at the bottom, clear area free"
+    },
+    {
+      "text": "operability / rollback: no flag, by design (Stage 1b). Rollback is a revert of the T42 commits (d15cef9 and e9eab8a). No save or setting changes, so nothing needs repair.",
+      "proof_cmd": "git log --oneline -3",
+      "proof_output": "e9eab8a T42 hardening ...; d15cef9 bridgie: T42 implementer (run implementer-57); a655baf bridgie: verify founder T41: pass"
+    },
+    {
+      "text": "docs: the new functions carry doc comments stating R88 and why (the scroll-before-resize race, sticky Close excluded from anchors). Design already documents R88 and P16. No README change needed.",
+      "proof_cmd": "grep -nc 'R88' src/ui/layout.ts",
+      "proof_output": "2 (the createPlaceKeeper and createLayout doc comments)"
+    }
+  ],
+  "files_changed": [
+    "tests/ui/viewport.sweep.test.ts",
+    "tests/e2e/rotation.spec.ts"
+  ],
+  "notes": "Lane checklists (failure-modes, data, security, performance, observability, operability, docs) were listed as missing inputs. I walked them from the lane names and the design. GAPS FOR THE OWNER: (1) Test sensitivity: removing keeper.restore() does not fail any 3D rotation run or the Pixel 7 2D run. Either the sheet keeps its scroll natively there, or the 8-card queue does not reflow enough. R88's scroll-position half is therefore proven only in the 2D desk on desktop and iPhone. A fuller test needs a longer panel in a 3D sheet, which is a test-design choice for the owner or implementer. (2) Evidence lifetime: layout-sweep writes screenshots to test-results/evidence, which Playwright wipes at the start of every run. Any later e2e run (verify's full suite, for example) deletes them unless the sweep runs last or they are copied out. Copies are in the run directory under evidence/. (3) Scroll-listener cost grows with panel length (about 2 ms per scroll event at 500 cards on the container CPU, likely several times that on a mid phone). It fires on every scroll in the document. Throttling it to rAF would have to keep the 'note in a changed viewport restores first' ordering, so it needs design rather than a drive-by fix. (4) If the anchor element leaves the panel during a resize (a payment decided or expired), the place is not restored for that change, only re-noted. This is acceptable but untested. (5) The R10 fps test fails under 4-worker load and passes alone. This is pre-existing and owner-checked per the gotcha, and is not caused by T42."
+}
