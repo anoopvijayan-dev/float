@@ -65,7 +65,8 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   await setHidden(page, true);
   const afterSave = await stored(page);
   for (const key of Object.values(MAIN)) expect(afterSave[key]).toBe(newer[key]);
-  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
+  // Play starting saved (generation 1, R72), then hiding the page (generation 2).
+  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
   expect(afterSave[SEPARATE.a]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
 
   // The next visit says so again, and continues the game saved separately.
@@ -77,7 +78,10 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   await setHidden(page, true);
   const afterSecond = await stored(page);
   for (const key of Object.values(MAIN)) expect(afterSecond[key]).toBe(newer[key]);
-  expect(JSON.parse(afterSecond[SEPARATE.meta] as string)).toMatchObject({ generation: 2, current: 'b' });
+  // The continue saved (generation 3, slot a, R72); hiding the page saves again (4, slot b) only if
+  // a frame of play ran in between, since an unchanged game is not written twice.
+  const second = JSON.parse(afterSecond[SEPARATE.meta] as string);
+  expect([{ generation: 3, current: 'a' }, { generation: 4, current: 'b' }]).toContainEqual({ generation: second.generation, current: second.current });
   expect(errors).toEqual([]);
 });
 

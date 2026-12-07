@@ -35,6 +35,8 @@ export interface PauseMenu {
   readonly element: HTMLDialogElement;
   readonly open: boolean;
   show(): void;
+  /** Opens the menu straight at the save code view (the save warning's offer, R71, R72). */
+  showSaveCode(): void;
   close(): void;
 }
 
@@ -129,6 +131,10 @@ export function createPauseMenu(doc: Document, options: PauseMenuOptions): Pause
       holding = true;
       options.onOpen();
       showMenu();
+    },
+    showSaveCode() {
+      this.show();
+      showSaveCode();
     },
     close,
   };

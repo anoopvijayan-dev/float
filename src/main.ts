@@ -23,6 +23,7 @@ import { createInitialState } from './sim/state.ts';
 import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
 import { BUILD_ID } from './save/serialise.ts';
 import { createSaver } from './save/slots.ts';
+import { createTabSaver } from './save/tabs.ts';
 import { exportCode, importCode } from './save/code.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
@@ -37,6 +38,7 @@ import { walkPromptOf } from './ui/overlay.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
 import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
+import { createSaveWarning } from './ui/save-warning.ts';
 import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -138,6 +140,7 @@ async function boot(app: HTMLElement): Promise<void> {
   });
   // Set once the pause menu exists, below.
   let showMenu = () => {};
+  let showSaveCode = () => {};
   const desk = createDesk(document, PARAMS, {
     layout,
     onPause: () => showMenu(),
@@ -158,8 +161,25 @@ async function boot(app: HTMLElement): Promise<void> {
   const found = loadGame(storage);
   const saved = gameOf(found);
   const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null, saveKeysFor(found));
-  const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
+  // Every save goes through the tab saver: storage that is missing or full leaves the game in memory
+  // with a warning and the save code (R71), and when the same save is open in two tabs only the one
+  // the player made active last saves (R72). Play starting, a continue or a loaded code claims it.
+  const tabSaver = createTabSaver(storage, saver, saveKeysFor(found));
+  const autosave = createAutosave(store, PARAMS, (state, reason) => (reason === 'start' ? tabSaver.claim(state) : tabSaver.save(state)));
+  // Saves the game in play at once, taking the save over for this tab.
+  const claimSave = () => {
+    autosave.start();
+    autosave.saveNow('start');
+  };
   const saveNotice = createSaveNotice(document, PARAMS);
+  // The warning when the game is not being saved: storage is off or full (R71), or another tab took
+  // the save over (R72). It offers the save code, and in the second case to save this tab instead.
+  // It waits in the notice slot with the rest of what the game raises (R86).
+  const saveWarning = createSaveWarning(document, {
+    openSaveCode: () => showSaveCode(),
+    saveHere: () => claimSave(),
+  });
+  tabSaver.onChange((status) => saveWarning.update(status));
   const gameOver = createGameOver(document, runEnd);
   store.subscribe((state, events) => {
     gameOver.update(state, runEnd.rewindDay());
@@ -268,6 +288,7 @@ async function boot(app: HTMLElement): Promise<void> {
   // so in the compact 3D layout nothing but the crosshair is drawn over the clear area (R85, R86).
   const noticeSlot = createNoticeSlot(document);
   noticeSlot.add(saveNotice.element, 'other');
+  noticeSlot.add(saveWarning.element, 'other');
   noticeSlot.add(tutorial.element, 'prompt');
   noticeSlot.add(hirePrompt.element, 'prompt');
   noticeSlot.add(incidentNotice.element, 'incident');
@@ -309,6 +330,10 @@ async function boot(app: HTMLElement): Promise<void> {
         syncView();
       },
     }),
+  });
+  // Another tab saved the same game: this one stops saving and says so at once (R72).
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === storage) tabSaver.storageChanged(event.key, event.newValue);
   });
   // Another tab changed the record: follow it, so this tab's next change does not undo theirs.
   window.addEventListener('storage', (event) => {
@@ -373,13 +398,16 @@ async function boot(app: HTMLElement): Promise<void> {
   };
 
   showMenu = () => menu.show();
+  showSaveCode = () => menu.showSaveCode();
 
   // A game from a save code replaces the one in play, and is saved at once so the next visit
   // continues it; storage that refuses leaves it playable in memory all the same.
   loadCode = (state) => {
     runEnd.restart(state);
     desk.collapseStatus();
-    saver?.save(state);
+    // Loading a code makes this tab the one that saves (R72). From the title screen, play() saves it
+    // as play starts.
+    if (playing) claimSave();
     menu.close();
   };
 
@@ -408,7 +436,7 @@ async function boot(app: HTMLElement): Promise<void> {
       else menu.show();
     });
     playing = true;
-    autosave.start();
+    claimSave();
     syncView();
     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
@@ -423,10 +451,15 @@ async function boot(app: HTMLElement): Promise<void> {
     notesHref: notes,
     onStart: play,
     onContinue: () => {
-      if (saved.kind !== 'current' && saved.kind !== 'backup') return;
-      runEnd.restart(saved.state);
+      // The save as it is now, not as the page found it: another tab may have saved the same game
+      // since this title screen opened, and continuing takes the save over (R72).
+      const now = loadGame(storage);
+      const latest = saveKeysFor(now).meta === saveKeysFor(found).meta ? gameOf(now) : saved;
+      const game = latest.kind === 'current' || latest.kind === 'backup' ? latest : saved;
+      if (game.kind !== 'current' && game.kind !== 'backup') return;
+      runEnd.restart(game.state);
       void play('');
-      if (saved.kind === 'backup') saveNotice.showBackup(saved.state);
+      if (game.kind === 'backup') saveNotice.showBackup(game.state);
     },
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
