@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 37,
+  "next_id": 38,
   "decisions": [
     {
       "id": "D1",
@@ -1040,6 +1040,26 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D37",
+      "type": "unblock",
+      "task": "T27",
+      "raised_by": null,
+      "context": "Task T27 \"Save compaction: fold payments past their chargeback window into daily per-merchant totals with unchanged balances; 180-day save under 512 KB\" is blocked after 3 attempts. Last: implementer run failed (see .bridgie/runs/founder)",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-07T20:12:21.893Z"
     }
   ]
 }

@@ -927,12 +927,12 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "failed",
-      "attempts": 2,
+      "status": "blocked",
+      "attempts": 3,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T27",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-44/evidence.json",
-      "escalation": "attempt 2 of 3 failed: implementer run failed (see .bridgie/runs/founder)"
+      "escalation": "blocked after 3 attempts. Last: implementer run failed (see .bridgie/runs/founder)"
     },
     {
       "id": "T28",

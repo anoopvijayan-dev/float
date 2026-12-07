@@ -1,0 +1,6 @@
+unstaffed-risk: day-181 save KB by seed 1,2,4,6,9,10 = 282,330,326,302,334,338; max 338 KB of 512
+unstaffed-approveAll: day-181 save KB by seed 1,2,4,6,9,10 = 346,371,404,378,383,402; max 404 KB of 512
+staffed-rules(rich): day-181 save KB by seed 1,2,4,6,9,10 = 155,128,130,128,136,132; max 155 KB of 512
+staffed-judgement(rich): day-181 save KB by seed 1,2,4,6,9,10 = 95,86,75,81,96,82; max 96 KB of 512
+3merchants-unstaffed: day-181 save KB by seed 1,2,4,6,9,10 = 306,461,454,409,490,491; max 491 KB of 512
+3merchants-approveAll: day-181 save KB by seed 1,2,4,6,9,10 = 349,538,512,498,544,575; max 575 KB of 512
