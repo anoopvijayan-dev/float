@@ -10,6 +10,18 @@ import { expectCompanyName, hudValue } from '../app/hud-locator.ts';
 import { noticeSlot, showNotice } from '../app/stations.ts';
 import { overViewProblems } from '../ui/sheets-check.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
+import type { createSaver } from '../../src/save/slots.ts';
+import type { TabSaver, createTabSaver } from '../../src/save/tabs.ts';
+import type { loadGame } from '../../src/save/load.ts';
+
+/** What the race test's bundle of the saving code puts on the page. */
+interface Bundle {
+  createSaver: typeof createSaver;
+  createTabSaver: typeof createTabSaver;
+  loadGame: typeof loadGame;
+  createInitialState: typeof createInitialState;
+  PARAMS: typeof PARAMS;
+}
 
 const PREVIEW = '/off/play/';
 const SETTINGS = JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false });
@@ -214,4 +226,130 @@ test('in the compact 3D layout the warning waits in the notice slot, off the cle
   await page.getByRole('button', { name: 'Get a save code' }).click();
   await expect(page.getByRole('textbox', { name: 'Your save code' })).toHaveValue(/^FOUNDER-SAVE-1\./);
   expect(errors).toEqual([]);
+});
+
+// Two writers for real (hardening, R72): the tab saver itself, bundled from the source, runs in two
+// tabs of one browser on the game's origin, each saving every 25-75 ms (about a thousand times the
+// real rate) while the two take the save over from each other at seeded random moments, with the
+// browser's own storage events between them. Storage between tabs is only eventually consistent, so
+// a save and a claim a few milliseconds apart can both pass the generation check, so a generation can be written twice
+// or the older tab can make one more write (both counted and reported, not asserted; see the T26 notes);
+// what R72 promises the player is checked after a quiet moment: only one tab still saves, it is the
+// one whose claim went through last, the other says so, and the next visit continues the saving tab's
+// game. T26_RACE_GAP=0 runs a hot loop with no gap between saves, which measures the window.
+test("two tabs racing: once storage settles only one tab saves, and the next visit continues it (R72)", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one engine run is enough; the race is in storage, not layout');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, resolve } = await import('node:path');
+  const { build } = await import('vite');
+  const dir = mkdtempSync(join(tmpdir(), 't26-race-'));
+  const src = (p: string) => JSON.stringify(resolve(import.meta.dirname, '../../src', p));
+  const entry = join(dir, 'entry.ts');
+  writeFileSync(
+    entry,
+    `export { createSaver } from ${src('save/slots.ts')};\n` +
+      `export { createTabSaver } from ${src('save/tabs.ts')};\n` +
+      `export { loadGame } from ${src('save/load.ts')};\n` +
+      `export { createInitialState } from ${src('sim/state.ts')};\n` +
+      `export { PARAMS } from ${src('params/params.ts')};\n`,
+  );
+  const out = (await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: { write: false, minify: false, lib: { entry, formats: ['iife'], name: 'T26', fileName: 't26' } },
+  })) as { output: { code?: string }[] } | { output: { code?: string }[] }[];
+  const code = (Array.isArray(out) ? out[0] : out).output[0].code as string;
+
+  const context = await browser.newContext();
+  const pages = [await context.newPage(), await context.newPage()];
+  // A same-origin page with no CSP, so the bundle can be added; storage is the game's.
+  for (const p of pages) {
+    await p.goto('/healthz');
+    await p.addScriptTag({ content: code });
+  }
+  await pages[0].evaluate(() => localStorage.clear());
+  const gap = process.env.T26_RACE_GAP === '0' ? 0 : 25;
+  type Write = { tab: string; kind: 'claim' | 'save'; ok: boolean; generation: number | null; name: string; at: number };
+  const race = (p: Page, tab: string, seed: number) =>
+    p.evaluate(
+      async ({ tab, seed, gap }) => {
+        const T = (window as unknown as { T26: Bundle }).T26;
+        const storage = localStorage;
+        const found = T.loadGame(storage);
+        const saver = T.createSaver(storage, 'race', found.kind === 'current' || found.kind === 'backup' ? found.position : null);
+        const tabSaver = T.createTabSaver(storage, saver);
+        (window as unknown as { tabSaver: unknown }).tabSaver = tabSaver;
+        window.addEventListener('storage', (e) => {
+          if (e.storageArea === storage) tabSaver.storageChanged(e.key, e.newValue);
+        });
+        const base = T.createInitialState(3, T.PARAMS);
+        let a = seed >>> 0;
+        const rnd = () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const writes: { tab: string; kind: 'claim' | 'save'; ok: boolean; generation: number | null; name: string; at: number }[] = [];
+        // B opens a moment after A, as a second tab does; two first saves in the same millisecond would
+        // be the propagation window itself.
+        if (tab === 'B') await new Promise((r) => setTimeout(r, 300));
+        const end = Date.now() + 4000;
+        let i = 0;
+        while (Date.now() < end) {
+          const kind = rnd() < 0.05 ? 'claim' : 'save';
+          const name = `${tab}-${i++}`;
+          const state = { ...base, companyName: name };
+          // A save from a tab that has not claimed yet is its claim.
+          const claims = kind === 'claim' || tabSaver.status === 'idle';
+          const ok = kind === 'claim' ? tabSaver.claim(state) : tabSaver.save(state);
+          writes.push({ tab, kind: claims ? 'claim' : 'save', ok, generation: ok ? (saver.last?.generation ?? null) : null, name, at: Date.now() });
+          await new Promise((r) => setTimeout(r, gap === 0 ? 0 : gap + rnd() * 50));
+        }
+        return writes;
+      },
+      { tab, seed, gap },
+    );
+  const [wa, wb] = await Promise.all([race(pages[0], 'A', 0x26a), race(pages[1], 'B', 0x26b)]);
+  const ok = ([...wa, ...wb] as Write[]).filter((w) => w.ok).sort((x, y) => (x.generation as number) - (y.generation as number));
+  const gens = ok.map((w) => w.generation);
+  const duplicated = gens.length - new Set(gens).size;
+  let holder: string | null = null;
+  let outOfTurn = 0;
+  for (const w of ok) {
+    if (w.kind === 'claim' || holder === null) holder = w.tab;
+    else if (w.tab !== holder) outOfTurn++;
+  }
+  // The most recently active tab: the one whose claim went through last, by the clock both tabs share.
+  const lastClaim = ok.filter((w) => w.kind === 'claim').sort((x, y) => x.at - y.at).at(-1) as Write;
+
+  // A quiet moment for storage to settle, then each tab's next save in turn.
+  const finalSave = (p: Page, name: string) =>
+    p.evaluate(async (name) => {
+      await new Promise((r) => setTimeout(r, 300));
+      const T = (window as unknown as { T26: Bundle }).T26;
+      const t = (window as unknown as { tabSaver: TabSaver }).tabSaver;
+      const ok = t.save({ ...T.createInitialState(3, T.PARAMS), companyName: name });
+      return { ok, status: t.status as string };
+    }, name);
+  const finalA = await finalSave(pages[0], 'A-final');
+  const finalB = await finalSave(pages[1], 'B-final');
+  const finalA2 = await finalSave(pages[0], 'A-final-2');
+  const continued = await pages[0].evaluate(() => {
+    const T = (window as unknown as { T26: Bundle }).T26;
+    const found = T.loadGame(localStorage);
+    return found.kind === 'current' ? (found.state.companyName as string) : null;
+  });
+  const summary = `gap ${gap === 0 ? 0 : '25-75'} ms: ${wa.length + wb.length} attempts, ${ok.length} writes, ${ok.filter((w) => w.kind === 'claim').length} claims, ${duplicated} generations written twice, ${outOfTurn} writes out of turn; after settling A ${JSON.stringify(finalA)}, B ${JSON.stringify(finalB)}, A ${JSON.stringify(finalA2)}, next visit ${continued}`;
+  testInfo.annotations.push({ type: 'race', description: summary });
+  console.log(`race: ${summary}`);
+  // Once settled, only the most recently active tab saves, the other has stopped and says so, and the
+  // next visit continues the game the most recent tab saved.
+  const [mine, other] = lastClaim.tab === 'A' ? [[finalA, finalA2], [finalB]] : [[finalB], [finalA, finalA2]];
+  expect(mine.map((f) => f.ok), summary).toEqual(mine.map(() => true));
+  expect(other.map((f) => f.status), summary).toEqual(other.map(() => 'other-tab'));
+  expect(continued, summary).toBe(lastClaim.tab === 'A' ? 'A-final-2' : 'B-final');
+  await context.close();
 });

@@ -153,6 +153,42 @@ describe('createTabSaver: two tabs (R72)', () => {
     expect(slotGen(s, 'b')).toBe(2);
   });
 
+  it('a claim storage refused does not hold the save: if another tab saves first, this one stops without writing (hardening, sweep seed 1515769498)', () => {
+    const s = new MemoryStorage();
+    const a = tab(s);
+    a.tabSaver.claim(named('A'));
+    // B opens on A's save, and its claim is refused (storage full).
+    const b = tab(s);
+    s.writesLeft = 0;
+    expect(b.tabSaver.claim(named('B'))).toBe(false);
+    expect(b.tabSaver.status).toBe('unavailable');
+    s.writesLeft = null;
+    expect(a.tabSaver.save(named('A', 1))).toBe(true);
+    const writes = s.writes.length;
+    expect(b.tabSaver.save(named('B', 1))).toBe(false);
+    expect(b.tabSaver.status).toBe('other-tab');
+    expect(s.writes.length).toBe(writes);
+    expect(continued(s)).toBe('A');
+  });
+
+  it('a claim storage refused is tried again at the next save while nobody else has saved, and then holds the save', () => {
+    const s = new MemoryStorage();
+    const a = tab(s);
+    a.tabSaver.claim(named('A'));
+    const b = tab(s);
+    // Torn: the slot write goes through, the meta record's is refused.
+    s.writesLeft = 1;
+    expect(b.tabSaver.claim(named('B'))).toBe(false);
+    s.writesLeft = null;
+    expect(b.tabSaver.save(named('B', 1))).toBe(true);
+    expect(b.tabSaver.status).toBe('saving');
+    expect(continued(s)).toBe('B');
+    // Above the torn write's generation 2 as well as the meta record's 1.
+    expect(meta(s)).toMatchObject({ generation: 3 });
+    expect(a.tabSaver.save(named('A', 1))).toBe(false);
+    expect(a.tabSaver.status).toBe('other-tab');
+  });
+
   it('a save with no claim yet is a claim', () => {
     const s = new MemoryStorage();
     const a = tab(s);

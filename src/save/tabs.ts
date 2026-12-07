@@ -64,18 +64,39 @@ export function createTabSaver(storage: SaveStorage | null, saver: Saver | null,
     const meta = parseMeta(raw.value);
     return meta === null || meta.generation === saver.last?.generation;
   };
+  // A claim that storage refused is not yet a claim: until one goes through, this tab does not hold
+  // the save, so it must not write on the position it loaded as though it did (found by the seeded
+  // sweep, tests/save/storage.sweep.test.ts). Its next save tries the claim again, but only while the
+  // meta record is as the failed attempt found it; if another tab saved since, that tab holds the
+  // save and this one stops (R72). `pending` is the meta record seen at the failed attempt.
+  let pending: { readonly meta: string | null } | null = null;
+  const metaNow = (): string | null => {
+    if (storage === null) return null;
+    const raw = readKey(storage, keys.meta);
+    return raw.ok ? raw.value : null;
+  };
+  const claim = (state: GameState): boolean => {
+    if (saver === null) return after('failed');
+    const before = metaNow();
+    const result = saver.claim(state);
+    pending = result === 'failed' ? { meta: before } : null;
+    return after(result);
+  };
   return {
     get status() {
       return status;
     },
-    claim(state) {
-      if (saver === null) return after('failed');
-      return after(saver.claim(state));
-    },
+    claim,
     save(state) {
-      if (status === 'idle') return this.claim(state);
+      if (status === 'idle') return claim(state);
       if (status === 'other-tab' || status === 'newer') return false;
       if (saver === null) return after('failed');
+      if (pending !== null) {
+        if (metaNow() === pending.meta) return claim(state);
+        pending = null;
+        set('other-tab');
+        return false;
+      }
       const mine = stillMine();
       if (mine === false) {
         set('other-tab');
