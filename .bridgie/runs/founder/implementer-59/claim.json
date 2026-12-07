@@ -1,0 +1,58 @@
+{
+  "task": "T26",
+  "claims": [
+    {
+      "text": "R72: going back to a tab during play (it becomes visible again, or its window gets focus) makes it the most recently active tab. If another tab has claimed the save since, this tab claims it back RETURN_CLAIM_DELAY_MS (300 ms) later, and the other tab stops and says so. This holds even after the warning was dismissed with 'Got it'. A focus event while the tab is still hidden, going back to a tab that already holds the save, and going back to a tab on its title screen claim nothing (src/main.ts returned(); TabSaver.needsClaim in src/save/tabs.ts).",
+      "proof_cmd": "npx playwright test tests/e2e/tabs.spec.ts -g \"goes back|going back\"",
+      "proof_output": "6 passed (desktop, phone, iphone-webkit: 'a tab the player goes back to and plays in takes the save back, even with the warning dismissed (R72, verify-42 finding)' and 'going back to a tab on its title screen claims nothing: only play does (R72)'). The first test is the reviewer's repro: A starts, B loads a code, A dismisses the warning, B hides and saves, A is shown again → the next visit continues A's game and A's later hidden save writes. With the claim removed from main.ts it fails: Expected pattern: /^Saved in this browser: Tab A, / Received string: \"Saved in this browser: Tab B, Day 1 · 09:00\"."
+    },
+    {
+      "text": "TabSaver.needsClaim() is true only for 'other-tab', or for 'saving' when the meta record holds another tab's generation (a storage event not yet seen). It is false for idle, for this tab holding the save, for a missing or damaged meta record, for unavailable storage (R71: the next save tries again) and for a newer build's save (R70).",
+      "proof_cmd": "npx vitest run tests/save/storage.tabs.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 24 passed (24). Includes 7 needsClaim cases with exact expected values on both sides of each condition."
+    },
+    {
+      "text": "Hardening found while fixing (a real bug): a storage event that arrives late, for a claim older than this tab's own latest claim, used to stop the tab that had just claimed. That left both tabs not saving after a quick switch away and back. storageChanged now stops a tab only for a meta record whose generation is above this tab's last one. Records at or below it are ignored, and a save still checks the record directly.",
+      "proof_cmd": "npx vitest run tests/save/storage.tabs.test.ts -t \"arrives late\"",
+      "proof_output": "✓ a storage event that arrives late, for a claim older than this tab's own, does not stop it (hardening: tabs switched quickly). It failed before the change in src/save/tabs.ts storageChanged. The test covers below, equal and +1 above."
+    },
+    {
+      "text": "The rollback test in migrate.e2e.ts now pins R72 inside the R70 separate slots. It is renamed to 'only the tab gone back to last saves'. Each switch (left tab hidden, the other shown) waits for the claim to land, then asserts that the left tab shows 'This game is saving in another tab', that its later hidden save writes nothing, and that a new visit continues Tab Two Pay, the tab gone back to last.",
+      "proof_cmd": "npx playwright test tests/save/migrate.e2e.ts tests/e2e/tabs.spec.ts tests/save/code.twotab.e2e.ts --repeat-each=6 --reporter=line",
+      "proof_output": "204 passed (5.1m)"
+    },
+    {
+      "text": "All verify tiers pass in the worktree.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e",
+      "proof_output": "lint exit 0; tsc --noEmit clean; build: CSP ok index.html, notes/index.html, record/index.html; unit: Test Files 115 passed (115), Tests 1712 passed (1712); contracts: Tests 4 passed (4); e2e: 61 skipped, 410 passed (26.7m), exit 0 (log: /home/user/float/.bridgie/runs/founder/implementer-59/e2e.log)"
+    }
+  ],
+  "files_changed": [
+    "src/save/tabs.ts",
+    "src/main.ts",
+    "tests/save/storage.tabs.test.ts",
+    "tests/e2e/tabs.spec.ts",
+    "tests/save/migrate.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-sQWlXg17.js",
+    "docs/play/assets/index-BAfpE8Dw.js (deleted, replaced by the rebuild)"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/main.ts:228 (R72): The tab the player is using most recently can be the one that does not save. A tab becomes the saver only by an explicit claim; making a tab visible again or playing in it never claims. The game is lost silently once the warning has been dismissed.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced as the new e2e test tests/e2e/tabs.spec.ts 'a tab the player goes back to and plays in takes the save back, even with the warning dismissed'. Without the fix it fails: the next visit continues Tab B, not Tab A. Fix: a visibilitychange and window focus handler in src/main.ts. When the tab is shown it calls TabSaver.needsClaim() (new, src/save/tabs.ts) 300 ms later and claims through claimSave() when the tab no longer holds the save. The test now passes on desktop, phone and iphone-webkit. The delay lets the save the left tab made as it hid reach this tab first, so the claim lands one generation above it rather than on the same one. Unit cases for needsClaim are in tests/save/storage.tabs.test.ts."
+    },
+    {
+      "finding": "minor src/save/tabs.ts:65 (R72): Ownership is decided by comparing generation numbers only; a save from the superseded tab inside the cross-process propagation window can write the same generation the claiming tab just wrote. Suggested: a per-tab claimant id in the meta record.",
+      "disposition": "reproduced",
+      "evidence": "Measured: T26_RACE_GAP=0 npx playwright test tests/e2e/tabs.spec.ts --project=desktop -g racing → 'gap 0 ms: 1885 attempts, 1216 writes, 97 claims, 208 generations written twice, 293 writes out of turn'. After settling, only the tab whose claim went through last saves, and the next visit continues it (test passes). At the 25-75 ms gap: 1 duplicate, 0 out of turn. Not fixed by a claimant id, on purpose. Both tabs read the record before either write has reached the other, so with an id the tab that wrote the duplicate generation second would see its own id and carry on, while the claimant would see the other id and stop. That picks the wrong tab, where today's tie heals at the next save. An id would also change the meta record's strict key list, a shared storage contract (META_KEYS in src/save/slots.ts) that older builds parse (R70 rollback), which the design does not list. What I changed: the window that matters in real use is a tab switch, where the left tab saves on hide while the shown tab claims. The claim on return now waits 300 ms (RETURN_CLAIM_DELAY_MS) for that save to arrive. Late storage events no longer stop a tab that has claimed above them (claim 3). A hidden tab's game time is paused, so it makes no further saves that could win a tie. A full fix needs a cross-tab lock (Web Locks is asynchronous, and the save on hide must be synchronous) or a format change; see notes."
+    },
+    {
+      "finding": "minor tests/save/migrate.e2e.ts:105 (R72): The test is still titled 'two tabs playing after a rollback both save' and asserts nothing about which tab saved.",
+      "disposition": "reproduced",
+      "evidence": "Renamed to 'two tabs playing after a rollback: only the tab gone back to last saves, and neither writes over the newer save (R70, R72)'. It now switches tabs as a browser does (the left tab hidden, the other shown) and waits for each claim (generation above the one the left tab saved). It asserts that the left tab's warning reads 'This game is saving in another tab', that the tab gone back to shows no warning, and that the stopped tab's pagehide writes nothing (storage unchanged). A new visit continues 'Tab Two Pay', the tab gone back to last. Passes on all three projects, 6 repeats each."
+    }
+  ],
+  "notes": "R72 is now read as: the tab the player last showed or focused during play is the one that saves. A tab on the title screen never claims; it does so only when the player starts, continues or loads a code. Known limit, for the owner to accept or not: localStorage between tabs is only eventually consistent, and there is no synchronous cross-tab lock. A save in one tab and a claim in another a few milliseconds apart can still write the same generation (hot-loop numbers are in the second disposition). The tie heals at the next save, and in real play the left tab is hidden and paused, so the tab in use wins. Closing it fully would need a meta format change (a shared contract the design does not list) or an asynchronous lock. In Playwright, closing one page can fire focus on another, which now claims; the rollback test pins the next visit before closing for that reason. docs/play was rebuilt by npm run build, as earlier T26 runs did. Nothing is committed; the runner owns commits."
+}
