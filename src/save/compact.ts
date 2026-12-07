@@ -58,7 +58,8 @@ export function compactState(state: GameState, params: Params): GameState {
   const refunds = state.refunds.items.filter((r) => r.batchId === null || !old(r.day));
   const payments = foldPayments(state, refunds, old);
   const keptPayments = new Set(payments.map((p) => p.id));
-  const batches = foldBatches(state.settlement.batches, old, payments);
+  const seqOf = new Map(state.ledger.postings.map((p) => [p.id, p.seq]));
+  const batches = foldBatches(state.settlement.batches, old, payments, seqOf);
   const holds = foldHolds(state, old);
   const keptHolds = new Set(holds.map((h) => h.id));
   const uses = state.reserves.uses.filter((u) => keptHolds.has(u.holdId));
@@ -145,12 +146,19 @@ export const KEEP_LAST_BATCHES = 5;
 
 // The batches that stay. Every paid batch of a folded day is carried forward into one, in the place of
 // the last of them: its lines are each merchant's totals, it names no payment or hold, and each line
-// names the last payout posting folded into it, so what was paid still reads as paid. A batch holding
+// names the latest payout posting folded into it (by ledger seq, not by the batches' order: a batch kept
+// for one merchant by an earlier save sits before the carried batch), so what was paid still reads as
+// paid, and a game saved several times carries the same line as one saved once. A batch holding
 // a payment that is kept stays (so the payment is never settled twice), with only the lines of the
 // merchants whose payments are kept, which keep their postings so the payment's trail stays true; its
 // other lines join the carried totals. A batch stays whole while it withheld a failed merchant's payout,
 // so what was withheld stays apart from what was paid, and so do the last KEEP_LAST_BATCHES batches.
-function foldBatches(batches: readonly SettlementBatch[], old: (day: number) => boolean, kept: readonly Payment[]): readonly SettlementBatch[] {
+function foldBatches(
+  batches: readonly SettlementBatch[],
+  old: (day: number) => boolean,
+  kept: readonly Payment[],
+  seqOf: ReadonlyMap<string, number>,
+): readonly SettlementBatch[] {
   const merchantOf = new Map(kept.map((p) => [p.id, p.merchantId]));
   const withheld = (b: SettlementBatch) => b.merchants.some((l) => l.payoutPostingId === null && l.payout - l.recovered > 0);
   const recent = new Set(batches.slice(-KEEP_LAST_BATCHES));
@@ -168,7 +176,7 @@ function foldBatches(batches: readonly SettlementBatch[], old: (day: number) => 
     for (const line of batch.merchants) {
       if (stays.has(line.merchantId)) continue;
       const sum = lines.get(line.merchantId);
-      lines.set(line.merchantId, sum === undefined ? carriedLine(line) : addLines(sum, line));
+      lines.set(line.merchantId, sum === undefined ? carriedLine(line) : addLines(sum, line, seqOf));
     }
     if (paymentIds.length > 0 && (paymentIds.length < batch.paymentIds.length || stays.size < batch.merchants.length)) {
       trimmed.set(batch, { ...batch, paymentIds, merchants: batch.merchants.filter((l) => stays.has(l.merchantId)) });
@@ -193,7 +201,8 @@ const sameBatch = (a: SettlementBatch, b: SettlementBatch) => JSON.stringify(a) 
 
 const carriedLine = (line: SettledMerchant): SettledMerchant => ({ ...line, postingId: null, holdId: null });
 
-function addLines(a: SettledMerchant, b: SettledMerchant): SettledMerchant {
+function addLines(a: SettledMerchant, b: SettledMerchant, seqOf: ReadonlyMap<string, number>): SettledMerchant {
+  const seq = (id: string | null) => (id === null ? -1 : (seqOf.get(id) ?? -1));
   return {
     merchantId: a.merchantId,
     captures: a.captures + b.captures,
@@ -209,7 +218,7 @@ function addLines(a: SettledMerchant, b: SettledMerchant): SettledMerchant {
     recovered: a.recovered + b.recovered,
     postingId: null,
     holdId: null,
-    payoutPostingId: b.payoutPostingId ?? a.payoutPostingId,
+    payoutPostingId: seq(b.payoutPostingId) >= seq(a.payoutPostingId) ? (b.payoutPostingId ?? a.payoutPostingId) : a.payoutPostingId,
   };
 }
 
