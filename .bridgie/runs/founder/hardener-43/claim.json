@@ -1,0 +1,42 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "R86 review finding fixed: when a further cost joins an incident that is already open, its feed entry (inc-N:2 and later) is raised in the notice slot by the feed's item. The first cost (inc-N:1) is still left to the incident notice, and collateral top-ups and fines are still left to the bank notices. Proved by a seeded sweep in a real browser over real core states (noteIncidents: incidents opened and closed at random, further costs joined, Later and Got it pressed at random): seed 4186, 40 runs of 12 steps, more than 100 further costs. Every staff-mistake entry reached the slot, and the feed's item never raised a first cost. Kept as tests/ui/notice-slot.incident-cost.e2e.ts.",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot.incident-cost.e2e.ts",
+      "proof_output": "✓ [phone] … ✓ [desktop] … ✓ [iphone-webkit] every staff-mistake cost reaches the slot once an incident is open, by the incident notice or the feed's item (R86) — 3 passed (4.1s)"
+    },
+    {
+      "text": "The sweep catches the original bug. With raisedOnItsOwn temporarily changed back to filter every staffMistake (the attempt-3 behaviour), it fails. The source was then restored (git diff --stat src/ui/notice.ts is empty).",
+      "proof_cmd": "sed -i \"s/  return entry.kind !== 'staffMistake' || entry.key.endsWith(':1');/  return true;/\" src/ui/notice.ts && npx playwright test tests/ui/notice-slot.incident-cost.e2e.ts --project=desktop; cp /tmp/notice.bak src/ui/notice.ts",
+      "proof_output": "\"inc-3:10 never reached the slot\", \"inc-3:9 never reached the slot\", \"inc-3:8 never reached the slot\", … (failed); restored, diff empty"
+    },
+    {
+      "text": "The fixes from earlier attempts still hold: the unit and property sweeps (pause seed 1685, feed notice seed 5786, stations backlog seed 8686, notice order seed 8687, viewport inset seed 8588), contracts, lint and typecheck all pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint clean; tsc clean; unit: Test Files 110 passed (110), Tests 1666 passed (1666); contracts: 1 file, 4 tests passed"
+    },
+    {
+      "text": "The notice slot and sheet browser tests pass in all three projects (desktop, phone, iphone-webkit): the clear-area hit-test sweep, the queue sweep (seeds 86 to 860000, 300 steps each), the bank top-up and review ordering, focus handoff, and the Stations total.",
+      "proof_cmd": "npx playwright test tests/ui/notice-slot tests/ui/sheets.e2e.ts",
+      "proof_output": "28 passed, 2 skipped (the full-layout test is skipped by design on the mobile profiles) (54.7s)"
+    },
+    {
+      "text": "Not applicable: idempotency, migrations, authorisation and rollback for money or data. This change is presentation only: no save field, storage key or command is added. The ledger is untouched, and the feed's item reads state only. Rollback is a revert of the T41 commits.",
+      "proof_cmd": "git log --oneline --format=%s -- src/sim src/save src/params | head -3",
+      "proof_output": "bridgie: T25 hardener (run hardener-38) / bridgie: T25 implementer … — the last commits touching src/sim, src/save or src/params are T25's; no T41 commit touches them"
+    }
+  ],
+  "files_changed": [
+    "tests/ui/notice-slot.incident-cost.e2e.ts",
+    "tests/ui/notice-slot.incident-cost.entry.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major: RAISED_ON_THEIR_OWN drops every 'staffMistake' feed entry, so a further cost joined to an open incident (inc-N:2) never reaches the notice slot (src/ui/notice.ts:278)",
+      "disposition": "not_reproduced",
+      "evidence": "Fixed in the current code by raisedOnItsOwn, which leaves only ':1' keys to the incident notice. The seeded browser sweep (seed 4186, 40 runs × 12 steps, over 100 further costs) passes on 3 projects. The same sweep fails with the old filter put back ('inc-3:10 never reached the slot', …)."
+    }
+  ],
+  "notes": "Gap for the owner, reproduced, not fixed because it needs a design call on how the two notices coordinate: if the incident notice is still showing (the player has not pressed Later or View) when a further cost joins that same incident, incidentNoticeText switches to the new cost AND the feed's item raises the same cost. One event then fills two slot items, and '1 more waiting' is inflated. Scratch repro over real states: step 2 has incident text 'Day 2's batch was left unrun, so £20.00 …' and feed body 'Day 2's batch was left unrun, so £20.00 …'. If the player has dismissed the incident notice (the reviewer's case), there is no duplicate. A possible fix is for the feed's item to skip the latest cost of the newest open incident while the incident notice is shown, but that couples the two notices in main.ts. The guidance asks for 'without raising the same event twice', so the owner should decide. The new sweep checks 'at least once', not 'exactly once', so it does not hide this gap or depend on how it is fixed. Also pre-existing and outside T41: the incident notice's seen counter starts at 0, so continuing a saved game that has an open incident raises it again."
+}
