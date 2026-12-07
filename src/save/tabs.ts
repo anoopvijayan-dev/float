@@ -12,6 +12,10 @@
 // last wrote, another tab has claimed the save since, so this tab writes nothing more, says so, and
 // stays stopped until the player claims again (R72). The browser's storage event tells a tab at once
 // when another one writes the meta record, so it says so before its next save comes round.
+//
+// The player also makes a tab the active one by going back to it during play: showing it again or
+// giving it focus. Then the page asks needsClaim, and a tab that no longer holds the save claims it,
+// so a tab the player returns to and plays in is never the one left not saving.
 
 import type { GameState } from '../sim/state.ts';
 import { MAIN_KEYS, parseMeta, type SaveKeys, type Saver } from './slots.ts';
@@ -25,6 +29,12 @@ import { readKey, type SaveStorage } from './storage.ts';
  * - `other-tab`: another tab claimed the save more recently, so this one has stopped saving (R72);
  * - `newer`: a newer build's save appeared in the slots, which is never written over (R70).
  */
+/**
+ * How long after the player goes back to a tab it looks whether to claim the save (R72): long enough
+ * for the save the tab just left made as it hid to reach this one, short beside any real tab switch.
+ */
+export const RETURN_CLAIM_DELAY_MS = 300;
+
 export type SaveStatus = 'idle' | 'saving' | 'unavailable' | 'other-tab' | 'newer';
 
 export interface TabSaver {
@@ -33,7 +43,17 @@ export interface TabSaver {
   claim(state: GameState): boolean;
   /** Saves `state` if this tab still holds the save. Returns whether it was saved. */
   save(state: GameState): boolean;
-  /** Call with each storage event from another tab; returns whether it stopped this tab saving. */
+  /**
+   * Whether this tab, made active again by the player during play (shown or focused), must claim the
+   * save to be the one that saves: another tab claimed it since this one last saved. False when this
+   * tab holds the save, before any claim, when storage refuses saves (the next save tries again) and
+   * after a newer build saved (R70, never written over).
+   */
+  needsClaim(): boolean;
+  /**
+   * Call with each storage event from another tab; returns whether it stopped this tab saving. Only a
+   * meta record above this tab's last generation stops it: an event delivered late is ignored.
+   */
   storageChanged(key: string | null, newValue: string | null): boolean;
   /** Called whenever the status changes. */
   onChange(listener: (status: SaveStatus) => void): void;
@@ -87,6 +107,10 @@ export function createTabSaver(storage: SaveStorage | null, saver: Saver | null,
       return status;
     },
     claim,
+    needsClaim() {
+      if (status === 'other-tab') return true;
+      return status === 'saving' && stillMine() === false;
+    },
     save(state) {
       if (status === 'idle') return claim(state);
       if (status === 'other-tab' || status === 'newer') return false;
@@ -107,7 +131,9 @@ export function createTabSaver(storage: SaveStorage | null, saver: Saver | null,
     storageChanged(key, newValue) {
       if (key !== keys.meta || status !== 'saving' || saver === null) return false;
       const meta = parseMeta(newValue);
-      if (meta === null || meta.generation === saver.last?.generation) return false;
+      // Only a record above this tab's last save is a later claim. Storage events can arrive late: one
+      // for a claim this tab has since claimed back over is old news, not another tab taking the save.
+      if (meta === null || meta.generation <= (saver.last?.generation ?? 0)) return false;
       set('other-tab');
       return true;
     },

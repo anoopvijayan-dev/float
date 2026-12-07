@@ -229,6 +229,27 @@ describe('createTabSaver: two tabs (R72)', () => {
     expect(a.tabSaver.storageChanged(META_KEY, s.items.get(META_KEY) ?? null)).toBe(false);
   });
 
+  it('a storage event that arrives late, for a claim older than this tab\'s own, does not stop it (hardening: tabs switched quickly)', () => {
+    const s = new MemoryStorage();
+    const a = tab(s);
+    const b = tab(s);
+    a.tabSaver.claim(named('A'));
+    const aClaim = s.items.get(META_KEY) ?? null;
+    // The player goes to B and straight back: B claims, then A claims back above it.
+    b.tabSaver.claim(named('B'));
+    const bClaim = s.items.get(META_KEY) ?? null;
+    expect(a.tabSaver.claim(named('A', 1))).toBe(true);
+    expect(meta(s)).toMatchObject({ generation: 3 });
+    // B's claim reaches A only now (generation 2, below A's 3): A goes on saving.
+    expect(a.tabSaver.storageChanged(META_KEY, bClaim)).toBe(false);
+    expect(a.tabSaver.storageChanged(META_KEY, aClaim)).toBe(false);
+    expect(a.tabSaver.status).toBe('saving');
+    expect(a.tabSaver.save(named('A', 2))).toBe(true);
+    // A record one generation above A's last is another tab's: A stops at once.
+    expect(a.tabSaver.storageChanged(META_KEY, JSON.stringify({ ...meta(s), generation: meta(s).generation + 1 }))).toBe(true);
+    expect(a.tabSaver.status).toBe('other-tab');
+  });
+
   it('a storage event before this tab has claimed anything changes nothing', () => {
     const s = new MemoryStorage();
     const a = tab(s);
@@ -278,6 +299,82 @@ describe('createTabSaver: two tabs (R72)', () => {
     expect(a.save(named('A', 1))).toBe(false);
     expect(a.status).toBe('other-tab');
     expect(JSON.parse(s.items.get(keys.meta) ?? 'null')).toMatchObject({ generation: 2, current: 'b' });
+  });
+
+  // The tab the player returns to (shown again or focused, during play) is the most recently active
+  // one, so it must take the save over if it does not hold it (R72; verify-42 finding).
+  describe('needsClaim: whether a tab the player returns to must take the save over', () => {
+    it('is false before anything is claimed (the title screen)', () => {
+      const s = new MemoryStorage();
+      expect(tab(s).tabSaver.needsClaim()).toBe(false);
+    });
+
+    it('is false while this tab holds the save, so returning to it writes nothing', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      a.tabSaver.claim(named('A'));
+      const writes = s.writes.length;
+      expect(a.tabSaver.needsClaim()).toBe(false);
+      expect(s.writes.length).toBe(writes);
+    });
+
+    it('is true once another tab has claimed, and false again after this tab claims back', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      const b = tab(s);
+      a.tabSaver.claim(named('A'));
+      b.tabSaver.claim(named('B'));
+      expect(a.tabSaver.save(named('A', 1))).toBe(false);
+      expect(a.tabSaver.status).toBe('other-tab');
+      expect(a.tabSaver.needsClaim()).toBe(true);
+      expect(a.tabSaver.claim(named('A', 1))).toBe(true);
+      expect(a.tabSaver.needsClaim()).toBe(false);
+      expect(b.tabSaver.save(named('B', 1))).toBe(false);
+      expect(b.tabSaver.needsClaim()).toBe(true);
+      expect(continued(s)).toBe('A');
+    });
+
+    it('is true while this tab still says it saves but the meta record is another tab\'s (the storage event not yet seen)', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      const b = tab(s);
+      a.tabSaver.claim(named('A'));
+      b.tabSaver.claim(named('B'));
+      expect(a.tabSaver.status).toBe('saving');
+      expect(a.tabSaver.needsClaim()).toBe(true);
+    });
+
+    it('is false when the meta record is gone or damaged, which is no other tab', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      a.tabSaver.claim(named('A'));
+      s.items.delete(META_KEY);
+      expect(a.tabSaver.needsClaim()).toBe(false);
+      s.items.set(META_KEY, '{"broken"');
+      expect(a.tabSaver.needsClaim()).toBe(false);
+    });
+
+    it('is false when storage refuses saves or is missing (R71): the next save tries again', () => {
+      const full = new MemoryStorage();
+      full.writesLeft = 0;
+      const a = tab(full);
+      expect(a.tabSaver.claim(named('A'))).toBe(false);
+      expect(a.tabSaver.status).toBe('unavailable');
+      expect(a.tabSaver.needsClaim()).toBe(false);
+      const none = createTabSaver(null, null);
+      expect(none.claim(named('N'))).toBe(false);
+      expect(none.needsClaim()).toBe(false);
+    });
+
+    it('is false after a newer build saved into the slots, which is never written over (R70)', () => {
+      const s = new MemoryStorage();
+      const a = tab(s);
+      a.tabSaver.claim(named('A'));
+      s.items.set(SLOT_KEYS.b, newerSave(s.items.get(SLOT_KEYS.a) as string));
+      expect(a.tabSaver.save(named('A', 1))).toBe(false);
+      expect(a.tabSaver.status).toBe('newer');
+      expect(a.tabSaver.needsClaim()).toBe(false);
+    });
   });
 
   it('a newer build saving into the slots stops this tab without a storage warning (R70)', () => {

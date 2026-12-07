@@ -23,7 +23,7 @@ import { createInitialState } from './sim/state.ts';
 import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
 import { BUILD_ID } from './save/serialise.ts';
 import { createSaver } from './save/slots.ts';
-import { createTabSaver } from './save/tabs.ts';
+import { RETURN_CLAIM_DELAY_MS, createTabSaver } from './save/tabs.ts';
 import { exportCode, importCode } from './save/code.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
@@ -229,6 +229,21 @@ async function boot(app: HTMLElement): Promise<void> {
     if (document.hidden) autosave.saveNow('hidden');
   });
   window.addEventListener('pagehide', () => autosave.saveNow('hidden'));
+  // Going back to a tab during play (showing it again, or focusing its window) makes it the most
+  // recently active one, so if another tab took the save over meanwhile, this one takes it back and
+  // the other stops (R72). It looks a moment later: the tab just left saves as it hides, and storage
+  // reaches the other tabs a few milliseconds after, so claiming at once could write the same
+  // generation as that save. Claiming above it keeps one owner.
+  let returning: ReturnType<typeof setTimeout> | null = null;
+  const returned = () => {
+    if (returning !== null) clearTimeout(returning);
+    returning = setTimeout(() => {
+      returning = null;
+      if (!document.hidden && tabSaver.needsClaim()) claimSave();
+    }, RETURN_CLAIM_DELAY_MS);
+  };
+  document.addEventListener('visibilitychange', returned);
+  window.addEventListener('focus', returned);
   // No game time passes while the hiring screen is open (R16).
   onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
   // Nor while the rules builder is open (R16).

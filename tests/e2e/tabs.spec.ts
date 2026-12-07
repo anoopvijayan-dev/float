@@ -11,6 +11,7 @@ import { noticeSlot, showNotice } from '../app/stations.ts';
 import { overViewProblems } from '../ui/sheets-check.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 import type { createSaver } from '../../src/save/slots.ts';
+import { RETURN_CLAIM_DELAY_MS } from '../../src/save/tabs.ts';
 import type { TabSaver, createTabSaver } from '../../src/save/tabs.ts';
 import type { loadGame } from '../../src/save/load.ts';
 
@@ -106,6 +107,110 @@ test('the tab used last is the one that saves; the other says so at once and sto
   await b.getByRole('button', { name: 'Get a save code' }).click();
   await expect(b.getByRole('textbox', { name: 'Your save code' })).toHaveValue(/^FOUNDER-SAVE-1\./);
   expect([...errorsA, ...errorsB]).toEqual([]);
+});
+
+/** Hides or shows `page` as the browser does when the player switches tabs. */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+const savedKeys = (page: Page) =>
+  page.evaluate(() => [localStorage.getItem('float.founder.save.meta'), localStorage.getItem('float.founder.save.a'), localStorage.getItem('float.founder.save.b')]);
+/** The generation the meta record holds, as `page` sees storage. */
+const savedGeneration = (page: Page) =>
+  page.evaluate(() => (JSON.parse(localStorage.getItem('float.founder.save.meta') ?? '{"generation":0}') as { generation: number }).generation);
+
+/**
+ * Waits for the claim `page` makes after it is gone back to (it looks RETURN_CLAIM_DELAY_MS later):
+ * a generation above `before`, which is read from the tab that saved last, as storage reaches the
+ * other tab a moment later.
+ */
+async function claimLands(page: Page, before: number) {
+  await expect.poll(async () => savedGeneration(page), { timeout: 5_000 }).toBeGreaterThan(before);
+}
+
+test('a tab the player goes back to and plays in takes the save back, even with the warning dismissed (R72, verify-42 finding)', async ({ context }) => {
+  const a = await openTab(context, true);
+  const errorsA = watchErrors(a);
+  await startNew(a, 'Tab A');
+  const b = await openTab(context);
+  const errorsB = watchErrors(b);
+  await b.getByText('Have a save code? Load it').click();
+  await b.getByLabel('Paste a save code').fill(await code('Tab B', 32));
+  await b.getByRole('button', { name: 'Load save code' }).click();
+  await expectCompanyName(b, 'Tab B');
+  await showNotice(a, OTHER_TAB);
+  await warning(a).getByRole('button', { name: 'Got it' }).click();
+  await expect(a.getByRole('heading', { name: OTHER_TAB })).toBeHidden();
+
+  // The player leaves tab B (it saves on hide, as the owner) and goes back to tab A.
+  await setHidden(a, true);
+  await setHidden(b, true);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab B, /);
+  let meta = await savedGeneration(b);
+  await setHidden(a, false);
+  // Tab A is the most recently active: it saved, and its later saves go through.
+  await claimLands(a, meta);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
+  await expect(a.getByRole('heading', { name: OTHER_TAB })).toBeHidden();
+  const before = await savedKeys(a);
+  await expect.poll(async () => hudValue(a, 'Time').textContent(), { timeout: 10_000 }).not.toBe(await hudValue(a, 'Time').textContent());
+  await a.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  expect(await savedKeys(a)).not.toEqual(before);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
+  // Tab B, still in the background, has stopped: its saves write nothing.
+  const stopped = await savedKeys(b);
+  await b.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  expect(await savedKeys(b)).toEqual(stopped);
+  // A focus event while it is still hidden is not the player going back to it.
+  await b.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await b.waitForTimeout(RETURN_CLAIM_DELAY_MS * 3);
+  expect(await savedKeys(b)).toEqual(stopped);
+
+  // Showing tab B again (leaving A) is going back to it: B takes the save back, and A stops and says so.
+  await setHidden(a, true);
+  meta = await savedGeneration(a);
+  await setHidden(b, false);
+  await claimLands(b, meta);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab B, /);
+  await expect(b.getByRole('heading', { name: OTHER_TAB })).toBeHidden();
+  await expect(warning(a).locator('h2')).toHaveText(OTHER_TAB);
+
+  // Two windows side by side, both shown: focusing one during play is going back to it. Tab A is
+  // shown (and takes the save back), then the player clicks into tab B's window: B takes it back.
+  meta = await savedGeneration(b);
+  await setHidden(a, false);
+  await claimLands(a, meta);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
+  meta = await savedGeneration(a);
+  await b.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await claimLands(b, meta);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab B, /);
+  await expect(warning(a).locator('h2')).toHaveText(OTHER_TAB);
+  await expect(warning(b)).toBeHidden();
+  // Focusing the tab that already saves writes nothing more.
+  const held = await savedKeys(b);
+  await b.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await b.waitForTimeout(RETURN_CLAIM_DELAY_MS * 3);
+  expect(await savedKeys(b)).toEqual(held);
+  expect([...errorsA, ...errorsB]).toEqual([]);
+});
+
+test('going back to a tab on its title screen claims nothing: only play does (R72)', async ({ context }) => {
+  const a = await openTab(context, true);
+  await startNew(a, 'Playing Co');
+  const b = await openTab(context);
+  await setHidden(b, true);
+  await setHidden(b, false);
+  await b.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await b.waitForTimeout(RETURN_CLAIM_DELAY_MS * 3);
+  await expect(a.getByRole('heading', { name: OTHER_TAB })).toHaveCount(0);
+  const before = await savedKeys(a);
+  await a.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  expect(await savedKeys(a)).not.toEqual(before);
+  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Playing Co, /);
 });
 
 test('Continue in a tab opened earlier picks up the save as it is now, not as the title screen found it (R72)', async ({ context }) => {
