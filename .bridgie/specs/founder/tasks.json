@@ -1311,8 +1311,8 @@
         "tests/sim/disputes.e2e.ts",
         "tests/sim/settlement.e2e.ts"
       ],
-      "status": "failed",
-      "attempts": 1,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T41",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-37/evidence.json",

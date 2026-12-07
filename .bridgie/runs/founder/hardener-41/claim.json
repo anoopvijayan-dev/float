@@ -1,0 +1,56 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "R85/R16 fix from the last review (a waiting tutorial prompt froze the world): the pause and world rules were run over random sequences with a fixed seed and compared with a simple model. Game time runs while nothing is held; the world runs while nothing but 'tutorial' is held. The sweep covers 2000 runs of 60 hold/release steps (seed 1685), with random initial reasons, repeated holds and releases of reasons not held. It checks that onChange and watchWorld each fire exactly when their value flips, with the new value, that the controller already reads that value inside the listener, and that a tutorial held alone keeps the world live. It reached that state more than 1000 times. Kept as tests/app/pause.sweep.test.ts. It catches bugs: with tellWorld changed to fire only when more than one reason is held, it fails with 'run 2 step 8 release title -> {tutorial}: told [], expected [world true]'.",
+      "proof_cmd": "npx vitest run --project unit tests/app/pause.sweep.test.ts  (then, as a mutation, sed tellWorld guard to '&& this.held.size > 1', rerun, restore)",
+      "proof_output": "Test Files 1 passed (1), Tests 1 passed (1). Mutant: 1 failed: \"run 1 step 1 hold hiring -> {hiring}: told [time false], expected [time false, world false]\", \"run 2 step 8 release title -> {tutorial}: told [], expected [world true]\""
+    },
+    {
+      "text": "R85 behaviour while the tutorial prompt waits unopened in the notice slot, rerun 3 times on the hardened build. Phone and iPhone, portrait and landscape: the stick is topmost at its centre and outside the clear area, a drag in the clear area changes the view, the stick walks, the clock stays at Day 1 · 09:00, and nothing opens by itself. Desktop at 700x820: a click in the clear area captures the pointer and the mouse looks. No flakes in 15 runs.",
+      "proof_cmd": "npm run build && npx playwright test tests/e2e/desktop-3d.spec.ts tests/e2e/touch.spec.ts -g 'tutorial waiting' --repeat-each=3 --reporter=line  (log: hardener-41/e2e-waiting.log)",
+      "proof_output": "build=0; 12 skipped, 15 passed (37.0s)"
+    },
+    {
+      "text": "R85/R86 clear area and notice slot (P16 four-state sweep, with stickAway removed so the stick is required while items wait) and the slot's seeded queue sweep (seeds 86..860000, 300 steps each), rerun twice on all three projects with the pause and save tests in tests/app. The clear area is hit-tested and paint-checked at each project's compact sizes and at the P16 corners with 2, 1 or 0 items waiting. Also checked: kind-then-newest order with the count, the feed entry raised and opening the Event feed sheet, sheets below the bar with a one-tap Close, picking a station swaps the list for its panel, and the Stations total.",
+      "proof_cmd": "npx playwright test tests/ui/sheets.e2e.ts tests/ui/notice-slot.e2e.ts tests/ui/notice-slot.sweep.e2e.ts tests/app/ --repeat-each=2 --reporter=line  (log: hardener-41/e2e-slot.log)",
+      "proof_output": "4 skipped, 152 passed (3.7m)"
+    },
+    {
+      "text": "No regression in the full layout or in the tutorial from leaving the world live under a tutorial hold. desktop-3d, board-3d (plays the tutorial to the first hire in 3D) and the tutorial e2e all pass on every project they run in. The clock is still frozen while a prompt shows (tutorial.e2e expectFrozen).",
+      "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts tests/e2e/board-3d.spec.ts tests/sim/tutorial.e2e.ts --reporter=line  (log: hardener-41/e2e-desktop.log)",
+      "proof_output": "22 skipped, 17 passed (2.1m)"
+    },
+    {
+      "text": "Feed notice (R57, R86): it relies on feed keys being unique and on the feed being listed newest first. explain.sweep.test.ts (seed 20261128, 150 random games) already asserts both, and it passes in the unit run. feedNoticeView and feedMoreText are pure and tested on both sides in notice-slot.test.ts. The notice only reads the state and dispatches no command.",
+      "proof_cmd": "npm run test:unit  (includes tests/sim/explain.sweep.test.ts, tests/ui/notice-slot.test.ts)",
+      "proof_output": "Test Files 108 passed (108), Tests 1662 passed (1662)"
+    },
+    {
+      "text": "Mechanical gates after my edit: lint, typecheck, unit and contracts pass. The build is clean and deterministic: rebuilding left docs/play unchanged from the committed assets.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts; npm run build; git status --short",
+      "proof_output": "gates=0; unit 108 files / 1662 tests passed; contracts 4 passed; build=0; git status: only '?? tests/app/pause.sweep.test.ts'"
+    },
+    {
+      "text": "Idempotency, migrations, authz, rollback and two writers, judged for this attempt's change. Not a money or data path. pause.ts, main.ts and notice.ts add no storage key, save field or command dispatch: the world flag only starts and stops the view, and the feed notice only reads state. So idempotency and migrations do not apply, and there is no new entry point needing authz (static page, no server). Rollback is a revert of the T41 commits, with no save or setting to repair. Two writers: there is no shared file, lock or storage. The one concurrency-like case is two pause reasons changing in an interleaved order. The 2000-run sweep covers that, including a menu held over a waiting prompt and a hidden page released before the menu.",
+      "proof_cmd": "git diff 714d4d4 66e23e1 -- src | grep '^+' | grep -cE 'localStorage|sessionStorage|indexedDB|innerHTML|dispatch\\(|actions\\.command'",
+      "proof_output": "0"
+    }
+  ],
+  "files_changed": [
+    "tests/app/pause.sweep.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/main.ts:252 (R85): a tutorial prompt waiting unopened in the notice slot stops the 3D view (stick hidden, drag ignored, no pointer capture); tests hid it with stickAway=true",
+      "disposition": "reproduced",
+      "evidence": "The implementer reproduced it (5 failures with the old setRunning line) and fixed it with PauseController.worldLive. I confirmed the fix holds: the waiting-tutorial e2e passed 15 of 15 runs across 3 repeats; the P16 sweeps now require the stick and passed 152 of 152 over 2 repeats; and a new seeded pause/world model sweep (seed 1685, 2000x60 steps) passes and catches a listener mutation."
+    },
+    {
+      "finding": "R86 gap: event feed entries are never raised into the notice slot",
+      "disposition": "reproduced",
+      "evidence": "The implementer fixed it with createFeedNotice. notice-slot.e2e.ts shows the first settlement's top-up feed entry waiting in kind-then-newest order and opening the Event feed sheet; it passed 2 repeats on desktop, phone and iphone-webkit (e2e-slot.log)."
+    }
+  ],
+  "notes": "Gaps and observations for the owner. (1) A behaviour change outside the compact layout: the world now stays live under a tutorial hold in every layout. In the full desktop layout, a click on the view while the welcome card shows captures the pointer, and the player can walk before pressing Start the tutorial; before, the world was frozen. Game time is still held. R85 only requires this in the compact layout. Restricting it to compact would be a design call, so I made no change. (2) A collateral top-up raises both a 'Collateral top-up' bank notice and a feed-entry notice for the same event, so the slot counts it twice ('3 more waiting' in notice-slot.e2e). Deduplicating needs a decision on which source owns bank events. (3) The feed notice's 'N more new entries' is capped by FEED_SHOWN=40, because entries past the feed window are not counted. Opening the feed from the station list does not mark entries seen; only the notice's own buttons do. Both are minor. (4) An 'Approved by <staff>' feed entry keeps its key as its total grows, so a growing aggregate already seen is not raised again. This is intended, but worth knowing. (5) src/app/pause.ts and src/ui/desk.ts are changed, though they are outside the task's touches list (implementer-54 noted this). My new test, tests/app/pause.sweep.test.ts, is outside it too. (6) Still open from hardener-40: tests/save/migrate.crossversion.e2e.ts is flaky on iphone-webkit; this was not rerun here. (7) I did not rerun the full e2e suite (25 min). The implementer's full run passed 362 tests, and I reran the specs this attempt touches (desktop-3d, touch waiting paths, board-3d, tutorial, sheets, notice-slot and its sweep, tests/app). (8) My test file is left uncommitted in the worktree for the pipeline to commit."
+}

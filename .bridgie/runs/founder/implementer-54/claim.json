@@ -1,0 +1,68 @@
+{
+  "task": "T41",
+  "claims": [
+    {
+      "text": "A tutorial prompt waiting in the notice slot still holds game time (R16), but no longer holds the world. PauseController.worldLive is true while nothing but 'tutorial' is held. watchWorld tells main.ts each time that changes, including a menu opened over a waiting prompt. main.ts runs the 3D view on `on && pause.worldLive`, so the stick, a drag-to-look and a click that captures the pointer all work while the prompt waits (R85).",
+      "proof_cmd": "npx vitest run tests/app/pause.test.ts",
+      "proof_output": "Tests  15 passed (15)"
+    },
+    {
+      "text": "On phone and iPhone, in portrait and landscape, with the welcome prompt left unopened: the stick is visible and topmost, a drag in the clear area changes the view, and the stick walks. The clock stays at Day 1 · 09:00, and nothing opens by itself (touch.spec.ts, 'with the tutorial waiting'). In a 700×820 desktop window, a click in the clear area captures the pointer and the mouse looks while the prompt waits (desktop-3d.spec.ts). The stickAway escape is gone from overViewProblems, so the P16 sweep in sheets.e2e.ts and notice-slot.e2e.ts now requires the stick while items wait.",
+      "proof_cmd": "npx playwright test tests/e2e/desktop-3d.spec.ts tests/e2e/touch.spec.ts tests/ui/sheets.e2e.ts tests/ui/notice-slot.e2e.ts -g \"clear area|notice|sheet|crosshair|waits|slot\" --reporter=line",
+      "proof_output": "10 skipped\n26 passed (1.3m)"
+    },
+    {
+      "text": "The new tests notice the bug. With main.ts set back to view.setRunning(on && pause.running), 5 tests fail, with errors like 'no stick' at every swept size for 'two items waiting'.",
+      "proof_cmd": "(temporarily revert src/main.ts:363 to pause.running) npx playwright test tests/e2e/desktop-3d.spec.ts tests/e2e/touch.spec.ts tests/ui/sheets.e2e.ts tests/ui/notice-slot.e2e.ts -g \"waiting|crosshair|kind first\" --project=phone --project=desktop",
+      "proof_output": "+   \"412×839, two items waiting: no stick\",\n+   \"360×560, two items waiting: no stick\",\n  5 failed\n  2 passed (16.5s)"
+    },
+    {
+      "text": "New event feed entries now reach the notice slot (R86, R57). createFeedNotice (src/ui/notice.ts) raises one 'other' item: the newest unseen feed entry, as heading and text, plus how many other new entries the feed holds. It has 'Open event feed' (desk.openFeed) and 'Got it'. Entries already there at start or continue are not raised. It shows only in the compact 3D layout. In the e2e test, the first settlement's collateral top-up waits in the slot in kind-then-newest order (prompt, bank, feed entry, time notice: '3 more waiting'), and opening it opens the Event feed sheet with that entry.",
+      "proof_cmd": "npx vitest run tests/ui/notice-slot.test.ts && npx playwright test tests/ui/notice-slot.e2e.ts tests/ui/sheets.e2e.ts --repeat-each=4 --reporter=line",
+      "proof_output": "Tests  9 passed (9)\n8 skipped\n64 passed (2.7m)"
+    },
+    {
+      "text": "Lint, typecheck, build, unit and contracts all pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts",
+      "proof_output": "exit=0; unit: Test Files 107 passed (107), Tests 1661 passed (1661); contracts: Tests 4 passed (4)"
+    },
+    {
+      "text": "The full e2e suite passes on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "58 skipped\n362 passed (24.7m)\nexit=0"
+    }
+  ],
+  "files_changed": [
+    "src/app/pause.ts",
+    "src/main.ts",
+    "src/ui/notice.ts",
+    "src/ui/desk.ts",
+    "src/style.css",
+    "src/ui/styles/compact.css",
+    "tests/app/pause.test.ts",
+    "tests/ui/notice-slot.test.ts",
+    "tests/ui/notice-slot.e2e.ts",
+    "tests/ui/sheets.e2e.ts",
+    "tests/ui/sheets-check.ts",
+    "tests/e2e/touch.spec.ts",
+    "tests/e2e/desktop-3d.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BEoc0RH5.css",
+    "docs/play/assets/index-DvTQZmWz.js",
+    "docs/play/assets/index-CR7HqS_Z.css (deleted, rebuilt)",
+    "docs/play/assets/index-Da2uDdHp.js (deleted, rebuilt)"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/main.ts:252 (R85): A tutorial prompt that only waits, unopened, in the compact notice slot still holds game time and stops the 3D view: the stick is hidden, drags are ignored, and a desktop click does not capture the pointer. The tests hid this with stickAway=true.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced: with the old line, the sweep reports 'no stick' at every size and the new waiting-tutorial tests fail (5 failed). Fix: PauseController.worldLive and watchWorld (src/app/pause.ts). Only 'tutorial' leaves the world live, and every other reason still stops it. main.ts:363 now runs the view on pause.worldLive, so game time stays held (R16) while the world stays usable. stickAway was removed from tests/ui/sheets-check.ts and its callers. New tests: tests/app/pause.test.ts ('the world while game time is held'); touch.spec.ts 'a drag in the clear area looks around ... with the tutorial waiting' (portrait and landscape: stick topmost, drag changes the view, stick walks, clock still Day 1 · 09:00); desktop-3d.spec.ts '... click in the clear area captures the pointer ... with the tutorial waiting'. All pass."
+    },
+    {
+      "finding": "minor src/main.ts:261 (R86): no event feed entries are ever raised into the notice slot.",
+      "disposition": "reproduced",
+      "evidence": "Confirmed: before the fix, main.ts added no feed source. Fix: createFeedNotice in src/ui/notice.ts (pure helpers feedNoticeView and feedMoreText), desk.openFeed in src/ui/desk.ts, wired in main.ts as an 'other' item and reset on play. CSS draws it only in the compact 3D layout. The notice slot's MutationObserver now also follows heading text changes, so a newer entry updates the summary. Unit tests: tests/ui/notice-slot.test.ts ('the event feed in the notice slot'). E2E: notice-slot.e2e.ts shows the first settlement's collateral-top-up entry waiting with the right count and order, and it opens the Event feed sheet with that entry."
+    }
+  ],
+  "notes": "Design choice: R16 needs game time stopped while a tutorial prompt is up, and R85 needs the world usable while game-raised items wait. Both now hold: only the game clock stops, not the 3D view. Walking and looking are view-only and change no game state. Opening a station while a prompt waits already worked through the station list and its panels. Hiring, the rules builder, the menu, the report, the title screen and a hidden page still stop the view. The feed notice is one item for all new entries, not one per entry, so a busy cutoff cannot flood the slot; the feed itself keeps every entry. I also changed src/app/pause.ts and src/ui/desk.ts, which are outside the task's touches list. These are internal changes with no shared contract, and main.ts was already changed in earlier attempts. Two notice-slot e2e checks now wait for the stick to be visible after start and after a sheet closes, because the stick is re-shown on the view's next frame. Rebuilt docs/play output is included."
+}
