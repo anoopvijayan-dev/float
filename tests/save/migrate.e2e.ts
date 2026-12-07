@@ -65,7 +65,8 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   await setHidden(page, true);
   const afterSave = await stored(page);
   for (const key of Object.values(MAIN)) expect(afterSave[key]).toBe(newer[key]);
-  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
+  // Play starting saved (generation 1, R72), then hiding the page (generation 2).
+  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
   expect(afterSave[SEPARATE.a]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
 
   // The next visit says so again, and continues the game saved separately.
@@ -77,7 +78,10 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   await setHidden(page, true);
   const afterSecond = await stored(page);
   for (const key of Object.values(MAIN)) expect(afterSecond[key]).toBe(newer[key]);
-  expect(JSON.parse(afterSecond[SEPARATE.meta] as string)).toMatchObject({ generation: 2, current: 'b' });
+  // The continue saved (generation 3, slot a, R72); hiding the page saves again (4, slot b) only if
+  // a frame of play ran in between, since an unchanged game is not written twice.
+  const second = JSON.parse(afterSecond[SEPARATE.meta] as string);
+  expect([{ generation: 3, current: 'a' }, { generation: 4, current: 'b' }]).toContainEqual({ generation: second.generation, current: second.current });
   expect(errors).toEqual([]);
 });
 
@@ -98,7 +102,7 @@ test('with a save of this version, no newer-version note is shown', async ({ pag
   await expect(page.getByRole('heading', { name: 'Your saved game is from a newer version' })).toHaveCount(0);
 });
 
-test('two tabs playing after a rollback both save, and neither writes over the newer save (R70, two writers)', async ({ page, context }) => {
+test('two tabs playing after a rollback: only the tab gone back to last saves, and neither writes over the newer save (R70, R72)', async ({ page, context }) => {
   const errors = watchErrors(page);
   await page.goto(PREVIEW);
   const newer = newerSaves();
@@ -118,18 +122,43 @@ test('two tabs playing after a rollback both save, and neither writes over the n
     await tab.getByRole('button', { name: 'Start' }).click();
     await skipTutorial(tab);
   }
-  // Both save, back and forth, as two tabs going to the background in turn would.
+  // The player switches between the two, back and forth, as a browser does (the tab left is hidden,
+  // the one gone back to shown): each tab gone back to takes the save over (R72).
+  const generation = (tab: Page) =>
+    tab.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{"generation":0}') as { generation: number }).generation, SEPARATE.meta);
+  await setHidden(page, true);
   for (let i = 0; i < 4; i++) {
-    for (const tab of [page, other]) {
-      await setHidden(tab, true);
-      await setHidden(tab, false);
+    for (const [to, from] of [[page, other], [other, page]] as const) {
+      await setHidden(from, true);
+      // Read where the tab left saved last; storage reaches the other tab a moment later.
+      const before = await generation(from);
+      await setHidden(to, false);
+      await expect.poll(() => generation(to)).toBeGreaterThan(before);
+      // The claim lands a moment after the tab is shown: wait until the one left has heard of it.
+      await expect(from.locator('.save-warning h2')).toHaveText('This game is saving in another tab');
+      await expect(to.locator('.save-warning')).toBeHidden();
     }
   }
+  // Tab two was gone back to last: tab one has stopped saving, says so, and its saves write nothing.
+  const beforeRefused = await stored(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  expect(await stored(page)).toEqual(beforeRefused);
+  // The warning's own text (in the compact layout it waits in the notice slot, so it is read here
+  // without opening it).
+  await expect(page.locator('.save-warning h2')).toHaveText('This game is saving in another tab');
+  await expect(other.locator('.save-warning')).toBeHidden();
   const after = await stored(page);
   for (const key of Object.values(MAIN)) expect(after[key]).toBe(newer[key]);
   // The separate slots hold a save of this build that a fresh visit can continue.
   const meta = JSON.parse(after[SEPARATE.meta] as string) as { current: 'a' | 'b' };
   expect(after[SEPARATE[meta.current]]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+  // A new visit now continues tab two's game, the one gone back to last.
+  const visit = await context.newPage();
+  await visit.goto(PREVIEW);
+  await expect(visit.getByText(/^Saved in this browser: Tab Two Pay, Day 1 · \d\d:\d\d$/)).toBeVisible();
+  await visit.close();
+  // Closing tab two hands the focus to tab one, which may then take the save back: either game is
+  // the one gone back to last, and a fresh visit continues it from the separate slots.
   await other.close();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your saved game is from a newer version' })).toBeVisible();
