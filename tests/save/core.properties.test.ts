@@ -3,14 +3,18 @@
 // come from a seeded random player that reads only what the screens show, so the sequences cover
 // tutorial prompts, payment decisions, chargebacks, settlement, hiring, rules and the report. Each
 // interruption goes through the real slots: save with the saver, load with loadGame, and carry on
-// from the loaded state, as Continue does.
+// from the loaded state, as Continue does. A save is compacted (R73, compact.ts): detail past the
+// chargeback windows folds into totals, so a reloaded run reaches the uninterrupted run compacted,
+// with every balance the same.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
+import { compactState } from '../../src/save/compact.ts';
 import { loadGame } from '../../src/save/load.ts';
 import { BUILD_ID } from '../../src/save/serialise.ts';
 import { createSaver } from '../../src/save/slots.ts';
 import { step, type Command, type Input } from '../../src/sim/core.ts';
 import { disputesQueue } from '../../src/sim/disputes.ts';
+import { balances } from '../../src/sim/ledger.ts';
 import { authorisationQueue } from '../../src/sim/payments.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { firstReviewOpen } from '../../src/sim/story.ts';
@@ -112,7 +116,9 @@ describe('P7: determinism and save, reload, continue', () => {
         state = saveAndReload(state, saved);
         saved.push(state);
       }
-      expect(run(seed, STEPS, { state, at })).toStrictEqual(whole);
+      const end = run(seed, STEPS, { state, at });
+      expect(balances(end.ledger)).toEqual(balances(whole.ledger));
+      expect(compactState(end, PARAMS)).toStrictEqual(compactState(whole, PARAMS));
     }
   });
 
@@ -129,7 +135,7 @@ describe('P7: determinism and save, reload, continue', () => {
     const loaded = loadGame(storage);
     expect(loaded.kind).toBe('backup');
     if (loaded.kind !== 'backup') return;
-    expect(loaded.state).toStrictEqual(half);
-    expect(run(seed, STEPS, { state: loaded.state, at: STEPS / 2 })).toStrictEqual(run(seed, STEPS));
+    expect(loaded.state).toStrictEqual(compactState(half, PARAMS));
+    expect(compactState(run(seed, STEPS, { state: loaded.state, at: STEPS / 2 }), PARAMS)).toStrictEqual(compactState(run(seed, STEPS), PARAMS));
   });
 });
