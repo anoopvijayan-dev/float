@@ -18,7 +18,9 @@
 //   totals, so the run's settled payments and volume stay on record. A batch holding a payment that is
 //   kept stays with only that merchant's lines, postings and all, so the payment is never settled
 //   twice and its ledger trail (R58) reads as it did. The last batches the settlement panel lists, and
-//   a batch that withheld a failed merchant's payout, stay whole;
+//   a batch that withheld a failed merchant's payout, stay whole. Who ran each stays where the feed
+//   still names it (R57): the carried batch is run by whoever ran the last it carries, and a folded
+//   batch a staff member ran that a kept record names stays as that batch with no lines;
 // - a reserve hold released, or used up by chargeback recoveries, folds away with its uses;
 // - a payday folds away;
 // - a collateral assessment folds away unless it is the latest or it took a top-up;
@@ -58,8 +60,6 @@ export function compactState(state: GameState, params: Params): GameState {
   const refunds = state.refunds.items.filter((r) => r.batchId === null || !old(r.day));
   const payments = foldPayments(state, refunds, old);
   const keptPayments = new Set(payments.map((p) => p.id));
-  const seqOf = new Map(state.ledger.postings.map((p) => [p.id, p.seq]));
-  const batches = foldBatches(state.settlement.batches, old, payments, seqOf);
   const holds = foldHolds(state, old);
   const keptHolds = new Set(holds.map((h) => h.id));
   const uses = state.reserves.uses.filter((u) => keptHolds.has(u.holdId));
@@ -67,16 +67,21 @@ export function compactState(state: GameState, params: Params): GameState {
   const assessments = state.bank.assessments.filter((a, i, all) => !old(a.day) || a.topUp > 0 || i === all.length - 1);
   const decisions = foldDecisions(state, keptPayments, old);
 
-  const next: GameState = {
+  const rest: GameState = {
     ...state,
     payments: payments.length === state.payments.items.length ? state.payments : { ...state.payments, items: payments },
     refunds: refunds.length === state.refunds.items.length ? state.refunds : { ...state.refunds, items: refunds },
-    settlement: batches === state.settlement.batches ? state.settlement : { ...state.settlement, batches },
     reserves: holds.length === state.reserves.holds.length ? state.reserves : { ...state.reserves, holds, uses },
     payroll: paydays.length === state.payroll.paydays.length ? state.payroll : { ...state.payroll, paydays },
     bank: assessments.length === state.bank.assessments.length ? state.bank : { ...state.bank, assessments },
     work: decisions === state.work.decisions ? state.work : { ...state.work, decisions },
   };
+  // What every kept record outside the batches names: a batch named here keeps who ran it (R57).
+  const named = new Set<string>();
+  collectText({ ...rest, settlement: null, ledger: null }, named);
+  const seqOf = new Map(state.ledger.postings.map((p) => [p.id, p.seq]));
+  const batches = foldBatches(state.settlement.batches, old, payments, seqOf, named);
+  const next: GameState = { ...rest, settlement: batches === state.settlement.batches ? state.settlement : { ...state.settlement, batches } };
   const ledger = foldPostings(state.ledger, dailyGroups(next, old), MAX_AMOUNT_PENCE);
   return ledger === state.ledger ? next : { ...next, ledger };
 }
@@ -153,11 +158,18 @@ export const KEEP_LAST_BATCHES = 5;
 // merchants whose payments are kept, which keep their postings so the payment's trail stays true; its
 // other lines join the carried totals. A batch stays whole while it withheld a failed merchant's payout,
 // so what was withheld stays apart from what was paid, and so do the last KEEP_LAST_BATCHES batches.
+//
+// Who ran each batch stays on record wherever the feed can still name it (R57): the carried batch is
+// run by whoever ran the last of those it carries, and a folded batch a staff member ran that a kept
+// record names (a reserve hold, a collateral assessment, a chargeback's recovery) stays as a batch
+// with no lines, its totals carried. One the player ran needs nothing kept: a batch the records lost
+// is the player's.
 function foldBatches(
   batches: readonly SettlementBatch[],
   old: (day: number) => boolean,
   kept: readonly Payment[],
   seqOf: ReadonlyMap<string, number>,
+  named: ReadonlySet<string>,
 ): readonly SettlementBatch[] {
   const merchantOf = new Map(kept.map((p) => [p.id, p.merchantId]));
   const withheld = (b: SettlementBatch) => b.merchants.some((l) => l.payoutPostingId === null && l.payout - l.recovered > 0);
@@ -186,15 +198,15 @@ function foldBatches(
     id: last.id,
     day: last.day,
     minute: last.minute,
-    // Batches run by different people fold together; the record of who ran each goes with them.
-    by: 'player',
+    by: last.by,
     paymentIds: [],
     merchants: [...lines.keys()].sort().map((id) => lines.get(id) as SettledMerchant),
     payoutDay: last.payoutDay,
     paidDay: last.paidDay,
   };
-  if (folding.length === 1 && trimmed.size === 0 && sameBatch(last, carried)) return batches;
-  return batches.flatMap((b) => (b === last ? [carried] : folding.includes(b) ? [] : [trimmed.get(b) ?? b]));
+  const ranBy = (b: SettlementBatch): SettlementBatch[] => (b.by !== 'player' && named.has(b.id) ? [{ ...b, paymentIds: [], merchants: [] }] : []);
+  const next = batches.flatMap((b) => (b === last ? [carried] : folding.includes(b) ? ranBy(b) : [trimmed.get(b) ?? b]));
+  return next.length === batches.length && next.every((b, i) => b === batches[i] || sameBatch(b, batches[i])) ? batches : next;
 }
 
 const sameBatch = (a: SettlementBatch, b: SettlementBatch) => JSON.stringify(a) === JSON.stringify(b);

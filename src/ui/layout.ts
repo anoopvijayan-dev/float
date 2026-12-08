@@ -173,6 +173,10 @@ function createPlaceKeeper(win: Window, options: LayoutOptions) {
     if (scroller === doc.scrollingElement || scroller === doc.documentElement) win.scrollBy(0, delta);
     else scroller.scrollTop += delta;
   };
+  // Where the keeper itself last left the scroll. A viewport too tall for the page to scroll the place
+  // back to the top stops short (the page ends first); the place stays as the player left it, for the
+  // next viewport to put back, and the scroll that stopping short makes is not a new place.
+  let settled: { scroller: HTMLElement; top: number } | null = null;
   const restore = () => {
     const panel = options.openPanel?.() ?? null;
     if (place !== null && panel === place.panel && shown(panel) && panel.contains(place.anchor)) {
@@ -181,12 +185,19 @@ function createPlaceKeeper(win: Window, options: LayoutOptions) {
       // Keyboard focus stays where it was, and in view: the new layout may have reflowed it out.
       const focused = doc.activeElement;
       if (focused instanceof HTMLElement && panel.contains(focused) && shown(focused)) scrollBy(scroller, revealDelta(focused.getBoundingClientRect(), viewOf(scroller)));
+      place = { ...place, size: size() };
+      settled = { scroller, top: scroller.scrollTop };
+      return;
     }
+    settled = null;
     record();
   };
   const note = () => {
-    if (place !== null && place.size !== size()) restore();
-    else record();
+    if (place !== null && place.size !== size()) return restore();
+    const panel = options.openPanel?.() ?? null;
+    if (settled !== null && panel !== null && panel === place?.panel && scrollerOf(panel) === settled.scroller && Math.abs(settled.scroller.scrollTop - settled.top) < 1) return;
+    settled = null;
+    record();
   };
   doc.addEventListener('scroll', note, { capture: true, passive: true });
   doc.addEventListener('focusin', note);
