@@ -143,6 +143,14 @@ a { color: var(--amber); }
 .report dd ul { margin: 4px 0 0; padding-left: 20px; }
 .report .actions button { min-height: 44px; min-width: 44px; }
 .report .notes-link a { display: inline-flex; align-items: center; min-height: 44px; }
+/* The crash recovery screen (R83) replaces play, over everything else on the page. */
+.crash { position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: #1d2430; }
+.crash h2 { margin: 0 0 8px; font-size: 22px; }
+.crash h2:focus { outline: none; }
+.crash p { margin: 8px 0 0; }
+.crash label { display: block; margin-top: 16px; color: var(--muted); }
+.crash textarea { display: block; width: 100%; min-height: 160px; margin-top: 6px; padding: 8px 12px; font: 14px/1.4 ui-monospace, monospace; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
+.crash textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 /* The reader's next step on the report and the pause menu (R63): the notes, the record and the
    maker's LinkedIn profile, and Share my result, all 44 px touch targets (R6). */
 .links { list-style: none; margin: 16px 0 0; padding: 0; }
