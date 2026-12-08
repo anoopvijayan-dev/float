@@ -168,7 +168,8 @@ export const KEEP_LAST_BATCHES = 5;
 // paid, and a game saved several times carries the same line as one saved once. A batch holding
 // a payment that is kept stays (so the payment is never settled twice), with only the lines of the
 // merchants whose payments are kept, or whose refund it settled is kept, which keep their postings so the payment's trail stays true; its
-// other lines join the carried totals. A batch stays whole while it withheld a failed merchant's payout,
+// other lines join the carried totals; while no batch folds whole there is nothing to carry them into,
+// so such a batch stays whole, every line kept, until one does. A batch stays whole while it withheld a failed merchant's payout,
 // so what was withheld stays apart from what was paid, and so do the last KEEP_LAST_BATCHES batches.
 //
 // Who ran each batch stays on record wherever the feed can still name it (R57). The carried batch is
@@ -212,6 +213,8 @@ function foldBatches(
       trimmed.set(batch, { ...batch, paymentIds, merchants: batch.merchants.map((l) => (stays.has(l.merchantId) ? l : { ...l, postingId: null, holdId: null })) });
       continue;
     }
+    // With no batch to carry into, a batch that keeps a payment stays whole until one folds.
+    if (folding.length === 0) continue;
     for (const line of batch.merchants) {
       if (stays.has(line.merchantId)) continue;
       const sum = lines.get(line.merchantId);
