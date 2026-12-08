@@ -22,6 +22,8 @@
 //   member ran that a kept record names stays as itself with every line (its settlement postings and
 //   holds fold), so the feed still names who ran it and what it settled (R57);
 // - a reserve hold released, or used up by chargeback recoveries, folds away with its uses;
+// - a merchant application decided or withdrawn on a folded day folds away, unless a kept staff
+//   decision or escalation names it: the merchant it made keeps everything the game reads again;
 // - a payday folds away;
 // - a collateral assessment folds away unless it is the latest or it took a top-up;
 // - every posting that nothing kept names folds into one posting per merchant per day (and one for
@@ -37,6 +39,7 @@
 import type { Params } from '../params/params.ts';
 import { foldPostings, type FoldGroup, type Posting } from '../sim/ledger.ts';
 import type { Chargeback } from '../sim/disputes.ts';
+import type { Application } from '../sim/onboarding.ts';
 import type { Payment } from '../sim/payments.ts';
 import type { Refund } from '../sim/refunds.ts';
 import type { ReserveHold } from '../sim/reserves.ts';
@@ -68,6 +71,7 @@ export function compactState(state: GameState, params: Params): GameState {
   const paydays = state.payroll.paydays.filter((p) => !old(p.day));
   const assessments = state.bank.assessments.filter((a, i, all) => !old(a.day) || a.topUp > 0 || i === all.length - 1);
   const decisions = foldDecisions(state, keptPayments, old);
+  const onboarding = foldApplications(state, decisions, old);
 
   const rest: GameState = {
     ...state,
@@ -77,6 +81,7 @@ export function compactState(state: GameState, params: Params): GameState {
     payroll: paydays.length === state.payroll.paydays.length ? state.payroll : { ...state.payroll, paydays },
     bank: assessments.length === state.bank.assessments.length ? state.bank : { ...state.bank, assessments },
     work: decisions === state.work.decisions ? state.work : { ...state.work, decisions },
+    ...(onboarding === state.onboarding ? {} : { onboarding }),
   };
   // What every kept record outside the batches names: a staff member's batch named here stays (R57).
   const named = new Set<string>();
@@ -156,6 +161,19 @@ function foldDecisions(state: GameState, keptPayments: ReadonlySet<string>, old:
   const itemKept = (d: StaffDecision) => (d.station === 'authorisation' ? keptPayments.has(d.itemId) : d.station === 'disputes' ? unresolved.has(d.itemId) : false);
   const kept = state.work.decisions.filter((d) => !old(d.day) || named.has(d.id) || itemKept(d));
   return kept.length === state.work.decisions.length ? state.work.decisions : kept;
+}
+
+// The applications that stay: every one still waiting, every one decided or withdrawn after the
+// horizon, and every one a kept staff decision or escalation names.
+function foldApplications(state: GameState, decisions: readonly StaffDecision[], old: (day: number) => boolean): GameState['onboarding'] {
+  const o = state.onboarding;
+  if (o === undefined) return o;
+  const named = new Set<string>();
+  for (const d of decisions) if (d.station === 'applications') named.add(d.itemId);
+  for (const e of state.work.escalations) if (e.station === 'applications') named.add(e.itemId);
+  const done = (a: Application) => a.status !== 'pending' && old(a.decision?.day ?? a.expiresDay);
+  const applications = o.applications.filter((a) => !done(a) || named.has(a.id));
+  return applications.length === o.applications.length ? o : { ...o, applications };
 }
 
 /** The settlement batches a save always keeps as they are: the ones the settlement panel lists (HISTORY_SHOWN). */

@@ -10,7 +10,9 @@
 // - a chargeback a staff member held past its deadline unworked, lost by default: a slip
 //   (deadlineMissed);
 // - a day's batch a staff member left unrun by mistake, so the cutoff passed and the payouts slip a
-//   business day (payoutsDelayed).
+//   business day (payoutsDelayed);
+// - a sound merchant application an underwriter declined by mistake: the margin a month of its
+//   expected volume would have earned is forgone (soundDeclined).
 // Costs are read from the events each step makes, so they agree with the ledger. While an incident
 // is open, further costs from the same staff member and the same cause (the same rule, or another
 // slip or judgement call) join it rather than raising another.
@@ -19,20 +21,22 @@
 // one level after some business days, at a cost from cash), move them to another station, take the
 // queue back, hire more help, or let them go. A response closes every open incident of that member.
 
-import type { Params, StaffRole } from '../../params/params.ts';
+import type { MerchantTypeId, Params, StaffRole } from '../../params/params.ts';
 import { minuteOfDay } from '../clock.ts';
 import type { DisputeEvent, Holder, StaffHolder } from '../disputes.ts';
 import { post, type Posting } from '../ledger.ts';
-import { mulDivHalfUp, type Pence } from '../money.ts';
+import { applyBps, mulDivHalfUp, type Pence } from '../money.ts';
 import { decisionOutlook, findMerchant, type PaymentEvent } from '../payments.ts';
+import { expectedMonthlyVolume, findApplication } from '../onboarding.ts';
 import type { SettlementEvent } from '../settlement.ts';
 import type { GameState } from '../state.ts';
-import { roleOpen, type StaffMember } from './hiring.ts';
+import type { StaffMember } from './hiring.ts';
+import { roleOpen } from './roles.ts';
 import type { MistakeKind } from './mistakes.ts';
 import { RULE_STATIONS, type Fallback, type Rule, type RuleSource, type RuleStation } from './rules.ts';
 import type { StaffDecision, WorkEvent } from './work.ts';
 
-export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed'] as const;
+export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed', 'soundDeclined'] as const;
 
 export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
@@ -45,6 +49,7 @@ export const COST_KIND: { readonly [C in IncidentCause]: CostKind } = Object.fre
   chargebackAccepted: 'lost',
   deadlineMissed: 'lost',
   payoutsDelayed: 'delayed',
+  soundDeclined: 'forgone',
 });
 
 /** One cost an incident traces. */
@@ -226,6 +231,14 @@ export function noteIncidents(state: GameState, events: readonly Source[], param
     switch (e.type) {
       case 'staffDecided': {
         const d = e as Extract<WorkEvent, { type: 'staffDecided' }>;
+        if (d.station === 'applications' && d.done === 'decline' && d.mistake !== null) {
+          const application = findApplication(next, d.itemId);
+          if (application === undefined || !application.truth.sound) break;
+          const decision = next.work.decisions.find((x) => x.id === d.decisionId) as StaffDecision;
+          const cost: IncidentCost = { cause: 'soundDeclined', decisionId: decision.id, paymentId: null, chargebackId: null, settlementDay: null, day: decision.day, minute: decision.minute, amount: monthlyMargin(application.type, params), fromCash: null, postingIds: [] };
+          next = addCost(next, d.staffId, 'applications', d.mistake, decision, cost, raised);
+          break;
+        }
         if (d.station !== 'authorisation' || d.done !== 'decline' || d.mistake === null) break;
         const payment = next.payments.items.find((p) => p.id === d.itemId);
         if (payment === undefined || payment.truth.fraudulent) break;
@@ -321,6 +334,11 @@ export function coachingOf(state: GameState, staffId: string): Coaching | undefi
   return state.incidents.coaching.find((c) => c.staffId === staffId && !c.done);
 }
 
+/** The margin a month of a merchant type's expected volume earns: its service charge less interchange and scheme fees. */
+export function monthlyMargin(type: MerchantTypeId, params: Params): Pence {
+  return applyBps(expectedMonthlyVolume(type, params), params.merchants.types[type].mscBps - params.payments.interchangeAndSchemeBps);
+}
+
 /** The role that works `station`: one role per station. */
 export function roleFor(station: RuleStation, params: Params): StaffRole {
   const role = (Object.keys(params.staff.roles) as StaffRole[]).find((r) => params.staff.roles[r].station === station);
@@ -336,10 +354,13 @@ export function coachError(state: GameState, member: StaffMember, params: Params
 }
 
 /** The stations the member could move to: every other station with a queue. */
-export function moveTargets(member: StaffMember, params: Params): RuleStation[] {
+export function moveTargets(state: GameState, member: StaffMember, params: Params): RuleStation[] {
   const here = params.staff.roles[member.role].station;
-  return RULE_STATIONS.filter((s) => s !== here && roleOpen(roleFor(s, params), params));
+  return RULE_STATIONS.filter((s) => s !== here && roleOpen(state, roleFor(s, params), params));
 }
+
+/** “a”, “a or b”, “a, b or c”. */
+const orList = (items: readonly string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`);
 
 /** Why `response` cannot be given to incident `incidentId` now, or null. */
 export function responseError(state: GameState, incidentId: unknown, response: unknown, station: unknown, params: Params): string | null {
@@ -351,7 +372,7 @@ export function responseError(state: GameState, incidentId: unknown, response: u
   const member = state.staff.members.find((m) => m.id === incident.staffId);
   if (member === undefined) return 'that staff member has left';
   if (response === 'move') {
-    if (typeof station !== 'string' || !moveTargets(member, params).includes(station as RuleStation)) return `${member.name} can move to ${moveTargets(member, params).join(' or ') || 'no other station'}`;
+    if (typeof station !== 'string' || !moveTargets(state, member, params).includes(station as RuleStation)) return `${member.name} can move to ${orList(moveTargets(state, member, params)) || 'no other station'}`;
   } else if (station !== undefined) return 'only a move takes a station';
   if (response === 'coach') return coachError(state, member, params);
   if (response === 'takeBack' && isBenched(state, member.id)) return `you already took back ${member.name}'s queue`;

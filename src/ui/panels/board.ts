@@ -8,6 +8,7 @@
 import type { Params } from '../../params/params.ts';
 import { disputesQueue, type StaffHolder } from '../../sim/disputes.ts';
 import type { Pence } from '../../sim/money.ts';
+import { pendingApplications } from '../../sim/onboarding.ts';
 import { authorisationQueue } from '../../sim/payments.ts';
 import { unsettledCaptures } from '../../sim/settlement.ts';
 import { incidentTotals, isBenched, openIncidents } from '../../sim/staff/incidents.ts';
@@ -77,7 +78,7 @@ function backlogOf(state: GameState, station: BoardStation): { backlog: number; 
       return state.settlement.lastRunDay === state.clock.day ? { backlog: 0, text: `today’s batch run; ${captures} for the next one` } : { backlog: 1, text: `today’s batch not run; ${captures} waiting` };
     }
     case 'applications':
-      return { backlog: 0, text: 'no applications queue yet' };
+      return waiting(pendingApplications(state).length);
   }
 }
 

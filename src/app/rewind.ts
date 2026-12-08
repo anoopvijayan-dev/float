@@ -7,6 +7,7 @@
 
 import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
+import { setOnboardingEnabled } from '../sim/onboarding.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
 
@@ -71,6 +72,8 @@ export interface RunEndDeps {
   /** A seed for a new game; the shell takes it from the browser. */
   readonly newSeed: () => number;
   readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
+  /** Whether this build has onboarding on (R81); on unless said. A continued game takes it too. */
+  readonly onboarding?: boolean;
 }
 
 export interface RunEndControls {
@@ -101,13 +104,15 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true });
+      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false });
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
       store.replace(next);
     },
-    restart(next) {
+    restart(given) {
+      // A saved game plays on with this build's onboarding flag: switched off, its applications are pre-approved.
+      const next = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
       starts.reset(next);
       store.replace(next);
     },

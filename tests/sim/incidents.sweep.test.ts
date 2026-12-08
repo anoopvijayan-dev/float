@@ -105,7 +105,7 @@ describe(`incidents and the first-mistake guarantee, seeded sweep (seed ${SEED},
         if (open !== undefined && r() < 0.05) {
           const response = pick(r, RESPONSES);
           const m = s.staff.members.find((x) => x.id === open.staffId);
-          const station = response === 'move' && m !== undefined ? pick(r, moveTargets(m, P)) : undefined;
+          const station = response === 'move' && m !== undefined ? pick(r, moveTargets(s, m, P)) : undefined;
           const cash = balance(s.ledger, 'cash');
           const out = run(s, 'respondToIncident', station === undefined ? { incidentId: open.id, response } : { incidentId: open.id, response, station });
           if (!out.events.some((e) => e.type === 'commandRejected')) {

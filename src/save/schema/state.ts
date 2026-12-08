@@ -13,7 +13,7 @@ import { MISTAKE_KINDS } from '../../sim/staff/mistakes.ts';
 import { NUMBER_COMPARISONS, RULE_STATIONS, STATION_ACTIONS } from '../../sim/staff/rules.ts';
 import { STATE_VERSION, type GameState } from '../../sim/state.ts';
 import { TUTORIAL_STEPS } from '../../sim/tutorial.ts';
-import { arr, bool, either, int, keyed, lit, nullable, obj, pattern, refine, str, tagged, tuple, type Infer, type Same, type Schema } from './kit.ts';
+import { arr, bool, either, int, keyed, lit, nullable, obj, optional, pattern, refine, str, tagged, tuple, type Infer, type Same, type Schema } from './kit.ts';
 
 // Text the game writes itself (ids, names, memos, explanations): bounded, never shown as markup.
 const id = str(64);
@@ -348,6 +348,28 @@ const incidents = obj({
   nextId: int(1),
 });
 
+const application = obj({
+  id,
+  name: id,
+  type: lit(...MERCHANT_TYPE_IDS),
+  arrivedDay: day,
+  expiresDay: day,
+  signals: obj({
+    monthsTrading: count,
+    websiteCheck: lit('consistent', 'concerns'),
+    directorCheck: lit('clear', 'flagged'),
+    expectedMonthlyVolumePence: amount,
+    averageTicketPence: amount,
+  }),
+  truth: obj({ sound: bool }),
+  profile: obj({ fraudBps: bps, disputeBps: bps, refundBps: bps, failureBps: bps }),
+  status: lit('pending', 'approved', 'declined', 'withdrawn'),
+  decision: nullable(
+    obj({ day, minute, by: either(holder, lit('preApproved')), action: lit('approve', 'decline'), reserve: nullable(reserveSetting), merchantId: nullable(pattern<string>(/^[a-z0-9-]{1,32}$/)) }),
+  ),
+});
+const onboarding = obj({ rng, enabled: bool, applications: arr(application), nextDay: day, nextId: int(1) });
+
 const story = obj({
   firstMistake: nullable(
     obj({ staffId: staffHolder, hiredDay: day, status: lit('waiting', 'forced', 'met'), decisionId: nullable(id), incidentId: nullable(id), incidentDay: nullable(day) }),
@@ -404,6 +426,8 @@ export const GAME_STATE_SCHEMA = obj({
   payroll,
   work,
   incidents,
+  // Absent in a save written before onboarding existed, which loads as is (R81, P9).
+  onboarding: optional(onboarding),
   story,
   appliedCommandIds: arr(str(128)),
   companyName,

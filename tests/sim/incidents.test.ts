@@ -13,6 +13,7 @@ import { finalPay, incidentParamsErrors, incidentTotals, noteIncidents, openInci
 import type { RuleSet } from '../../src/sim/staff/rules.ts';
 import { bestWinBps } from '../../src/sim/staff/stations/disputes.ts';
 import { setRules, type StaffDecision } from '../../src/sim/staff/work.ts';
+import { onboardingOf } from '../../src/sim/onboarding.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { holderText } from '../../src/ui/panels/disputes.ts';
 import { member } from './bank.fixtures.ts';
@@ -418,9 +419,11 @@ describe('responses to an incident (R53)', () => {
 
   it('refuses a move to the same station, to a station with no queue, or with no station, and a station on any other response', () => {
     const s = withIncidents();
-    expect(rejection(respond(s, 'move', { station: 'authorisation' }))).toBe('Ada Ashcombe can move to disputes or settlement');
-    expect(rejection(respond(s, 'move', { station: 'applications' }))).toBe('Ada Ashcombe can move to disputes or settlement');
-    expect(rejection(respond(s, 'move'))).toBe('Ada Ashcombe can move to disputes or settlement');
+    expect(rejection(respond(s, 'move', { station: 'authorisation' }))).toBe('Ada Ashcombe can move to disputes, settlement or applications');
+    expect(rejection(respond(s, 'move'))).toBe('Ada Ashcombe can move to disputes, settlement or applications');
+    // With onboarding off, applications have no queue to move to (R81).
+    const off = { ...s, onboarding: { ...onboardingOf(s), enabled: false } };
+    expect(rejection(respond(off, 'move', { station: 'applications' }))).toBe('Ada Ashcombe can move to disputes or settlement');
     expect(rejection(respond(s, 'coach', { station: 'disputes' }))).toBe('only a move takes a station');
     expect(rejection(respond(s, 'move', { station: 'settlement' }))).toBeNull();
   });

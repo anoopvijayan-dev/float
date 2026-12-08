@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 11;
+export const PARAMS_VERSION = 12;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -285,6 +285,41 @@ export interface IncidentParams {
   readonly firstMistakeChargebackDays: number;
 }
 
+/** How often an application's check shows its worrying value, for a sound applicant and for an unsound one. */
+export interface CheckLikelihood {
+  readonly soundBps: number;
+  readonly unsoundBps: number;
+}
+
+/** Merchant onboarding (R42, R44): applications, their hidden soundness and the signals that hint at it. */
+export interface OnboardingParams {
+  /** The first application arrives at the open of this business day. */
+  readonly firstApplicationDay: number;
+  /** After that, one arrives at the open every this many business days. */
+  readonly everyDays: number;
+  /** An application nobody decides is withdrawn at the cutoff this many business days after it arrived (0: the same day). */
+  readonly openDays: number;
+  /** No application arrives while this many merchants are trading, starting or applying. */
+  readonly maxMerchants: number;
+  /** How often each type applies, relative to the others. */
+  readonly typeWeights: { readonly [T in MerchantTypeId]: number };
+  /** Hidden: the chance an applicant of each type is unsound. */
+  readonly unsoundBps: { readonly [T in MerchantTypeId]: number };
+  /** An unsound merchant's hidden fraud, dispute and failure rates are its draws times this (capped at 100%). */
+  readonly unsoundRateMultipleBps: number;
+  /** An applicant trading fewer months than this is a new business. */
+  readonly newBusinessMonths: number;
+  readonly newBusiness: CheckLikelihood;
+  /** The website and stock check finds the website does not match the stock or the business. */
+  readonly websiteConcerns: CheckLikelihood;
+  /** The director check finds a director linked to a failed or flagged business. */
+  readonly directorFlagged: CheckLikelihood;
+  /** Expected monthly volume is the type's payments a day times its average ticket times this many business days. */
+  readonly businessDaysPerMonth: number;
+  /** About how many items (payments, chargebacks, applications, a batch) one person can work in a business day. */
+  readonly onePersonItemsPerDay: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -299,6 +334,7 @@ export interface Params {
   readonly staff: StaffParams;
   readonly work: WorkParams;
   readonly incidents: IncidentParams;
+  readonly onboarding: OnboardingParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -480,5 +516,23 @@ export const PARAMS: Params = deepFreeze({
     coachDays: 2,
     // A day later, so the first hire's mistake costs money within 2 business days of their start (R52).
     firstMistakeChargebackDays: 1,
+  },
+  onboarding: {
+    firstApplicationDay: 2,
+    everyDays: 2,
+    // 3 business days stand for about a month to decide before the applicant goes elsewhere.
+    openDays: 3,
+    maxMerchants: 8,
+    typeWeights: { cafe: 2, electronics: 1, subscriptions: 2 },
+    // No check is ever certain: every likelihood is above 0 and below 100% for both truths.
+    unsoundBps: { cafe: 1_500, electronics: 4_000, subscriptions: 3_000 },
+    unsoundRateMultipleBps: 30_000,
+    newBusinessMonths: 12,
+    newBusiness: { soundBps: 2_000, unsoundBps: 6_000 },
+    websiteConcerns: { soundBps: 1_000, unsoundBps: 5_500 },
+    directorFlagged: { soundBps: 500, unsoundBps: 4_000 },
+    businessDaysPerMonth: 21,
+    // About 4 real seconds an item in a 2-minute business day.
+    onePersonItemsPerDay: 30,
   },
 });

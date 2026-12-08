@@ -38,7 +38,7 @@ function rand(seed: number): () => number {
 const int = (r: () => number, min: number, max: number) => min + Math.floor(r() * (max - min + 1));
 const pick = <T>(r: () => number, xs: readonly T[]) => xs[int(r, 0, xs.length - 1)];
 
-const ROLES = ['paymentsAnalyst', 'disputesAnalyst', 'settlementAnalyst'] as const;
+const ROLES = ['paymentsAnalyst', 'disputesAnalyst', 'settlementAnalyst', 'underwriter'] as const;
 const SETUPS: Record<(typeof ROLES)[number], (RuleSet | null)[]> = {
   paymentsAnalyst: [
     null,
@@ -54,6 +54,12 @@ const SETUPS: Record<(typeof ROLES)[number], (RuleSet | null)[]> = {
   ],
   disputesAnalyst: [null, { rules: [], fallback: { action: 'accept' } }, { rules: [], fallback: { action: 'fight' } }],
   settlementAnalyst: [null, { rules: [], fallback: { action: 'run' } }],
+  underwriter: [
+    null,
+    { rules: [], fallback: { action: 'approve' } },
+    { rules: [{ conditions: [{ signal: 'directorCheck', comparison: 'eq', value: 'flagged' }], action: 'decline' }], fallback: { action: 'approve' } },
+    { rules: [{ conditions: [{ signal: 'riskCategory', comparison: 'eq', value: 'high' }], action: 'escalate' }], fallback: { action: 'judgement' } },
+  ],
 };
 const STATION_OF = { paymentsAnalyst: 'authorisation', disputesAnalyst: 'disputes', settlementAnalyst: 'settlement', underwriter: 'applications' } as const;
 const ORDER = ['authorisation', 'disputes', 'settlement', 'applications'] as const;
@@ -81,7 +87,7 @@ function independent(s: GameState) {
       return {
         lost: costs.filter((c) => LOST.has(c.cause)).reduce((a, c) => a + c.amount, 0),
         fromCash: costs.filter((c) => LOST.has(c.cause)).reduce((a, c) => a + (c.fromCash ?? 0), 0),
-        forgone: costs.filter((c) => c.cause === 'falseDecline').reduce((a, c) => a + c.amount, 0),
+        forgone: costs.filter((c) => c.cause === 'falseDecline' || c.cause === 'soundDeclined').reduce((a, c) => a + c.amount, 0),
       };
     });
     const backlog =
@@ -93,7 +99,7 @@ function independent(s: GameState) {
             ? s.settlement.lastRunDay === s.clock.day
               ? 0
               : 1
-            : 0;
+            : s.onboarding?.applications.filter((a) => a.status === 'pending').length ?? 0;
     return {
       station: st,
       backlog,
@@ -131,7 +137,7 @@ function boardFigures(s: GameState) {
 }
 
 /** What main.ts memoises the wall board on. */
-const memoKey = (s: GameState) => [s.staff, s.work.decisions, s.incidents, s.payments.items, s.disputes.items, s.settlement, s.clock.day];
+const memoKey = (s: GameState) => [s.staff, s.work.decisions, s.incidents, s.payments.items, s.disputes.items, s.settlement, s.clock.day, s.onboarding];
 
 describe(`staff board, seeded sweep (seed ${SEED}, ${GAMES} games)`, () => {
   it('matches independent reads of the records at every step, and the wall memo is never stale', () => {
@@ -179,7 +185,7 @@ describe(`staff board, seeded sweep (seed ${SEED}, ${GAMES} games)`, () => {
         if (open !== undefined && r() < 0.04) {
           const response = pick(r, RESPONSES);
           const m = s.staff.members.find((x) => x.id === open.staffId);
-          const station = response === 'move' && m !== undefined ? pick(r, moveTargets(m, P)) : undefined;
+          const station = response === 'move' && m !== undefined ? pick(r, moveTargets(s, m, P)) : undefined;
           s = run(s, 'respondToIncident', station === undefined ? { incidentId: open.id, response } : { incidentId: open.id, response, station });
         }
         s = tick(s, int(r, 300, 3_000), P).state;

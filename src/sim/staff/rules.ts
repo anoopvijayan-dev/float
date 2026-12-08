@@ -10,11 +10,11 @@
 // The sentences the builder shows are made here too. Money and percentages are formatted by the
 // caller, so the core stays free of the display layer.
 
-import type { ChargebackReason, Params } from '../../params/params.ts';
+import { MERCHANT_TYPE_IDS, type ChargebackReason, type MerchantTypeId, type Params } from '../../params/params.ts';
 import type { Pence } from '../money.ts';
 
 /** The stations whose queues staff work by rules. */
-export const RULE_STATIONS = ['authorisation', 'disputes', 'settlement'] as const;
+export const RULE_STATIONS = ['authorisation', 'disputes', 'settlement', 'applications'] as const;
 
 export type RuleStation = (typeof RULE_STATIONS)[number];
 
@@ -23,6 +23,7 @@ export const STATION_ACTIONS = {
   authorisation: ['approve', 'decline', 'escalate'],
   disputes: ['accept', 'fight', 'escalate'],
   settlement: ['run', 'escalate'],
+  applications: ['approve', 'decline', 'escalate'],
 } as const;
 
 export type StationAction<S extends RuleStation = RuleStation> = (typeof STATION_ACTIONS)[S][number];
@@ -107,6 +108,15 @@ const REASON_OPTIONS: readonly { value: ChargebackReason; label: string }[] = [
   { value: 'creditNotProcessed', label: 'credit not processed' },
 ];
 
+const RISK_OPTIONS = [
+  { value: 'low', label: 'low' },
+  { value: 'medium', label: 'medium' },
+  { value: 'high', label: 'high' },
+] as const;
+
+/** Business types in words, lower case for the middle of a sentence. */
+const BUSINESS_TYPE_WORDS: { readonly [T in MerchantTypeId]: string } = { cafe: 'café', electronics: 'online electronics shop', subscriptions: 'subscription box' };
+
 /** The signals each station's rules can test: the ones its panel shows. */
 export const STATION_SIGNALS: { readonly [S in RuleStation]: readonly SignalDef[] } = {
   authorisation: [
@@ -126,16 +136,7 @@ export const STATION_SIGNALS: { readonly [S in RuleStation]: readonly SignalDef[
     { id: 'cardAgeDays', kind: 'number', label: 'the card’s age', unit: 'days', min: 0, max: 100_000 },
     { id: 'velocity24h', kind: 'number', label: 'payments on the card in 24 hours', unit: 'count', min: 0, max: 1_000 },
     { id: 'merchantMonths', kind: 'number', label: 'the merchant’s months trading', unit: 'months', min: 0, max: 10_000 },
-    {
-      id: 'merchantRisk',
-      kind: 'choice',
-      label: 'the merchant’s risk category',
-      options: [
-        { value: 'low', label: 'low' },
-        { value: 'medium', label: 'medium' },
-        { value: 'high', label: 'high' },
-      ],
-    },
+    { id: 'merchantRisk', kind: 'choice', label: 'the merchant’s risk category', options: RISK_OPTIONS },
   ],
   disputes: [
     { id: 'reason', kind: 'choice', label: 'the reason', options: REASON_OPTIONS },
@@ -147,6 +148,32 @@ export const STATION_SIGNALS: { readonly [S in RuleStation]: readonly SignalDef[
   settlement: [
     { id: 'capturesWaiting', kind: 'number', label: 'the captures waiting', unit: 'count', min: 0, max: 1_000_000 },
     { id: 'amountWaiting', kind: 'number', label: 'the amount waiting', unit: 'money', min: 0, max: MAX_MONEY },
+  ],
+  // The signals the applications panel shows (R42).
+  applications: [
+    { id: 'businessType', kind: 'choice', label: 'the business type', options: MERCHANT_TYPE_IDS.map((t) => ({ value: t, label: BUSINESS_TYPE_WORDS[t] })) },
+    { id: 'riskCategory', kind: 'choice', label: 'the risk category', options: RISK_OPTIONS },
+    { id: 'monthsTrading', kind: 'number', label: 'the months trading', unit: 'months', min: 0, max: 10_000 },
+    {
+      id: 'websiteCheck',
+      kind: 'choice',
+      label: 'the website and stock check',
+      options: [
+        { value: 'consistent', label: 'consistent' },
+        { value: 'concerns', label: 'raised concerns' },
+      ],
+    },
+    {
+      id: 'directorCheck',
+      kind: 'choice',
+      label: 'the director check',
+      options: [
+        { value: 'clear', label: 'clear' },
+        { value: 'flagged', label: 'flagged' },
+      ],
+    },
+    { id: 'expectedMonthlyVolume', kind: 'number', label: 'the expected monthly volume', unit: 'money', min: 0, max: MAX_MONEY },
+    { id: 'averageTicket', kind: 'number', label: 'the average ticket', unit: 'money', min: 0, max: MAX_MONEY },
   ],
 };
 
@@ -297,6 +324,7 @@ const ACTION_WORDS: { readonly [S in RuleStation]: { readonly [A in FallbackActi
   authorisation: { approve: 'approve it', decline: 'decline it', escalate: 'escalate it to me', judgement: 'use your judgement' },
   disputes: { accept: 'accept it', fight: 'fight it with the best evidence the merchant can supply', escalate: 'escalate it to me', judgement: 'use your judgement' },
   settlement: { run: 'run settlement', escalate: 'escalate it to me', judgement: 'use your judgement' },
+  applications: { approve: 'approve it with its type’s standard reserve', decline: 'decline it', escalate: 'escalate it to me', judgement: 'use your judgement' },
 };
 
 export function actionText(station: RuleStation, action: FallbackAction): string {
@@ -304,7 +332,7 @@ export function actionText(station: RuleStation, action: FallbackAction): string
 }
 
 /** What the station's items are called in a sentence. */
-export const ITEM_WORDS: { readonly [S in RuleStation]: string } = { authorisation: 'payment', disputes: 'chargeback', settlement: 'day’s settlement batch' };
+export const ITEM_WORDS: { readonly [S in RuleStation]: string } = { authorisation: 'payment', disputes: 'chargeback', settlement: 'day’s settlement batch', applications: 'merchant application' };
 
 /** A rule as a plain sentence: “If the amount is more than £500.00 and the 3-D Secure result is not authenticated, decline it.” */
 export function ruleSentence(rule: Rule, station: RuleStation, fmt: SentenceFormat): string {

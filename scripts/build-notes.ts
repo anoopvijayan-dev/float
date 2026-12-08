@@ -106,6 +106,94 @@ function staffRoleNote(role: StaffRole): ParamNote {
   };
 }
 
+const checkLikelihood = (path: string) => (v: unknown) =>
+  `sound applicants ${formatBps(field(v, 'soundBps', path), `${path}.soundBps`)}, unsound ${formatBps(field(v, 'unsoundBps', path), `${path}.unsoundBps`)}`;
+
+const byType = (path: string, show: (v: unknown, at: string) => string) => (v: unknown) =>
+  MERCHANT_TYPE_IDS.map((t) => `${t} ${show(field(v, t, path), `${path}.${t}`)}`).join(', ');
+
+/** The onboarding notes (R42, R44), added to NOTES below. */
+const ONBOARDING_NOTES: Readonly<Record<string, ParamNote>> = {
+  'onboarding.firstApplicationDay': {
+    name: 'First merchant application',
+    show: (v) => `at the open of business day ${whole(v, 'onboarding.firstApplicationDay')}`,
+    standsFor: 'Businesses asking a payment facilitator to take card payments for them.',
+    simplified: 'Applications come on a timetable, not from your marketing or reputation.',
+  },
+  'onboarding.everyDays': {
+    name: 'Applications arrive',
+    show: (v) => `one at the open every ${count(whole(v, 'onboarding.everyDays'), 'business day')}`,
+    standsFor: 'A steady flow of new business as the company grows.',
+    simplified: 'One at a time; with onboarding switched off they arrive pre-approved with their type’s starting reserve.',
+  },
+  'onboarding.openDays': {
+    name: 'An application waits',
+    show: (v) => `${count(whole(v, 'onboarding.openDays'), 'business day')} after it arrives, then the applicant withdraws at the cutoff`,
+    standsFor: 'An applicant who goes to another provider if you take too long.',
+    simplified: 'A fixed wait; no chasing or reminders.',
+  },
+  'onboarding.maxMerchants': {
+    name: 'Most merchants at once',
+    show: (v) => `no application arrives while ${count(whole(v, 'onboarding.maxMerchants'), 'merchant')} are trading, starting or applying`,
+    standsFor: 'The size a garage start-up’s book can reach in the game.',
+    simplified: 'A cap keeps the game and its save small; a merchant that leaves or fails makes room.',
+  },
+  'onboarding.typeWeights': {
+    name: 'Who applies',
+    show: byType('onboarding.typeWeights', (v, at) => `weight ${whole(v, at)}`),
+    standsFor: 'The mix of businesses that approach a small facilitator.',
+    simplified: 'Three types only, drawn by these relative weights.',
+  },
+  'onboarding.unsoundBps': {
+    name: 'Hidden: unsound applicants',
+    show: byType('onboarding.unsoundBps', (v, at) => formatBps(v, at)),
+    standsFor: 'Applicants whose business is riskier than it looks: thin margins, poor fulfilment, or worse.',
+    simplified: 'One hidden yes or no per applicant; the application only hints at it.',
+  },
+  'onboarding.unsoundRateMultipleBps': {
+    name: 'What unsound costs',
+    show: (v) => `its hidden fraud, dispute and failure rates times ${formatBps(v, 'onboarding.unsoundRateMultipleBps')} (at most 100%)`,
+    standsFor: 'Underwriting losses: more fraud, more disputes and more failures from a bad merchant.',
+    simplified: 'One multiple for all three rates; refunds are unchanged.',
+  },
+  'onboarding.newBusinessMonths': {
+    name: 'A new business',
+    show: (v) => `trading fewer than ${count(whole(v, 'onboarding.newBusinessMonths'), 'month')}`,
+    standsFor: 'Time in business, a standard underwriting check.',
+    simplified: 'Shown as months trading; no accounts or credit history.',
+  },
+  'onboarding.newBusiness': {
+    name: 'How often an applicant is a new business',
+    show: checkLikelihood('onboarding.newBusiness'),
+    standsFor: 'Young businesses fail and get disputed more often.',
+    simplified: 'No signal is ever certain: sound applicants can be new, and unsound ones long-standing.',
+  },
+  'onboarding.websiteConcerns': {
+    name: 'Website and stock check raises concerns',
+    show: checkLikelihood('onboarding.websiteConcerns'),
+    standsFor: 'Checking the website matches the stock and the business described, with clear terms and refund policy.',
+    simplified: 'One pass-or-concerns result; no site visit or test purchase.',
+  },
+  'onboarding.directorFlagged': {
+    name: 'Director check flagged',
+    show: checkLikelihood('onboarding.directorFlagged'),
+    standsFor: 'Checking the directors against failed businesses and adverse records.',
+    simplified: 'One clear-or-flagged result; no KYC, AML or sanctions screening.',
+  },
+  'onboarding.businessDaysPerMonth': {
+    name: 'Expected monthly volume',
+    show: (v) => `the type’s payments a business day times its average ticket times ${count(whole(v, 'onboarding.businessDaysPerMonth'), 'business day')}; a sound applicant declined by an underwriter forgoes a month of its margin`,
+    standsFor: 'The volume an applicant declares, used to size its risk.',
+    simplified: 'Every applicant of a type declares its type’s typical volume and ticket, and trades at it.',
+  },
+  'onboarding.onePersonItemsPerDay': {
+    name: 'What one person clears in a day',
+    show: (v) => `about ${count(whole(v, 'onboarding.onePersonItemsPerDay'), 'item')}: payments, chargebacks, applications and a batch; the station list shows the day’s work against it`,
+    standsFor: 'The point at which a founder has to hire.',
+    simplified: 'A rough figure for a 2-minute business day; it is shown, not enforced.',
+  },
+};
+
 /**
  * One note per simulation parameter, in the order the page lists them. A note on a group (such as a
  * merchant type) covers every value inside it and shows them together.
@@ -578,6 +666,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'The mistakes every new analyst makes in their first weeks.',
     simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
   },
+  ...ONBOARDING_NOTES,
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

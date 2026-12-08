@@ -6,6 +6,7 @@ import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
 import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
+import { createOnboarding, type OnboardingState } from './onboarding.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
 import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
@@ -54,6 +55,11 @@ export interface GameState {
   readonly work: WorkState;
   /** Incidents raised when staff decisions cost money, the responses to them, coaching and leavers (R53). */
   readonly incidents: IncidentsState;
+  /**
+   * Merchant applications, decided by the player or an underwriter, or pre-approved when onboarding
+   * is off (R42, R81). Absent in a game saved before onboarding existed: read it with `onboardingOf`.
+   */
+  readonly onboarding?: OnboardingState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
   /** Ids of every command already applied, oldest first (R21). */
@@ -65,6 +71,8 @@ export interface GameState {
 export interface NewGameOptions {
   /** Whether the game starts with the tutorial (R61). The shell's new games do; tests of other systems need not. */
   readonly tutorial?: boolean;
+  /** Whether merchants apply for the player to decide (R42), or arrive pre-approved (R81). The shell passes its build flag; on unless said. */
+  readonly onboarding?: boolean;
 }
 
 /**
@@ -103,6 +111,7 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     payroll: EMPTY_PAYROLL,
     work: createWork(seed),
     incidents: EMPTY_INCIDENTS,
+    onboarding: createOnboarding(seed, options.onboarding !== false, params),
     story: STORY_START,
     appliedCommandIds: [],
     companyName: '',

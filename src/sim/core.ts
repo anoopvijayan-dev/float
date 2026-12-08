@@ -8,6 +8,7 @@ import { checkCash, reviewPeriod, settleCollateral, type BankEvent } from './ban
 import { advanceClock, minuteOfDay, msToCutoff, type ClockEvent } from './clock.ts';
 import { acceptChargeback, arriveChargebacks, endDisputesDay, fightChargeback, parseEvidence, resolveFights, responseError, scheduleChargeback, type Chargeback, type DisputeEvent } from './disputes.ts';
 import { startMerchantsDay, type MerchantEvent } from './merchants.ts';
+import { applicationError, approveApplication, declineApplication, endOnboardingDay, startOnboardingDay, type OnboardingEvent } from './onboarding.ts';
 import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
@@ -56,6 +57,9 @@ export type CommandPayloads = {
   respondToIncident: { readonly incidentId: string; readonly response: IncidentResponseKind; readonly station?: RuleStation };
   /** A staff member whose queue the player took back works it again. */
   giveQueueBack: { readonly staffId: string };
+  /** Approve a merchant's application with a reserve setting: it starts sending payments the next business day (R42). */
+  approveApplication: { readonly applicationId: string; readonly reserve: ReserveSetting };
+  declineApplication: { readonly applicationId: string };
   /** Close the first-review report and play on in the same run (R62). */
   keepPlaying: Readonly<Record<string, never>>;
 };
@@ -73,6 +77,7 @@ export type SimEvent =
   | DisputeEvent
   | RefundEvent
   | MerchantEvent
+  | OnboardingEvent
   | BankEvent
   | TutorialEvent
   | StaffEvent
@@ -221,6 +226,20 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     if (error !== null) throw new Rejection(error);
     return giveQueueBack(state, payload.staffId as `staff-${number}`);
   },
+  approveApplication(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['applicationId', 'reserve'])) throw new Rejection('approving takes an application id and a reserve setting');
+    const error = applicationError(state, payload.applicationId);
+    if (error !== null) throw new Rejection(error);
+    const setting = parseReserveSetting(payload.reserve, params.reserves);
+    if (typeof setting === 'string') throw new Rejection(setting);
+    return approveApplication(state, payload.applicationId as string, setting, 'player', params);
+  },
+  declineApplication(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['applicationId'])) throw new Rejection('declining takes an application id');
+    const error = applicationError(state, payload.applicationId);
+    if (error !== null) throw new Rejection(error);
+    return declineApplication(state, payload.applicationId as string, 'player', params);
+  },
   keepPlaying(state, payload) {
     if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('keeping playing takes no options');
     const error = keepPlayingError(state);
@@ -294,17 +313,18 @@ function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
   const disputes = endDisputesDay(settlement.state, day, params);
+  const lapsed = endOnboardingDay(disputes.state, day);
   // A chargeback lost by default in a staff member's hands is a missed deadline, a slip (R50, R51).
-  const missed = noteMissedDeadlines(disputes.state, disputes.events);
+  const missed = noteMissedDeadlines(lapsed.state, disputes.events);
   // Payday comes before the review; a payroll cash cannot cover ends the run, and then no review is held.
   const payroll = runPayroll(missed.state, day, params);
   const review = payroll.state.bank.runEnd !== null ? { state: payroll.state, events: [] } : reviewPeriod(payroll.state, day, params);
   // Hiring unlocks at the end of the last day it waits for, at the latest (R45).
   const unlock = unlockAtDayEnd(review.state, day, params);
-  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...missed.events, ...payroll.events, ...review.events, ...unlock.events] };
+  return { state: unlock.state, events: [...payments.events, ...settlement.events, ...disputes.events, ...lapsed.events, ...missed.events, ...payroll.events, ...review.events, ...unlock.events] };
 }
 
-// At the open, merchants fail or leave (their undecided payments are withdrawn), due payouts and reserve releases are paid, merchants make
+// At the open, merchants fail or leave (their undecided payments are withdrawn), a merchant may apply, due payouts and reserve releases are paid, merchants make
 // the refunds due, fights due resolve, chargebacks due arrive, then the day's payments are scheduled.
 function startDay(state: GameState, day: number, params: Params): StepResult {
   // Coaching due ends first, so the staff work the day at their new skill.
@@ -312,7 +332,9 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
   const merchants = startMerchantsDay(coached.state, day, params);
   const stopped = new Set(merchants.events.map((e) => e.merchantId));
   const withdrawn = stopped.size === 0 ? { state: merchants.state, events: [] } : withdrawPayments(merchants.state, stopped, { day, minute: params.clock.openMinute }, params);
-  const payouts = payDuePayouts(withdrawn.state, day, params);
+  // A merchant applies when one is due and there is room (R42); with onboarding off it is approved at once.
+  const applied = startOnboardingDay(withdrawn.state, day, params);
+  const payouts = payDuePayouts(applied.state, day, params);
   const releases = releaseDueHolds(payouts.state, day, params);
   const refunds = makeDueRefunds(releases.state, day, params);
   const fights = resolveFights(refunds.state, day, params);
@@ -320,7 +342,7 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
   const chargebacks = arriveChargebacks(stageFirstMistakeChargeback(fights.state, day, params), day, params);
   return {
     state: scheduleDay(chargebacks.state, day, params),
-    events: [...coached.events, ...merchants.events, ...withdrawn.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
+    events: [...coached.events, ...merchants.events, ...withdrawn.events, ...applied.events, ...payouts.events, ...releases.events, ...refunds.events, ...fights.events, ...chargebacks.events],
   };
 }
 

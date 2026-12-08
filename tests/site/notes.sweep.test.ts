@@ -68,6 +68,7 @@ function drawParams(rand: Rand): Params {
     staff: PARAMS.staff,
     work: PARAMS.work,
     incidents: PARAMS.incidents,
+    onboarding: PARAMS.onboarding,
   };
 }
 

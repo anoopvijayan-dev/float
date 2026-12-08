@@ -7,6 +7,7 @@
 
 import type { Params } from '../params/params.ts';
 import { decisionOutlook, findMerchant } from '../sim/payments.ts';
+import { findApplication } from '../sim/onboarding.ts';
 import { coachError, incidentTotals, isBenched, moveTargets, openIncidents, type Incident, type IncidentCost, type IncidentResponseKind } from '../sim/staff/incidents.ts';
 import { MISTAKE_NAMES } from '../sim/staff/mistakes.ts';
 import { actionText, fallbackText, ruleSentence, type RuleStation } from '../sim/staff/rules.ts';
@@ -68,6 +69,12 @@ export function costText(state: GameState, cost: IncidentCost, params: Params): 
       return `${cost.chargebackId} on ${cost.paymentId}${at} was accepted though the merchant’s evidence would likely have won it: ${formatMoney(cost.amount)} lost.${fromCash}`;
     case 'deadlineMissed':
       return `${cost.chargebackId} on ${cost.paymentId}${at} was lost by default: deadline missed. ${formatMoney(cost.amount)} lost.${fromCash}`;
+    case 'soundDeclined': {
+      const d = state.work.decisions.find((x) => x.id === cost.decisionId);
+      const a = d === undefined ? undefined : findApplication(state, d.itemId);
+      const who = a === undefined ? 'The application' : `${a.id} from ${a.name}`;
+      return `${who} was sound: declining it forwent ${formatMoney(cost.amount)} of margin, a month of its expected volume. No money moved.`;
+    }
     case 'payoutsDelayed':
       return `Day ${cost.settlementDay}’s batch was left unrun, so ${formatMoney(cost.amount)} of payouts are paid a business day late and each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`;
   }
@@ -162,7 +169,7 @@ function incidentView(state: GameState, incident: Incident, params: Params): Inc
   if (open && member !== undefined) {
     responses.push({ response: 'editRule', label: `Edit ${member.name}’s rules`, disabled: null });
     responses.push({ response: 'coach', label: `Coach ${member.name} (${formatMoney(params.incidents.coachCostPence)}, skill +1 in ${count(params.incidents.coachDays, 'business day')})`, disabled: coachError(state, member, params) });
-    for (const station of moveTargets(member, params)) responses.push({ response: 'move', station, label: `Move ${member.name} to ${stationName(station)}`, disabled: null });
+    for (const station of moveTargets(state, member, params)) responses.push({ response: 'move', station, label: `Move ${member.name} to ${stationName(station)}`, disabled: null });
     responses.push({ response: 'takeBack', label: `Take ${stationName(params.staff.roles[member.role].station)} back from ${member.name}`, disabled: isBenched(state, member.id) ? 'You already took it back.' : null });
     responses.push({ response: 'hire', label: 'Hire more help', disabled: null });
     responses.push({ response: 'letGo', label: `Let ${member.name} go`, disabled: null });
