@@ -1000,7 +1000,7 @@
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T29",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-50/evidence.json",
-      "escalation": "attempt 2 of 3 fail: specified:5 fail (npm run test:unit); major: This change breaks R73 (a save stays under 512 KB for at least 180 business days). The default build (onboarding on) now lets the book grow to maxMerchants=8, and with onboarding off, applications are pre-approved up to the same cap. A 180-day save then reaches about 1.18-1.53 MB, 2.3-2.9x the limit. Compaction still keeps per-merchant-per-day postings, in-window payments, every chargeback and every appliedCommandId. The runner's unit tier fails on this. The defect is not an accepted known limitation: the producer disclosed it but left it for an owner decision. at src/params/params.ts:525; reviewer verdict fail"
+      "escalation": "attempt 2 of 3 fail: specified:5 fail (npm run test:unit); major: This change breaks R73 (a save stays under 512 KB for at least 180 business days). The default build (onboarding on) now lets the book grow to maxMerchants=8, and with onboarding off, applications are pre-approved up to the same cap. A 180-day save then reaches about 1.18-1.53 MB, 2.3-2.9x the limit. Compaction still keeps per-merchant-per-day postings, in-window payments, every chargeback and every appliedCommandId. The runner's unit tier fails on this. The defect is not an accepted known limitation: the producer disclosed it but left it for an owner decision. at src/params/params.ts:525; reviewer verdict fail | the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T30",
