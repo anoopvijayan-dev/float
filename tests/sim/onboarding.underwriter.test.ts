@@ -1,14 +1,15 @@
 // The underwriter (R47, R48–R50, P6): hired for merchant applications, sat at that station, works its
 // queue at a daily capacity by the player's rules over the signals the applications panel shows, and
 // is paid on payday. Each decision records the rule or fallback behind it and whether it was a
-// mistake; a sound application declined by mistake raises an incident for the margin forgone.
+// mistake; a sound application declined by mistake raises an incident for the margin forgone, and
+// the chargebacks of an unsound merchant approved by mistake join an incident traced to the approval.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, type Params, type WorkParams } from '../../src/params/params.ts';
 import { minuteOfDay } from '../../src/sim/clock.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
 import { findApplication, pendingApplications, type Application } from '../../src/sim/onboarding.ts';
 import { unlockHiring, type StaffMember } from '../../src/sim/staff/hiring.ts';
-import { monthlyMargin } from '../../src/sim/staff/incidents.ts';
+import { COST_KIND, monthlyMargin } from '../../src/sim/staff/incidents.ts';
 import { payLines } from '../../src/sim/staff/payroll.ts';
 import { STATION_SIGNALS, evaluate, ruleSentence, type RuleSet } from '../../src/sim/staff/rules.ts';
 import { APPLICATIONS_WORK, applicationSignals } from '../../src/sim/staff/stations/applications.ts';
@@ -18,6 +19,9 @@ import { startFirstMistake } from '../../src/sim/story.ts';
 import { member } from './bank.fixtures.ts';
 import { steady, withoutBank } from './steady.ts';
 import { UI_FORMAT } from '../../src/ui/rules-builder.ts';
+import { costText } from '../../src/ui/incident.ts';
+import { compactState } from '../../src/save/compact.ts';
+import { formatGameTime, formatMoney } from '../../src/ui/format.ts';
 
 const BASE = steady(withoutBank(PARAMS));
 const DAY_MS = BASE.clock.realMsPerBusinessDay;
@@ -242,5 +246,118 @@ describe('an underwriter as the first hire (R52)', () => {
     expect(out.state.work.decisions[0]).toMatchObject({ intended: 'approve', done: 'decline', mistake: 'slip' });
     expect(out.state.story.firstMistake).toMatchObject({ status: 'met', incidentDay: 2 });
     expect(out.events.some((e) => e.type === 'firstMistakeMet')).toBe(true);
+  });
+});
+
+describe('the cost of an unsound merchant an underwriter approved by mistake (R53)', () => {
+  const approveAll: RuleSet = { rules: [], fallback: { action: 'approve' } };
+  const judge: RuleSet = { rules: [], fallback: { action: 'judgement' } };
+
+  /** Day 2 with app-1 (sound as given) worked by staff-1's rules, then `days` more days with the player approving every payment. */
+  function approvedAndPlayed(sound: boolean, rules: RuleSet, days: number, p: Params = EXACT) {
+    // A hidden fraud rate high enough that its chargebacks arrive within the days played.
+    const w = waiting(2, { sound }, p);
+    const o = w.onboarding!;
+    const risky = { ...w, onboarding: { ...o, applications: [{ ...o.applications[0], profile: { ...o.applications[0].profile, fraudBps: 3_000 } }] } };
+    let s = play(ruled(withStaff(risky, underwriter()), rules, p), 10_000, p).state;
+    const events: SimEvent[] = [];
+    const until = s.clock.day + days;
+    while (s.clock.day < until) {
+      for (const p of s.payments.items.filter((x) => x.status === 'pending')) s = run(s, 'approvePayment', { paymentId: p.id }, EXACT).state;
+      if (s.settlement.lastRunDay !== s.clock.day && minuteOfDay(s.clock, EXACT.clock) >= 16 * 60) s = run(s, 'runSettlement', {}, EXACT).state;
+      const r = play(s, 10_000, EXACT);
+      s = r.state;
+      events.push(...r.events);
+    }
+    return { state: s, events };
+  }
+
+  it('traces every chargeback on its payments to the approval, with the amount and fee and the cash they took', () => {
+    const { state, events } = approvedAndPlayed(false, approveAll, 12);
+    const approval = state.work.decisions[0];
+    expect(approval).toMatchObject({ station: 'applications', itemId: 'app-1', done: 'approve', mistake: 'yourRule' });
+    const merchantId = findApplication(state, 'app-1')!.decision!.merchantId!;
+    const arrived = events.filter((e): e is Extract<SimEvent, { type: 'chargebackArrived' }> => e.type === 'chargebackArrived');
+    const theirs = arrived.filter((e) => e.merchantId === merchantId);
+    expect(theirs.length).toBeGreaterThan(1);
+    const incidents = state.incidents.items;
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({ staffId: 'staff-1', station: 'applications', mistake: 'yourRule', source: { kind: 'fallback' }, fallback: { action: 'approve' } });
+    // Only its own: a chargeback on another merchant is nobody's mistake here.
+    expect(incidents[0].costs.map((c) => c.chargebackId)).toEqual(theirs.map((e) => e.chargebackId));
+    const recovered = new Map(events.filter((e): e is Extract<SimEvent, { type: 'chargebackRecovered' }> => e.type === 'chargebackRecovered').map((e) => [e.chargebackId, e]));
+    for (const [i, c] of incidents[0].costs.entries()) {
+      const e = theirs[i];
+      const posting = state.ledger.postings.find((p) => p.id === e.postingId)!;
+      const r = recovered.get(e.chargebackId);
+      expect(c).toEqual({
+        cause: 'unsoundApproved',
+        decisionId: approval.id,
+        paymentId: e.paymentId,
+        chargebackId: e.chargebackId,
+        settlementDay: null,
+        day: posting.day,
+        minute: posting.minute,
+        amount: e.amount + e.fee,
+        fromCash: r === undefined ? e.amount + e.fee : r.fromCash,
+        postingIds: r === undefined || r.postingId === null ? [e.postingId] : [e.postingId, r.postingId],
+      });
+    }
+    // Lost money, on the board's “lost” line.
+    expect(COST_KIND.unsoundApproved).toBe('lost');
+  });
+
+  it('raises none for a sound merchant, approved by rule or by a slip, or an unsound one turned away', () => {
+    const sound = approvedAndPlayed(true, approveAll, 12);
+    expect(sound.state.work.decisions[0]).toMatchObject({ done: 'approve', mistake: null });
+    expect(sound.events.some((e) => e.type === 'chargebackArrived' && e.merchantId === findApplication(sound.state, 'app-1')!.decision!.merchantId)).toBe(true);
+    expect(sound.state.incidents.items).toEqual([]);
+    // A slip that approves a sound applicant its rule would decline is a mistake, but it cost nothing.
+    const slipped = approvedAndPlayed(true, { rules: [], fallback: { action: 'decline' } }, 12, ALWAYS);
+    expect(slipped.state.work.decisions[0]).toMatchObject({ intended: 'decline', done: 'approve', mistake: 'slip' });
+    expect(slipped.events.some((e) => e.type === 'chargebackArrived' && e.merchantId === findApplication(slipped.state, 'app-1')!.decision!.merchantId)).toBe(true);
+    // Later applicants the rule declines raise their own incidents; none traces a chargeback to app-1.
+    expect(slipped.state.incidents.items.flatMap((i) => i.costs).filter((c) => c.cause === 'unsoundApproved')).toEqual([]);
+    // Left to judgement with no wrong calls, the underwriter turns the unsound applicant away.
+    expect(approvedAndPlayed(false, judge, 1).state.work.decisions[0]).toMatchObject({ done: 'decline', mistake: null });
+  });
+
+  it('describes the cost in the incident: which approval, which chargeback, and what it took', () => {
+    const { state } = approvedAndPlayed(false, approveAll, 12);
+    const cost = state.incidents.items[0].costs[0];
+    const a = findApplication(state, 'app-1')!;
+    const merchant = state.merchants.find((m) => m.id === a.decision!.merchantId)!;
+    expect(costText(state, cost, EXACT)).toBe(
+      `${cost.chargebackId} on ${cost.paymentId} at ${merchant.name}, the merchant approved from ${a.id} though it was not sound: ${formatMoney(cost.amount)}, the amount and the chargeback fee, left your cash on ${formatGameTime(cost.day, cost.minute)}.${cost.fromCash === cost.amount ? ' All of it is out of your cash so far.' : ` ${formatMoney(cost.fromCash!)} of it is out of your cash; the merchant’s funds covered the rest.`}`,
+    );
+  });
+});
+
+describe('a save keeps an application approved by mistake, so its merchant’s later chargebacks are still traced (R53, R73)', () => {
+  const approveAll: RuleSet = { rules: [], fallback: { action: 'approve' } };
+  /** Decided on day 2, then the clock moved past the fold horizon. */
+  function compactedAfter(sound: boolean, p: Params) {
+    const s = play(ruled(withStaff(waiting(2, { sound }, p), underwriter()), approveAll, p), 10_000, p).state;
+    const keptDays = Math.max(p.disputes.windowDays, p.bank.collateralVolumeDays, p.bank.monitoringPeriodDays);
+    const later = { ...s, clock: { ...s.clock, day: s.clock.day + keptDays + 3 } };
+    return { decided: s.work.decisions[0], compacted: compactState(later, p) };
+  }
+
+  it('keeps the decision and its application when an unsound applicant was approved by mistake', () => {
+    const { decided, compacted } = compactedAfter(false, EXACT);
+    expect(decided).toMatchObject({ done: 'approve', mistake: 'yourRule' });
+    expect(compacted.work.decisions.map((d) => d.id)).toEqual([decided.id]);
+    expect(findApplication(compacted, 'app-1')).toMatchObject({ status: 'approved' });
+  });
+
+  it('folds an approval that was no mistake, and a mistaken decline that cost nothing', () => {
+    const right = compactedAfter(true, EXACT);
+    expect(right.decided).toMatchObject({ done: 'approve', mistake: null });
+    expect(right.compacted.work.decisions).toEqual([]);
+    expect(findApplication(right.compacted, 'app-1')).toBeUndefined();
+    const slipped = compactedAfter(false, ALWAYS);
+    expect(slipped.decided).toMatchObject({ done: 'decline', mistake: 'slip' });
+    expect(slipped.compacted.work.decisions).toEqual([]);
+    expect(findApplication(slipped.compacted, 'app-1')).toBeUndefined();
   });
 });

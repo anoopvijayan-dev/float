@@ -11,7 +11,9 @@
 //   A chargeback stays whatever its age: its record and postings are what losses by reason, the
 //   disputes history and the feed are counted from;
 // - a staff decision folds away once its item has, unless an escalation, the first-mistake story or
-//   the trace of an incident (its first cost) names it. An incident keeps its staff member, rule or
+//   the trace of an incident (its first cost) names it. An application an underwriter approved by
+//   mistake keeps its decision, and so its application, as long as the game: the merchant's later
+//   chargebacks are traced to it. An incident keeps its staff member, rule or
 //   slip, costs and postings;
 // - a refund that has settled folds away;
 // - paid settlement batches the player ran fold into one carried-forward batch whose lines are each
@@ -147,7 +149,7 @@ export function chargebackDone(c: Chargeback, old: (day: number) => boolean): bo
 }
 
 // The staff decisions that stay: those made on a day not folded, those whose item is still kept or
-// still open, and those something kept names.
+// still open, an application approved by mistake, and those something kept names.
 function foldDecisions(state: GameState, keptPayments: ReadonlySet<string>, old: (day: number) => boolean): readonly StaffDecision[] {
   const named = new Set<string>();
   for (const e of state.work.escalations) named.add(e.decisionId);
@@ -158,7 +160,9 @@ function foldDecisions(state: GameState, keptPayments: ReadonlySet<string>, old:
     if (first != null) named.add(first);
   }
   const unresolved = new Set(state.disputes.items.filter((c) => c.outcome === null).map((c) => c.id));
-  const itemKept = (d: StaffDecision) => (d.station === 'authorisation' ? keptPayments.has(d.itemId) : d.station === 'disputes' ? unresolved.has(d.itemId) : false);
+  // An application approved by mistake stays: its merchant's chargebacks are traced to it whenever they come (R53).
+  const itemKept = (d: StaffDecision) =>
+    d.station === 'authorisation' ? keptPayments.has(d.itemId) : d.station === 'disputes' ? unresolved.has(d.itemId) : d.station === 'applications' && d.done === 'approve' && d.mistake !== null;
   const kept = state.work.decisions.filter((d) => !old(d.day) || named.has(d.id) || itemKept(d));
   return kept.length === state.work.decisions.length ? state.work.decisions : kept;
 }

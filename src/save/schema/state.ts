@@ -426,7 +426,7 @@ export const GAME_STATE_SCHEMA = obj({
   payroll,
   work,
   incidents,
-  // Absent in a save written before onboarding existed, which loads as is (R81, P9).
+  // Absent in a game first saved in format 1, before onboarding existed: migrated as is (R69, P9).
   onboarding: optional(onboarding),
   story,
   appliedCommandIds: arr(str(128)),

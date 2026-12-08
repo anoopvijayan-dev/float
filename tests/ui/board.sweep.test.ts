@@ -63,7 +63,7 @@ const SETUPS: Record<(typeof ROLES)[number], (RuleSet | null)[]> = {
 };
 const STATION_OF = { paymentsAnalyst: 'authorisation', disputesAnalyst: 'disputes', settlementAnalyst: 'settlement', underwriter: 'applications' } as const;
 const ORDER = ['authorisation', 'disputes', 'settlement', 'applications'] as const;
-const LOST = new Set(['chargedBack', 'chargebackAccepted', 'deadlineMissed']);
+const LOST = new Set(['chargedBack', 'chargebackAccepted', 'deadlineMissed', 'unsoundApproved']);
 
 let ids = 0;
 const run = (s: GameState, type: Command['type'], payload: unknown) => applyCommand(s, { id: `bsw${++ids}`, type, payload } as Command, P).state;

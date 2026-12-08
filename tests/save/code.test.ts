@@ -17,7 +17,7 @@ import {
   type ImportFailure,
 } from '../../src/save/code.ts';
 import { unreadableCode } from '../../src/save/load.ts';
-import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { applyCommand } from '../../src/sim/core.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { play } from '../bot/player.ts';
@@ -135,7 +135,7 @@ describe('importCode refuses, with the reason', () => {
   });
 
   it('a save version inside it that this build does not read', async () => {
-    const save = serialiseSave(fresh(), { build: 'b', generation: 1 }).replace('"version":1,', '"version":2,');
+    const save = serialiseSave(fresh(), { build: 'b', generation: 1 }).replace(`"version":${SAVE_VERSION},`, `"version":${SAVE_VERSION + 1},`);
     expect(await refused(await packCode(save, 'z'))).toBe('unsupported version');
   });
 

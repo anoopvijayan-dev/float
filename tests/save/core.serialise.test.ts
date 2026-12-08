@@ -29,7 +29,7 @@ describe('serialiseSave and readSave', () => {
     const state = fresh();
     const raw = serialiseSave(state, stamp);
     const [line, body] = [raw.slice(0, raw.indexOf('\n')), raw.slice(raw.indexOf('\n') + 1)];
-    expect(JSON.parse(line)).toEqual({ format: 'float.founder.save', version: 1, build: 'test-build', generation: 3, day: 1, checksum: checksum(body) });
+    expect(JSON.parse(line)).toEqual({ format: 'float.founder.save', version: SAVE_VERSION, build: 'test-build', generation: 3, day: 1, checksum: checksum(body) });
     expect(body).toBe(JSON.stringify(state));
     const read = readSave(raw);
     expect(read).toEqual({ ok: true, header: JSON.parse(line), state });
@@ -92,7 +92,7 @@ describe('readSave refuses what it cannot read, with the reason', () => {
   });
 
   it('a version this build does not read', () => {
-    expect(readSave(craft(body, { version: SAVE_VERSION + 1 }))).toMatchObject({ ok: false, reason: 'unsupported version', header: { version: 2 } });
+    expect(readSave(craft(body, { version: SAVE_VERSION + 1 }))).toMatchObject({ ok: false, reason: 'unsupported version', header: { version: SAVE_VERSION + 1 } });
   });
 
   it('a body changed after it was written', () => {

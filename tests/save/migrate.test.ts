@@ -2,8 +2,8 @@
 // original stays in storage until the migrated save has been written; a save from a newer build is
 // left untouched, said so, and this build plays and saves in its own separate slots.
 //
-// The running build writes format 1, the first released, so there is no real older format yet. The
-// chain is exercised here with test formats: a "format 3" build whose format 1 named the company
+// The running build writes format 2 (onboarding, T29), with one real migration from format 1, which
+// tests/sim/onboarding.save.test.ts proves. The chain itself is exercised here with test formats: a "format 3" build whose format 1 named the company
 // `company`, and whose format 2 stored posting amounts as strings of pence.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
@@ -70,9 +70,9 @@ const newerSave = (state: GameState, version = SAVE_VERSION + 1, generation = 1)
 const snapshot = (s: MemoryStorage) => new Map(s.items);
 
 describe('the migration chain', () => {
-  it('format 1 is the first released format, so the running build has no migrations, and its chain is whole', () => {
-    expect(SAVE_VERSION).toBe(1);
-    expect(MIGRATIONS).toEqual([]);
+  it('the running build writes format 2, migrates format 1, and its chain is whole', () => {
+    expect(SAVE_VERSION).toBe(2);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1]);
     expect(Object.isFrozen(MIGRATIONS)).toBe(true);
     expect(CURRENT_VERSIONING).toEqual({ version: SAVE_VERSION, chain: MIGRATIONS });
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
@@ -97,7 +97,7 @@ describe('the migration chain', () => {
     const current = JSON.parse(JSON.stringify(state)) as unknown;
     const same = migrateBody(current, 3, V3);
     expect(same.ok && same.body).toBe(current);
-    expect(migrateBody(current, 1, CURRENT_VERSIONING)).toEqual({ ok: true, body: current });
+    expect(migrateBody(current, SAVE_VERSION, CURRENT_VERSIONING)).toEqual({ ok: true, body: current });
   });
 
   it('migrateBody refuses a format it has no path from, a broken chain, and a step that throws, without throwing', () => {
@@ -123,7 +123,7 @@ describe('the migration chain', () => {
 describe('statedVersion and metaStatedVersion read a version loosely, to tell a newer save from damage', () => {
   it('reads the version of this game’s save whatever else the header holds', () => {
     const state = at(0);
-    expect(statedVersion(serialiseSave(state, { build: 'b', generation: 1 }))).toBe(1);
+    expect(statedVersion(serialiseSave(state, { build: 'b', generation: 1 }))).toBe(SAVE_VERSION);
     expect(statedVersion(newerSave(state, 7))).toBe(7);
     expect(statedVersion(`${JSON.stringify({ format: SAVE_FORMAT, version: 9, newField: [1] })}\nwhatever`)).toBe(9);
     expect(statedVersion(JSON.stringify({ format: SAVE_FORMAT, version: 2 }))).toBe(2);
@@ -147,9 +147,9 @@ describe('statedVersion and metaStatedVersion read a version loosely, to tell a 
     ])
       expect(statedVersion(raw)).toBeNull();
     const atLimit = newerSave(at(0));
-    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH, ' '))).toBe(2);
+    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH, ' '))).toBe(SAVE_VERSION + 1);
     // A newer build may allow longer saves: past this build's limit the first line still says newer (R70).
-    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH + 1, ' '))).toBe(2);
+    expect(statedVersion(atLimit.padEnd(MAX_SAVE_LENGTH + 1, ' '))).toBe(SAVE_VERSION + 1);
   });
 
   it('reads a header line of up to 4,096 characters, and a meta record up to its limit', () => {
@@ -210,7 +210,7 @@ describe('readStoredSave', () => {
 
   it('leaves a newer save unread, even one whose header this build cannot parse', () => {
     const state = at(1);
-    expect(readStoredSave(newerSave(state))).toEqual({ ok: false, reason: 'newer version', version: 2 });
+    expect(readStoredSave(newerSave(state))).toEqual({ ok: false, reason: 'newer version', version: SAVE_VERSION + 1 });
     expect(readStoredSave(stored(state, 4), V3)).toEqual({ ok: false, reason: 'newer version', version: 4 });
     expect(readStoredSave(`${JSON.stringify({ format: SAVE_FORMAT, version: 5, novel: true })}\n???`)).toEqual({ ok: false, reason: 'newer version', version: 5 });
     // One format ahead is newer; the running format is not.
@@ -334,7 +334,8 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
 });
 
 describe('a save from a newer build (R70): left untouched, and a new game played in separate slots', () => {
-  const V1_KEYS = separateKeys(SAVE_VERSION);
+  const OWN_KEYS = separateKeys(SAVE_VERSION);
+  const NEXT = SAVE_VERSION + 1;
 
   it('the separate slots are named by format, apart from the main ones', () => {
     expect(MAIN_KEYS).toEqual({ a: 'float.founder.save.a', b: 'float.founder.save.b', meta: 'float.founder.save.meta' });
@@ -345,7 +346,7 @@ describe('a save from a newer build (R70): left untouched, and a new game played
 
   function newerInMain(): MemoryStorage {
     const s = new MemoryStorage();
-    s.items.set(SLOT_KEYS.a, newerSave(at(3), 2, 8));
+    s.items.set(SLOT_KEYS.a, newerSave(at(3), NEXT, 8));
     s.items.set(META_KEY, metaFor('a', 8, 4));
     return s;
   }
@@ -353,15 +354,15 @@ describe('a save from a newer build (R70): left untouched, and a new game played
   it('says the save is newer, with its version, and finds no game in the separate slots at first', () => {
     const s = newerInMain();
     const loaded = loadGame(s);
-    expect(loaded).toEqual({ kind: 'newer', version: 2, keys: V1_KEYS, game: { kind: 'none' } });
+    expect(loaded).toEqual({ kind: 'newer', version: NEXT, keys: OWN_KEYS, game: { kind: 'none' } });
     expect(gameOf(loaded)).toEqual({ kind: 'none' });
-    expect(saveKeysFor(loaded)).toEqual(V1_KEYS);
+    expect(saveKeysFor(loaded)).toEqual(OWN_KEYS);
     expect(s.writes).toEqual([]);
   });
 
   it('a new game saves only in the separate slots: the newer save, its backup and meta record stay as they were', () => {
     const s = newerInMain();
-    s.items.set(SLOT_KEYS.b, newerSave(at(2), 2, 7));
+    s.items.set(SLOT_KEYS.b, newerSave(at(2), NEXT, 7));
     const before = snapshot(s);
     const loaded = loadGame(s);
     const game = gameOf(loaded);
@@ -369,19 +370,19 @@ describe('a save from a newer build (R70): left untouched, and a new game played
     const fresh = createInitialState(77, PARAMS);
     expect(saver.save(fresh)).toBe(true);
     expect(saver.save(tick(fresh, 1_000, PARAMS).state)).toBe(true);
-    expect(s.writes).toEqual([V1_KEYS.a, V1_KEYS.meta, V1_KEYS.b, V1_KEYS.meta]);
+    expect(s.writes).toEqual([OWN_KEYS.a, OWN_KEYS.meta, OWN_KEYS.b, OWN_KEYS.meta]);
     for (const key of [SLOT_KEYS.a, SLOT_KEYS.b, META_KEY]) expect(s.items.get(key)).toBe(before.get(key));
 
     // The next visit still says so, and continues the game played here.
     const again = loadGame(s);
-    expect(again).toMatchObject({ kind: 'newer', version: 2, keys: V1_KEYS, game: { kind: 'current', migratedFrom: null, position: { slot: 'b', generation: 2 } } });
+    expect(again).toMatchObject({ kind: 'newer', version: NEXT, keys: OWN_KEYS, game: { kind: 'current', migratedFrom: null, position: { slot: 'b', generation: 2 } } });
     expect(gameOf(again).kind === 'current' && (gameOf(again) as { state: GameState }).state).toEqual(tick(fresh, 1_000, PARAMS).state);
     // A save after that continues in the separate slots.
     const g = gameOf(again);
     const next = createSaver(s, BUILD, g.kind === 'current' ? g.position : null, saveKeysFor(again));
     s.writes = [];
     expect(next.save(fresh)).toBe(true);
-    expect(s.writes).toEqual([V1_KEYS.a, V1_KEYS.meta]);
+    expect(s.writes).toEqual([OWN_KEYS.a, OWN_KEYS.meta]);
     for (const key of [SLOT_KEYS.a, SLOT_KEYS.b, META_KEY]) expect(s.items.get(key)).toBe(before.get(key));
   });
 
@@ -402,7 +403,7 @@ describe('a save from a newer build (R70): left untouched, and a new game played
   it('is newer when only the meta record is, with no version to give', () => {
     const s = new MemoryStorage();
     s.items.set(META_KEY, JSON.stringify({ version: META_VERSION + 1, slots: 3 }));
-    expect(loadGame(s)).toEqual({ kind: 'newer', version: null, keys: V1_KEYS, game: { kind: 'none' } });
+    expect(loadGame(s)).toEqual({ kind: 'newer', version: null, keys: OWN_KEYS, game: { kind: 'none' } });
     // A meta record of this build's version is not newer, even one this build cannot parse.
     s.items.set(META_KEY, JSON.stringify({ version: META_VERSION, junk: true }));
     expect(loadGame(s).kind).toBe('unreadable');
@@ -439,7 +440,7 @@ describe('a save from a newer build (R70): left untouched, and a new game played
       },
       setItem: (key, value) => s.setItem(key, value),
     };
-    expect(loadGame(refusing)).toEqual({ kind: 'newer', version: 2, keys: V1_KEYS, game: { kind: 'none' } });
+    expect(loadGame(refusing)).toEqual({ kind: 'newer', version: NEXT, keys: OWN_KEYS, game: { kind: 'none' } });
   });
 
   it('freshPosition and the saver look only at the keys they are given', () => {

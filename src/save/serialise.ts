@@ -13,7 +13,7 @@ import { parseBody, validateState } from './validate.ts';
 
 export const SAVE_FORMAT = 'float.founder.save';
 /** The save format's version. A later format migrates from every released one (R69). */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** The build that writes a save: the parameter and state versions it plays under. */
 export const BUILD_ID = `params-${PARAMS_VERSION}.state-${STATE_VERSION}`;
 /** A stored save longer than this, in characters, is refused unread. */

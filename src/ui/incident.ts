@@ -75,6 +75,12 @@ export function costText(state: GameState, cost: IncidentCost, params: Params): 
       const who = a === undefined ? 'The application' : `${a.id} from ${a.name}`;
       return `${who} was sound: declining it forwent ${formatMoney(cost.amount)} of margin, a month of its expected volume. No money moved.`;
     }
+    case 'unsoundApproved': {
+      const d = state.work.decisions.find((x) => x.id === cost.decisionId);
+      const a = d === undefined ? undefined : findApplication(state, d.itemId);
+      const from = a === undefined ? 'an application' : a.id;
+      return `${cost.chargebackId} on ${cost.paymentId}${at}, the merchant approved from ${from} though it was not sound: ${formatMoney(cost.amount)}, the amount and the chargeback fee, left your cash on ${formatGameTime(cost.day, cost.minute)}.${fromCash}`;
+    }
     case 'payoutsDelayed':
       return `Day ${cost.settlementDay}’s batch was left unrun, so ${formatMoney(cost.amount)} of payouts are paid a business day late and each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`;
   }

@@ -1,7 +1,7 @@
 // Hardening sweeps for save versioning, each against a simple independent check, with fixed seeds.
 //  - readStoredSave on text of the running format agrees with readSave (the reader T23/T24 proved):
 //    the same accept or refuse, the same state, and the same reason except that a newer version
-//    is named as such. Over seeded mutations of real saves: cut, spliced, re-versioned, padded.
+//    is named as such, and an older one fails its migration. Over seeded mutations of real saves: cut, spliced, re-versioned, padded.
 //  - loadGame over random contents of all six keys never writes, and says 'newer' exactly when a
 //    main slot's first line states a newer version of this game's format, or the main meta record
 //    states a newer version (the plain model below, written apart from load.ts).
@@ -83,7 +83,10 @@ describe('readStoredSave agrees with readSave on the running format', () => {
         expect(stored.migratedFrom).toBeNull();
       } else if (!plain.ok && !stored.ok) {
         const stated = statedVersion(raw);
-        const expectedReason = stated !== null && stated > SAVE_VERSION ? 'newer version' : plain.reason;
+        // An older version on a running-format body: readStoredSave migrates it, and the format 1 to 2
+        // migration refuses a body that is not format 1, so nothing half-migrated loads.
+        const expectedReason =
+          stated !== null && stated > SAVE_VERSION ? 'newer version' : plain.reason === 'unsupported version' && stated !== null && stated < SAVE_VERSION ? 'migration failed' : plain.reason;
         expect(stored.reason, `run ${i}: ${raw.slice(0, 120)}`).toBe(expectedReason);
       }
       expect(Object.prototype).not.toHaveProperty('polluted');

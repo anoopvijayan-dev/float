@@ -6,7 +6,8 @@
 // (a newer build, then a rollback) is never read past its version, so it is never changed.
 //
 // Each release keeps a migration from every earlier released format to the next. Format 1 is the
-// first released format, so the chain is empty until format 2 exists. A migration takes the body of
+// first released format; format 2 added merchant onboarding (R42), so a build from before it reads
+// a format 2 save as newer and leaves it be (R70) rather than as damaged. A migration takes the body of
 // one version as plain parsed JSON and returns the body of the next; it may throw, and a migration
 // that throws, or a body that does not then match the running build's schema, fails the read as a
 // whole, so a half-migrated game is never loaded.
@@ -21,8 +22,24 @@ export interface Migration {
   readonly migrate: (body: unknown) => unknown;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Format 1 to 2: onboarding added `onboarding` to the state. A format 1 game has none and keeps
+ * none: the game reads its absence as onboarding on with nothing applied yet (onboardingOf), so
+ * only the state version changes.
+ */
+const addOnboarding: Migration = {
+  from: 1,
+  migrate: (body) => {
+    if (!isRecord(body) || body.stateVersion !== 1) throw new Error('not a format 1 game state');
+    if (Object.hasOwn(body, 'onboarding')) throw new Error('format 1 has no onboarding');
+    return { ...body, stateVersion: 2 };
+  },
+};
+
 /** The migrations from each released format to the next, oldest first. */
-export const MIGRATIONS: readonly Migration[] = Object.freeze([]);
+export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding]);
 
 /** The format a build writes, and how it reads every older one. */
 export interface Versioning {

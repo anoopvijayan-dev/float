@@ -20,7 +20,7 @@ import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export interface GameState {
   readonly stateVersion: number;

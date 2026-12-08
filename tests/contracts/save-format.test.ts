@@ -4,6 +4,7 @@
 // T25). A change here that is not a new version with a migration breaks saves already out there.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
+import { readStoredSave } from '../../src/save/migrate.ts';
 import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { MAX_META_LENGTH, META_VERSION, parseMeta } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
@@ -19,7 +20,8 @@ describe('save format v1', () => {
 
   it('keeps its format name, version, limits and checksum', () => {
     expect(SAVE_FORMAT).toBe('float.founder.save');
-    expect(SAVE_VERSION).toBe(1);
+    // Format 2 added merchant onboarding (T29); format 1 saves are migrated (R69).
+    expect(SAVE_VERSION).toBe(2);
     expect(META_VERSION).toBe(1);
     expect(MAX_SAVE_LENGTH).toBe(4 * 1024 * 1024);
     expect(MAX_META_LENGTH).toBe(512);
@@ -44,7 +46,9 @@ describe('save format v1', () => {
     expect(readHeader(`${header}\n{}`)).toEqual({ format: 'float.founder.save', version: 1, build: 'params-1.state-1', generation: 7, day: 3, checksum: '0123abcd' });
     const meta = '{"version":1,"build":"params-1.state-1","generation":7,"current":"b","day":3}';
     expect(parseMeta(meta)).toEqual({ version: 1, build: 'params-1.state-1', generation: 7, current: 'b', day: 3 });
-    // A body that does not match its checksum is refused with the header kept, never thrown.
-    expect(readSave(`${header}\n{}`)).toMatchObject({ ok: false, reason: 'checksum mismatch', header: { generation: 7 } });
+    // A body that does not match its checksum is refused with its version, never thrown; the
+    // running format's own reader leaves format 1 to the migrating one.
+    expect(readStoredSave(`${header}\n{}`)).toEqual({ ok: false, reason: 'checksum mismatch', version: 1 });
+    expect(readSave(`${header}\n{}`)).toMatchObject({ ok: false, reason: 'unsupported version', header: { generation: 7 } });
   });
 });

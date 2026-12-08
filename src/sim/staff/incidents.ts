@@ -12,7 +12,10 @@
 // - a day's batch a staff member left unrun by mistake, so the cutoff passed and the payouts slip a
 //   business day (payoutsDelayed);
 // - a sound merchant application an underwriter declined by mistake: the margin a month of its
-//   expected volume would have earned is forgone (soundDeclined).
+//   expected volume would have earned is forgone (soundDeclined);
+// - an unsound merchant an underwriter approved by mistake has a payment charged back: the amount
+//   and the fee leave cash, as for chargedBack, and are traced to the approval (unsoundApproved). A
+//   payment a staff member also approved by mistake is traced to that approval instead.
 // Costs are read from the events each step makes, so they agree with the ledger. While an incident
 // is open, further costs from the same staff member and the same cause (the same rule, or another
 // slip or judgement call) join it rather than raising another.
@@ -27,7 +30,7 @@ import type { DisputeEvent, Holder, StaffHolder } from '../disputes.ts';
 import { post, type Posting } from '../ledger.ts';
 import { applyBps, mulDivHalfUp, type Pence } from '../money.ts';
 import { decisionOutlook, findMerchant, type PaymentEvent } from '../payments.ts';
-import { expectedMonthlyVolume, findApplication } from '../onboarding.ts';
+import { expectedMonthlyVolume, findApplication, onboardingOf } from '../onboarding.ts';
 import type { SettlementEvent } from '../settlement.ts';
 import type { GameState } from '../state.ts';
 import type { StaffMember } from './hiring.ts';
@@ -36,7 +39,7 @@ import type { MistakeKind } from './mistakes.ts';
 import { RULE_STATIONS, type Fallback, type Rule, type RuleSource, type RuleStation } from './rules.ts';
 import type { StaffDecision, WorkEvent } from './work.ts';
 
-export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed', 'soundDeclined'] as const;
+export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed', 'soundDeclined', 'unsoundApproved'] as const;
 
 export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
@@ -50,6 +53,7 @@ export const COST_KIND: { readonly [C in IncidentCause]: CostKind } = Object.fre
   deadlineMissed: 'lost',
   payoutsDelayed: 'delayed',
   soundDeclined: 'forgone',
+  unsoundApproved: 'lost',
 });
 
 /** One cost an incident traces. */
@@ -215,6 +219,17 @@ function decisionOn(state: GameState, station: RuleStation, itemId: string): Sta
   return undefined;
 }
 
+/** The causes whose cost is a chargeback's amount and fee, followed through its win or recovery. */
+const CHARGED_BACK: ReadonlySet<IncidentCause> = new Set(['chargedBack', 'unsoundApproved']);
+
+/** The staff decision that approved merchant `merchantId`'s application by mistake when it was not sound, if one did. */
+function mistakenApproval(state: GameState, merchantId: string): StaffDecision | undefined {
+  const application = onboardingOf(state).applications.find((x) => x.decision?.merchantId === merchantId);
+  if (application === undefined || application.truth.sound) return undefined;
+  const decision = decisionOn(state, 'applications', application.id);
+  return decision !== undefined && decision.done === 'approve' && decision.mistake !== null ? decision : undefined;
+}
+
 const atOf = (posting: Posting | undefined, fallback: At): At => (posting === undefined ? fallback : { day: posting.day, minute: posting.minute });
 
 /**
@@ -250,19 +265,24 @@ export function noteIncidents(state: GameState, events: readonly Source[], param
       }
       case 'chargebackArrived': {
         const a = e as Extract<DisputeEvent, { type: 'chargebackArrived' }>;
-        const decision = decisionOn(next, 'authorisation', a.paymentId);
-        if (decision === undefined || decision.done !== 'approve' || decision.mistake === null) break;
         const at = atOf(postings.get(a.postingId), now);
         const total = a.amount + a.fee;
-        const cost: IncidentCost = { cause: 'chargedBack', decisionId: decision.id, paymentId: a.paymentId, chargebackId: a.chargebackId, settlementDay: null, ...at, amount: total, fromCash: total, postingIds: [a.postingId] };
-        next = addCost(next, decision.staffId, 'authorisation', decision.mistake, decision, cost, raised);
+        const base = { paymentId: a.paymentId, chargebackId: a.chargebackId, settlementDay: null, ...at, amount: total, fromCash: total, postingIds: [a.postingId] };
+        const decision = decisionOn(next, 'authorisation', a.paymentId);
+        if (decision !== undefined && decision.done === 'approve' && decision.mistake !== null) {
+          next = addCost(next, decision.staffId, 'authorisation', decision.mistake, decision, { ...base, cause: 'chargedBack', decisionId: decision.id }, raised);
+          break;
+        }
+        const approval = mistakenApproval(next, a.merchantId);
+        if (approval === undefined) break;
+        next = addCost(next, approval.staffId, 'applications', approval.mistake as MistakeKind, approval, { ...base, cause: 'unsoundApproved', decisionId: approval.id }, raised);
         break;
       }
       case 'chargebackWon': {
         const w = e as Extract<DisputeEvent, { type: 'chargebackWon' }>;
         next = updateCost(
           next,
-          (c) => c.cause === 'chargedBack' && c.chargebackId === w.chargebackId,
+          (c) => CHARGED_BACK.has(c.cause) && c.chargebackId === w.chargebackId,
           (c) => ({ ...c, fromCash: (c.fromCash ?? 0) - w.amountReturned, postingIds: [...c.postingIds, w.postingId] }),
         );
         break;
@@ -272,7 +292,7 @@ export function noteIncidents(state: GameState, events: readonly Source[], param
         const recovery = r.postingId === null ? [] : [r.postingId];
         next = updateCost(
           next,
-          (c) => c.cause === 'chargedBack' && c.chargebackId === r.chargebackId,
+          (c) => CHARGED_BACK.has(c.cause) && c.chargebackId === r.chargebackId,
           (c) => ({ ...c, fromCash: r.fromCash, postingIds: [...c.postingIds, ...recovery] }),
         );
         const c = next.disputes.items.find((x) => x.id === r.chargebackId);
