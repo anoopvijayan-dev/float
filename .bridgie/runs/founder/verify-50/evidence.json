@@ -1,0 +1,99 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "src/sim/onboarding.ts: drawApplication builds the signals (type → riskCategory shown in src/ui/panels/applications.ts:57-65, monthsTrading, websiteCheck, directorCheck, expectedMonthlyVolumePence, averageTicketPence). approveApplication sets firstPaymentDay day+1 (the clock counts business days only) with the reserve picked, after parseReserveSetting in core.ts approveApplication. declineApplication makes no merchant. Applications come from their own RNG stream (R20). Runner: onboarding.e2e.ts:27 passed on desktop, phone and iphone-webkit (behavioural-7.log:69,237,404). It covers the signals in words, reserve-picker approve with dblclick, and D-key decline.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "Each station's backlog shows in the desk list (src/ui/desk.ts backlogs.applications via applicationsBacklogText) and in stationsBacklog/backlogTotal (src/ui/stations.ts:58-64). dailyWorkload/workloadText grow with active merchants. Applications arrive until maxMerchants=8. onboarding.work.test.ts shows arrived payments rising above onePersonItemsPerDay (30) once every application is approved. The unit tier only lists failures and reports 132 files passed besides onboarding.size, so that file ran and passed.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "src/sim/staff/roles.ts roleOpen now opens the underwriter while onboarding is on. hiring.ts unlockHiring draws an underwriter slate. STATION_WORK.applications (src/sim/staff/stations/applications.ts) works pending applications at capacity, by rules over STATION_SIGNALS.applications (rules.ts). Desks are placed generically per station (src/view3d/staff.ts). Payroll covers every member. Runner: hiring.e2e.ts asserts 2-3 underwriter candidates and is in the passing e2e tier. onboarding.underwriter.test.ts is in the unit run, where 132 files passed.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-50/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/params/params.ts",
+      "line": 525,
+      "criterion": null,
+      "claim": "This change breaks R73 (a save stays under 512 KB for at least 180 business days). The default build (onboarding on) now lets the book grow to maxMerchants=8, and with onboarding off, applications are pre-approved up to the same cap. A 180-day save then reaches about 1.18-1.53 MB, 2.3-2.9x the limit. Compaction still keeps per-merchant-per-day postings, in-window payments, every chargeback and every appliedCommandId. The runner's unit tier fails on this. The defect is not an accepted known limitation: the producer disclosed it but left it for an owner decision.",
+      "repro": "npm run test:unit → tests/sim/onboarding.size.test.ts:50 fails: '1248094 bytes, 238.1% of the limit: expected 1248094 to be less than 524288' (seed 1, approving every application, playing to day 181). specified-5.log: Test Files 1 failed | 132 passed."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/onboarding.ts",
+      "line": 297,
+      "criterion": "R47",
+      "claim": "When a continued game is restarted under a build with onboarding off (createRunEnd.restart → setOnboardingEnabled false), a hired underwriter stays on staff and on payroll. Their station now has no queue, and the rules builder hides them (staffChoices). They keep costing salary every payday and can do nothing; the only way to move them is through an incident response.",
+      "repro": "Hire an underwriter with onboarding on and save. Load the save in a build with FLOAT_FLAG_ONBOARDING=off. The underwriter is still listed and paid (payroll.ts payLines covers every member), but roleOpen/stationOpen return false and no applications ever wait."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
