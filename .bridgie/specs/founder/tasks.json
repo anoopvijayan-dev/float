@@ -927,12 +927,12 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "verify",
+      "status": "blocked",
       "attempts": 5,
       "max_attempts": 5,
       "branch": "bridgie-task/founder/T27",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-45/evidence.json",
-      "escalation": "blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e) | guidance: Keep the R73 work, which passed. Make tests/e2e/rotation.spec.ts:239 (desktop, 2D desk resize storm, R88/P16) reliable by fixing its cause in the game or the test, never by skipping, retrying or loosening it; it failed in every verify since T26. And keep who ran each settlement batch through compaction, so after Continue the event feed still names the settlement analyst who ran a folded batch rather than 'you' (R57). Leave no symlink or node_modules copy under .bridgie/."
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-46/evidence.json",
+      "escalation": "blocked after 5 attempts. Last verdict fail: major: foldBatches loses settled merchant lines when every foldable batch keeps a payment or refund. In the loop (compact.ts:208-222), a foldable player batch with kept payments (staysOf(b).size > 0) is trimmed to the kept merchants' lines, and its other merchants' lines go into `lines` (line 218). `lines` is only emitted through carried(last), and `last = folding.at(-1)` (line 224) where `folding` holds only batches with nothing kept (line 204). When `folding` is empty, `last` is undefined, no carried batch is written, and those merchant lines (captures, gross, msc, margin, payout and their payoutPostingId) disappear from the save. Their postings are folded into daily totals, so ledger balances survive, but the record the design says the folded payments 'live on in' does not. After Continue, the in-memory game permanently lacks those captures and volume: a later first-review report (story.ts:302-312 now counts settled payments and volume only from b.merchants) undercounts, and the continued game no longer compacts to what the uninterrupted game does, which the claim and compact.resave/core.properties assert. at src/save/compact.ts:224; reviewer verdict fail"
     },
     {
       "id": "T28",

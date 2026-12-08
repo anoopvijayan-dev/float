@@ -1,0 +1,25 @@
+ docs/play/assets/index-BNFPm8gF.js    | Bin 0 -> 821865 bytes
+ docs/play/assets/index-CSNw5dqG.js    | Bin 814215 -> 0 bytes
+ docs/play/index.html                  |   2 +-
+ docs/record/index.html                |   2 +-
+ src/save/compact.ts                   | 319 ++++++++++++++
+ src/save/serialise.ts                 |  12 +-
+ src/sim/explain.ts                    |   4 +
+ src/sim/ledger.ts                     |  62 +++
+ src/sim/story.ts                      |  12 +-
+ src/ui/feed.ts                        |   8 +-
+ src/ui/layout.ts                      |  15 +-
+ tests/e2e/rotation.spec.ts            |  35 ++
+ tests/e2e/touch.spec.ts               |  27 +-
+ tests/save/compact.code.test.ts       |  62 +++
+ tests/save/compact.feed.test.ts       |  69 +++
+ tests/save/compact.ledger.test.ts     | 193 +++++++++
+ tests/save/compact.play.ts            |  93 ++++
+ tests/save/compact.resave.test.ts     |  47 +++
+ tests/save/compact.sweep.test.ts      |  55 +++
+ tests/save/compact.test.ts            | 774 ++++++++++++++++++++++++++++++++++
+ tests/save/compact.twowriters.test.ts |  80 ++++
+ tests/save/compact.writer.ts          |  46 ++
+ tests/save/core.properties.test.ts    |  14 +-
+ tests/sim/first-review.test.ts        |   7 +-
+ 24 files changed, 1907 insertions(+), 31 deletions(-)

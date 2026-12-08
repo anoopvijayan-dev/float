@@ -1,0 +1,84 @@
+{
+  "task": "T27",
+  "criteria": [
+    {
+      "id": "R73",
+      "tier": "adversarial",
+      "check": "serialiseSave compacts on every write (src/save/serialise.ts:52, compactState from src/save/compact.ts:53-88). The fold horizon is day-1-max(windowDays, collateralVolumeDays, monitoringPeriodDays) (compact.ts:48-51), so folded payments are past their window, and the monitoring-period ratio (bank.ts:245-259) and collateral volume (bank.ts:271-287) only read kept days. Payments fold into batch merchant lines and postings into one per merchant per day (dailyGroups, foldPostings in src/sim/ledger.ts:168-196) with balances unchanged. Size proof: compact.test.ts 'R73: a save stays under 512 KB for 180 business days' (seeds 1,2,4,6,9,10 across 4 styles) and compact.sweep.test.ts (30 seeds x 4 styles, day 181 < 512 KB) are under the unit include tests/**/*.test.ts (vitest.config.ts:9); the runner's unit tier passed 122 files and 1817 tests (specified-5.log). Core readers of folded records checked: settlement.ts unsettledCaptures, pendingPayouts, takeFromUnsettled and payDuePayouts only touch unpaid batches; incidents.ts decisionOn only runs for items whose decisions are kept.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-46/specified-5.log"
+    },
+    {
+      "id": "P15",
+      "tier": "adversarial",
+      "check": "foldPostings (src/sim/ledger.ts:168-196) replaces each group with its net per account. Groups are keyed by day (compact.ts dailyGroups), it throws if a group spans days, and it leaves a group unfolded if a line would pass MAX_AMOUNT_PENCE, so every balance is unchanged. Open windows: a payment decided after the horizon is never folded (compact.ts foldPayments; old(day) means day <= day-13 < day-W), disputes.scheduled names keep their payments, and disputes are never folded. Tests: compact.ledger.test.ts (seeded random ledgers, balances, trial balance and idempotence), compact.test.ts (balances, kept open-window payments by identity, disputes unchanged), and compact.sweep.test.ts at every save point. All are in the passing unit tier.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-46/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-46/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/save/compact.ts",
+      "line": 224,
+      "criterion": "R73",
+      "claim": "foldBatches loses settled merchant lines when every foldable batch keeps a payment or refund. In the loop (compact.ts:208-222), a foldable player batch with kept payments (staysOf(b).size > 0) is trimmed to the kept merchants' lines, and its other merchants' lines go into `lines` (line 218). `lines` is only emitted through carried(last), and `last = folding.at(-1)` (line 224) where `folding` holds only batches with nothing kept (line 204). When `folding` is empty, `last` is undefined, no carried batch is written, and those merchant lines (captures, gross, msc, margin, payout and their payoutPostingId) disappear from the save. Their postings are folded into daily totals, so ledger balances survive, but the record the design says the folded payments 'live on in' does not. After Continue, the in-memory game permanently lacks those captures and volume: a later first-review report (story.ts:302-312 now counts settled payments and volume only from b.merchants) undercounts, and the continued game no longer compacts to what the uninterrupted game does, which the claim and compact.resave/core.properties assert.",
+      "repro": "From code reading (Bash was not available to run it): play any default game to the start of day 14, so foldThroughDay = 1 and only the day-1 batch is foldable. The tutorial's first approved payment is on day 1 and its chargeback is brought forward to day 2 (tutorial.ts:225, chargebackDelayDays 1). arrivedDay 2 > 1, so chargebackDone is false, the payment is named and kept (foldPayments), and batch-1 has stays = {merchant A}. If batch-1 also has a line for the second starting merchant B (2 starting merchants, params.ts:355/367), then folding = [], B's line goes into `lines`, and batch-1 is trimmed to A's line. No carried batch is emitted. Check: merchantTotals(compactState(s14).settlement.batches) differs from merchantTotals(s14.settlement.batches) for merchant B. Existing tests miss it: compact.sweep.test.ts checks day 14 but never compares merchant totals, compact.test.ts compares merchantTotals only at day 40, and the continue-from-save tests start at day 16 or later. Fix direction: when `folding` is empty but `lines` is not, emit the carried batch in place of the last foldable batch, or keep those lines on the trimmed batch."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
