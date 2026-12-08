@@ -995,10 +995,10 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T29",
       "evidence": null,
       "escalation": null
     },
