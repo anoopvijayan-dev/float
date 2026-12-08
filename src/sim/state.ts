@@ -1,11 +1,12 @@
 // The game state: plain, serialisable data that the core owns. Later systems add their own fields.
 
-import type { Params } from '../params/params.ts';
+import type { ChargebackReason, Params } from '../params/params.ts';
 import { EMPTY_BANK, type BankState } from './bank.ts';
 import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
 import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
+import type { Pence } from './money.ts';
 import { createOnboarding, type OnboardingState } from './onboarding.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
 import { createRefunds, type RefundsState } from './refunds.ts';
@@ -62,10 +63,23 @@ export interface GameState {
   readonly onboarding?: OnboardingState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
-  /** Ids of every command already applied, oldest first (R21). */
+  /**
+   * What a compacted save carries of the records it folded away (R73; src/save/compact.ts). Absent
+   * until a save folds a chargeback, and in a game that was never saved.
+   */
+  readonly folded?: FoldedTotals;
+  /** Ids of every command already applied, oldest first (R21). A compacted save keeps the latest of them. */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
   readonly companyName: string;
+}
+
+/** The totals of chargebacks a save folded away, so losses by reason still count them (R62, R73). */
+export interface FoldedTotals {
+  /** The last business day whose chargebacks may have folded: their postings, folded or not, are counted here. */
+  readonly chargebacksThroughDay: number;
+  /** What the folded chargebacks cost the books by reason: their amount and fee lines, net. */
+  readonly chargebackLosses: Readonly<Record<ChargebackReason, Pence>>;
 }
 
 export interface NewGameOptions {

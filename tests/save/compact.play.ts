@@ -40,8 +40,10 @@ export interface Runner {
 
 export function longRunner(seed: number, params: Params, style: LongPlay, from?: GameState): Runner {
   let state = from ?? createInitialState(seed, params);
-  // Command ids carry on from the state's own record, so a runner resumed from a save never reuses one.
-  let n = state.appliedCommandIds.length;
+  // Command ids carry on from the state's own record, so a runner resumed from a save never reuses one:
+  // from the number of the last id applied, as a save keeps only the latest ids (KEEP_COMMAND_IDS).
+  const last = /^long-\d+-(\d+)$/.exec(state.appliedCommandIds.at(-1) ?? '');
+  let n = last === null ? state.appliedCommandIds.length : Number(last[1]);
   const run = <T extends CommandType>(type: T, payload: CommandPayloads[T]) => {
     n += 1;
     state = applyCommand(state, { id: `long-${seed}-${n}`, type, payload } as Command, params).state;

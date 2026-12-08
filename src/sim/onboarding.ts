@@ -88,7 +88,9 @@ export type OnboardingEvent =
   | { readonly type: 'applicationArrived'; readonly applicationId: string; readonly day: number }
   | { readonly type: 'applicationApproved'; readonly applicationId: string; readonly merchantId: string; readonly by: ApplicationDecider; readonly firstPaymentDay: number }
   | { readonly type: 'applicationDeclined'; readonly applicationId: string; readonly by: Holder }
-  | { readonly type: 'applicationWithdrawn'; readonly applicationId: string; readonly day: number };
+  | { readonly type: 'applicationWithdrawn'; readonly applicationId: string; readonly day: number }
+  /** Onboarding switched off: an underwriter, whose station has no queue now, moved to the authorisation queue. */
+  | { readonly type: 'underwriterMoved'; readonly staffId: string; readonly role: 'paymentsAnalyst' };
 
 const onboardingRng = (seed: number) => createRng((seed ^ 0x6a09e667) >>> 0);
 
@@ -293,7 +295,9 @@ export function endOnboardingDay(state: GameState, day: number): { state: GameSt
 
 /**
  * Switches onboarding on or off, as the build's flag says (R81). Switched off, every pending
- * application is pre-approved at once, so nothing waits for a panel the build does not show.
+ * application is pre-approved at once, so nothing waits for a panel the build does not show, and an
+ * underwriter hired while it was on moves to the authorisation queue (as an incident's move would,
+ * their rules for applications dropped), so nobody stays on payroll with no queue to work.
  */
 export function setOnboardingEnabled(state: GameState, enabled: boolean, params: Params): { state: GameState; events: OnboardingEvent[] } {
   const o = onboardingOf(state);
@@ -305,6 +309,17 @@ export function setOnboardingEnabled(state: GameState, enabled: boolean, params:
       const approved = preApprove(next, application, params);
       next = approved.state;
       events.push(...approved.events);
+    }
+    const idle = new Set(next.staff.members.filter((m) => m.role === 'underwriter').map((m) => m.id));
+    if (idle.size > 0) {
+      const members = next.staff.members.map((m) => (idle.has(m.id) ? { ...m, role: 'paymentsAnalyst' as const } : m));
+      next = {
+        ...next,
+        staff: { ...next.staff, members },
+        work: { ...next.work, rules: next.work.rules.filter((r) => !idle.has(r.staffId)) },
+        incidents: { ...next.incidents, benched: next.incidents.benched.filter((b) => !idle.has(b)) },
+      };
+      for (const staffId of idle) events.push({ type: 'underwriterMoved', staffId, role: 'paymentsAnalyst' });
     }
   }
   return { state: next, events };

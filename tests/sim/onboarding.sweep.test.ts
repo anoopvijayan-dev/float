@@ -3,7 +3,7 @@
 // or lets them lapse, may hire an underwriter with a random rule setup, may have the build switch
 // onboarding off part-way (as a continued game does under a build with the flag off), and saves and
 // reloads at random. Every step is checked against independent reads of the records:
-// - the ledger balances (P1);
+// - the ledger balances (P1), and no underwriter on staff while onboarding is off;
 // - merchant ids are unique, and no more than maxMerchants are trading, starting or applying;
 // - every approved application made exactly one merchant, with its name, type, months trading and the
 //   reserve it was approved with, and a profile recomputed here from the hidden draws and the
@@ -71,6 +71,8 @@ function check(s: GameState, decidedBeforeOff: ReadonlySet<string> | null, where
   const o = onboardingOf(s);
   const day = s.clock.day;
   expect(trialBalance(s.ledger), where).toBe(0n);
+  // With onboarding off, the applications station has no queue, so nobody is on staff for it.
+  if (!o.enabled) expect(s.staff.members.filter((m) => m.role === 'underwriter'), where).toEqual([]);
   const mIds = s.merchants.map((m) => m.id);
   expect(new Set(mIds).size, `${where}: merchant ids`).toBe(mIds.length);
   expect(merchantsCounted(s), where).toBeLessThanOrEqual(P.onboarding.maxMerchants);
@@ -126,6 +128,8 @@ describe(`merchant onboarding, seeded sweep (seed ${SEED}, ${GAMES} games of ${D
       const hireDay = r() < 0.4 ? int(r, 2, 8) : null;
       const setup = pick(r, UNDERWRITER_SETUPS);
       const style = { approve: r(), decline: r() };
+      // Some players leave every application to lapse, so withdrawal is reached however the draws fall.
+      const lapse = r() < 0.15;
       const reloadDay = r() < 0.3 ? int(r, 4, DAYS - 1) : null;
       while (s.clock.day <= DAYS && s.bank.runEnd === null) {
         const where = `game ${g} seed ${seed} day ${s.clock.day} ${s.clock.msIntoDay}ms`;
@@ -135,7 +139,7 @@ describe(`merchant onboarding, seeded sweep (seed ${SEED}, ${GAMES} games of ${D
         for (const c of s.disputes.items.filter((x) => x.status === 'open')) s = run(s, 'acceptChargeback', { chargebackId: c.id }).state;
         if (s.clock.msIntoDay >= DAY_MS - 8_000 && s.settlement.lastRunDay !== day) s = run(s, 'runSettlement', {}).state;
         // The player's own call on what waits.
-        for (const a of pendingApplications(s)) {
+        for (const a of lapse ? [] : pendingApplications(s)) {
           const roll = r();
           if (roll < style.approve * 0.3) s = run(s, 'approveApplication', { applicationId: a.id, reserve: pick(r, P.reserves.choices) }).state;
           else if (roll < style.approve * 0.3 + style.decline * 0.15) s = run(s, 'declineApplication', { applicationId: a.id }).state;

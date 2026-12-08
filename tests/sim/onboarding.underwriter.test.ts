@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS, type Params, type WorkParams } from '../../src/params/params.ts';
 import { minuteOfDay } from '../../src/sim/clock.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
-import { findApplication, pendingApplications, type Application } from '../../src/sim/onboarding.ts';
+import { findApplication, pendingApplications, setOnboardingEnabled, type Application } from '../../src/sim/onboarding.ts';
 import { unlockHiring, type StaffMember } from '../../src/sim/staff/hiring.ts';
 import { COST_KIND, monthlyMargin } from '../../src/sim/staff/incidents.ts';
 import { payLines } from '../../src/sim/staff/payroll.ts';
@@ -359,5 +359,46 @@ describe('a save keeps an application approved by mistake, so its merchant’s l
     expect(slipped.decided).toMatchObject({ done: 'decline', mistake: 'slip' });
     expect(slipped.compacted.work.decisions).toEqual([]);
     expect(findApplication(slipped.compacted, 'app-1')).toBeUndefined();
+  });
+});
+
+describe('an underwriter in a game continued under a build with onboarding off (R81)', () => {
+  const ruleSet: RuleSet = { rules: [{ conditions: [{ signal: 'monthsTrading', comparison: 'ge', value: 12 }], action: 'approve' }], fallback: { action: 'decline' } };
+
+  it('moves to the authorisation queue, with their rules for applications dropped, so nobody is paid with no queue to work', () => {
+    const analyst = member({ id: 'staff-2', role: 'paymentsAnalyst', skill: 2, capacity: 30, salaryPence: 100 });
+    let s = ruled(withStaff(waiting(3), underwriter({ salaryPence: 5_000 }), analyst), ruleSet);
+    s = { ...s, incidents: { ...s.incidents, benched: ['staff-1'] } };
+    expect(s.work.rules.map((r) => r.staffId)).toEqual(['staff-1']);
+    const off = setOnboardingEnabled(s, false, BASE);
+    const moved = off.state.staff.members.find((m) => m.id === 'staff-1') as StaffMember;
+    expect(moved).toEqual({ ...s.staff.members[0], role: 'paymentsAnalyst' });
+    expect(stationOf(moved, BASE)).toBe('authorisation');
+    expect(off.state.staff.members.find((m) => m.id === 'staff-2')).toEqual(analyst);
+    expect(off.state.work.rules).toEqual([]);
+    expect(off.state.incidents.benched).toEqual([]);
+    expect(off.events).toContainEqual({ type: 'underwriterMoved', staffId: 'staff-1', role: 'paymentsAnalyst' });
+    expect(off.events.filter((e) => e.type === 'underwriterMoved')).toHaveLength(1);
+    // Still paid as before, now for a queue they can work.
+    expect(off.state.staff.members.map((m) => m.salaryPence)).toEqual([5_000, 100]);
+  });
+
+  it('leaves everyone where they are when onboarding stays on, or was already off', () => {
+    const s = withStaff(waiting(3), underwriter());
+    const on = setOnboardingEnabled(s, true, BASE);
+    expect(on.state).toBe(s);
+    const off = setOnboardingEnabled(s, false, BASE).state;
+    const again = setOnboardingEnabled({ ...off, staff: { ...off.staff, members: [underwriter()] } }, false, BASE);
+    expect(again.state.staff.members[0].role).toBe('underwriter');
+    expect(again.events).toEqual([]);
+  });
+
+  it('moves nobody else: a game with no underwriter keeps its staff and rules as they were', () => {
+    const analyst = member({ id: 'staff-1', role: 'paymentsAnalyst', skill: 2, capacity: 30, salaryPence: 100 });
+    const s = ruled(withStaff(waiting(3), analyst), { rules: [], fallback: { action: 'approve' } });
+    const off = setOnboardingEnabled(s, false, BASE);
+    expect(off.state.staff).toBe(s.staff);
+    expect(off.state.work).toBe(s.work);
+    expect(off.events.some((e) => e.type === 'underwriterMoved')).toBe(false);
   });
 });

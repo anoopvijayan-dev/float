@@ -276,14 +276,20 @@ function chargebackPostings(state: GameState): Map<string, Chargeback> {
   return of;
 }
 
-/** What the chargebacks of each reason cost the books in these postings: the amount and fee lines, net. */
+/**
+ * What the chargebacks of each reason cost the books in these postings, the run's from its start: the
+ * amount and fee lines, net. Chargebacks a save folded away (R73) count from the totals it carried:
+ * their postings, on or before the day it folded through and named by no chargeback now, are skipped.
+ */
 export function lossesByReason(state: GameState, postings: readonly Posting[]): LossesByReason {
-  const totals = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0])) as Record<ChargebackReason, Pence>;
+  const folded = state.folded;
+  const totals = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, folded?.chargebackLosses[r] ?? 0])) as Record<ChargebackReason, Pence>;
   const of = chargebackPostings(state);
   for (const posting of postings) {
     const lines = posting.lines.filter((l) => l.account === 'chargebackLosses' || l.account === 'chargebackFees');
     if (lines.length === 0) continue;
     const c = of.get(posting.id);
+    if (c === undefined && folded !== undefined && posting.day <= folded.chargebacksThroughDay) continue;
     if (c === undefined) throw new RangeError(`posting ${posting.id} moves chargeback losses for no chargeback`);
     for (const l of lines) totals[c.reason] += l.amount;
   }

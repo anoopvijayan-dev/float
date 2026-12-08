@@ -429,6 +429,8 @@ export const GAME_STATE_SCHEMA = obj({
   // Absent in a game first saved in format 1, before onboarding existed: migrated as is (R69, P9).
   onboarding: optional(onboarding),
   story,
+  // Absent until a save folds a chargeback (R73: compact.ts).
+  folded: optional(obj({ chargebacksThroughDay: int(0), chargebackLosses: keyed(CHARGEBACK_REASONS, pence) })),
   appliedCommandIds: arr(str(128)),
   companyName,
 });
