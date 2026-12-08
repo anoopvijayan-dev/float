@@ -32,10 +32,25 @@ function words(value: unknown): string {
   }
 }
 
-/** The error as the report gives it: "Name: message", then up to MAX_STACK_LINES stack frames. */
+/** A property of a thrown value, or undefined when reading it throws (a getter or a Proxy). */
+function read(value: object, key: 'name' | 'message' | 'stack'): unknown {
+  try {
+    return (value as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The error as the report gives it: "Name: message", then up to MAX_STACK_LINES stack frames. It
+ * never throws, whatever was thrown: it runs inside the error boundary, where a throw would leave
+ * the game stopped with no recovery screen.
+ */
 export function errorText(error: unknown): string {
-  if (typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string') {
-    const { name, message, stack } = error as { name?: unknown; message: string; stack?: unknown };
+  const message = typeof error === 'object' && error !== null ? read(error, 'message') : undefined;
+  if (typeof error === 'object' && error !== null && typeof message === 'string') {
+    const name = read(error, 'name');
+    const stack = read(error, 'stack');
     const head = typeof name === 'string' && name !== '' ? (message === '' ? name : `${name}: ${message}`) : message;
     const frames = (typeof stack === 'string' ? stack.split('\n') : [])
       .map((line) => line.trim())

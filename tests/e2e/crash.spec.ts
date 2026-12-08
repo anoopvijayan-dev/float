@@ -217,3 +217,56 @@ test('in the 3D view the recovery screen covers the page and the 3D view stops (
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('two tabs on one save: a crash in one writes nothing, the other plays and saves on, and the reload picks up its later save (R83, R72)', async ({ context }) => {
+  const a = await context.newPage();
+  await openFresh(a);
+  await playKnownGame(a);
+  await crash(a);
+  await expect(screen(a)).toBeVisible();
+  const atCrash = await savedKeys(a);
+
+  // The second tab continues the same save and plays on; the crashed tab writes nothing meanwhile.
+  const b = await context.newPage();
+  await b.goto(PREVIEW);
+  await b.getByRole('button', { name: 'Continue' }).click();
+  const time = hudValue(b, 'Time');
+  const first = await time.textContent();
+  await expect.poll(async () => time.textContent(), { timeout: 10_000 }).not.toBe(first);
+  await b.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect.poll(async () => savedKeys(b)).not.toEqual(atCrash);
+  await expect(screen(a)).toBeVisible();
+  const bTime = ((await time.textContent()) ?? '').trim();
+  await b.close();
+  const afterB = await savedKeys(a);
+
+  // The crashed tab's reload continues the second tab's later save, not the one it crashed in.
+  await screen(a).getByRole('button', { name: RELOAD_TEXT }).click();
+  await expect(hudValue(a, 'Time')).toBeVisible();
+  await expectCompanyName(a, NAME);
+  const minutes = (t: string) => {
+    const m = /^Day (\d+) · (\d\d):(\d\d)$/.exec(t);
+    if (m === null) throw new Error(`not a game time: ${t}`);
+    return (Number(m[1]) - 1) * 24 * 60 + Number(m[2]) * 60 + Number(m[3]);
+  };
+  expect(minutes(((await hudValue(a, 'Time').textContent()) ?? '').trim())).toBeGreaterThanOrEqual(minutes(bTime));
+  expect(afterB).not.toEqual(atCrash);
+});
+
+test('a thrown value whose getters throw still reaches the recovery screen (R83)', async ({ page }) => {
+  await openFresh(page);
+  await playKnownGame(page);
+  await page.evaluate(() => {
+    const hostile = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('getter');
+        },
+      },
+    );
+    void Promise.reject(hostile);
+  });
+  await expect(screen(page)).toBeVisible();
+  await expectReport(page, 'Error: Unknown error', String(SEED));
+});

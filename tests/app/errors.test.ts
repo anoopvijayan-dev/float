@@ -105,6 +105,40 @@ describe('the error in words', () => {
     expect(errorText({ toString: () => { throw new Error('no'); } })).toBe('Unknown error');
     expect(errorText('')).toBe('Unknown error');
   });
+
+  // Found by hardener-51: a thrown value whose getters throw made errorText throw inside the error
+  // boundary, so the game stopped and no recovery screen was shown.
+  it('never throws, whatever was thrown: getters that throw, a hostile Proxy, a null prototype', () => {
+    const boom = () => {
+      throw new Error('getter');
+    };
+    expect(errorText({ get message() { return boom(); } })).toBe('[object Object]');
+    expect(errorText({ message: 'kept', get name() { return boom(); } })).toBe('kept');
+    expect(errorText({ name: 'E', message: 'kept', get stack() { return boom(); } })).toBe('E: kept');
+    expect(errorText(new Proxy({}, { get: boom }))).toBe('Unknown error');
+    expect(errorText(Object.create(null))).toBe('Unknown error');
+    expect(errorText(Symbol('s'))).toBe('Symbol(s)');
+  });
+
+  it(`stays under ${MAX_ERROR_LENGTH} characters and keeps the report's last three lines, over a seeded sweep`, () => {
+    // Seed 51, 1000 cases: random messages, names and stacks, some huge, some with "Build:" lines.
+    let s = 51;
+    const r = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32;
+    const text = (n: number) => Array.from({ length: Math.floor(r() * n) }, () => String.fromCharCode(Math.floor(r() * 0x2fff))).join('');
+    for (let i = 0; i < 1000; i++) {
+      const pick = r();
+      const thrown =
+        pick < 0.4
+          ? Object.assign(new Error(text(5000)), { stack: Array.from({ length: Math.floor(r() * 40) }, () => text(200)).join('\n') })
+          : pick < 0.7
+            ? { name: text(50), message: `${text(100)}\nBuild: fake\nSeed: 1` }
+            : text(4000);
+      const error = errorText(thrown);
+      expect(error.length).toBeLessThanOrEqual(MAX_ERROR_LENGTH);
+      const lines = reportText({ error, build: 'b', browser: 'B', seed: i }).split('\n');
+      expect(lines.slice(-3)).toEqual(['Build: b', 'Browser: B', `Seed: ${i}`]);
+    }
+  });
 });
 
 describe('the report (R83)', () => {
@@ -233,5 +267,23 @@ describe('reloading into the last save', () => {
     };
     expect(markResume(throwing)).toBe(false);
     expect(takeResume(throwing)).toBe(false);
+  });
+});
+
+describe('the browser name and version over a seeded sweep (R83)', () => {
+  it('names a known browser or none, never the device or system, and stays fast on hostile input', () => {
+    // Seed 7, 3000 user agents built from real tokens in random order and number.
+    let s = 7;
+    const r = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32;
+    const tokens = ['Mozilla/5.0', '(iPhone; CPU iPhone OS 17_7 like Mac OS X)', '(Linux; Android 14; Pixel 7)', 'AppleWebKit/605.1.15', 'Chrome/131.0.1', 'CriOS/1.2', 'Safari/604.1', 'Version/15.0', 'Firefox/1', 'FxiOS/2', 'Edg/3', 'OPR/4', 'SamsungBrowser/5', '[LinkedInApp]', 'LinkedIn', 'Mobile/15E148', 'Windows NT 10.0', 'Gecko', '', 'Version/', 'Safari'];
+    for (let i = 0; i < 3000; i++) {
+      const ua = Array.from({ length: Math.floor(r() * 12) }, () => tokens[Math.floor(r() * tokens.length)]).join(' ');
+      const out = browserOf(ua);
+      expect(out).toMatch(/^(Edge|Opera|Samsung Internet|Firefox|Chrome|Safari|WebKit) [\d.]+( \(LinkedIn in-app browser\))?$|^Unknown browser$/);
+      expect(out).not.toMatch(/iPhone|Android|Pixel|Windows|Linux|Mac/);
+    }
+    const started = performance.now();
+    for (const ua of [`Version/1${' '.repeat(600)}Safari/`, `Version/1.${'1'.repeat(5000)}`, `AppleWebKit/${'9'.repeat(100_000)}`, 'Version/1 '.repeat(10_000)]) browserOf(ua);
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });
