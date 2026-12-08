@@ -154,17 +154,28 @@ async function centre(locator: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Pushes the stick `dx, dy` px from its centre and holds it until the prompt says `text`. */
+/**
+ * Pushes the stick `dx, dy` px from its centre in short pushes until the prompt says `text`. The
+ * prompt is read between pushes, with the stick let go and the player standing still, so a slow
+ * frame rate (WebKit draws in software here) cannot carry the player through a station's reach
+ * between two reads, as holding the stick and polling the prompt could.
+ */
 async function walkUntil(page: Page, f: Fingers, dx: number, dy: number, text: string) {
   const c = await centre(stick(page));
-  await f.down(9, c.x, c.y);
-  await f.move(9, c.x + dx / 2, c.y + dy / 2);
-  await f.move(9, c.x + dx, c.y + dy);
-  try {
-    await expect(prompt(page)).toHaveText(text, { timeout: 15_000 });
-  } finally {
-    await f.up(9);
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const until = Date.now() + 15_000;
+  while ((await prompt(page).textContent()) !== text && Date.now() < until) {
+    await f.down(9, c.x, c.y);
+    await f.move(9, c.x + dx / 2, c.y + dy / 2);
+    await f.move(9, c.x + dx, c.y + dy);
+    try {
+      await page.waitForTimeout(120);
+    } finally {
+      await f.up(9);
+    }
+    await frames();
   }
+  await expect(prompt(page)).toHaveText(text, { timeout: 1 });
 }
 
 /** Points on the view that a finger reaches: the canvas is what is under them, not the HUD or the stick. */

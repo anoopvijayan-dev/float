@@ -302,14 +302,14 @@ export function costliestMistake(incidents: readonly Incident[], day: number, mi
 export function firstReviewReport(state: GameState, review: BankReview, firstIncidentId: string): FirstReviewReport {
   const ledger = ledgerAt(state.ledger, review.day, review.minute);
   const at = (day: number, minute: number) => atOrBefore(day, minute, review.day, review.minute);
-  const batches = state.settlement.batches.filter((b) => at(b.day, b.minute));
-  const amountOf = new Map(state.payments.items.map((p) => [p.id, p.signals.amount]));
+  // Counted from the batches' merchant lines, which a compacted save keeps after its payments fold (R73).
   let settledPayments = 0;
   let settledVolume = 0;
-  for (const b of batches) {
-    for (const id of b.paymentIds) {
-      settledPayments += 1;
-      settledVolume += amountOf.get(id) ?? 0;
+  for (const b of state.settlement.batches) {
+    if (!at(b.day, b.minute)) continue;
+    for (const line of b.merchants) {
+      settledPayments += line.captures;
+      settledVolume += line.gross;
     }
   }
   const chargebackLosses = lossesByReason(state, ledger.postings);

@@ -3,10 +3,12 @@
 // JSON. JSON never writes a raw newline, so the first newline always ends the header. The checksum
 // is over the body and catches a torn or damaged write; it is not a seal against someone who edits
 // the save on purpose, which the full schema of the state (schema/state.ts) is for. What is read
-// back is untrusted: nothing in it is ever run as code or inserted as markup (R67).
+// back is untrusted: nothing in it is ever run as code or inserted as markup (R67). The state is
+// compacted as it is written (compact.ts), so a save stays small however long the game runs (R73).
 
-import { PARAMS_VERSION } from '../params/params.ts';
+import { PARAMS, PARAMS_VERSION, type Params } from '../params/params.ts';
 import { STATE_VERSION, type GameState } from '../sim/state.ts';
+import { compactState } from './compact.ts';
 import { parseBody, validateState } from './validate.ts';
 
 export const SAVE_FORMAT = 'float.founder.save';
@@ -46,9 +48,9 @@ export interface SaveStamp {
   readonly generation: number;
 }
 
-/** The text stored for `state`. */
-export function serialiseSave(state: GameState, stamp: SaveStamp): string {
-  const body = JSON.stringify(state);
+/** The text stored for `state`, compacted under the parameters it is played with. */
+export function serialiseSave(state: GameState, stamp: SaveStamp, params: Params = PARAMS): string {
+  const body = JSON.stringify(compactState(state, params));
   const header: SaveHeader = {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,

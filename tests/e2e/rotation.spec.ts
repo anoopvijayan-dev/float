@@ -295,3 +295,38 @@ for (const view of ['3d', '2d'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+// A viewport so tall that the page cannot scroll the player's place back to the top (the page ends
+// first) must not move the place: once the viewport is back to its size, the panel reads as it did.
+// The storm above passes through such a size (753 × 1103 in the 2D desk); this is that step alone.
+test('a viewport too tall to scroll the place back to the top keeps the place for the next size, in the 2D desk (R88)', async ({ page }) => {
+  const errors = watchErrors(page);
+  const start = { width: 700, height: 820 };
+  await page.setViewportSize(start);
+  const { code } = await busyCode();
+  await startFromCode(page, '2d', code);
+  await openFromList(page, 'Authorisation queue');
+  const queue = page.getByRole('region', { name: 'Authorisation queue' });
+  const cards = queue.getByRole('article');
+  const approve = cards.nth(2).getByRole('button', { name: 'Approve' });
+  await approve.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+    (el as HTMLElement).focus({ preventScroll: true });
+    (window as unknown as { __r88Focus?: Element }).__r88Focus = el;
+  });
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await settle();
+  const before = (await readScroll(page))!;
+  const room = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.scrollTop);
+  // Taller than what lies below the place, so the page's end stops the scroll short of it.
+  await page.setViewportSize({ width: 760, height: Math.min(1200, Math.max(room + 40, 900)) });
+  await settle();
+  const tall = (await readScroll(page))!;
+  expect(tall.scrollTop, 'the tall viewport cannot reach the place').toBeLessThan(before.scrollTop);
+  await page.setViewportSize(start);
+  await settle();
+  const after = (await readScroll(page))!;
+  expect(after).toMatchObject({ panel: 'Authorisation queue', atTop: before.atTop, sameFocus: true, focusedInView: true });
+  expect(Math.abs(after.scrollTop - before.scrollTop)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
