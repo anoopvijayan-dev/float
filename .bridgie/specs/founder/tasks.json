@@ -995,12 +995,12 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "verify",
+      "status": "blocked",
       "attempts": 3,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T29",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-50/evidence.json",
-      "escalation": "attempt 2 of 3 fail: specified:5 fail (npm run test:unit); major: This change breaks R73 (a save stays under 512 KB for at least 180 business days). The default build (onboarding on) now lets the book grow to maxMerchants=8, and with onboarding off, applications are pre-approved up to the same cap. A 180-day save then reaches about 1.18-1.53 MB, 2.3-2.9x the limit. Compaction still keeps per-merchant-per-day postings, in-window payments, every chargeback and every appliedCommandId. The runner's unit tier fails on this. The defect is not an accepted known limitation: the producer disclosed it but left it for an owner decision. at src/params/params.ts:525; reviewer verdict fail | the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-51/evidence.json",
+      "escalation": "blocked after 3 attempts. Last verdict fail: R44 not_proven (Per-station backlog: stations.ts stationsBacklog adds applications, desk.ts applicationsBacklogText, board.ts backlogOf applications. onboarding.e2e.ts checks 'Nothing waiting.' then '1 waiting; first withdrawn Day 5 · 17:00.' (passed on 3 projects). Growth until one person cannot clear a day (stations.ts dailyWorkload/beyondOnePerson) is proven only by onboarding.work.test.ts in the unit tier. The runner's unit row (specified-5) failed, so no passing row proves the growth half.); R47 not_proven (roles.ts roleOpen, hiring.ts drawSlate (2-3 underwriters), stations/applications.ts APPLICATIONS_WORK through work.ts STATION_WORK, rules.ts STATION_SIGNALS.applications. hiring.e2e.ts:29 passed on 3 projects and checks 2-3 underwriter candidates. Queue work at daily capacity, payroll and rule signals are proven only by the unit test onboarding.underwriter.test.ts, and the unit row failed.); specified:5 fail (npm run test:unit); blocker: This change breaks R73 (a save stays under 512 KB for 180 business days), and the runner's unit tier fails on it. With maxMerchants=8, a 180-day save is 597,620-638,766 bytes (114-122% of 512 KB), with onboarding on and off, despite the coarser compaction in src/save/compact.ts. The owner's 2026-12-08 decision requires tests/sim/onboarding.size.test.ts to pass with margin. This is not an accepted known limitation. at src/params/params.ts:525; major: The in-window detail compaction must keep by design (P15) is 84-87% of 512 KB on its own with 8 merchants, so folding old days cannot meet R73 together with the cap. An owner or design decision is needed: fold settled in-window payments (this changes P15), a compact save encoding (format 3), or a requirement change. Unreleased fixed-reserve holds and bank.reviews also grow without bound and are never folded. at src/save/compact.ts:1; reviewer verdict fail"
     },
     {
       "id": "T30",

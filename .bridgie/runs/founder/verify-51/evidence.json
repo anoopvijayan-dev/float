@@ -1,0 +1,99 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "src/sim/onboarding.ts drawApplication/approveApplication/declineApplication. Signals: type and risk category, months trading, website and stock check, director check, expected monthly volume and average ticket, shown by src/ui/panels/applications.ts applicationRow. Approval takes a reserve picked from params.reserves.choices and sets firstPaymentDay=day+1. core.ts approveApplication/declineApplication handlers check keys strictly. Runner proof: behavioural-7.log lines 69, 237, 404: tests/sim/onboarding.e2e.ts:27 passed on desktop, phone and iphone-webkit. It covers every signal term, reserve choice, a double-click approve applying once, the merchant on the books with the picked reserve, and a decline by the D key.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "Per-station backlog: stations.ts stationsBacklog adds applications, desk.ts applicationsBacklogText, board.ts backlogOf applications. onboarding.e2e.ts checks 'Nothing waiting.' then '1 waiting; first withdrawn Day 5 · 17:00.' (passed on 3 projects). Growth until one person cannot clear a day (stations.ts dailyWorkload/beyondOnePerson) is proven only by onboarding.work.test.ts in the unit tier. The runner's unit row (specified-5) failed, so no passing row proves the growth half.",
+      "result": "not_proven",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "roles.ts roleOpen, hiring.ts drawSlate (2-3 underwriters), stations/applications.ts APPLICATIONS_WORK through work.ts STATION_WORK, rules.ts STATION_SIGNALS.applications. hiring.e2e.ts:29 passed on 3 projects and checks 2-3 underwriter candidates. Queue work at daily capacity, payroll and rule signals are proven only by the unit test onboarding.underwriter.test.ts, and the unit row failed.",
+      "result": "not_proven",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-51/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "src/params/params.ts",
+      "line": 525,
+      "criterion": "R73",
+      "claim": "This change breaks R73 (a save stays under 512 KB for 180 business days), and the runner's unit tier fails on it. With maxMerchants=8, a 180-day save is 597,620-638,766 bytes (114-122% of 512 KB), with onboarding on and off, despite the coarser compaction in src/save/compact.ts. The owner's 2026-12-08 decision requires tests/sim/onboarding.size.test.ts to pass with margin. This is not an accepted known limitation.",
+      "repro": "npm run test:unit -> specified-5.log: tests/sim/onboarding.size.test.ts 7 failed (e.g. seed 1, onboarding on, approving every payment: 638766 bytes, 121.8%). Test Files 1 failed | 132 passed."
+    },
+    {
+      "severity": "major",
+      "file": "src/save/compact.ts",
+      "line": 1,
+      "criterion": "R73",
+      "claim": "The in-window detail compaction must keep by design (P15) is 84-87% of 512 KB on its own with 8 merchants, so folding old days cannot meet R73 together with the cap. An owner or design decision is needed: fold settled in-window payments (this changes P15), a compact save encoding (format 3), or a requirement change. Unreleased fixed-reserve holds and bank.reviews also grow without bound and are never folded.",
+      "repro": "In the claim's floor probe at seed 1, approve-all, onboarding on: total 638663 B, in-window detail 456430 B (87.1%). In compact.ts, foldHolds keeps unreleased fixed holds and nothing folds bank.reviews."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 40,
+  "next_id": 41,
   "decisions": [
     {
       "id": "D1",
@@ -1122,6 +1122,26 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D40",
+      "type": "unblock",
+      "task": "T29",
+      "raised_by": null,
+      "context": "Task T29 \"Merchant onboarding (non-core flag): applications with risk signals, approve with reserve setting or decline, next-day start, pre-approved arrivals when off; work volume growing with merchants and backlog per station; underwriter role and its rule signals\" is blocked after 3 attempts. Last verdict fail: R44 not_proven (Per-station backlog: stations.ts stationsBacklog adds applications, desk.ts applicationsBacklogText, board.ts backlogOf applications. onboarding.e2e.ts checks 'Nothing waiting.' then '1 waiting; first withdrawn Day 5 · 17:00.' (passed on 3 projects). Growth until one person cannot clear a day (stations.ts dailyWorkload/beyondOnePerson) is proven only by onboarding.work.test.ts in the unit tier. The runner's unit row (specified-5) failed, so no passing row proves the growth half.); R47 not_proven (roles.ts roleOpen, hiring.ts drawSlate (2-3 underwriters), stations/applications.ts APPLICATIONS_WORK through work.ts STATION_WORK, rules.ts STATION_SIGNALS.applications. hiring.e2e.ts:29 passed on 3 projects and checks 2-3 underwriter candidates. Queue work at daily capacity, payroll and rule signals are proven only by the unit test onboarding.underwriter.test.ts, and the unit row failed.); specified:5 fail (npm run test:unit); blocker: This change breaks R73 (a save stays under 512 KB for 180 business days), and the runner's unit tier fails on it. With maxMerchants=8, a 180-day save is 597,620-638,766 bytes (114-122% of 512 KB), with onboarding on and off, despite the coarser compaction in src/save/compact.ts. The owner's 2026-12-08 decision requires tests/sim/onboarding.size.test.ts to pass with margin. This is not an accepted known limitation. at src/params/params.ts:525; major: The in-window detail compaction must keep by design (P15) is 84-87% of 512 KB on its own with 8 merchants, so folding old days cannot meet R73 together with the cap. An owner or design decision is needed: fold settled in-window payments (this changes P15), a compact save encoding (format 3), or a requirement change. Unreleased fixed-reserve holds and bank.reviews also grow without bound and are never folded. at src/save/compact.ts:1; reviewer verdict fail",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-08T21:29:28.630Z"
     }
   ]
 }
