@@ -995,12 +995,12 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T29",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-49/evidence.json",
+      "escalation": "attempt 1 of 3 fail: major: The change adds a top-level `onboarding` field to every saved state but keeps STATE_VERSION and SAVE_VERSION at 1. The previous build's strict schema refuses unknown keys, so after a revert of T29 it reads every save this build wrote as corrupt ('wrong shape'), not as a newer-version save. The R70 path (leave the save untouched and start a new game in a separate slot) never triggers. The old build falls to the R68 unreadable path and offers a new game, which overwrites the slots. This breaks design.md:276 ('Bad build: revert to the previous build commit. Saves written by the newer build are kept untouched (R70)'). The producer disclosed it but left it unfixed, and it is not an accepted known limitation. at src/save/schema/state.ts:430; reviewer verdict fail"
     },
     {
       "id": "T30",
