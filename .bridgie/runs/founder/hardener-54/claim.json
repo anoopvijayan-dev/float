@@ -1,0 +1,52 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "GAP (R73, blocking): the reworked compaction (weekly folds, folded chargebacks, last 1000 command ids) still leaves a 180-day save with a full book of 8 merchants at 114-122% of the 512 KB limit. All 7 cases in tests/sim/onboarding.size.test.ts fail, with onboarding on and off, so the runner's unit tier fails. This is reproduced, not fixed.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.size.test.ts",
+      "proof_output": "7 failed (7). seed1 on: 605616 B (115.5%); seed2 on: 603777 (115.2%); seed4 on: 597620 (114.0%); seed1 on approve-all: 638766 (121.8%); seed4 on approve-all: 618983 (118.1%); seed1 off: 606307 (115.6%); seed3 off approve-all: 613900 (117.1%). Bound is 393216 (3/4 of 512 KB)."
+    },
+    {
+      "text": "Why more folding of old days cannot close the gap: the detail the design and P15 require a save to keep alone exceeds the test's 3/4 margin. That detail is the payments still inside the 12-day chargeback window and their capture, settlement, payout and hold postings, batches, holds and chargebacks after the fold horizon. With 8 merchants it is 84-87% of the limit on its own. Everything older than the horizon is 166-182 KB: postings named by kept batches, fixed-reserve holds that are never released, 60 bank reviews, assessments and command ids. Folding all of it to zero would still leave every case above 393216 B, and the approve-all case at 87% of the raw limit. I ran a throwaway probe (written into tests/sim, run, then deleted; it is not committed). It measured the compacted state split at foldThroughDay.",
+      "proof_cmd": "temporary vitest probe tests/sim/zz-floor.test.ts (deleted after the run); output in /tmp/h54/floor.txt",
+      "proof_output": "seed 1 approveAll false onboarding true: total 605513 (115.5%), in-window detail 439785 (83.9%), older residue 165728\nseed 1 approveAll true onboarding true: total 638663 (121.8%), in-window detail 456430 (87.1%), older residue 182233\nseed 3 approveAll true onboarding false: total 613797 (117.1%), in-window detail 448112 (85.5%), older residue 165685\nSeed-1 breakdown: payments 194534 B (460 items in days 161-181, ~404 B each); postings after the horizon 188873 B (444 of the 1009 postings are captures); batches after the horizon 29292; holds after the horizon 15449; fixed-reserve holds before the horizon 63 (11668 B, they grow with days); bank.reviews 19864 B (60, they grow with days)."
+    },
+    {
+      "text": "Everything else in the unit tier passes: the onboarding unit, underwriter, work, save/migration and compaction tests, the sweeps, and the existing R73 compaction tests with the 2-merchant book.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  1 failed | 132 passed (133); Tests  7 failed | 2001 passed (2008). The only failures are the 7 in tests/sim/onboarding.size.test.ts."
+    },
+    {
+      "text": "Seeded sweep, already in the diff and re-run (seed 20261208, 100 games of 22 days, 50405 steps). It checks applications, merchants, profiles (recomputed independently with half-up rounding and the 100% cap), the first-payment day, withdrawal, the merchant cap, the trial balance, save and reload, and switching onboarding off part-way. All of these hold, and every path was reached.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.sweep.test.ts --reporter=verbose",
+      "proof_output": "onboarding sweep seed 20261208: {\"approved\":366,\"declined\":211,\"withdrawn\":77,\"preApproved\":266,\"staffDecided\":30,\"reloads\":46,\"switchedOff\":15,\"steps\":50405} ✓"
+    },
+    {
+      "text": "Two writers (R72): two tab savers share one storage, approve and decline the same application, and are run through every interleaving of claim and save (24 orders). The game that loads next is always one tab's whole game: an application is never approved without its merchant, and a merchant never appears without its approval. This is in-process with a memory storage. The cross-process browser race is tabs.spec.ts:345 (e2e tier, not re-run here).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.twotab.test.ts --reporter=verbose",
+      "proof_output": "two-tab onboarding: 24 orders, outcomes approved, declined, pending ✓"
+    },
+    {
+      "text": "Idempotency (R21): repeating an approveApplication command with the same id changes nothing and gives commandIgnored. The panel reuses one command per (application, decision, reserve). Compaction keeps the latest 1000 ids, and a kept id is still refused.",
+      "proof_cmd": "npm run test:unit (tests/sim/onboarding.test.ts 'applies a repeated command once (R21)'; tests/save/compact.test.ts 'keeps the latest KEEP_COMMAND_IDS applied command ids')",
+      "proof_output": "passed in the unit tier (2001 passed)"
+    },
+    {
+      "text": "Migration and rollback: format 1 saves migrate to format 2 in memory. Only stateVersion changes, and a body that already holds onboarding is refused. A pre-onboarding build sees a format 2 save as newer, leaves its main slots and meta byte-identical, and plays in separate slots (R70). Turning the onboarding flag off pre-approves pending applications and moves underwriters to the authorisation queue.",
+      "proof_cmd": "npm run test:unit (tests/sim/onboarding.save.test.ts, tests/save/migrate*.test.ts, tests/sim/onboarding.underwriter.test.ts) and npm run test:contracts",
+      "proof_output": "unit: passed; contracts: Test Files 1 passed, Tests 4 passed"
+    },
+    {
+      "text": "Authorisation on new entry points: not applicable. There is no server, API or account (design: Security notes). The new commands, approveApplication and declineApplication, check strictly for unknown keys, the application id and a reserve setting from the allowed choices. Save input goes through the strict schema, which refuses unknown keys in an application.",
+      "proof_cmd": "npm run test:unit (tests/sim/onboarding.test.ts 'refuses an unknown or already decided application, a bad reserve and a bad payload'; 'refuses an application with an unknown key or a bad check')",
+      "proof_output": "passed in the unit tier"
+    },
+    {
+      "text": "Lint and typecheck are clean.",
+      "proof_cmd": "npm run typecheck && npm run lint",
+      "proof_output": "tsc --noEmit: no output; eslint .: no output"
+    }
+  ],
+  "files_changed": [],
+  "notes": "STOP for owner: R73 cannot be met by folding old days harder. With maxMerchants=8, the in-window detail the design keeps on purpose is 84-87% of 512 KB on its own. That is the 'open payments still inside their window' (design: Data changes, save contents) and P15's kept open-window payments, plus their postings, batches and holds over windowDays=12. The 2026-12-08 decision (keep cap 8, keep 512 KB, make compaction coarser) therefore cannot pass tests/sim/onboarding.size.test.ts at its 3/4 margin. At best, with all old residue folded away, it gets to about 84-87% of the raw limit. I changed no code: each fix below needs a design decision, and this is the last attempt. Options for the owner: (a) fold settled in-window payments that no scheduled chargeback, refund, escalation or incident names into batch totals. This changes P15 and the design's save contents, and the compact.sweep and compact.code tests that assert every open-window payment is kept. Payments plus captures are about 65% of the save. (b) Store the save body in a compact encoding: short keys or columnar payments and postings, or compression like the save code. That is a save-format change (format 3 plus a migration). (c) Change a requirement: a lower merchant cap, a shorter windowDays, or a relaxed R73 or test margin (each was ruled out on 2026-12-08). Secondary growth that grows with days and needs folding whatever is chosen: fixed-reserve holds and their postings (never released; 63 holds, about 12 KB before the horizon at day 181), bank.reviews (one every 3 days, about 20 KB), and postings named by kept batches. Small inaccuracy: the onboarding.size.test.ts header says postings fold 'per merchant per week', but compact.ts folds all merchants together each week."
+}
