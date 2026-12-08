@@ -927,12 +927,12 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "blocked",
+      "status": "failed",
       "attempts": 4,
-      "max_attempts": 4,
+      "max_attempts": 5,
       "branch": "bridgie-task/founder/T27",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-45/evidence.json",
-      "escalation": "blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e)"
+      "escalation": "blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e) | guidance: Keep the R73 work, which passed. Make tests/e2e/rotation.spec.ts:239 (desktop, 2D desk resize storm, R88/P16) reliable by fixing its cause in the game or the test, never by skipping, retrying or loosening it; it failed in every verify since T26. And keep who ran each settlement batch through compaction, so after Continue the event feed still names the settlement analyst who ran a folded batch rather than 'you' (R57). Leave no symlink or node_modules copy under .bridgie/."
     },
     {
       "id": "T28",

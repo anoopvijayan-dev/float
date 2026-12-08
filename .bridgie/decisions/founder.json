@@ -1080,13 +1080,20 @@
         "kill task"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
-      "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-12-07T22:04:45.256Z"
+      "status": "answered",
+      "answer": "retry with guidance",
+      "free_text": "Keep the R73 work, which passed. Make tests/e2e/rotation.spec.ts:239 (desktop, 2D desk resize storm, R88/P16) reliable by fixing its cause in the game or the test, never by skipping, retrying or loosening it; it failed in every verify since T26. And keep who ran each settlement batch through compaction, so after Continue the event feed still names the settlement analyst who ran a folded batch rather than 'you' (R57). Leave no symlink or node_modules copy under .bridgie/.",
+      "decided_by": "anoop",
+      "decided_at": "2026-12-08T08:41:01.183Z",
+      "effect": "task T27 gets one more attempt",
+      "created_at": "2026-12-07T22:04:45.256Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     }
   ]
 }
