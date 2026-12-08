@@ -33,13 +33,14 @@ if (fromSave === '1') {
 }
 const runner = longRunner(seed, PARAMS, { hire: false }, start);
 const tab = createTabSaver(storage, createSaver(storage, BUILD_ID, currentPosition(storage)));
-const log: { day: number; saved: boolean; status: string; at: number }[] = [];
+// `at` is when a save starts, `done` when it has returned (a claim has then been written).
+const log: { day: number; saved: boolean; status: string; at: number; done: number }[] = [];
 let claimed = false;
 for (let day = runner.state.clock.day + 1; day <= Number(untilText); day++) {
   const s = runner.until(day);
   const at = Date.now();
   const saved = claimed ? tab.save(s) : tab.claim(s);
   claimed = true;
-  log.push({ day: s.clock.day, saved, status: tab.status, at });
+  log.push({ day: s.clock.day, saved, status: tab.status, at, done: Date.now() });
 }
 writeFileSync(out, JSON.stringify({ log, day: runner.state.clock.day, balances: Object.fromEntries(balances(runner.state.ledger)) }));

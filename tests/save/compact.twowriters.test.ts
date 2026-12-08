@@ -27,7 +27,7 @@ function writer(args: string[], delayMs: number): Promise<void> {
 }
 
 interface Out {
-  log: { day: number; saved: boolean; status: string; at: number }[];
+  log: { day: number; saved: boolean; status: string; at: number; done: number }[];
   day: number;
   balances: Record<string, number>;
 }
@@ -65,8 +65,12 @@ describe('two processes saving compacted long games into one store', () => {
         // The writers settle on one: when their runs overlapped, the other ends superseded and stopped.
         // (Between a tab's check of the meta record and its write there is no lock, so both can write
         // for a moment around the second claim: T26's residual race, which this does not pin down.)
+        // A save the other writer started after the owner's first claim had been written must find it and stop.
+        // (Timed from when the claim returned: one started while the claim was still being written can
+        // land first, which is T26's residual race, not a stale writer; hardener-49 saw this measured from
+        // the claim's start fail 1 run in 7 under a loaded unit tier.)
         const other = owner === a ? b : a;
-        const overlapped = (other.log.at(-1)?.at ?? 0) > (owner?.log[0].at ?? 0);
+        const overlapped = (other.log.at(-1)?.at ?? 0) > (owner?.log[0].done ?? Infinity);
         if (overlapped) expect(other.log.at(-1)?.status).toBe('other-tab');
       } finally {
         rmSync(root, { recursive: true, force: true });

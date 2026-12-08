@@ -263,11 +263,12 @@ describe('compaction’s boundaries, on crafted records', () => {
     expect([a.id, b.id, d.id].map((id) => kept.has(id))).toEqual([true, true, true]);
   });
 
-  it('folds a refund that has settled on or before the horizon, and keeps one after it or still to settle', () => {
-    const p = RUN.payments.items.find((x) => x.status === 'captured') as Payment;
-    const refund = (id: string, day: number, batchId: string | null) => ({ id, paymentId: p.id, merchantId: p.merchantId, amount: 1, day, minute: 600, postingId: 'p1', batchId });
-    const state: GameState = { ...RUN, refunds: { ...RUN.refunds, items: [refund('r-at', H, 'batch-1'), refund('r-after', H + 1, 'batch-1'), refund('r-open', H, null)] } };
-    expect(compactState(state, PARAMS).refunds.items.map((r) => r.id)).toEqual(['r-after', 'r-open']);
+  it('folds a refund that has settled on or before the horizon, and keeps one after it, still to settle, or on a payment that stays', () => {
+    // Each on its own payment, which folds once nothing names it; a refund on a payment that stays, stays.
+    const [p, q, r, k] = RUN.payments.items.filter((x) => x.status === 'captured' && x.decision !== null && x.decision.day <= H && !RUN.disputes.items.some((c) => c.paymentId === x.id));
+    const refund = (id: string, on: Payment, day: number, batchId: string | null) => ({ id, paymentId: on.id, merchantId: on.merchantId, amount: 1, day, minute: 600, postingId: 'p1', batchId });
+    const state: GameState = { ...RUN, refunds: { ...RUN.refunds, items: [refund('r-at', p, H, 'batch-1'), refund('r-after', q, H + 1, 'batch-1'), refund('r-open', r, H, null), refund('r-kept', k, H, 'batch-1'), refund('r-kept-open', k, H, null)] } };
+    expect(compactState(state, PARAMS).refunds.items.map((x) => x.id)).toEqual(['r-after', 'r-open', 'r-kept', 'r-kept-open']);
   });
 
   it('folds a hold released on the horizon, keeps one released the day after or never, and drops the uses of a folded hold', () => {
@@ -319,20 +320,22 @@ describe('compaction’s boundaries, on crafted records', () => {
     expect(c.bank.assessments).toEqual([old.at(-1)]);
   });
 
-  it('carries batches forward as run by whoever ran the last of them, with one line per merchant in merchant order, in whatever order their lines were', () => {
+  it('carries forward the batches nothing names as run by whoever ran the last of them, with one line per merchant in merchant order, in whatever order their lines were', () => {
     const folding = RUN.settlement.batches.filter((b) => b.day <= H);
     const shuffled = (s: GameState, by: (b: SettlementBatch) => Holder): GameState => ({
       ...s,
       settlement: { ...s.settlement, batches: s.settlement.batches.map((b) => (folding.includes(b) ? { ...b, by: by(b), merchants: [...b.merchants].reverse() } : b)) },
     });
     const unnamed: GameState = { ...RUN, reserves: { ...RUN.reserves, holds: [], uses: [] }, bank: { ...RUN.bank, assessments: [] }, disputes: { ...RUN.disputes, items: [] } };
+    // More than KEEP_LAST_BATCHES batches come after the horizon, so the last before it is the last to fold.
+    expect(RUN.settlement.batches.length - folding.length).toBeGreaterThan(KEEP_LAST_BATCHES);
+    const paid = folding.filter((b) => b.paidDay !== null);
     for (const [last, others] of [['staff-1', 'player'], ['player', 'staff-1']] as const) {
-      // More than KEEP_LAST_BATCHES batches come after the horizon, so the last before it is the last to fold.
-      expect(RUN.settlement.batches.length - folding.length).toBeGreaterThan(KEEP_LAST_BATCHES);
-      const lastId = folding.filter((b) => b.paidDay !== null).at(-1)?.id;
+      const lastId = paid.at(-1)?.id;
       const c = compactState(shuffled(unnamed, (b) => (b.id === lastId ? last : others)), PARAMS).settlement.batches;
       const carried = c.filter((b) => b.paymentIds.length === 0);
       expect(carried).toHaveLength(1);
+      // Nothing names these batches, so a staff member's are carried too, as run by whoever ran the last.
       expect(carried[0].id).toBe(lastId);
       expect(carried[0].by).toBe(last);
       const merchants = carried[0].merchants.map((l) => l.merchantId);
@@ -366,6 +369,31 @@ describe('compaction’s boundaries, on crafted records', () => {
     expect(compactState(c, PARAMS)).toEqual(c);
     const read = readSave(serialiseSave(c, { build: 'b', generation: 1 }));
     expect(read.ok && read.state).toEqual(c);
+  });
+
+  it('keeps a folded batch a staff member ran that holds a kept payment as itself, with every line, so the feed tells the run as it was (R57)', () => {
+    const folding = RUN.settlement.batches.filter((b) => b.day <= H && b.paidDay !== null);
+    const target = folding.find((b) => b.merchants.length > 1 && b.paymentIds.length > 1) as SettlementBatch;
+    const stay = RUN.payments.items.find((p) => target.paymentIds.includes(p.id)) as Payment;
+    const state: GameState = {
+      ...RUN,
+      settlement: { ...RUN.settlement, batches: RUN.settlement.batches.map((b) => (b === target ? { ...b, by: 'staff-1' } : b)) },
+      work: { ...RUN.work, escalations: [{ id: 'esc-1', decisionId: 'dec-1', staffId: 'staff-1', station: 'authorisation', itemId: stay.id, day: H, minute: 600, deadlineDay: H, deadlineMinute: 1020 }] },
+    };
+    const c = compactState(state, PARAMS);
+    const now = c.settlement.batches.find((b) => b.id === target.id) as SettlementBatch;
+    const keptHere = target.paymentIds.filter((id) => c.payments.items.some((p) => p.id === id));
+    expect(keptHere).toContain(stay.id);
+    expect(keptHere.length).toBeLessThan(target.paymentIds.length);
+    const stays = new Set(c.payments.items.filter((p) => keptHere.includes(p.id)).map((p) => p.merchantId));
+    expect(now).toEqual({ ...target, by: 'staff-1', paymentIds: keptHere, merchants: target.merchants.map((l) => (stays.has(l.merchantId) ? l : { ...l, postingId: null, holdId: null })) });
+    // The feed tells the run as it did: every capture it settled and every payout.
+    const run = moneyCauses(c, PARAMS.clock).find((x) => x.key === `${target.id}:run`);
+    if (run?.kind !== 'staffSettlement') throw new Error('no run entry');
+    expect(run.batch.merchants.reduce((n, l) => n + l.captures, 0)).toBe(target.paymentIds.length);
+    expect(run.batch.merchants.reduce((n, l) => n + l.payout, 0)).toBe(target.merchants.reduce((n, l) => n + l.payout, 0));
+    expect(merchantTotals(c.settlement.batches)).toEqual(merchantTotals(state.settlement.batches));
+    expect(compactState(c, PARAMS)).toStrictEqual(c);
   });
 
   it('keeps the feed naming who ran each batch a kept hold, release or top-up came from (R57)', () => {
@@ -554,7 +582,8 @@ describe('a compacted save tells the same story of every payment it keeps (R58)'
         expect(withheld(c, after), p.id).toBe(withheld(state, before));
       }
       expect(settlementModel(c, PARAMS)).toEqual(settlementModel(state, PARAMS));
-      const carried = c.settlement.batches.filter((b) => b.paymentIds.length === 0 && b.day <= H);
+      // The carried batch: no payment of its own, and no line with a settlement posting (a batch kept for a refund has one).
+      const carried = c.settlement.batches.filter((b) => b.paymentIds.length === 0 && b.day <= H && b.merchants.length > 0 && b.merchants.every((l) => l.postingId === null));
       expect(carried).toHaveLength(1);
       expect(JSON.stringify(settlementModel({ ...c, settlement: { ...c.settlement, batches: carried } }, PARAMS))).not.toContain('withheld');
     });
