@@ -1,0 +1,75 @@
+{
+  "task": "T27",
+  "criteria": [
+    {
+      "id": "R73",
+      "tier": "adversarial",
+      "check": "serialiseSave compacts on every write (src/save/serialise.ts:52). compactState (src/save/compact.ts) folds detail older than foldThroughDay = day-1-max(window, collateral volume days, monitoring period) into totals. The reviewer-46 defect is fixed: in foldBatches, `if (folding.length === 0) continue;` comes before any line is added to `lines` or any trimmed copy is made, so when no batch folds whole, a foldable batch that keeps a payment or refund stays whole with every merchant line, paymentIds and posting, and nothing is carried. lines is now only filled when folding is non-empty, so `last` is always defined whenever lines exist and no line can be dropped. Staff-run ownLines batches keep every line, and ranBy batches have their lines carried into `last`. A batch kept whole names payments that have folded. Its consumers handle that: paymentTrails (explain.ts:108-112) skips a missing payment, unsettledCaptures reads payments, and bank periodRatio counts paymentIds only for in-period days, which are never folded. The schema and trialRun accept it (compact.sweep reads back and trial-runs day 14/15 saves). 180-day size: compact.test.ts R73 block (seeds 1,2,4,6,9,10 across 4 styles, under 512 KB and under 0.85x/0.5x of it) and compact.sweep day 181. These are under the unit include tests/**/*.test.ts (vitest.config.ts:9). There are 125 test files, 1 of them contracts, and the runner's unit tier ran and passed 124 files with 1829 tests (specified-5.log).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-47/specified-5.log"
+    },
+    {
+      "id": "P15",
+      "tier": "adversarial",
+      "check": "foldPostings (src/sim/ledger.ts) replaces each same-day group with its per-account net and leaves a group alone when it nets to zero or would overflow, so balances are preserved. dailyGroups (compact.ts) never folds a posting named by any kept text, including the settlement and hold postings of a batch kept whole. Open chargeback windows: foldThroughDay is past every window, foldPayments keeps any payment that a scheduled or not-done chargeback, refund, escalation, incident or story names, and disputes is untouched (compact.sweep asserts c.disputes toBe s.disputes and that every open-window payment is kept as the same object). Tests in the passing unit tier: compact.ledger (seeded random ledgers), compact.allkept (6 seeds at the first fold day, the crafted every-batch-kept case, and continue equals uninterrupted), compact.probe (3510 cases with independent per-merchant 11-field totals, latest payout posting, balances, named postings present, idempotence, and freed-escalation settlement equality), compact.sweep, compact.resave and core.properties P7 with compaction.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-47/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-47/behavioural-7.log"
+    }
+  ],
+  "findings": [],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
