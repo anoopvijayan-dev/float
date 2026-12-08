@@ -1,0 +1,85 @@
+{
+  "task": "T28",
+  "criteria": [
+    {
+      "id": "R83",
+      "tier": "adversarial",
+      "check": "The boundary is installed first thing in boot (src/main.ts:96-107, watchUnhandled in src/app/errors.ts:118-141). It catches window 'error' and 'unhandledrejection' once. On a crash it stops the loop, the 3D view, its canvas and the pointer lock (main.ts:448-462). It also blocks every later save (main.ts:199 `!crashed &&`), the loop restart (main.ts:250) and syncView (main.ts:399). showCrash (main.ts:556-570) replaces #app with createCrashScreen (src/ui/crash.ts). Reload from last save sets the one-shot sessionStorage mark (errors.ts:144-162) and reloads; boot then calls continueGame on the stored save (main.ts:547). With no save, the button says Start again. The report is reportText (errors.ts:100-102) and holds only the error (errorText: guarded, at most 2000 chars and 8 frames), BUILD_ID, browserOf(UA) (name and version only) and the seed (store.state.seed, main.ts:137). Copy uses the clipboard and falls back to selecting the text by hand. It never shares and makes no network call. All values are set as text. Proof from the runner: behavioural-7.log lines 33-39, 200-206 and 365-371 show all 7 crash.spec.ts tests passing on desktop, phone and iphone-webkit. They cover the error and the rejection, the report's exact lines, no user agent or company name in it, zero requests after the crash, no save written after the crash, reload into the saved game, the mark used up, the no-save path, the 3D view torn down with the screen topmost, two tabs, and a hostile Proxy. The unit tier (specified-5: 126 files and 1872 tests passed, including tests/app/errors.test.ts and tests/ui/crash.test.ts) covers the parsing sweeps and the screen.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-48/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-48/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/app/errors.ts",
+      "line": 127,
+      "criterion": "R83",
+      "claim": "Every window error stops the game, including errors that are not the game's. A muted cross-origin 'Script error.' (error null) is treated as a crash, and the unit test 'takes the message when the browser gives no error object' pins that. No game script can produce such an error: the CSP allows only self, and the bundle is loaded same-origin. So these errors come only from code the browser or host injects into the page, such as an in-app browser's injected scripts or a main-world extension. With this code, any of them ends a healthy game, loses up to 60 s of play since the last save, and shows the crash screen, which is wider than R83's 'an unhandled error stops the game'. The ErrorEvent's filename is not checked against the site's origin either.",
+      "repro": "In the production build, in play, have a main-world script from another origin throw (e.g. a Chrome extension content script with world:'MAIN' that runs setTimeout(()=>{throw 1})). window receives ErrorEvent{message:'Script error.', error:null}. onError calls crash('Script error.'), the game stops and the crash screen shows, although no game code failed."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 547,
+      "criterion": "R83",
+      "claim": "A save that crashes the game when it loads gives a recovery loop with no way out from the screen. Reload from last save sets the resume mark (main.ts:564), and boot goes straight back into the same save (main.ts:547), which crashes again. The screen never offers the title screen or a new game while a save exists (crash.ts:52 shows 'Start again' only when lastSave is null). The only escape is a manual browser reload, which many in-app browsers hide. The producer's notes raise this, but the owner has not accepted it as a limitation.",
+      "repro": "Store a schema-valid save whose continued play throws on the first frame (e.g. any state that makes a desk.update formatter throw). Crash, press 'Reload from last save', and the crash screen returns. Repeat: it returns every time, and the screen offers no other action."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

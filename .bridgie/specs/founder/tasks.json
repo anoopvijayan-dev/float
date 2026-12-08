@@ -956,12 +956,19 @@
         "src/ui/crash.ts",
         "tests/e2e/crash.spec.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T28",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-48/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-08T15:33:57.137Z"
+      }
     },
     {
       "id": "T29",
