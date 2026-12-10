@@ -1162,13 +1162,20 @@
         "kill task"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
-      "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-12-10T10:15:24.728Z"
+      "status": "answered",
+      "answer": "retry with guidance",
+      "free_text": "Owner's decision: keep the compressed save as built (17-20% of 512 KB). Fix only the iPhone double-tap bug: on iphone-webkit, a double tap on 'Take Authorisation queue back' in the incident panel opens the Ledger, because the new 'Move ... to Merchant applications' response shifts the layout and the first tap closes the incident and re-renders, so the second tap lands on a control that moved under the finger. A double tap must change the game once and never act on a different control (R21); tests/sim/incidents.e2e.ts:92 must pass on desktop, phone and iphone-webkit. The phone landscape stick-walk test (tests/e2e/touch.spec.ts:240) also failed in reviewer-31 before this change, so treat it as an existing timing flake: re-run it and do not change gameplay for it. Accepted known limitation for now: unreleased fixed-reserve holds are not yet folded past the fold horizon (saves stay well under the limit); leave the it.fails pin in tests/sim/onboarding.pack.sweep.test.ts and do not spend this attempt on it.",
+      "decided_by": "anoop",
+      "decided_at": "2026-12-10T11:08:21.078Z",
+      "effect": "task T29 gets one more attempt",
+      "created_at": "2026-12-10T10:15:24.728Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     }
   ]
 }
