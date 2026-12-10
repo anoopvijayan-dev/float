@@ -209,3 +209,60 @@ test('after a response, only a second tap on the same spot within the moment is 
   await page.keyboard.press('Enter');
   expect(await log()).toEqual(['dispatch', followed(p)]);
 });
+
+test('two real touch taps in quick succession on any incident response change the game once and act on no other control (R21, R53)', async ({ page }, info) => {
+  test.skip(!info.project.use.hasTouch, 'touch taps need a touch profile');
+  test.setTimeout(120_000);
+  const state = start();
+  const failures: string[] = [];
+  let cases = 0;
+  for (let k = 0; ; k++) {
+    // The game's own viewport (index.html), as a phone reads it.
+    await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><main id="app"></main>');
+    await page.addScriptTag({ content: bundle });
+    const box = await page.evaluate(
+      ({ state, k }) => {
+        type Panel = { element: HTMLElement; setOpen(o: boolean): void; update(s: unknown): void };
+        type Api = { PARAMS: unknown; applyCommand(s: unknown, c: unknown, p: unknown): { state: unknown }; createIncidentsPanel(d: Document, p: unknown, a: object): Panel };
+        const api = (window as unknown as { IncidentTapUnderTest: Api }).IncidentTapUnderTest;
+        const w = window as unknown as { log: string[] };
+        w.log = [];
+        let current: unknown = state;
+        let n = 0;
+        const sheet = document.createElement('div');
+        sheet.style.cssText = 'height:320px;overflow:auto;width:360px;font:16px/1.4 sans-serif';
+        const panel: Panel = api.createIncidentsPanel(document, api.PARAMS, {
+          command: (type: string, payload: unknown) => ({ id: `cmd-${++n}`, type, payload }),
+          dispatch: (c: { id: string; type: string }) => {
+            w.log.push(`dispatch ${c.type}`);
+            current = api.applyCommand(current, c, api.PARAMS).state;
+            panel.update(current);
+          },
+          openRules: (id: string) => w.log.push(`rules ${id}`),
+          openHiring: () => w.log.push('hiring'),
+          onFollow: (id: string) => w.log.push(`follow ${id}`),
+        });
+        sheet.append(panel.element);
+        document.getElementById('app')!.replaceChildren(sheet);
+        panel.update(current);
+        panel.setOpen(true);
+        const button = [...panel.element.querySelectorAll('[role="group"] button:not([disabled])')][k] as HTMLButtonElement | undefined;
+        if (button === undefined) return null;
+        button.scrollIntoView({ block: 'start' });
+        const r = button.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, label: button.textContent ?? '' };
+      },
+      { state, k },
+    );
+    if (box === null) break;
+    await page.touchscreen.tap(box.x, box.y);
+    await page.touchscreen.tap(box.x, box.y);
+    const log = await page.evaluate(() => (window as unknown as { log: string[] }).log);
+    const expected = box.label.startsWith('Edit ') ? 1 : box.label === 'Hire more help' ? 1 : 0;
+    const dispatched = log.filter((l) => l.startsWith('dispatch'));
+    if (!(dispatched.length === 1 && dispatched[0] === 'dispatch respondToIncident' && log.length === 1 + expected && !log.some((l) => l.startsWith('follow')))) failures.push(`“${box.label}”: ${log.join(', ')}`);
+    cases++;
+  }
+  expect(failures).toEqual([]);
+  expect(cases).toBeGreaterThanOrEqual(10);
+});
