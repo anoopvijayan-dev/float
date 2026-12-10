@@ -995,8 +995,8 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "failed",
-      "attempts": 3,
+      "status": "verify",
+      "attempts": 4,
       "max_attempts": 4,
       "branch": "bridgie-task/founder/T29",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-51/evidence.json",

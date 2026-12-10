@@ -1,0 +1,84 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Mechanical gates pass after hardening: lint, typecheck, contracts, build (fflate bundled into docs/play; CSP ok on every page).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts && npm run build && grep -c 'invalid block type\\|unexpected EOF' docs/play/assets/index-*.js",
+      "proof_output": "lint/typecheck exit 0; contracts Tests 4 passed (4); build: 'CSP ok play/index.html, index.html, notes/index.html, record/index.html'; bundle contains fflate's error strings: 1"
+    },
+    {
+      "text": "Unit tier (the row that failed last verify) passes, including the R44 growth tests (onboarding.work.test.ts) and the R47 underwriter tests (onboarding.underwriter.test.ts: hire 2-3 underwriters, queue worked at daily capacity, payroll, rule signals, incidents, and the onboarding-off underwriter move).",
+      "proof_cmd": "npm run test:unit; npx vitest run --project unit tests/sim/onboarding.work.test.ts tests/sim/onboarding.underwriter.test.ts --reporter=verbose",
+      "proof_output": "Test Files 135 passed (135); Tests 2029 passed | 3 expected fail (2032). work+underwriter: all ✓ incl. 'grows, in a game where the player approves every application, until one person cannot clear a day’s work' and 'moves an underwriter in a save that was already off: nobody stays on payroll with no queue (R47, R81)'"
+    },
+    {
+      "text": "R73 with maxMerchants=8: a 180-day save, measured as the exact string the saver wrote to storage, is 86-93 KB (16.5-17.7% of 512 KB), with onboarding on and off, across 7 seed/style cases, under the 3/4 bound, and day-181 size within 1.25x of day 91.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.size.test.ts --silent=false",
+      "proof_output": "R73 seed 1 on: 89689 bytes (17.1%); seed 2 on: 90282 (17.2%); seed 4 on: 86361 (16.5%); seed 1 on approve all: 92565 (17.7%); seed 4 on approve all: 87295 (16.7%); seed 1 off: 89623 (17.1%); seed 3 off approve all: 87758 (16.7%); 7 passed"
+    },
+    {
+      "text": "Seeded sweep (seed 20261210, 600 texts, >1 MB total) of packBody/unpackBody against Node zlib: zlib inflateRaw reads every game-packed body, the game reads every zlib deflateRaw body, round-trip exact, packing deterministic. Kept as tests/sim/onboarding.pack.sweep.test.ts.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.pack.sweep.test.ts --silent=false",
+      "proof_output": "packBody and unpackBody round-trip and match zlib both ways over 600 generated texts ✓"
+    },
+    {
+      "text": "Damage sweep (seed 20261211, 3000 cut/flipped/spliced/padded/bad-base64 bodies): unpackBody never throws; where zlib also reads, outputs match. Found that an empty body unpacked to '' (zlib: 'unexpected end of file'); fixed in src/save/pack.ts (zero bytes is damaged) and pinned. fflate is laxer than zlib on 2 malformed Huffman tables; counted, guarded downstream by checksum, JSON parse and schema (R67).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.pack.sweep.test.ts --silent=false | grep 'unpack damage'",
+      "proof_output": "before fix: FAIL ... Error: unexpected end of file (case: cut 0 -> game len 0). after: unpack damage sweep seed 20261211: {\"nulls\":2016,\"read\":984,\"lenient\":2}; Tests 5 passed | 3 expected fail (8)"
+    },
+    {
+      "text": "Bank reviews and reserve-hold uses kept by a full-book save do not grow with days played (seeds 5, 6, 7; onboarding on and off): reviews stay at most MAX_CHAIN_LINKS+1, and uses at day 181 are no more than at day 121 plus 10.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.pack.sweep.test.ts --silent=false | grep kept,",
+      "proof_output": "seed 5: reviews 17/20/4, uses 80/83/25 (d61/d121/d181); seed 6: reviews 4/4/4, uses 62/76/79; seed 7 off: reviews 4/4/4, uses 74/65/63"
+    },
+    {
+      "text": "GAP (recorded as it.fails): unreleased fixed-reserve holds are not folded and their count grows with days played, although their sum stays under the target. The owner's guidance asked for them to be folded past the horizon.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.pack.sweep.test.ts --silent=false | grep kept,",
+      "proof_output": "fixedHolds d61/d121/d181: seed 5: 58/68/110; seed 6: 58/64/74; seed 7 off: 76/96/120. Bytes d181: 92773, 94186, 103641 (all under 512 KB). 3 expected fail"
+    },
+    {
+      "text": "Migration and rollback path: format 1 and 2 saves migrate in memory to format 3 with the original kept until written (R69); a format 1 or 2 build treats a format 3 save as newer and leaves it untouched (R70); a damaged packed body falls back to the backup (R68). Proven in unit tests and in real browsers.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.packed.test.ts tests/sim/onboarding.save.test.ts tests/save/migrate.fixtures.test.ts; npx playwright test tests/save/ --reporter=line",
+      "proof_output": "unit tier green (135 files); playwright: migrate.e2e.ts:43/88/105 and migrate.crossversion.e2e.ts:22 passed on desktop, phone, iphone-webkit"
+    },
+    {
+      "text": "Two writers: real-browser two-tab races with packed saves (tabs.spec.ts:345, code.twotab.e2e.ts) and the 24-interleaving onboarding two-tab unit test leave one tab's whole game. Onboarding flows (on and flag-off) pass on all three projects.",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.e2e.ts tests/sim/onboarding.flagoff.e2e.ts tests/save/ tests/e2e/tabs.spec.ts --reporter=line",
+      "proof_output": "2 skipped, 70 passed (1.9m); includes [iphone-webkit] tabs.spec.ts:345 two tabs racing, onboarding.e2e.ts:27, onboarding.flagoff.e2e.ts:41"
+    },
+    {
+      "text": "Authz on new entry points: not applicable beyond input validation (static site, no server, design Security notes). The new commands approveApplication/declineApplication refuse unknown keys, bad ids and bad reserves; packed bodies are size-limited on unpack (MAX_UNPACKED_LENGTH, stops at limit+1).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.test.ts tests/save/core.serialise.test.ts",
+      "proof_output": "'refuses an unknown or already decided application, a bad reserve and a bad payload' ✓; 'a body that does not unpack: not base64, not deflate, cut short, or past the limit unpacked' ✓ (in green unit tier)"
+    }
+  ],
+  "files_changed": [
+    "src/save/pack.ts",
+    "tests/sim/onboarding.pack.sweep.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-TOh0bVzm.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "R73 blocker: 180-day save with maxMerchants=8 exceeds 512 KB",
+      "disposition": "not_reproduced",
+      "evidence": "onboarding.size.test.ts measures the exact stored string: 86,361-92,565 bytes (16.5-17.7%) over 7 cases, onboarding on and off; my 3 extra seeds give 92,773-103,641 bytes at day 181."
+    },
+    {
+      "finding": "Unreleased fixed-reserve holds and bank.reviews grow without bound and are never folded",
+      "disposition": "reproduced",
+      "evidence": "Reviews now fold (kept 4 at day 181, seed 5 had 20 at day 121). Fixed holds still grow: 58->68->110 (seed 5), 76->96->120 (seed 7) at days 61/121/181. Pinned as it.fails in tests/sim/onboarding.pack.sweep.test.ts; needs design (see notes)."
+    },
+    {
+      "finding": "Minor R47: a hired underwriter stays on payroll with no queue when a save loads with onboarding off",
+      "disposition": "not_reproduced",
+      "evidence": "setOnboardingEnabled moves underwriters when the save was already off, and createRunEnd.restart applies it on continue and on code load (main.ts:470,519); test 'moves an underwriter in a save that was already off' passes."
+    },
+    {
+      "finding": "R44/R47 not proven because the unit row failed",
+      "disposition": "not_reproduced",
+      "evidence": "npm run test:unit: 135 files passed, 2029 tests passed, 3 expected fail, exit 0."
+    }
+  ],
+  "notes": "Gaps for the owner: (1) Unreleased fixed-reserve holds are not folded, and their count in a compacted save grows with chargebacks over time: 58/68/110 at days 61/121/181 for seed 5. Their sum stays at or under the merchant's target. Folding them means merging a merchant's holds into one, which changes how the core releases and uses each hold (P5/P7), so it needs a design decision rather than a hardener fix. The owner's guidance asked for this, and it remains undone. Today it costs about 10 KB at day 180, well inside the budget. tests/sim/onboarding.pack.sweep.test.ts pins it as it.fails, so the test fails once the holds fold. (2) fflate inflate is laxer than zlib on malformed Huffman tables: 2 of 3,000 damaged cases. Loading still requires the checksum, JSON parse and full schema to pass. (3) A synchronous save on page hide (compact plus deflate level 9) takes 34-53 ms in Node for a 180-day game. On a slow phone this may be 4-5x longer; it has not been measured on a device. Consider a lower deflate level if hide-time saves get cut off. (4) fflate moved from a dev dependency to a runtime one. The owner's decision ('a bundled synchronous deflate') covers this; it is noted because the stop condition says new dependencies need the owner."
+}
