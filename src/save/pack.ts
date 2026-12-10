@@ -41,6 +41,8 @@ class TooLong extends Error {}
 
 /** Unpacks deflate-raw data, stopping as soon as the output passes `limit` bytes. Never throws. */
 export function inflateRaw(bytes: Uint8Array, limit: number): Inflated {
+  // No bytes is no deflate stream (fflate would report it ended, with nothing in it).
+  if (bytes.length === 0) return { ok: false, reason: 'damaged' };
   const chunks: Uint8Array[] = [];
   let size = 0;
   let ended = false;
