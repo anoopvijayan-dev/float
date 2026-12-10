@@ -32,7 +32,7 @@ function withItems(parts: {
 
 describe('stationsBacklog (R86)', () => {
   it('is nothing at all in a new game', () => {
-    expect(stationsBacklog(withItems({}))).toEqual({ authorisation: 0, disputes: 0, settlement: 0, incidents: 0 });
+    expect(stationsBacklog(withItems({}))).toEqual({ authorisation: 0, disputes: 0, settlement: 0, applications: 0, incidents: 0 });
   });
 
   it('counts pending and held payments, and not decided ones', () => {
@@ -78,12 +78,14 @@ describe('stationsBacklog (R86)', () => {
 
 describe('backlogTotal and stationsCountText (R86)', () => {
   it('adds every station’s backlog', () => {
-    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 0, incidents: 0 })).toBe(0);
-    expect(backlogTotal({ authorisation: 5, disputes: 0, settlement: 0, incidents: 0 })).toBe(5);
-    expect(backlogTotal({ authorisation: 0, disputes: 3, settlement: 0, incidents: 0 })).toBe(3);
-    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 1, incidents: 0 })).toBe(1);
-    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 0, incidents: 2 })).toBe(2);
-    expect(backlogTotal({ authorisation: 7, disputes: 3, settlement: 1, incidents: 2 })).toBe(13);
+    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 0, applications: 0, incidents: 0 })).toBe(0);
+    expect(backlogTotal({ authorisation: 5, disputes: 0, settlement: 0, applications: 0, incidents: 0 })).toBe(5);
+    expect(backlogTotal({ authorisation: 0, disputes: 3, settlement: 0, applications: 0, incidents: 0 })).toBe(3);
+    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 1, applications: 0, incidents: 0 })).toBe(1);
+    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 0, applications: 0, incidents: 2 })).toBe(2);
+    expect(backlogTotal({ authorisation: 0, disputes: 0, settlement: 0, applications: 4, incidents: 0 })).toBe(4);
+    expect(backlogTotal({ authorisation: 7, disputes: 3, settlement: 1, applications: 0, incidents: 2 })).toBe(13);
+    expect(backlogTotal({ authorisation: 7, disputes: 3, settlement: 1, applications: 2, incidents: 2 })).toBe(15);
   });
 
   it('says how many wait, in words', () => {

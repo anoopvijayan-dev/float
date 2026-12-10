@@ -7,10 +7,11 @@
 // continued from the save reaches, 5 days on, what the uninterrupted game reaches, compacted.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
-import { compactState } from '../../src/save/compact.ts';
+import { chargebackDone, compactState, foldThroughDay } from '../../src/save/compact.ts';
 import { readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { trialRun } from '../../src/save/validate.ts';
 import { balances } from '../../src/sim/ledger.ts';
+import { lossesByReason } from '../../src/sim/story.ts';
 import { longRunner, type LongPlay } from './compact.play.ts';
 
 const W = PARAMS.disputes.windowDays;
@@ -35,7 +36,12 @@ describe('P15 and R73 over a seeded sweep of save points', () => {
           expect(balances(c.ledger), at).toEqual(balances(s.ledger));
           const kept = new Set(c.payments.items);
           for (const p of s.payments.items) if (p.decision === null || p.decision.day + W >= s.clock.day) expect(kept.has(p), `${at} ${p.id}`).toBe(true);
-          expect(c.disputes, at).toBe(s.disputes);
+          // Every chargeback something can still happen to stays as it was (P15).
+          expect(c.disputes.scheduled, at).toBe(s.disputes.scheduled);
+          const old = (d: number) => d <= foldThroughDay(s, PARAMS);
+          const keptCb = new Set(c.disputes.items);
+          for (const x of s.disputes.items) if (!chargebackDone(x, old)) expect(keptCb.has(x), `${at} ${x.id}`).toBe(true);
+          expect(lossesByReason(c, c.ledger.postings), at).toEqual(lossesByReason(s, s.ledger.postings));
           expect(compactState(c, PARAMS), at).toStrictEqual(c);
           const read = readSave(raw);
           if (!read.ok) throw new Error(`${at}: ${read.reason}`);

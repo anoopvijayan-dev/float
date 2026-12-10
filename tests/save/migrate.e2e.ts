@@ -67,7 +67,7 @@ test('a save from a newer version is left untouched, said so, and a new game is 
   for (const key of Object.values(MAIN)) expect(afterSave[key]).toBe(newer[key]);
   // Play starting saved (generation 1, R72), then hiding the page (generation 2).
   expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
-  expect(afterSave[SEPARATE.a]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+  expect(afterSave[SEPARATE.a]).toMatch(new RegExp(`^\\{"format":"float\\.founder\\.save","version":${SAVE_VERSION},`));
 
   // The next visit says so again, and continues the game saved separately.
   await page.reload();
@@ -151,7 +151,7 @@ test('two tabs playing after a rollback: only the tab gone back to last saves, a
   for (const key of Object.values(MAIN)) expect(after[key]).toBe(newer[key]);
   // The separate slots hold a save of this build that a fresh visit can continue.
   const meta = JSON.parse(after[SEPARATE.meta] as string) as { current: 'a' | 'b' };
-  expect(after[SEPARATE[meta.current]]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+  expect(after[SEPARATE[meta.current]]).toMatch(new RegExp(`^\\{"format":"float\\.founder\\.save","version":${SAVE_VERSION},`));
   // A new visit now continues tab two's game, the one gone back to last.
   const visit = await context.newPage();
   await visit.goto(PREVIEW);

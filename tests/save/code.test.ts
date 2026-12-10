@@ -17,7 +17,9 @@ import {
   type ImportFailure,
 } from '../../src/save/code.ts';
 import { unreadableCode } from '../../src/save/load.ts';
-import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { packBody, unpackBody } from '../../src/save/pack.ts';
+import { compactState } from '../../src/save/compact.ts';
+import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { applyCommand } from '../../src/sim/core.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { play } from '../bot/player.ts';
@@ -58,9 +60,12 @@ describe('exportCode', () => {
 
   it('compresses: a played game\'s code is far shorter than its save', async () => {
     const { state } = play(3, 'diligent', PARAMS, 10);
+    // The stored save is packed already (format 3); the code is far shorter than the game's plain JSON, and no longer than the stored save allows.
     const save = serialiseSave(state, { build: BUILD_ID, generation: 1 });
+    const plain = JSON.stringify(compactState(state, PARAMS)).length;
     const code = await exportCode(state);
-    expect(code.length * 3).toBeLessThan(save.length);
+    expect(code.length * 3).toBeLessThan(plain);
+    expect(code.length).toBeLessThan(save.length * 1.5);
   });
 
   it('uses deflate where the browser can, and plain base64 where it cannot', async () => {
@@ -135,7 +140,7 @@ describe('importCode refuses, with the reason', () => {
   });
 
   it('a save version inside it that this build does not read', async () => {
-    const save = serialiseSave(fresh(), { build: 'b', generation: 1 }).replace('"version":1,', '"version":2,');
+    const save = serialiseSave(fresh(), { build: 'b', generation: 1 }).replace(`"version":${SAVE_VERSION},`, `"version":${SAVE_VERSION + 1},`);
     expect(await refused(await packCode(save, 'z'))).toBe('unsupported version');
   });
 
@@ -183,7 +188,7 @@ describe('importCode refuses, with the reason', () => {
     const cases = [
       'not a save at all',
       // The save's own checksum does not match its body.
-      `${header}\n${body.replace('"seed":7', '"seed":8')}`,
+      `${header}\n${packBody((unpackBody(body, MAX_SAVE_LENGTH) as string).replace('"seed":7', '"seed":8'))}`,
       // Its header's day is not the state's.
       good.replace('"day":1,', '"day":2,'),
     ];

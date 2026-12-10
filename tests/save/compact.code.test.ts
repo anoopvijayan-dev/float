@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { exportCode, importCode } from '../../src/save/code.ts';
-import { compactState, foldThroughDay } from '../../src/save/compact.ts';
+import { chargebackDone, compactState, foldThroughDay, KEEP_COMMAND_IDS } from '../../src/save/compact.ts';
 import { balances } from '../../src/sim/ledger.ts';
 import type { GameState } from '../../src/sim/state.ts';
 import { longRunner, type LongPlay } from './compact.play.ts';
@@ -42,9 +42,14 @@ describe('P10 with compaction: exporting a save code and importing it', () => {
         expect(imported).toStrictEqual(compactState(state, PARAMS));
         expect(imported.payments.items.length).toBeLessThan(state.payments.items.length);
         expect(balances(imported.ledger)).toEqual(balances(state.ledger));
-        for (const key of ['seed', 'rng', 'clock', 'merchants', 'merchantRng', 'disputes', 'staff', 'incidents', 'story', 'appliedCommandIds', 'companyName'] as const) {
+        for (const key of ['seed', 'rng', 'clock', 'merchants', 'merchantRng', 'staff', 'incidents', 'story', 'companyName'] as const) {
           expect(imported[key], key).toStrictEqual(state[key]);
         }
+        expect(imported.appliedCommandIds).toStrictEqual(state.appliedCommandIds.slice(-KEEP_COMMAND_IDS));
+        // Every chargeback something can still happen to is as it was; those settled for good may have folded.
+        expect({ ...imported.disputes, items: null }).toStrictEqual({ ...state.disputes, items: null });
+        const old = (d: number) => d <= foldThroughDay(state, PARAMS);
+        for (const x of state.disputes.items) if (!chargebackDone(x, old)) expect(imported.disputes.items, x.id).toContainEqual(x);
         expect(imported.work.rules).toStrictEqual(state.work.rules);
         const kept = new Map(imported.payments.items.map((p) => [p.id, p]));
         for (const p of state.payments.items) if (p.decision === null || p.decision.day + W >= state.clock.day) expect(kept.get(p.id), p.id).toStrictEqual(p);

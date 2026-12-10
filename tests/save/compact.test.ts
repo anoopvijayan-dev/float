@@ -2,10 +2,11 @@
 // balance, every open chargeback window and everything the core still reads stays as it was. The
 // runs are seeded long plays (compact.play.ts) under the game's own parameters.
 import { describe, expect, it } from 'vitest';
-import { PARAMS, type Params } from '../../src/params/params.ts';
-import { chargebackDone, compactState, foldThroughDay, KEEP_LAST_BATCHES } from '../../src/save/compact.ts';
+import { CHARGEBACK_REASONS, PARAMS, type Params } from '../../src/params/params.ts';
+import { chargebackDone, compactState, FOLD_WEEK_DAYS, foldThroughDay, KEEP_COMMAND_IDS, KEEP_LAST_BATCHES, KEEP_LAST_CHARGEBACKS, weekOf } from '../../src/save/compact.ts';
 import { readSave, serialiseSave } from '../../src/save/serialise.ts';
-import { collateralRequirement, currentRatio } from '../../src/sim/bank.ts';
+import { applyCommand, type Command } from '../../src/sim/core.ts';
+import { MAX_CHAIN_LINKS, collateralRequirement, currentRatio, type BankReview } from '../../src/sim/bank.ts';
 import type { Chargeback, ChargebackOutcome, ChargebackRecovery, Holder } from '../../src/sim/disputes.ts';
 import { accountEntries, ledgerAccounts, moneyCauses, paymentTrails, type TrailStep } from '../../src/sim/explain.ts';
 import { balances, trialBalance, type Posting } from '../../src/sim/ledger.ts';
@@ -18,7 +19,7 @@ import { firstReviewReport, lossesByReason } from '../../src/sim/story.ts';
 import { feedEntries } from '../../src/ui/feed.ts';
 import { incidentsModel } from '../../src/ui/incident.ts';
 import { boardModel } from '../../src/ui/panels/board.ts';
-import { disputesModel, refundsModel } from '../../src/ui/panels/disputes.ts';
+import { DISPUTE_HISTORY_SHOWN, disputesModel, refundsModel } from '../../src/ui/panels/disputes.ts';
 import { accountView, paymentView } from '../../src/ui/panels/ledger.ts';
 import { merchantCards } from '../../src/ui/panels/merchants.ts';
 import { settlementModel } from '../../src/ui/panels/settlement.ts';
@@ -109,24 +110,31 @@ describe('P15 and R73: compacting a 40-day game', () => {
     expect(c.ledger.postings.map((p) => p.seq)).toEqual([...c.ledger.postings.map((p) => p.seq)].sort((a, b) => a - b));
   });
 
-  it('folds the rest of a day into one posting per merchant, and one for postings on no merchant', () => {
-    const name = new Map(RUN.merchants.map((m) => [m.id, m.name]));
+  it('folds the rest of each week of folded days into one posting, every merchant’s together', () => {
     const totals = c.ledger.postings.filter((p) => p.memo.includes(' totals'));
-    expect(totals.length).toBeGreaterThan(H);
-    const groups = new Set<string>();
+    // Days 1 to 27 are folded: weeks 0 to 5 (days 1 to 30, the last only to day 27).
+    expect(H).toBe(27);
+    expect(totals.map((p) => weekOf(p.day))).toEqual([0, 1, 2, 3, 4, 5]);
     for (const p of totals) {
       expect(p.day).toBeLessThanOrEqual(H);
-      const merchants = [...new Set(p.lines.flatMap((l) => (l.account.startsWith('merchant:') ? [l.account.split(':')[1]] : [])))].sort();
-      const who = merchants.length === 0 ? '' : ` for ${merchants.map((m) => name.get(m)).join(', ')}`;
-      expect(p.memo).toBe(`Day ${p.day} totals${who}, folded`);
-      const key = `${p.day}|${merchants.join(',')}`;
-      expect(groups.has(key), key).toBe(false);
-      groups.add(key);
+      const first = weekOf(p.day) * FOLD_WEEK_DAYS + 1;
+      expect(p.memo).toBe(`Days ${first} to ${first + FOLD_WEEK_DAYS - 1} totals, folded`);
     }
-    // Day H's captures for the first merchant now sit in its daily totals: no capture posting is left on a folded day for a folded payment.
+    // A week's totals are every merchant's: the first week's touches both starting merchants.
+    const merchants = new Set(totals[0].lines.flatMap((l) => (l.account.startsWith('merchant:') ? [l.account.split(':')[1]] : [])));
+    expect([...merchants].sort()).toEqual(RUN.merchants.slice(0, 2).map((m) => m.id).sort());
+    // Day H's captures now sit in the week's totals: no capture posting is left on a folded day for a folded payment.
     const folded = (p: Posting) => p.day <= H && p.memo.startsWith('Capture ');
     const keptCaptures = new Set(c.payments.items.map((p) => p.capturePostingId));
     expect(c.ledger.postings.filter(folded).every((p) => keptCaptures.has(p.id))).toBe(true);
+    // Nothing after the horizon folds, though day 28 shares week 5 with day 27.
+    expect(weekOf(H + 1)).toBe(weekOf(H));
+    expect(c.ledger.postings.filter((p) => p.day === H + 1)).toEqual(RUN.ledger.postings.filter((p) => p.day === H + 1));
+  });
+
+  it('numbers the fold weeks from day 1 in fives', () => {
+    expect([1, 5, 6, 10, 11].map(weekOf)).toEqual([0, 0, 1, 1, 2]);
+    expect(FOLD_WEEK_DAYS).toBe(5);
   });
 
   it('folds each payment decided on or before the horizon, and keeps those decided after it, unchanged', () => {
@@ -149,15 +157,65 @@ describe('P15 and R73: compacting a 40-day game', () => {
     const open = RUN.payments.items.filter((p) => p.decision === null || p.decision.day + W >= RUN.clock.day);
     expect(open.length).toBeGreaterThan(20);
     for (const p of open) expect(c.payments.items).toContain(p);
-    expect(c.disputes).toBe(RUN.disputes);
+    expect(c.disputes.scheduled).toBe(RUN.disputes.scheduled);
+    expect(c.disputes.rng).toBe(RUN.disputes.rng);
+    expect(c.disputes.nextSeq).toBe(RUN.disputes.nextSeq);
     expect(c.refunds.scheduled).toBe(RUN.refunds.scheduled);
     expect(c.payments.scheduled).toBe(RUN.payments.scheduled);
-    // Every chargeback something can still happen to finds the payment it is on; one settled for good
-    // on a folded day keeps its record and postings, and its payment folds.
+    // Every chargeback something can still happen to stays as it was, and finds the payment it is on.
     const old = (day: number) => day <= H;
-    for (const x of c.disputes.items) expect(c.payments.items.some((p) => p.id === x.paymentId), x.id).toBe(!chargebackDone(x, old));
-    expect(c.disputes.items.some((x) => chargebackDone(x, old))).toBe(true);
-    expect(c.disputes.items.some((x) => !chargebackDone(x, old))).toBe(true);
+    const live = RUN.disputes.items.filter((x) => !chargebackDone(x, old));
+    expect(live.length).toBeGreaterThan(0);
+    for (const x of live) {
+      expect(c.disputes.items, x.id).toContain(x);
+      expect(c.payments.items.some((p) => p.id === x.paymentId), x.id).toBe(true);
+    }
+  });
+
+  it('folds each chargeback settled for good whose payment has folded, but the latest resolved ones the disputes panel lists', () => {
+    const old = (day: number) => day <= H;
+    const keptPayments = new Set(c.payments.items.map((p) => p.id));
+    const shown = new Set(RUN.disputes.items.filter((x) => x.outcome !== null).slice(-KEEP_LAST_CHARGEBACKS));
+    expect(KEEP_LAST_CHARGEBACKS).toBe(DISPUTE_HISTORY_SHOWN);
+    // Every text a kept record outside the chargebacks holds: a reserve hold's uses name the chargebacks they recovered.
+    const texts = new Set<string>();
+    const walk = (v: unknown): void => {
+      if (typeof v === 'string') texts.add(v);
+      else if (typeof v === 'object' && v !== null) for (const x of Object.values(v)) walk(x);
+    };
+    walk({ ...c, ledger: null, disputes: { ...c.disputes, items: null } });
+    const named = (x: Chargeback) => [x.id, x.debitPostingId, x.recovery?.postingId, x.outcome?.returnPostingId].some((id) => id != null && texts.has(id));
+    expect(RUN.disputes.items.some((x) => chargebackDone(x, old) && !keptPayments.has(x.paymentId) && !shown.has(x) && named(x))).toBe(true);
+    const folds = (x: Chargeback) => chargebackDone(x, old) && !keptPayments.has(x.paymentId) && !shown.has(x) && !named(x);
+    expect(RUN.disputes.items.filter(folds).length).toBeGreaterThanOrEqual(3);
+    expect(c.disputes.items).toEqual(RUN.disputes.items.filter((x) => !folds(x)));
+    // The disputes panel reads the same.
+    expect(disputesModel(c, PARAMS)).toEqual(disputesModel(RUN, PARAMS));
+  });
+
+  it('carries what the folded chargebacks cost by reason, so the losses by reason are the same', () => {
+    expect(c.folded?.chargebacksThroughDay).toBe(H);
+    const gone = RUN.disputes.items.filter((x) => !c.disputes.items.includes(x));
+    const byId = new Map(RUN.ledger.postings.map((p) => [p.id, p]));
+    const expected = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0])) as Record<string, number>;
+    let lines = 0;
+    for (const x of gone) {
+      for (const id of [x.debitPostingId, x.recovery?.postingId ?? null, x.outcome?.returnPostingId ?? null]) {
+        if (id === null) continue;
+        for (const l of (byId.get(id) as Posting).lines) if (l.account === 'chargebackLosses' || l.account === 'chargebackFees') {
+          expected[x.reason] += l.amount;
+          lines += 1;
+        }
+      }
+    }
+    expect(c.folded?.chargebackLosses).toEqual(expected);
+    // A chargeback recovered in full nets to nothing on chargebackLosses; its fee still counts.
+    expect(lines).toBeGreaterThanOrEqual(gone.length * 2);
+    expect(gone.length).toBeGreaterThanOrEqual(3);
+    expect(lossesByReason(c, c.ledger.postings)).toEqual(lossesByReason(RUN, RUN.ledger.postings));
+    // Their postings fold with the week's: none is left that no chargeback names.
+    const keptIds = new Set(c.ledger.postings.map((p) => p.id));
+    for (const x of gone) expect(keptIds.has(x.debitPostingId), x.debitPostingId).toBe(false);
   });
 
   it('carries the paid batches of folded days forward into one, keeping each merchant’s totals', () => {
@@ -223,13 +281,19 @@ describe('P15 and R73: compacting a 40-day game', () => {
     const expected = a.filter((x, i) => x.day > H || x.topUp > 0 || i === a.length - 1);
     expect(c.bank.assessments).toEqual(expected);
     expect(expected.length).toBeLessThan(a.length);
-    expect(c.bank.reviews).toBe(RUN.bank.reviews);
+    // Every review here passed and no incident waits on a report, so only the latest and those after the horizon stay.
+    const reviews = RUN.bank.reviews;
+    expect(reviews.every((r) => r.outcome === 'pass')).toBe(true);
+    expect(c.bank.reviews).toEqual(reviews.filter((r, i) => r.day > H || i === reviews.length - 1));
+    expect(c.bank.reviews.length).toBeLessThan(reviews.length);
     expect(collateralRequirement(c, PARAMS)).toEqual(collateralRequirement(RUN, PARAMS));
     expect(currentRatio(c, PARAMS)).toEqual(currentRatio(RUN, PARAMS));
   });
 
   it('touches nothing else', () => {
-    for (const key of ['seed', 'rng', 'clock', 'merchants', 'merchantRng', 'disputes', 'tutorial', 'staff', 'incidents', 'story', 'appliedCommandIds', 'companyName'] as const) {
+    // A 40-day game has applied fewer commands than a save keeps.
+    expect(RUN.appliedCommandIds.length).toBeLessThan(KEEP_COMMAND_IDS);
+    for (const key of ['seed', 'rng', 'clock', 'merchants', 'merchantRng', 'tutorial', 'staff', 'incidents', 'story', 'appliedCommandIds', 'companyName'] as const) {
       expect(c[key], key).toBe(RUN[key]);
     }
   });
@@ -237,6 +301,62 @@ describe('P15 and R73: compacting a 40-day game', () => {
 
 describe('compaction’s boundaries, on crafted records', () => {
   const H = foldThroughDay(RUN, PARAMS);
+
+  it('keeps the latest KEEP_COMMAND_IDS applied command ids, oldest first, and all of them while there are no more', () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `s-${i + 1}`);
+    const exactly = ids(KEEP_COMMAND_IDS);
+    const at = compactState({ ...RUN, appliedCommandIds: exactly }, PARAMS);
+    expect(at.appliedCommandIds).toBe(exactly);
+    const over = compactState({ ...RUN, appliedCommandIds: ids(KEEP_COMMAND_IDS + 1) }, PARAMS).appliedCommandIds;
+    expect(over).toEqual(ids(KEEP_COMMAND_IDS + 1).slice(1));
+    expect(over[0]).toBe('s-2');
+    expect(KEEP_COMMAND_IDS).toBe(1_000);
+    // The ids it keeps are still refused a second time (R21).
+    const last = over[over.length - 1];
+    const played = compactState({ ...RUN, appliedCommandIds: over }, PARAMS);
+    expect(applyCommand(played, { id: last, type: 'runSettlement', payload: {} } as Command, PARAMS).events[0]).toMatchObject({ type: 'commandIgnored', id: last });
+  });
+
+  it('keeps a chargeback settled for good that a kept record names, or whose postings a kept record names, and one whose payment is kept', () => {
+    const old = (day: number) => day <= H;
+    const keptPayments = new Set(compactState(RUN, PARAMS).payments.items.map((p) => p.id));
+    const shown = new Set(RUN.disputes.items.filter((x) => x.outcome !== null).slice(-KEEP_LAST_CHARGEBACKS));
+    const [a, b, d] = RUN.disputes.items.filter((x) => chargebackDone(x, old) && !keptPayments.has(x.paymentId) && !shown.has(x));
+    expect(d).toBeDefined();
+    const kept = (s: GameState) => new Set(compactState(s, PARAMS).disputes.items.map((x) => x.id));
+    expect(kept(RUN).has(a.id)).toBe(false);
+    // Named by an escalation's item, by a record naming its debit posting, or its payment kept by an escalation.
+    const esc = (itemId: string): Escalation => ({ id: 'esc-9', decisionId: 'dec-9', staffId: 'staff-1', station: 'disputes', itemId, day: H, minute: 600, deadlineDay: H, deadlineMinute: 1020 });
+    expect(kept({ ...RUN, work: { ...RUN.work, escalations: [esc(a.id)] } }).has(a.id)).toBe(true);
+    expect(kept({ ...RUN, bank: { ...RUN.bank, runEnd: null, assessments: [...RUN.bank.assessments.slice(0, -1), { ...(RUN.bank.assessments.at(-1) as (typeof RUN.bank.assessments)[number]), postingId: b.debitPostingId }] } }).has(b.id)).toBe(true);
+    expect(kept({ ...RUN, work: { ...RUN.work, escalations: [{ ...esc(d.paymentId), station: 'authorisation' as const }] } }).has(d.id)).toBe(true);
+    // Not yet settled for good: its outcome falls the day after the horizon.
+    const late = { ...a, outcome: { ...(a.outcome as ChargebackOutcome), day: H + 1 } };
+    expect(kept({ ...RUN, disputes: { ...RUN.disputes, items: RUN.disputes.items.map((x) => (x === a ? late : x)) } }).has(a.id)).toBe(true);
+    const onH = { ...a, outcome: { ...(a.outcome as ChargebackOutcome), day: H } };
+    expect(kept({ ...RUN, disputes: { ...RUN.disputes, items: RUN.disputes.items.map((x) => (x === a ? onH : x)) } }).has(a.id)).toBe(false);
+  });
+
+  it('counts losses by reason from the carried totals, skipping a folded loss posting on or before the day folded through and no later', () => {
+    const zero = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0])) as Record<(typeof CHARGEBACK_REASONS)[number], number>;
+    const state: GameState = { ...RUN, disputes: { ...RUN.disputes, items: [] }, folded: { chargebacksThroughDay: 10, chargebackLosses: { ...zero, fraud: 2_500, duplicate: 40 } } };
+    const loss = (day: number): Posting => ({ id: `fold-${day}`, seq: 1, currency: 'GBP', day, minute: 600, memo: 'Days totals, folded', lines: [{ account: 'chargebackLosses', amount: 900 }, { account: 'cash', amount: -900 }] });
+    expect(lossesByReason(state, [loss(9), loss(10)])).toEqual({ ...zero, fraud: 2_500, duplicate: 40 });
+    expect(() => lossesByReason(state, [loss(11)])).toThrow(/for no chargeback/);
+    expect(() => lossesByReason({ ...state, folded: undefined }, [loss(1)])).toThrow(/for no chargeback/);
+    expect(lossesByReason({ ...state, folded: undefined }, [])).toEqual(zero);
+  });
+
+  it('keeps the horizon it folded through moving with every save, and nothing to carry until a chargeback folds', () => {
+    const young = playUntil(4, PARAMS, 15);
+    const first = compactState(young, PARAMS);
+    expect(first.folded).toBeUndefined();
+    const prior = { chargebacksThroughDay: H - 3, chargebackLosses: Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 7])) as Record<(typeof CHARGEBACK_REASONS)[number], number> };
+    const noneToFold = { ...RUN, disputes: { ...RUN.disputes, items: RUN.disputes.items.filter((x) => !chargebackDone(x, (d) => d <= H)) }, folded: prior };
+    expect(compactState(noneToFold, PARAMS).folded).toEqual({ ...prior, chargebacksThroughDay: H });
+    const ahead = { ...noneToFold, folded: { ...prior, chargebacksThroughDay: H } };
+    expect(compactState(ahead, PARAMS).folded).toBe(ahead.folded);
+  });
   const ids = (s: GameState) => new Set(s.payments.items.map((p) => p.id));
 
   it('keeps a captured payment past the horizon that no batch has settled, and folds a declined one', () => {
@@ -312,6 +432,47 @@ describe('compaction’s boundaries, on crafted records', () => {
     const c = compactState(unpaid, PARAMS);
     expect(c.settlement.batches.find((b) => b.id === last.id)).toEqual({ ...last, paidDay: null });
     expect(c.settlement.batches.filter((b) => b.paymentIds.length === 0)).toHaveLength(1);
+  });
+
+  describe('sponsor bank reviews (R39, R40, R62)', () => {
+    const base = RUN.bank.reviews.find((r) => r.outcome === 'pass') as BankReview;
+    const review = (day: number, outcome: BankReview['outcome'] = 'pass'): BankReview => ({ ...base, day, period: day, outcome });
+    const kept = (reviews: BankReview[], over: Partial<GameState> = {}) => compactState({ ...RUN, ...over, bank: { ...RUN.bank, reviews } }, PARAMS).bank.reviews.map((r) => r.day);
+
+    it('folds a review on the horizon and keeps one the day after it, and always the latest', () => {
+      expect(kept([review(1), review(H), review(H + 1)])).toEqual([H + 1]);
+      expect(kept([review(1), review(H - 1), review(H)])).toEqual([H]);
+      expect(kept([review(H)])).toEqual([H]);
+      expect(kept([])).toEqual([]);
+    });
+
+    it('keeps the run of reviews that were not a pass ending at the latest, and folds the pass before it', () => {
+      expect(kept([review(1, 'warning'), review(2), review(3, 'warning'), review(4, 'fine'), review(H, 'warning')])).toEqual([3, 4, H]);
+      // A run of exactly one: the latest only.
+      expect(kept([review(1, 'warning'), review(2), review(H, 'fine')])).toEqual([H]);
+      // A pass at the end keeps none of the run before it.
+      expect(kept([review(1, 'warning'), review(2, 'fine'), review(H)])).toEqual([H]);
+    });
+
+    it(`keeps at most ${MAX_CHAIN_LINKS} of the run, the chain that ends a run`, () => {
+      const run = Array.from({ length: MAX_CHAIN_LINKS + 1 }, (_, i) => review(i + 1, 'warning'));
+      expect(H).toBeGreaterThan(MAX_CHAIN_LINKS + 1);
+      expect(kept(run)).toEqual(run.slice(1).map((r) => r.day));
+      expect(kept(run.slice(1))).toEqual(run.slice(1).map((r) => r.day));
+    });
+
+    it('keeps every review from the first incident’s day while the first-review report is still to come, and none before it', () => {
+      const incident = STAFFED.incidents.items[0];
+      expect(incident).toBeDefined();
+      const at = (day: number) => ({ incidents: { ...RUN.incidents, items: [{ ...incident, day }] }, story: { ...RUN.story, firstReview: null } });
+      expect(kept([review(2), review(3), review(4), review(H)], at(3))).toEqual([3, 4, H]);
+      expect(kept([review(2), review(3), review(4), review(H)], at(4))).toEqual([4, H]);
+      // No incident yet: nothing waits on the report.
+      expect(kept([review(2), review(3), review(H)], { story: { ...RUN.story, firstReview: null } })).toEqual([H]);
+      // The report raised: they fold.
+      const raised = { open: false } as unknown as NonNullable<GameState['story']['firstReview']>;
+      expect(kept([review(2), review(3), review(H)], { ...at(2), story: { ...RUN.story, firstReview: raised } })).toEqual([H]);
+    });
   });
 
   it('keeps the latest assessment when it is before the horizon too', () => {

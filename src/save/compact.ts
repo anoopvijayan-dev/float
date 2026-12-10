@@ -7,11 +7,11 @@
 // volume days the sponsor bank still counts. On such a day:
 // - a decided payment folds away, unless it is captured and not yet settled, or something kept still
 //   needs it (a scheduled chargeback, a chargeback something can still happen to, an escalation, an
-//   incident, a refund still to settle). Its amount and count live on in its batch's merchant line.
-//   A chargeback stays whatever its age: its record and postings are what losses by reason, the
-//   disputes history and the feed are counted from;
+//   incident, a refund still to settle). Its amount and count live on in its batch's merchant line;
 // - a staff decision folds away once its item has, unless an escalation, the first-mistake story or
-//   the trace of an incident (its first cost) names it. An incident keeps its staff member, rule or
+//   the trace of an incident (its first cost) names it. An application an underwriter approved by
+//   mistake keeps its decision, and so its application, as long as the game: the merchant's later
+//   chargebacks are traced to it. An incident keeps its staff member, rule or
 //   slip, costs and postings;
 // - a refund that has settled folds away;
 // - paid settlement batches the player ran fold into one carried-forward batch whose lines are each
@@ -22,27 +22,39 @@
 //   member ran that a kept record names stays as itself with every line (its settlement postings and
 //   holds fold), so the feed still names who ran it and what it settled (R57);
 // - a reserve hold released, or used up by chargeback recoveries, folds away with its uses;
+// - a sponsor bank review folds away once its day has, unless it is the latest, one of the run of
+//   reviews that were not a pass leading to the latest (the chain that ends a run, MAX_CHAIN_LINKS of
+//   them), or one the first-review report may still be raised from;
+// - a merchant application decided or withdrawn on a folded day folds away, unless a kept staff
+//   decision or escalation names it: the merchant it made keeps everything the game reads again;
 // - a payday folds away;
 // - a collateral assessment folds away unless it is the latest or it took a top-up;
-// - every posting that nothing kept names folds into one posting per merchant per day (and one for
-//   the day's postings that touch no merchant): the day's net on each account.
+// - a chargeback settled for good folds away once its payment has, unless it is one of the latest
+//   the disputes panel lists or a kept record names it; what it cost by reason is carried in
+//   `folded`, so the first-review report's losses by reason count it still (R62);
+// - only the latest KEEP_COMMAND_IDS applied command ids stay (R21);
+// - every posting that nothing kept names folds into one posting a week (FOLD_WEEK_DAYS), every
+//   merchant's together: the week's net on each account.
 //
-// So what a save keeps grows with the days played only by those daily totals and the chargebacks, which
-// stay small however the game is played: about 2 to 2.5 KB a day with two merchants (R73).
+// So what a save keeps grows with the days played only by the weekly totals, and otherwise with the
+// merchants trading in the last few days (R73). The owner
+// chose this fold over a lower merchant cap or a larger budget (2026-12-08).
 //
 // Compaction is pure, deterministic and idempotent, and compacting a game saved several times gives
 // what compacting it once gives. The game in memory keeps its detail; only the save is compacted, and
 // the core never reads what folds away, so a game continued from a compacted save plays on the same.
 
-import type { Params } from '../params/params.ts';
+import { CHARGEBACK_REASONS, type ChargebackReason, type Params } from '../params/params.ts';
 import { foldPostings, type FoldGroup, type Posting } from '../sim/ledger.ts';
 import type { Chargeback } from '../sim/disputes.ts';
+import type { Application } from '../sim/onboarding.ts';
 import type { Payment } from '../sim/payments.ts';
 import type { Refund } from '../sim/refunds.ts';
 import type { ReserveHold } from '../sim/reserves.ts';
 import type { SettledMerchant, SettlementBatch } from '../sim/settlement.ts';
 import type { StaffDecision } from '../sim/staff/work.ts';
 import type { GameState } from '../sim/state.ts';
+import { MAX_CHAIN_LINKS, type BankReview } from '../sim/bank.ts';
 import { MAX_AMOUNT_PENCE } from './schema/state.ts';
 
 /** The last business day whose detail can fold: 0 while there is none. */
@@ -67,7 +79,9 @@ export function compactState(state: GameState, params: Params): GameState {
   const uses = state.reserves.uses.filter((u) => keptHolds.has(u.holdId));
   const paydays = state.payroll.paydays.filter((p) => !old(p.day));
   const assessments = state.bank.assessments.filter((a, i, all) => !old(a.day) || a.topUp > 0 || i === all.length - 1);
+  const reviews = foldReviews(state, old);
   const decisions = foldDecisions(state, keptPayments, old);
+  const onboarding = foldApplications(state, decisions, old);
 
   const rest: GameState = {
     ...state,
@@ -75,17 +89,86 @@ export function compactState(state: GameState, params: Params): GameState {
     refunds: refunds.length === state.refunds.items.length ? state.refunds : { ...state.refunds, items: refunds },
     reserves: holds.length === state.reserves.holds.length ? state.reserves : { ...state.reserves, holds, uses },
     payroll: paydays.length === state.payroll.paydays.length ? state.payroll : { ...state.payroll, paydays },
-    bank: assessments.length === state.bank.assessments.length ? state.bank : { ...state.bank, assessments },
+    bank: assessments.length === state.bank.assessments.length && reviews === state.bank.reviews ? state.bank : { ...state.bank, assessments, reviews },
     work: decisions === state.work.decisions ? state.work : { ...state.work, decisions },
+    ...(onboarding === state.onboarding ? {} : { onboarding }),
   };
+  const withChargebacks = foldChargebacks(rest, keptPayments, old, through);
   // What every kept record outside the batches names: a staff member's batch named here stays (R57).
   const named = new Set<string>();
-  collectText({ ...rest, settlement: null, ledger: null }, named);
+  collectText({ ...withChargebacks, settlement: null, ledger: null }, named);
   const seqOf = new Map(state.ledger.postings.map((p) => [p.id, p.seq]));
   const batches = foldBatches(state.settlement.batches, old, payments, refunds, seqOf, named);
-  const next: GameState = { ...rest, settlement: batches === state.settlement.batches ? state.settlement : { ...state.settlement, batches } };
-  const ledger = foldPostings(state.ledger, dailyGroups(next, old), MAX_AMOUNT_PENCE);
+  const commands = state.appliedCommandIds.length > KEEP_COMMAND_IDS ? state.appliedCommandIds.slice(-KEEP_COMMAND_IDS) : state.appliedCommandIds;
+  const next: GameState = {
+    ...withChargebacks,
+    settlement: batches === state.settlement.batches ? state.settlement : { ...state.settlement, batches },
+    appliedCommandIds: commands,
+  };
+  const ledger = foldPostings(state.ledger, weeklyGroups(next, old), MAX_AMOUNT_PENCE);
   return ledger === state.ledger ? next : { ...next, ledger };
+}
+
+/**
+ * The applied command ids a save keeps: the latest this many (R21). A repeated id that matters is a
+ * double tap or a repeated click, moments after the first; the shell's ids are unique to its session
+ * (app/dispatch.ts), so an id older than these never comes again.
+ */
+export const KEEP_COMMAND_IDS = 1_000;
+
+/** The business days whose postings fold into one: a week of five. */
+export const FOLD_WEEK_DAYS = 5;
+
+/** The fold week of business day `day`: days 1 to 5 are week 0. */
+export const weekOf = (day: number): number => Math.floor((day - 1) / FOLD_WEEK_DAYS);
+
+/** The chargebacks a save always keeps whatever their age: the latest resolved ones the disputes panel lists (DISPUTE_HISTORY_SHOWN). */
+export const KEEP_LAST_CHARGEBACKS = 5;
+
+// The chargebacks that stay, and the totals of those that fold. A chargeback folds once nothing more
+// can happen to it, all on folded days (chargebackDone), its payment has folded, it is not one of the
+// latest resolved the disputes panel lists, and no kept record names it or its postings (an incident's
+// cost, an escalation, a staff decision). What it cost the books by reason joins the totals the save
+// carries (state.folded), so the first-review report's losses by reason count it still (R62), and its
+// postings fold into the week's totals like any other. A posting two chargebacks share folds with both
+// or neither.
+function foldChargebacks(state: GameState, keptPayments: ReadonlySet<string>, old: (day: number) => boolean, through: number): GameState {
+  const items = state.disputes.items;
+  const named = new Set<string>();
+  collectText({ ...state, disputes: { ...state.disputes, items: null }, ledger: null }, named);
+  const shown = new Set(items.filter((c) => c.outcome !== null).slice(-KEEP_LAST_CHARGEBACKS));
+  const postingsOf = (c: Chargeback) => [c.debitPostingId, c.recovery?.postingId ?? null, c.outcome?.returnPostingId ?? null].filter((id): id is string => id !== null);
+  const folds = new Set(
+    items.filter((c) => chargebackDone(c, old) && !keptPayments.has(c.paymentId) && !shown.has(c) && !named.has(c.id) && postingsOf(c).every((id) => !named.has(id))),
+  );
+  for (let changed = true; changed; ) {
+    changed = false;
+    const keptPostings = new Set(items.filter((c) => !folds.has(c)).flatMap(postingsOf));
+    for (const c of folds) {
+      if (postingsOf(c).some((id) => keptPostings.has(id))) {
+        folds.delete(c);
+        changed = true;
+      }
+    }
+  }
+  const prior = state.folded;
+  // The horizon moves with every save once anything has folded, so a game saved several times carries what one saved once does.
+  if (folds.size === 0) return prior === undefined || prior.chargebacksThroughDay >= through ? state : { ...state, folded: { ...prior, chargebacksThroughDay: through } };
+  const byId = new Map(state.ledger.postings.map((p) => [p.id, p]));
+  const losses = { ...(prior?.chargebackLosses ?? Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0]))) } as Record<ChargebackReason, number>;
+  // Each posting counts once, for the reason lossesByReason (story.ts) gives it: the later chargeback's.
+  const reasonOf = new Map<string, ChargebackReason>();
+  for (const c of folds) for (const id of postingsOf(c)) reasonOf.set(id, c.reason);
+  for (const [id, reason] of reasonOf) {
+    const posting = byId.get(id);
+    if (posting === undefined) throw new RangeError(`a folding chargeback names posting ${id}, which is not in the ledger`);
+    for (const l of posting.lines) if (l.account === 'chargebackLosses' || l.account === 'chargebackFees') losses[reason] += l.amount;
+  }
+  return {
+    ...state,
+    disputes: { ...state.disputes, items: items.filter((c) => !folds.has(c)) },
+    folded: { chargebacksThroughDay: Math.max(through, prior?.chargebacksThroughDay ?? 0), chargebackLosses: losses },
+  };
 }
 
 // The reserve holds that stay: every one but those released on a folded day, and those used up on
@@ -102,6 +185,21 @@ function foldHolds(state: GameState, old: (day: number) => boolean): readonly Re
   };
   const kept = state.reserves.holds.filter((h) => (h.releasedDay === null ? !spent(h) : !old(h.releasedDay)));
   return kept.length === state.reserves.holds.length ? state.reserves.holds : kept;
+}
+
+// The sponsor bank reviews that stay: every one on a day not folded, the latest (its band and run of
+// excessive periods carry into the next review and the collateral band), the run of reviews that were
+// not a pass ending at the latest, up to MAX_CHAIN_LINKS (the chain that ends a run, bank.ts
+// runEndChain), and, while the first-review report has not been raised, every one from the first
+// incident's day (story.ts noteFirstReview).
+function foldReviews(state: GameState, old: (day: number) => boolean): readonly BankReview[] {
+  const reviews = state.bank.reviews;
+  let runFrom = reviews.length;
+  while (runFrom > 0 && reviews[runFrom - 1].outcome !== 'pass') runFrom -= 1;
+  runFrom = Math.max(runFrom, reviews.length - MAX_CHAIN_LINKS);
+  const firstIncident = (state.story.firstReview ?? null) === null ? state.incidents.items[0]?.day : undefined;
+  const kept = reviews.filter((r, i) => !old(r.day) || i >= runFrom || i === reviews.length - 1 || (firstIncident !== undefined && r.day >= firstIncident));
+  return kept.length === reviews.length ? reviews : kept;
 }
 
 // The payments that stay: every one not decided on a folded day, and every one still needed. A
@@ -142,7 +240,7 @@ export function chargebackDone(c: Chargeback, old: (day: number) => boolean): bo
 }
 
 // The staff decisions that stay: those made on a day not folded, those whose item is still kept or
-// still open, and those something kept names.
+// still open, an application approved by mistake, and those something kept names.
 function foldDecisions(state: GameState, keptPayments: ReadonlySet<string>, old: (day: number) => boolean): readonly StaffDecision[] {
   const named = new Set<string>();
   for (const e of state.work.escalations) named.add(e.decisionId);
@@ -153,9 +251,24 @@ function foldDecisions(state: GameState, keptPayments: ReadonlySet<string>, old:
     if (first != null) named.add(first);
   }
   const unresolved = new Set(state.disputes.items.filter((c) => c.outcome === null).map((c) => c.id));
-  const itemKept = (d: StaffDecision) => (d.station === 'authorisation' ? keptPayments.has(d.itemId) : d.station === 'disputes' ? unresolved.has(d.itemId) : false);
+  // An application approved by mistake stays: its merchant's chargebacks are traced to it whenever they come (R53).
+  const itemKept = (d: StaffDecision) =>
+    d.station === 'authorisation' ? keptPayments.has(d.itemId) : d.station === 'disputes' ? unresolved.has(d.itemId) : d.station === 'applications' && d.done === 'approve' && d.mistake !== null;
   const kept = state.work.decisions.filter((d) => !old(d.day) || named.has(d.id) || itemKept(d));
   return kept.length === state.work.decisions.length ? state.work.decisions : kept;
+}
+
+// The applications that stay: every one still waiting, every one decided or withdrawn after the
+// horizon, and every one a kept staff decision or escalation names.
+function foldApplications(state: GameState, decisions: readonly StaffDecision[], old: (day: number) => boolean): GameState['onboarding'] {
+  const o = state.onboarding;
+  if (o === undefined) return o;
+  const named = new Set<string>();
+  for (const d of decisions) if (d.station === 'applications') named.add(d.itemId);
+  for (const e of state.work.escalations) if (e.station === 'applications') named.add(e.itemId);
+  const done = (a: Application) => a.status !== 'pending' && old(a.decision?.day ?? a.expiresDay);
+  const applications = o.applications.filter((a) => !done(a) || named.has(a.id));
+  return applications.length === o.applications.length ? o : { ...o, applications };
 }
 
 /** The settlement batches a save always keeps as they are: the ones the settlement panel lists (HISTORY_SHOWN). */
@@ -273,50 +386,19 @@ function collectText(value: unknown, into: Set<string>): void {
 }
 
 /**
- * How the postings of folded days group: by day and by the merchants they touch. A posting that
- * anything kept still names is never folded, so every record that is kept finds its postings as
- * they were; the check is over every text value kept, so a record added later is covered too.
- *
- * A group is keyed by the merchants its total still touches: when a merchant's lines net to nothing
- * over the day, its group joins the group of the merchants that are left, and so on until no key
- * changes. So a folded posting is keyed as the group it came from, and compacting again changes nothing.
+ * How the postings of folded days group: one group a fold week (weekOf), every merchant's together.
+ * A posting that anything kept still names is never folded, so every record that is kept finds its
+ * postings as they were; the check is over every text value kept, so a record added later is covered
+ * too. A week's days fold as they pass the fold horizon, one save at a time, into the one posting:
+ * the week's net on each account. Folding is by sums only, so a week folded over several saves is
+ * the posting folding it at once gives, and compacting again changes nothing.
  */
-function dailyGroups(state: GameState, old: (day: number) => boolean): (posting: Posting) => FoldGroup | null {
+function weeklyGroups(state: GameState, old: (day: number) => boolean): (posting: Posting) => FoldGroup | null {
   const named = new Set<string>();
   collectText({ ...state, ledger: null }, named);
-  const names = new Map(state.merchants.map((m) => [m.id, m.name]));
-  const merchantsOf = (lines: Iterable<readonly [string, bigint]>) =>
-    [...new Set([...lines].flatMap(([account, amount]) => (amount !== 0n && account.startsWith('merchant:') ? [account.split(':')[1]] : [])))].sort();
-  const keyOf = new Map<string, string>();
-  for (const posting of state.ledger.postings) {
-    if (!old(posting.day) || named.has(posting.id)) continue;
-    keyOf.set(posting.id, `${posting.day}|${merchantsOf(posting.lines.map((l) => [l.account, BigInt(l.amount)] as const)).join(',')}`);
-  }
-  for (let changed = true; changed; ) {
-    const nets = new Map<string, Map<string, bigint>>();
-    for (const posting of state.ledger.postings) {
-      const key = keyOf.get(posting.id);
-      if (key === undefined) continue;
-      const net = nets.get(key) ?? new Map<string, bigint>();
-      for (const l of posting.lines) net.set(l.account, (net.get(l.account) ?? 0n) + BigInt(l.amount));
-      nets.set(key, net);
-    }
-    const rekey = new Map<string, string>();
-    for (const [key, net] of nets) rekey.set(key, `${key.split('|')[0]}|${merchantsOf(net).join(',')}`);
-    changed = false;
-    for (const [id, key] of keyOf) {
-      const next = rekey.get(key) as string;
-      if (next !== key) {
-        keyOf.set(id, next);
-        changed = true;
-      }
-    }
-  }
   return (posting) => {
-    const key = keyOf.get(posting.id);
-    if (key === undefined) return null;
-    const [day, list] = key.split('|');
-    const who = list === '' ? '' : ` for ${list.split(',').map((id) => names.get(id) ?? id).join(', ')}`;
-    return { key, memo: `Day ${day} totals${who}, folded` };
+    if (!old(posting.day) || named.has(posting.id)) return null;
+    const first = weekOf(posting.day) * FOLD_WEEK_DAYS + 1;
+    return { key: `week-${weekOf(posting.day)}`, memo: `Days ${first} to ${first + FOLD_WEEK_DAYS - 1} totals, folded` };
   };
 }

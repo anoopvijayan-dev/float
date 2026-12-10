@@ -1,7 +1,10 @@
 // The save format (design: Data changes, Interfaces): a versioned snapshot of the game state with a
-// checksum. A save is one line of header (JSON) and, after a newline, the body: the game state as
-// JSON. JSON never writes a raw newline, so the first newline always ends the header. The checksum
-// is over the body and catches a torn or damaged write; it is not a seal against someone who edits
+// checksum. A save is one line of header (JSON) and, after a newline, the body. In formats 1 and 2
+// the body is the game state as JSON; from format 3 it is that JSON packed (pack.ts: deflate-raw in
+// URL-safe base64), so a long game stays small in storage (R73, D40). Neither form holds a raw
+// newline, so the first newline always ends the header, and the header stays plain JSON, so a build
+// from before format 3 still reads a format 3 save's version and leaves it be as newer (R70). The
+// checksum is over the body as stored and catches a torn or damaged write; it is not a seal against someone who edits
 // the save on purpose, which the full schema of the state (schema/state.ts) is for. What is read
 // back is untrusted: nothing in it is ever run as code or inserted as markup (R67). The state is
 // compacted as it is written (compact.ts), so a save stays small however long the game runs (R73).
@@ -9,15 +12,20 @@
 import { PARAMS, PARAMS_VERSION, type Params } from '../params/params.ts';
 import { STATE_VERSION, type GameState } from '../sim/state.ts';
 import { compactState } from './compact.ts';
+import { packBody, unpackBody } from './pack.ts';
 import { parseBody, validateState } from './validate.ts';
 
 export const SAVE_FORMAT = 'float.founder.save';
 /** The save format's version. A later format migrates from every released one (R69). */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
+/** The first format whose body is packed (pack.ts) rather than plain JSON. */
+export const PACKED_FROM_VERSION = 3;
 /** The build that writes a save: the parameter and state versions it plays under. */
 export const BUILD_ID = `params-${PARAMS_VERSION}.state-${STATE_VERSION}`;
 /** A stored save longer than this, in characters, is refused unread. */
 export const MAX_SAVE_LENGTH = 4 * 1024 * 1024;
+/** The most a packed body may unpack to, in bytes of UTF-8: no more than a plain save may hold. */
+export const MAX_UNPACKED_LENGTH = MAX_SAVE_LENGTH;
 
 export interface SaveHeader {
   readonly format: typeof SAVE_FORMAT;
@@ -27,7 +35,7 @@ export interface SaveHeader {
   readonly generation: number;
   /** The business day the game was saved on. */
   readonly day: number;
-  /** FNV-1a 32-bit over the body, as 8 lowercase hex digits. */
+  /** FNV-1a 32-bit over the body as stored (packed, from format 3), as 8 lowercase hex digits. */
   readonly checksum: string;
 }
 
@@ -48,9 +56,9 @@ export interface SaveStamp {
   readonly generation: number;
 }
 
-/** The text stored for `state`, compacted under the parameters it is played with. */
+/** The text stored for `state`, compacted under the parameters it is played with, its body packed. */
 export function serialiseSave(state: GameState, stamp: SaveStamp, params: Params = PARAMS): string {
-  const body = JSON.stringify(compactState(state, params));
+  const body = packBody(JSON.stringify(compactState(state, params)));
   const header: SaveHeader = {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,
@@ -101,7 +109,15 @@ export function readHeader(raw: string | null): SaveHeader | null {
   return at < 0 ? null : parseHeader(raw.slice(0, at));
 }
 
-/** Reads a stored save. Never throws: anything it cannot read gives the reason. */
+/**
+ * The JSON text of a body stored in format `version`: as it is for a plain format, unpacked for a
+ * packed one. Null when a packed body does not unpack (damaged, or past MAX_UNPACKED_LENGTH).
+ */
+export function bodyText(body: string, version: number): string | null {
+  return version < PACKED_FROM_VERSION ? body : unpackBody(body, MAX_UNPACKED_LENGTH);
+}
+
+/** Reads a stored save in the running format. Never throws: anything it cannot read gives the reason. */
 export function readSave(raw: string | null): ReadResult {
   if (raw === null) return { ok: false, reason: 'missing', header: null };
   if (raw.length > MAX_SAVE_LENGTH) return { ok: false, reason: 'too long', header: null };
@@ -111,7 +127,9 @@ export function readSave(raw: string | null): ReadResult {
   if (header.version !== SAVE_VERSION) return { ok: false, reason: 'unsupported version', header };
   const body = raw.slice(at + 1);
   if (checksum(body) !== header.checksum) return { ok: false, reason: 'checksum mismatch', header };
-  const parsed = parseBody(body);
+  const text = bodyText(body, header.version);
+  if (text === null) return { ok: false, reason: 'damaged body', header };
+  const parsed = parseBody(text);
   if (!parsed.ok) return { ok: false, reason: 'damaged body', header };
   // The full schema (T24): unknown and prototype keys, missing fields and wrong kinds are all refused.
   const valid = validateState(parsed.value);

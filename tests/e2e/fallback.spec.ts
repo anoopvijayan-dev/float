@@ -22,7 +22,7 @@ test.use({
 });
 
 const PREVIEW = '/off/play/';
-const STATION_PANELS = ['Authorisation queue', 'Disputes', 'Settlement', 'Merchants'] as const;
+const STATION_PANELS = ['Authorisation queue', 'Disputes', 'Settlement', 'Merchant applications', 'Merchants'] as const;
 
 // Playwright's WebKit screenshots inject a stylesheet of their own, which the page's CSP refuses
 // (R77). That one message is the test tool's, and only while a screenshot is being taken.
@@ -122,8 +122,8 @@ async function reachEveryPanel(page: Page) {
     await page.getByRole('button', { name: `Close ${name}` }).click();
     await expect(page.getByRole('region', { name })).toBeHidden();
   }
-  // Merchant applications has no work yet in this build; it is listed and says so.
-  await expect(page.getByRole('listitem').filter({ hasText: 'Merchant applications' })).toContainText('No work yet.');
+  // Merchant applications opens too, and says nothing waits before the first application (R42).
+  await expect(page.getByRole('listitem').filter({ hasText: 'Merchant applications' })).toContainText('Nothing waiting.');
 }
 
 /** "Day 1 · 09:12" → minutes since Day 1 09:00 started counting, to compare game times. */

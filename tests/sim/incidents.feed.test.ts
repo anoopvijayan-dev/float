@@ -66,6 +66,7 @@ describe('the incident panel (R53)', () => {
       ['coach', `Coach ${NAME} (£300.00, skill +1 in 2 business days)`, null, null],
       ['move', `Move ${NAME} to Disputes`, 'disputes', null],
       ['move', `Move ${NAME} to Settlement`, 'settlement', null],
+      ['move', `Move ${NAME} to Merchant applications`, 'applications', null],
       ['takeBack', `Take Authorisation queue back from ${NAME}`, null, 'You already took it back.'],
       ['hire', 'Hire more help', null, null],
       ['letGo', `Let ${NAME} go`, null, null],

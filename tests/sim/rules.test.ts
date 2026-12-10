@@ -169,7 +169,8 @@ describe('rules as plain sentences (R48)', () => {
     expect(STATION_SIGNALS.authorisation.map((s) => s.id)).toEqual(['amount', 'riskScore', 'crossBorder', 'threeDs', 'cardAgeDays', 'velocity24h', 'merchantMonths', 'merchantRisk']);
     expect(STATION_SIGNALS.disputes.map((s) => s.id)).toEqual(['reason', 'amount', 'winChance', 'threeDsEvidence', 'daysToDeadline']);
     expect(STATION_SIGNALS.settlement.map((s) => s.id)).toEqual(['capturesWaiting', 'amountWaiting']);
-    expect(STATION_ACTIONS).toEqual({ authorisation: ['approve', 'decline', 'escalate'], disputes: ['accept', 'fight', 'escalate'], settlement: ['run', 'escalate'] });
+    expect(STATION_SIGNALS.applications.map((s) => s.id)).toEqual(['businessType', 'riskCategory', 'monthsTrading', 'websiteCheck', 'directorCheck', 'expectedMonthlyVolume', 'averageTicket']);
+    expect(STATION_ACTIONS).toEqual({ authorisation: ['approve', 'decline', 'escalate'], disputes: ['accept', 'fight', 'escalate'], settlement: ['run', 'escalate'], applications: ['approve', 'decline', 'escalate'] });
   });
 });
 
@@ -232,7 +233,7 @@ describe('the staff modules stay inside the core', () => {
   it('use no DOM, clock, storage or Math.random, and import nothing from the shell or the UI', () => {
     const dir = resolve(import.meta.dirname, '../../src/sim/staff');
     const files = [...readdirSync(dir).filter((f) => f.endsWith('.ts')), ...readdirSync(join(dir, 'stations')).map((f) => `stations/${f}`)];
-    expect(files.sort()).toEqual(['hiring.ts', 'incidents.ts', 'mistakes.ts', 'payroll.ts', 'rules.ts', 'stations/auth.ts', 'stations/disputes.ts', 'stations/settlement.ts', 'work.ts']);
+    expect(files.sort()).toEqual(['hiring.ts', 'incidents.ts', 'mistakes.ts', 'payroll.ts', 'roles.ts', 'rules.ts', 'stations/applications.ts', 'stations/auth.ts', 'stations/disputes.ts', 'stations/settlement.ts', 'work.ts']);
     for (const file of files) {
       const source = readFileSync(join(dir, file), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')

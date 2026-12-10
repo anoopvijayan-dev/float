@@ -9,8 +9,9 @@ import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/c
 import { disputesQueue } from '../../src/sim/disputes.ts';
 import { balance } from '../../src/sim/ledger.ts';
 import { authorisationQueue } from '../../src/sim/payments.ts';
-import { CORE_JOBS, createStaff, firstHireMade, hireError, noteJob, rateFor, roleOpen, staffAt, staffParamsErrors, unlockAtDayEnd, unlockHiring, type Candidate } from '../../src/sim/staff/hiring.ts';
+import { CORE_JOBS, createStaff, firstHireMade, hireError, noteJob, rateFor, staffAt, staffParamsErrors, unlockAtDayEnd, unlockHiring, type Candidate } from '../../src/sim/staff/hiring.ts';
 import { isPayday, payLines, runPayroll } from '../../src/sim/staff/payroll.ts';
+import { roleOpen } from '../../src/sim/staff/roles.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { member, setCash } from './bank.fixtures.ts';
 
@@ -199,25 +200,29 @@ describe('unlocking at the end of day 3 at the latest (R45)', () => {
 });
 
 describe('the candidates (R47)', () => {
-  it('offers 2 to 3 for each open role, none for the underwriter until applications have a queue', () => {
+  it('offers 2 to 3 for each of the four roles, the underwriter included while applications have a queue', () => {
     const seen = new Set<number>();
     for (let seed = 1; seed <= 60; seed++) {
       const s = unlocked(seed);
       for (const role of STAFF_ROLES) {
         const n = slate(s, role).length;
-        if (role === 'underwriter') expect(n).toBe(0);
-        else {
-          expect(n).toBeGreaterThanOrEqual(2);
-          expect(n).toBeLessThanOrEqual(3);
-          seen.add(n);
-        }
+        expect(n).toBeGreaterThanOrEqual(2);
+        expect(n).toBeLessThanOrEqual(3);
+        seen.add(n);
       }
     }
     expect([...seen].sort()).toEqual([2, 3]);
-    expect(roleOpen('paymentsAnalyst', P)).toBe(true);
-    expect(roleOpen('disputesAnalyst', P)).toBe(true);
-    expect(roleOpen('settlementAnalyst', P)).toBe(true);
-    expect(roleOpen('underwriter', P)).toBe(false);
+    const on = createInitialState(1, P);
+    for (const role of STAFF_ROLES) expect(roleOpen(on, role, P)).toBe(true);
+  });
+
+  it('offers no underwriter when onboarding is off, as no application waits for one (R81)', () => {
+    const off = createInitialState(1, P, { onboarding: false });
+    expect(roleOpen(off, 'underwriter', P)).toBe(false);
+    expect(roleOpen(off, 'paymentsAnalyst', P)).toBe(true);
+    const s = unlockHiring(off, at(1), 'coreJobs', P).state;
+    expect(slate(s, 'underwriter')).toEqual([]);
+    expect(slate(s, 'paymentsAnalyst').length).toBeGreaterThanOrEqual(2);
   });
 
   it('gives each a skill from 1 to 5, a salary at its skill’s rate within the spread, and its skill’s capacity', () => {
@@ -325,8 +330,9 @@ describe('making a hire (R47)', () => {
     expect(rejection(run(s, { type: 'hire', payload: { candidateId: 7 } } as unknown as Omit<Command, 'id'>))).toBe('candidate id must be text');
     expect(rejection(run(s, { type: 'hire', payload: null } as unknown as Omit<Command, 'id'>))).toBe('candidate id must be text');
     const underwriter: Candidate = { id: 'staff-uw', role: 'underwriter', name: 'Ada Ivelton', skill: 2, salaryPence: 70_000, capacity: 3 };
-    const offered = { ...s, staff: { ...s.staff, candidates: [...s.staff.candidates, underwriter] } };
-    expect(rejection(run(offered, { type: 'hire', payload: { candidateId: 'staff-uw' } }))).toBe('the Underwriter role has no queue yet');
+    const off = unlockHiring(createInitialState(1, P, { onboarding: false }), at(1), 'coreJobs', P).state;
+    const offered = { ...off, staff: { ...off.staff, candidates: [...off.staff.candidates, underwriter] } };
+    expect(rejection(run(offered, { type: 'hire', payload: { candidateId: 'staff-uw' } }))).toBe('the Underwriter role has no queue: merchants arrive pre-approved');
   });
 });
 

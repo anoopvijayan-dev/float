@@ -8,6 +8,7 @@
 // Game time stops while the builder is open (R16): the desk tells the shell when it opens and closes.
 // Everything is shown as text only.
 
+import { stationOpen } from '../sim/staff/roles.ts';
 import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads } from '../sim/core.ts';
 import type { StaffMember } from '../sim/staff/hiring.ts';
@@ -232,7 +233,7 @@ export function staffChoices(state: GameState, params: Params): StaffChoice[] {
   const choices: StaffChoice[] = [];
   for (const m of state.staff.members) {
     const station = stationOf(m, params);
-    if (station !== null) choices.push({ id: m.id, label: `${m.name}, ${params.staff.roles[m.role].name.toLowerCase()} at the ${stationName(station)}`, station });
+    if (station !== null && stationOpen(state, station)) choices.push({ id: m.id, label: `${m.name}, ${params.staff.roles[m.role].name.toLowerCase()} at the ${stationName(station)}`, station });
   }
   return choices;
 }
@@ -240,7 +241,7 @@ export function staffChoices(state: GameState, params: Params): StaffChoice[] {
 /** The rules a member works by now, as sentences. */
 export function rulesInForce(state: GameState, member: StaffMember, params: Params): string[] {
   const station = stationOf(member, params);
-  if (station === null) return [];
+  if (station === null || !stationOpen(state, station)) return [];
   return ruleSetSentences(rulesOf(state, member.id), station, UI_FORMAT);
 }
 

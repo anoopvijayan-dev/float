@@ -6,22 +6,20 @@
 // puts them at a desk at their station and draws a fresh slate for that role. Salaries are paid from
 // cash on each payday (payroll.ts). Until the first hire the run cannot end (R41, bank.ts).
 //
-// The underwriter's station, merchant applications, has no queue until onboarding is built, so that
-// role is listed but cannot be hired yet. How staff work their queue comes with the rules engine.
+// The underwriter works merchant applications; with onboarding switched off that station has no
+// queue, so the role is listed but cannot be hired (roles.ts). How staff work comes with the rules engine.
 
 import { STAFF_ROLES, type Params, type StaffParams, type StaffRole } from '../../params/params.ts';
 import { personName } from '../names.ts';
 import { createRng, nextIntBetween, type RngState } from '../rng.ts';
 import type { Pence } from '../money.ts';
 import type { GameState } from '../state.ts';
+import { roleOpen } from './roles.ts';
 
 /** The core jobs whose first doing unlocks hiring; the tutorial's steps by the same names. */
 export const CORE_JOBS = ['reviewPayment', 'respondChargeback', 'runSettlement'] as const;
 
 export type CoreJob = (typeof CORE_JOBS)[number];
-
-/** The stations that have a queue to work today. */
-export const OPEN_STATIONS: readonly StaffParams['roles'][StaffRole]['station'][] = Object.freeze(['authorisation', 'disputes', 'settlement']);
 
 export interface Candidate {
   readonly id: string;
@@ -88,11 +86,6 @@ export function firstHireMade(state: GameState): boolean {
   return state.staff.members.length > 0 || state.staff.former.length > 0;
 }
 
-/** Whether the role's station has a queue to work, so the role can be hired. */
-export function roleOpen(role: StaffRole, params: Params): boolean {
-  return OPEN_STATIONS.includes(params.staff.roles[role].station);
-}
-
 /** Every way the staff parameters break hiring or payroll; empty when they are sound. */
 export function staffParamsErrors(p: StaffParams): string[] {
   const errors: string[] = [];
@@ -146,7 +139,7 @@ function drawSlate(staff: StaffState, role: StaffRole, params: Params): StaffSta
 export function unlockHiring(state: GameState, at: { readonly day: number; readonly minute: number }, why: HiringUnlock['why'], params: Params): { state: GameState; events: StaffEvent[] } {
   if (state.staff.unlocked !== null) return { state, events: [] };
   let staff: StaffState = { ...state.staff, unlocked: { ...at, why }, prompt: !firstHireMade(state) };
-  for (const role of STAFF_ROLES) if (roleOpen(role, params)) staff = drawSlate(staff, role, params);
+  for (const role of STAFF_ROLES) if (roleOpen(state, role, params)) staff = drawSlate(staff, role, params);
   return { state: { ...state, staff }, events: [{ type: 'hiringUnlocked', why, ...at }] };
 }
 
@@ -170,7 +163,7 @@ export function hireError(state: GameState, candidateId: unknown, params: Params
   if (state.staff.unlocked === null) return 'hiring has not unlocked yet';
   const candidate = state.staff.candidates.find((c) => c.id === candidateId);
   if (candidate === undefined) return `no candidate ${candidateId}`;
-  if (!roleOpen(candidate.role, params)) return `the ${params.staff.roles[candidate.role].name} role has no queue yet`;
+  if (!roleOpen(state, candidate.role, params)) return `the ${params.staff.roles[candidate.role].name} role has no queue: merchants arrive pre-approved`;
   return null;
 }
 

@@ -131,7 +131,7 @@ describe('P7: determinism and save, reload, continue', () => {
     saver.save(run(seed, STEPS));
     // The current save is damaged: the backup is the game at half way.
     const current = storage.items.get('float.founder.save.b') as string;
-    storage.items.set('float.founder.save.b', current.replace('"companyName":""', '"companyName":"x"'));
+    storage.items.set('float.founder.save.b', `${current.slice(0, -1)}${current.endsWith('A') ? 'B' : 'A'}`);
     const loaded = loadGame(storage);
     expect(loaded.kind).toBe('backup');
     if (loaded.kind !== 'backup') return;

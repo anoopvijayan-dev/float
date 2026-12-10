@@ -14,6 +14,7 @@ import type { RuleSet } from '../../src/sim/staff/rules.ts';
 import { assignChargebacks, bestEvidence } from '../../src/sim/staff/stations/disputes.ts';
 import { batchItemId } from '../../src/sim/staff/stations/settlement.ts';
 import { allowanceAt, openEscalations, rulesOf, setRules, workedToday } from '../../src/sim/staff/work.ts';
+import { onboardingOf } from '../../src/sim/onboarding.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { member } from './bank.fixtures.ts';
 
@@ -340,7 +341,10 @@ describe('setting the rules (R48)', () => {
     expect(set.events).toContainEqual({ type: 'rulesSet', staffId: 'staff-1', rules: 1, fallback: 'approve' });
     expect(rulesOf(s, 'staff-1')).toEqual({ rules: [], fallback: { action: 'judgement' } });
     expect(rejection(run(s, 'setRules', { staffId: 'staff-9', rules: CROSS_BORDER_DECLINE }))).toBe('no staff member staff-9');
-    expect(rejection(run(s, 'setRules', { staffId: 'staff-2', rules: CROSS_BORDER_DECLINE }))).toBe('Cal Crane has no queue to work by rules yet');
+    // An underwriter's rules test the applications panel's signals, not a payment's.
+    expect(rejection(run(s, 'setRules', { staffId: 'staff-2', rules: CROSS_BORDER_DECLINE }))).toBe('rule 1, condition 1, tests a signal the applications station does not show');
+    const off = { ...s, onboarding: { ...onboardingOf(s), enabled: false } };
+    expect(rejection(run(off, 'setRules', { staffId: 'staff-2', rules: { rules: [], fallback: { action: 'approve' } } }))).toBe('Cal Crane has no queue to work by rules: merchants arrive pre-approved');
     expect(rejection(run(s, 'setRules', { staffId: 'staff-1', rules: { rules: [], fallback: { action: 'fight' } } }))).toBe('the fallback has an action the authorisation station does not offer');
     expect(rejection(run(s, 'setRules', { staffId: 'staff-1', rules: CROSS_BORDER_DECLINE, extra: 1 }))).toBe('rules take a staff id and a rule set');
     expect(rejection(run(s, 'setRules', { staffId: 7, rules: CROSS_BORDER_DECLINE }))).toBe('staff id must be text');

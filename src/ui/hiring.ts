@@ -8,7 +8,8 @@
 
 import { STAFF_ROLES, type Params, type StaffRole } from '../params/params.ts';
 import type { Command, CommandPayloads } from '../sim/core.ts';
-import { CORE_JOBS, roleOpen, type Candidate, type CoreJob, type StaffMember } from '../sim/staff/hiring.ts';
+import { roleOpen } from '../sim/staff/roles.ts';
+import { CORE_JOBS, type Candidate, type CoreJob, type StaffMember } from '../sim/staff/hiring.ts';
 import { isPayday, payLines } from '../sim/staff/payroll.ts';
 import type { GameState } from '../sim/state.ts';
 import { formatGameTime, formatMoney } from './format.ts';
@@ -98,12 +99,12 @@ export function hiringModel(state: GameState, params: Params): HiringModel {
       ? 'Pick a role, then one of its candidates. They sit at that station’s desk and are paid from your cash every payday. Until your first hire the company cannot go under: a founder loan covers any shortfall.'
       : `${staff.members.length === 1 ? '1 person' : `${staff.members.length.toLocaleString('en-GB')} people`} on staff. Hire more to take on more queues.`;
   const roles = STAFF_ROLES.map((role): RoleView => {
-    const open = roleOpen(role, params);
+    const open = roleOpen(state, role, params);
     return {
       role,
       name: params.staff.roles[role].name,
       station: stationName(role, params),
-      closed: open ? null : `Opens with ${stationName(role, params).toLowerCase()}: no queue to work yet.`,
+      closed: open ? null : `${stationName(role, params)} has no queue: merchants arrive pre-approved.`,
       candidates: open ? staff.candidates.filter((c) => c.role === role).map((c) => candidateView(c, params)) : [],
     };
   });

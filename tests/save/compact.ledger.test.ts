@@ -134,8 +134,12 @@ describe('foldPostings', () => {
     ]);
   });
 
-  it('refuses a group whose postings fall on different days', () => {
-    expect(() => foldPostings(SMALL, (p) => (touchesM1(p) ? { key: 'm1', memo: 'm1' } : null))).toThrow(/one business day/);
+  it('folds a group whose postings fall on different days into one, on the day and seq of its last posting', () => {
+    const folded = foldPostings(SMALL, (p) => (touchesM1(p) ? { key: 'm1', memo: 'm1 totals' } : null));
+    expect(balances(folded)).toEqual(balances(SMALL));
+    expect(folded.postings.map((p) => p.memo)).toEqual(['Payroll', 'm1 totals']);
+    const last = SMALL.postings[SMALL.postings.length - 1];
+    expect(folded.postings[1]).toMatchObject({ id: last.id, seq: last.seq, day: 2, minute: last.minute });
   });
 });
 

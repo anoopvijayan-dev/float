@@ -1,6 +1,7 @@
 // The hiring screen's content (R45, R47): what it says before and after hiring unlocks, each role
 // with its station and candidates (skill, salary, capacity), the staff on the books, the next
 // payday, and the first-hire prompt's words. The DOM is driven in hiring.e2e.ts.
+import { onboardingOf } from '../../src/sim/onboarding.ts';
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { noteJob, unlockHiring } from '../../src/sim/staff/hiring.ts';
@@ -39,8 +40,11 @@ describe('the hiring screen once open', () => {
       ['Payments analyst', 'Authorisation queue', null],
       ['Disputes analyst', 'Disputes', null],
       ['Settlement and reconciliation analyst', 'Settlement', null],
-      ['Underwriter', 'Merchant applications', 'Opens with merchant applications: no queue to work yet.'],
+      ['Underwriter', 'Merchant applications', null],
     ]);
+    // With onboarding off there is nothing for an underwriter to work (R81).
+    const off = hiringModel({ ...open, onboarding: { ...onboardingOf(open), enabled: false } }, P);
+    expect(off.roles[3]).toMatchObject({ name: 'Underwriter', closed: 'Merchant applications has no queue: merchants arrive pre-approved.', candidates: [] });
     const c = open.staff.candidates.find((x) => x.role === 'paymentsAnalyst')!;
     expect(model.roles[0].candidates[0]).toEqual({
       id: c.id,
@@ -50,7 +54,7 @@ describe('the hiring screen once open', () => {
       capacity: `${c.capacity} items a business day`,
       hireLabel: `Hire ${c.name} as payments analyst`,
     });
-    expect(model.roles[3].candidates).toEqual([]);
+    expect(model.roles[3].candidates.length).toBeGreaterThanOrEqual(2);
     expect(model.staff).toEqual([]);
     expect(hiringStatusText(open)).toBe('Open: nobody on staff yet.');
   });

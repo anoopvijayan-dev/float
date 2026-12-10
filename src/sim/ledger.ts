@@ -156,8 +156,8 @@ export interface FoldGroup {
 }
 
 /**
- * Folds postings into totals, for save compaction (R73). Every posting `groupOf` puts in a group,
- * and all of a group's postings must fall on one business day, becomes part of one posting: the net
+ * Folds postings into totals, for save compaction (R73). Every posting `groupOf` puts in a group
+ * (compaction groups a week's business days) becomes part of one posting: the net
  * of the group's lines on each account, in account order, leaving out an account that nets to zero.
  * The folded posting takes the place, id, seq and time of the group's last posting, so the ledger
  * stays in seq order. Every balance is unchanged; folding a group in parts or all at once gives the
@@ -172,7 +172,6 @@ export function foldPostings(ledger: LedgerState, groupOf: (posting: Posting) =>
     if (group === null) continue;
     const found = groups.get(group.key);
     if (found === undefined) groups.set(group.key, { memo: group.memo, postings: [posting] });
-    else if (found.postings[0].day !== posting.day) throw new LedgerError(`fold group ${JSON.stringify(group.key)} spans more than one business day`);
     else found.postings.push(posting);
   }
   // The folded posting of each group, by the id of the group's last posting; the others are dropped.

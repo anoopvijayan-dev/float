@@ -6,10 +6,10 @@
 // item that can go wrong does, with a kind the player's own setup makes possible:
 // - “your rule” when the rule or fallback action that decides the item can cost money: a payment a
 //   rule approves turns out to be fraud; a chargeback a rule accepts turns out to be one the
-//   merchant's evidence would likely have won;
+//   merchant's evidence would likely have won; a merchant application a rule declines turns out sound;
 // - otherwise a slip: a payment a rule declines, which is fraud, is approved; a chargeback a rule
 //   fights, which the evidence would likely win, is accepted; the day's batch a rule runs is left
-//   unrun;
+//   unrun; an application a rule approves, which is sound, is declined;
 // - and, with no rule at all (everything left to their judgement), a wrong judgement call, the only
 //   kind such a setup makes possible.
 // A payment they approve this way is charged back `firstMistakeChargebackDays` later, at the open,
@@ -38,6 +38,7 @@ import type { Chargeback, ScheduledChargeback, StaffHolder } from './disputes.ts
 import { balance, type LedgerState, type Posting } from './ledger.ts';
 import type { Pence } from './money.ts';
 import { COST_KIND, type Incident } from './staff/incidents.ts';
+import { findApplication, onboardingOf } from './onboarding.ts';
 import type { GameState } from './state.ts';
 import type { StaffMember } from './staff/hiring.ts';
 import type { DoneAction } from './staff/mistakes.ts';
@@ -167,6 +168,14 @@ export function forceFirstMistake(state: GameState, member: StaffMember, station
     case 'settlement':
       // Left unrun, the cutoff delays payouts only when captures wait for the batch.
       return unsettledCaptures(state).length > 0 ? { state, done: 'skip' } : null;
+    case 'applications': {
+      // A sound applicant turned away: the margin it would have earned is forgone at once.
+      const a = findApplication(state, itemId);
+      if (a === undefined) return null;
+      const o = onboardingOf(state);
+      const applications = o.applications.map((x) => (x.id === itemId ? { ...x, truth: { sound: true } } : x));
+      return { state: { ...state, onboarding: { ...o, applications } }, done: 'decline' };
+    }
   }
 }
 
@@ -267,14 +276,20 @@ function chargebackPostings(state: GameState): Map<string, Chargeback> {
   return of;
 }
 
-/** What the chargebacks of each reason cost the books in these postings: the amount and fee lines, net. */
+/**
+ * What the chargebacks of each reason cost the books in these postings, the run's from its start: the
+ * amount and fee lines, net. Chargebacks a save folded away (R73) count from the totals it carried:
+ * their postings, on or before the day it folded through and named by no chargeback now, are skipped.
+ */
 export function lossesByReason(state: GameState, postings: readonly Posting[]): LossesByReason {
-  const totals = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, 0])) as Record<ChargebackReason, Pence>;
+  const folded = state.folded;
+  const totals = Object.fromEntries(CHARGEBACK_REASONS.map((r) => [r, folded?.chargebackLosses[r] ?? 0])) as Record<ChargebackReason, Pence>;
   const of = chargebackPostings(state);
   for (const posting of postings) {
     const lines = posting.lines.filter((l) => l.account === 'chargebackLosses' || l.account === 'chargebackFees');
     if (lines.length === 0) continue;
     const c = of.get(posting.id);
+    if (c === undefined && folded !== undefined && posting.day <= folded.chargebacksThroughDay) continue;
     if (c === undefined) throw new RangeError(`posting ${posting.id} moves chargeback losses for no chargeback`);
     for (const l of lines) totals[c.reason] += l.amount;
   }
