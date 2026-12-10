@@ -296,13 +296,16 @@ export function endOnboardingDay(state: GameState, day: number): { state: GameSt
 /**
  * Switches onboarding on or off, as the build's flag says (R81). Switched off, every pending
  * application is pre-approved at once, so nothing waits for a panel the build does not show, and an
- * underwriter hired while it was on moves to the authorisation queue (as an incident's move would,
- * their rules for applications dropped), so nobody stays on payroll with no queue to work.
+ * underwriter moves to the authorisation queue (as an incident's move would, their rules for
+ * applications dropped), so nobody stays on payroll with no queue to work. That holds for a save
+ * that was already off too: whatever put an underwriter in it, the build with onboarding off has no
+ * queue for them.
  */
 export function setOnboardingEnabled(state: GameState, enabled: boolean, params: Params): { state: GameState; events: OnboardingEvent[] } {
   const o = onboardingOf(state);
-  if (o.enabled === enabled) return { state, events: [] };
-  let next: GameState = { ...state, onboarding: { ...o, enabled } };
+  const underwriters = state.staff.members.some((m) => m.role === 'underwriter');
+  if (o.enabled === enabled && (enabled || !underwriters)) return { state, events: [] };
+  let next: GameState = o.enabled === enabled ? state : { ...state, onboarding: { ...o, enabled } };
   const events: OnboardingEvent[] = [];
   if (!enabled) {
     for (const application of pendingApplications(next)) {

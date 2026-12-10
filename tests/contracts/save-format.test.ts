@@ -2,10 +2,13 @@
 // saving is released, players' browsers hold data in this shape: the storage keys, the header line,
 // the meta record and the checksum must stay readable by every later build (R69 migrates from them;
 // T25). A change here that is not a new version with a migration breaks saves already out there.
+// Format 3 (owner's decision D40, R73) keeps the header line, the keys, the meta record and the
+// checksum, and packs the body: the state's JSON, deflate-raw, in URL-safe base64.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { readStoredSave } from '../../src/save/migrate.ts';
-import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { inflateSync } from 'fflate';
+import { MAX_SAVE_LENGTH, PACKED_FROM_VERSION, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { MAX_META_LENGTH, META_VERSION, parseMeta } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
 import { SETTINGS_KEY } from '../../src/app/settings-store.ts';
@@ -20,8 +23,9 @@ describe('save format v1', () => {
 
   it('keeps its format name, version, limits and checksum', () => {
     expect(SAVE_FORMAT).toBe('float.founder.save');
-    // Format 2 added merchant onboarding (T29); format 1 saves are migrated (R69).
-    expect(SAVE_VERSION).toBe(2);
+    // Format 2 added merchant onboarding (T29); format 3 packs the body (D40); older saves are migrated (R69).
+    expect(SAVE_VERSION).toBe(3);
+    expect(PACKED_FROM_VERSION).toBe(3);
     expect(META_VERSION).toBe(1);
     expect(MAX_SAVE_LENGTH).toBe(4 * 1024 * 1024);
     expect(MAX_META_LENGTH).toBe(512);
@@ -31,13 +35,16 @@ describe('save format v1', () => {
     expect(checksum('£€')).toBe(checksum('£€'));
   });
 
-  it('writes one header line with exactly these keys, in this order, then the state as JSON', () => {
+  it('writes one header line with exactly these keys, in this order, then the state as JSON packed: deflate-raw in URL-safe base64', () => {
     const state = createInitialState(1, PARAMS);
     const raw = serialiseSave(state, { build: 'b', generation: 1 });
     const [line, ...rest] = raw.split('\n');
     expect(rest).toHaveLength(1);
     expect(Object.keys(JSON.parse(line))).toEqual(['format', 'version', 'build', 'generation', 'day', 'checksum']);
-    expect(rest[0]).toBe(JSON.stringify(state));
+    expect(JSON.parse(line)).toMatchObject({ version: 3, checksum: checksum(rest[0]) });
+    expect(rest[0]).toMatch(/^[A-Za-z0-9_-]+$/);
+    const bytes = Uint8Array.from(atob(rest[0].replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+    expect(new TextDecoder().decode(inflateSync(bytes))).toBe(JSON.stringify(state));
   });
 
   it('reads a v1 header and meta record written by hand, as an older build would have written them', () => {

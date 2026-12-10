@@ -22,6 +22,7 @@ import { trialRun } from './validate.ts';
 import { BUILD_ID, MAX_SAVE_LENGTH, checksum, serialiseSave } from './serialise.ts';
 import { readStoredSave } from './migrate.ts';
 import { UNREADABLE_PREFIX } from './load.ts';
+import { fromBase64Url, toBase64Url } from './pack.ts';
 
 export const CODE_PREFIX = 'FOUNDER-SAVE-';
 export const CODE_VERSION = 1;
@@ -66,26 +67,8 @@ export const IMPORT_MESSAGES: Readonly<Record<ImportFailure, string>> = Object.f
 const CODE_FORM = /^([zp])\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/;
 const VERSION_FORM = /^(\d{1,6})\./;
 
-export function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-}
-
-/** The bytes of URL-safe base64 without padding, or null when it is not that. */
-export function fromBase64Url(text: string): Uint8Array | null {
-  // A length of 1 more than a multiple of 4 is never whole base64.
-  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return null;
-  let binary: string;
-  try {
-    binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
-  } catch {
-    return null;
-  }
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
+// The base64 helpers are pack.ts's, which stored saves use too; kept exported here for the code's callers.
+export { toBase64Url, fromBase64Url };
 
 export const canCompress = (): boolean => typeof CompressionStream === 'function';
 export const canDecompress = (): boolean => typeof DecompressionStream === 'function';

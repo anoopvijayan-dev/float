@@ -6,7 +6,7 @@ import { CHARGEBACK_REASONS, PARAMS, type Params } from '../../src/params/params
 import { chargebackDone, compactState, FOLD_WEEK_DAYS, foldThroughDay, KEEP_COMMAND_IDS, KEEP_LAST_BATCHES, KEEP_LAST_CHARGEBACKS, weekOf } from '../../src/save/compact.ts';
 import { readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { applyCommand, type Command } from '../../src/sim/core.ts';
-import { collateralRequirement, currentRatio } from '../../src/sim/bank.ts';
+import { MAX_CHAIN_LINKS, collateralRequirement, currentRatio, type BankReview } from '../../src/sim/bank.ts';
 import type { Chargeback, ChargebackOutcome, ChargebackRecovery, Holder } from '../../src/sim/disputes.ts';
 import { accountEntries, ledgerAccounts, moneyCauses, paymentTrails, type TrailStep } from '../../src/sim/explain.ts';
 import { balances, trialBalance, type Posting } from '../../src/sim/ledger.ts';
@@ -281,7 +281,11 @@ describe('P15 and R73: compacting a 40-day game', () => {
     const expected = a.filter((x, i) => x.day > H || x.topUp > 0 || i === a.length - 1);
     expect(c.bank.assessments).toEqual(expected);
     expect(expected.length).toBeLessThan(a.length);
-    expect(c.bank.reviews).toBe(RUN.bank.reviews);
+    // Every review here passed and no incident waits on a report, so only the latest and those after the horizon stay.
+    const reviews = RUN.bank.reviews;
+    expect(reviews.every((r) => r.outcome === 'pass')).toBe(true);
+    expect(c.bank.reviews).toEqual(reviews.filter((r, i) => r.day > H || i === reviews.length - 1));
+    expect(c.bank.reviews.length).toBeLessThan(reviews.length);
     expect(collateralRequirement(c, PARAMS)).toEqual(collateralRequirement(RUN, PARAMS));
     expect(currentRatio(c, PARAMS)).toEqual(currentRatio(RUN, PARAMS));
   });
@@ -428,6 +432,47 @@ describe('compaction’s boundaries, on crafted records', () => {
     const c = compactState(unpaid, PARAMS);
     expect(c.settlement.batches.find((b) => b.id === last.id)).toEqual({ ...last, paidDay: null });
     expect(c.settlement.batches.filter((b) => b.paymentIds.length === 0)).toHaveLength(1);
+  });
+
+  describe('sponsor bank reviews (R39, R40, R62)', () => {
+    const base = RUN.bank.reviews.find((r) => r.outcome === 'pass') as BankReview;
+    const review = (day: number, outcome: BankReview['outcome'] = 'pass'): BankReview => ({ ...base, day, period: day, outcome });
+    const kept = (reviews: BankReview[], over: Partial<GameState> = {}) => compactState({ ...RUN, ...over, bank: { ...RUN.bank, reviews } }, PARAMS).bank.reviews.map((r) => r.day);
+
+    it('folds a review on the horizon and keeps one the day after it, and always the latest', () => {
+      expect(kept([review(1), review(H), review(H + 1)])).toEqual([H + 1]);
+      expect(kept([review(1), review(H - 1), review(H)])).toEqual([H]);
+      expect(kept([review(H)])).toEqual([H]);
+      expect(kept([])).toEqual([]);
+    });
+
+    it('keeps the run of reviews that were not a pass ending at the latest, and folds the pass before it', () => {
+      expect(kept([review(1, 'warning'), review(2), review(3, 'warning'), review(4, 'fine'), review(H, 'warning')])).toEqual([3, 4, H]);
+      // A run of exactly one: the latest only.
+      expect(kept([review(1, 'warning'), review(2), review(H, 'fine')])).toEqual([H]);
+      // A pass at the end keeps none of the run before it.
+      expect(kept([review(1, 'warning'), review(2, 'fine'), review(H)])).toEqual([H]);
+    });
+
+    it(`keeps at most ${MAX_CHAIN_LINKS} of the run, the chain that ends a run`, () => {
+      const run = Array.from({ length: MAX_CHAIN_LINKS + 1 }, (_, i) => review(i + 1, 'warning'));
+      expect(H).toBeGreaterThan(MAX_CHAIN_LINKS + 1);
+      expect(kept(run)).toEqual(run.slice(1).map((r) => r.day));
+      expect(kept(run.slice(1))).toEqual(run.slice(1).map((r) => r.day));
+    });
+
+    it('keeps every review from the first incident’s day while the first-review report is still to come, and none before it', () => {
+      const incident = STAFFED.incidents.items[0];
+      expect(incident).toBeDefined();
+      const at = (day: number) => ({ incidents: { ...RUN.incidents, items: [{ ...incident, day }] }, story: { ...RUN.story, firstReview: null } });
+      expect(kept([review(2), review(3), review(4), review(H)], at(3))).toEqual([3, 4, H]);
+      expect(kept([review(2), review(3), review(4), review(H)], at(4))).toEqual([4, H]);
+      // No incident yet: nothing waits on the report.
+      expect(kept([review(2), review(3), review(H)], { story: { ...RUN.story, firstReview: null } })).toEqual([H]);
+      // The report raised: they fold.
+      const raised = { open: false } as unknown as NonNullable<GameState['story']['firstReview']>;
+      expect(kept([review(2), review(3), review(H)], { ...at(2), story: { ...RUN.story, firstReview: raised } })).toEqual([H]);
+    });
   });
 
   it('keeps the latest assessment when it is before the horizon too', () => {

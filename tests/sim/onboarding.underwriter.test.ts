@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS, type Params, type WorkParams } from '../../src/params/params.ts';
 import { minuteOfDay } from '../../src/sim/clock.ts';
 import { applyCommand, tick, type Command, type SimEvent } from '../../src/sim/core.ts';
-import { findApplication, pendingApplications, setOnboardingEnabled, type Application } from '../../src/sim/onboarding.ts';
+import { findApplication, onboardingOf, pendingApplications, setOnboardingEnabled, type Application } from '../../src/sim/onboarding.ts';
 import { unlockHiring, type StaffMember } from '../../src/sim/staff/hiring.ts';
 import { COST_KIND, monthlyMargin } from '../../src/sim/staff/incidents.ts';
 import { payLines } from '../../src/sim/staff/payroll.ts';
@@ -383,14 +383,31 @@ describe('an underwriter in a game continued under a build with onboarding off (
     expect(off.state.staff.members.map((m) => m.salaryPence)).toEqual([5_000, 100]);
   });
 
-  it('leaves everyone where they are when onboarding stays on, or was already off', () => {
+  it('leaves everyone where they are when onboarding stays on, and changes nothing when it stays off with no underwriter', () => {
     const s = withStaff(waiting(3), underwriter());
     const on = setOnboardingEnabled(s, true, BASE);
     expect(on.state).toBe(s);
     const off = setOnboardingEnabled(s, false, BASE).state;
-    const again = setOnboardingEnabled({ ...off, staff: { ...off.staff, members: [underwriter()] } }, false, BASE);
-    expect(again.state.staff.members[0].role).toBe('underwriter');
-    expect(again.events).toEqual([]);
+    const still = setOnboardingEnabled(off, false, BASE);
+    expect(still.state).toBe(off);
+    expect(still.events).toEqual([]);
+  });
+
+  it('moves an underwriter in a save that was already off: nobody stays on payroll with no queue (R47, R81)', () => {
+    const analyst = member({ id: 'staff-2', role: 'paymentsAnalyst', skill: 2, capacity: 30, salaryPence: 100 });
+    const off = setOnboardingEnabled(withStaff(waiting(3), analyst), false, BASE).state;
+    expect(onboardingOf(off).enabled).toBe(false);
+    const saved = ruled({ ...off, staff: { ...off.staff, members: [underwriter({ salaryPence: 5_000 }), analyst] } }, ruleSet);
+    expect(saved.work.rules.map((r) => r.staffId)).toEqual(['staff-1']);
+    const again = setOnboardingEnabled(saved, false, BASE);
+    expect(again.state.staff.members.map((m) => m.role)).toEqual(['paymentsAnalyst', 'paymentsAnalyst']);
+    expect(stationOf(again.state.staff.members[0], BASE)).toBe('authorisation');
+    expect(again.state.work.rules).toEqual([]);
+    expect(again.events).toEqual([{ type: 'underwriterMoved', staffId: 'staff-1', role: 'paymentsAnalyst' }]);
+    expect(again.state.onboarding).toBe(saved.onboarding);
+    // On payroll as before, now for a queue they can work; the analyst is untouched.
+    expect(again.state.staff.members.map((m) => m.salaryPence)).toEqual([5_000, 100]);
+    expect(again.state.staff.members[1]).toBe(analyst);
   });
 
   it('moves nobody else: a game with no underwriter keeps its staff and rules as they were', () => {

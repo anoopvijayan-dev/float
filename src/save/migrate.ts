@@ -7,12 +7,14 @@
 //
 // Each release keeps a migration from every earlier released format to the next. Format 1 is the
 // first released format; format 2 added merchant onboarding (R42), so a build from before it reads
-// a format 2 save as newer and leaves it be (R70) rather than as damaged. A migration takes the body of
+// a format 2 save as newer and leaves it be (R70) rather than as damaged. Format 3 packs the body
+// (pack.ts; R73, D40): the state inside is the same as format 2's, so its migration changes nothing
+// in it, and the body is unpacked before any migration runs. A migration takes the body of
 // one version as plain parsed JSON and returns the body of the next; it may throw, and a migration
 // that throws, or a body that does not then match the running build's schema, fails the read as a
 // whole, so a half-migrated game is never loaded.
 
-import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, type ReadFailure, type SaveHeader } from './serialise.ts';
+import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, bodyText, checksum, readHeader, type ReadFailure, type SaveHeader } from './serialise.ts';
 import { parseBody, validateState } from './validate.ts';
 import type { GameState } from '../sim/state.ts';
 
@@ -38,8 +40,20 @@ const addOnboarding: Migration = {
   },
 };
 
+/**
+ * Format 2 to 3: format 3 stores the body packed (pack.ts), unpacked before migrations run. The
+ * game state inside is format 2's (state version 2), so it passes through unchanged.
+ */
+const packBodies: Migration = {
+  from: 2,
+  migrate: (body) => {
+    if (!isRecord(body) || body.stateVersion !== 2) throw new Error('not a format 2 game state');
+    return body;
+  },
+};
+
 /** The migrations from each released format to the next, oldest first. */
-export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding]);
+export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding, packBodies]);
 
 /** The format a build writes, and how it reads every older one. */
 export interface Versioning {
@@ -134,7 +148,9 @@ export function readStoredSave(raw: string | null, versioning: Versioning = CURR
   if (header === null) return { ok: false, reason: 'not a save', version: stated };
   const body = raw.slice(raw.indexOf('\n') + 1);
   if (checksum(body) !== header.checksum) return { ok: false, reason: 'checksum mismatch', version: header.version };
-  const parsed = parseBody(body);
+  const text = bodyText(body, header.version);
+  if (text === null) return { ok: false, reason: 'damaged body', version: header.version };
+  const parsed = parseBody(text);
   if (!parsed.ok) return { ok: false, reason: 'damaged body', version: header.version };
   const migrated = migrateBody(parsed.value, header.version, versioning);
   if (!migrated.ok) return { ok: false, reason: 'migration failed', version: header.version };

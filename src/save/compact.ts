@@ -22,6 +22,9 @@
 //   member ran that a kept record names stays as itself with every line (its settlement postings and
 //   holds fold), so the feed still names who ran it and what it settled (R57);
 // - a reserve hold released, or used up by chargeback recoveries, folds away with its uses;
+// - a sponsor bank review folds away once its day has, unless it is the latest, one of the run of
+//   reviews that were not a pass leading to the latest (the chain that ends a run, MAX_CHAIN_LINKS of
+//   them), or one the first-review report may still be raised from;
 // - a merchant application decided or withdrawn on a folded day folds away, unless a kept staff
 //   decision or escalation names it: the merchant it made keeps everything the game reads again;
 // - a payday folds away;
@@ -33,8 +36,8 @@
 // - every posting that nothing kept names folds into one posting a week (FOLD_WEEK_DAYS), every
 //   merchant's together: the week's net on each account.
 //
-// So what a save keeps grows with the days played only by the weekly totals and the reserve holds a
-// fixed reserve keeps, and otherwise with the merchants trading in the last few days (R73). The owner
+// So what a save keeps grows with the days played only by the weekly totals, and otherwise with the
+// merchants trading in the last few days (R73). The owner
 // chose this fold over a lower merchant cap or a larger budget (2026-12-08).
 //
 // Compaction is pure, deterministic and idempotent, and compacting a game saved several times gives
@@ -51,6 +54,7 @@ import type { ReserveHold } from '../sim/reserves.ts';
 import type { SettledMerchant, SettlementBatch } from '../sim/settlement.ts';
 import type { StaffDecision } from '../sim/staff/work.ts';
 import type { GameState } from '../sim/state.ts';
+import { MAX_CHAIN_LINKS, type BankReview } from '../sim/bank.ts';
 import { MAX_AMOUNT_PENCE } from './schema/state.ts';
 
 /** The last business day whose detail can fold: 0 while there is none. */
@@ -75,6 +79,7 @@ export function compactState(state: GameState, params: Params): GameState {
   const uses = state.reserves.uses.filter((u) => keptHolds.has(u.holdId));
   const paydays = state.payroll.paydays.filter((p) => !old(p.day));
   const assessments = state.bank.assessments.filter((a, i, all) => !old(a.day) || a.topUp > 0 || i === all.length - 1);
+  const reviews = foldReviews(state, old);
   const decisions = foldDecisions(state, keptPayments, old);
   const onboarding = foldApplications(state, decisions, old);
 
@@ -84,7 +89,7 @@ export function compactState(state: GameState, params: Params): GameState {
     refunds: refunds.length === state.refunds.items.length ? state.refunds : { ...state.refunds, items: refunds },
     reserves: holds.length === state.reserves.holds.length ? state.reserves : { ...state.reserves, holds, uses },
     payroll: paydays.length === state.payroll.paydays.length ? state.payroll : { ...state.payroll, paydays },
-    bank: assessments.length === state.bank.assessments.length ? state.bank : { ...state.bank, assessments },
+    bank: assessments.length === state.bank.assessments.length && reviews === state.bank.reviews ? state.bank : { ...state.bank, assessments, reviews },
     work: decisions === state.work.decisions ? state.work : { ...state.work, decisions },
     ...(onboarding === state.onboarding ? {} : { onboarding }),
   };
@@ -180,6 +185,21 @@ function foldHolds(state: GameState, old: (day: number) => boolean): readonly Re
   };
   const kept = state.reserves.holds.filter((h) => (h.releasedDay === null ? !spent(h) : !old(h.releasedDay)));
   return kept.length === state.reserves.holds.length ? state.reserves.holds : kept;
+}
+
+// The sponsor bank reviews that stay: every one on a day not folded, the latest (its band and run of
+// excessive periods carry into the next review and the collateral band), the run of reviews that were
+// not a pass ending at the latest, up to MAX_CHAIN_LINKS (the chain that ends a run, bank.ts
+// runEndChain), and, while the first-review report has not been raised, every one from the first
+// incident's day (story.ts noteFirstReview).
+function foldReviews(state: GameState, old: (day: number) => boolean): readonly BankReview[] {
+  const reviews = state.bank.reviews;
+  let runFrom = reviews.length;
+  while (runFrom > 0 && reviews[runFrom - 1].outcome !== 'pass') runFrom -= 1;
+  runFrom = Math.max(runFrom, reviews.length - MAX_CHAIN_LINKS);
+  const firstIncident = (state.story.firstReview ?? null) === null ? state.incidents.items[0]?.day : undefined;
+  const kept = reviews.filter((r, i) => !old(r.day) || i >= runFrom || i === reviews.length - 1 || (firstIncident !== undefined && r.day >= firstIncident));
+  return kept.length === reviews.length ? reviews : kept;
 }
 
 // The payments that stay: every one not decided on a folded day, and every one still needed. A

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { loadGame, saveKeysFor } from '../../src/save/load.ts';
 import { readStoredSave, statedVersion } from '../../src/save/migrate.ts';
-import { MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { MAX_SAVE_LENGTH, PACKED_FROM_VERSION, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { MAIN_KEYS, MAX_META_LENGTH, META_VERSION, createSaver, separateKeys } from '../../src/save/slots.ts';
 import { tick } from '../../src/sim/core.ts';
 import { createInitialState, type GameState } from '../../src/sim/state.ts';
@@ -83,10 +83,13 @@ describe('readStoredSave agrees with readSave on the running format', () => {
         expect(stored.migratedFrom).toBeNull();
       } else if (!plain.ok && !stored.ok) {
         const stated = statedVersion(raw);
-        // An older version on a running-format body: readStoredSave migrates it, and the format 1 to 2
-        // migration refuses a body that is not format 1, so nothing half-migrated loads.
+        // An older version on a running-format body: readStoredSave reads its body as that version's.
+        // A version from before packing (format 3) reads the packed body as plain JSON, which it is
+        // not; a packed one is migrated, and a migration refuses a body not of its format. Either
+        // way nothing half-migrated loads.
+        const older = plain.reason === 'unsupported version' && stated !== null && stated < SAVE_VERSION;
         const expectedReason =
-          stated !== null && stated > SAVE_VERSION ? 'newer version' : plain.reason === 'unsupported version' && stated !== null && stated < SAVE_VERSION ? 'migration failed' : plain.reason;
+          stated !== null && stated > SAVE_VERSION ? 'newer version' : older ? (stated < PACKED_FROM_VERSION ? 'damaged body' : 'migration failed') : plain.reason;
         expect(stored.reason, `run ${i}: ${raw.slice(0, 120)}`).toBe(expectedReason);
       }
       expect(Object.prototype).not.toHaveProperty('polluted');

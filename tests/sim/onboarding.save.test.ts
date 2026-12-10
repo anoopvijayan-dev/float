@@ -3,7 +3,8 @@
 // with a schema that refuses unknown keys: had format 2 kept the number 1, that build would read
 // every save written here as damaged, fall to the unreadable path (R68) and write over it. With the
 // number raised, it sees a newer save, leaves it untouched and plays in separate slots (R70). A
-// format 1 save is migrated to format 2 in memory (R69): only its state version changes.
+// format 1 save is migrated to format 2 in memory (R69): only its state version changes. Format 3
+// (D40) packs the body and keeps format 2's state, so the build before onboarding sees it as newer too.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { loadGame } from '../../src/save/load.ts';
 import { CURRENT_VERSIONING, MIGRATIONS, chainProblem, migrateBody, readStoredSave, type Versioning } from '../../src/save/migrate.ts';
-import { BUILD_ID, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { BUILD_ID, SAVE_VERSION, bodyText, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { createSaver, separateKeys } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
 import { tick } from '../../src/sim/core.ts';
@@ -24,18 +25,18 @@ const DAY = PARAMS.clock.realMsPerBusinessDay;
 const PREVIOUS: Versioning = { version: 1, chain: [] };
 
 type Body = Record<string, unknown>;
-const bodyOf = (raw: string): Body => JSON.parse(raw.slice(raw.indexOf('\n') + 1)) as Body;
+const bodyOf = (raw: string): Body => JSON.parse(bodyText(raw.slice(raw.indexOf('\n') + 1), readHeader(raw)?.version ?? 1) as string) as Body;
 const v1Body = (): Body => bodyOf(readFileSync(join(FIXTURES, 'v1-hired-with-rules.save'), 'utf8'));
 const migrate = MIGRATIONS[0].migrate;
 
 describe('the save format onboarding writes', () => {
-  it('is format 2 with state version 2, and the chain migrates format 1', () => {
-    expect(SAVE_VERSION).toBe(2);
+  it('is written as format 3 (packed) with state version 2, and the chain migrates formats 1 and 2', () => {
+    expect(SAVE_VERSION).toBe(3);
     expect(STATE_VERSION).toBe(2);
-    expect(MIGRATIONS.map((m) => m.from)).toEqual([1]);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2]);
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
     const raw = serialiseSave(createInitialState(5, PARAMS), { build: BUILD_ID, generation: 1 });
-    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 2, build: BUILD_ID });
+    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 3, build: BUILD_ID });
     expect(BUILD_ID.endsWith('.state-2')).toBe(true);
     expect(bodyOf(raw)).toMatchObject({ stateVersion: 2, onboarding: { enabled: true } });
   });
@@ -51,9 +52,9 @@ describe('the save format onboarding writes', () => {
     const before = new Map(s.items);
     s.writes = [];
 
-    expect(readStoredSave(s.items.get(SLOT_KEYS.a) ?? null, PREVIOUS)).toEqual({ ok: false, reason: 'newer version', version: 2 });
+    expect(readStoredSave(s.items.get(SLOT_KEYS.a) ?? null, PREVIOUS)).toEqual({ ok: false, reason: 'newer version', version: SAVE_VERSION });
     const loaded = loadGame(s, PREVIOUS);
-    expect(loaded).toEqual({ kind: 'newer', version: 2, keys: separateKeys(1), game: { kind: 'none' } });
+    expect(loaded).toEqual({ kind: 'newer', version: SAVE_VERSION, keys: separateKeys(1), game: { kind: 'none' } });
     // A new game there saves in the separate slots only.
     const keys = separateKeys(1);
     const old = createSaver(s, 'previous', null, keys, 1);

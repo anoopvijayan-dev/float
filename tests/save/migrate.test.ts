@@ -2,14 +2,17 @@
 // original stays in storage until the migrated save has been written; a save from a newer build is
 // left untouched, said so, and this build plays and saves in its own separate slots.
 //
-// The running build writes format 2 (onboarding, T29), with one real migration from format 1, which
-// tests/sim/onboarding.save.test.ts proves. The chain itself is exercised here with test formats: a "format 3" build whose format 1 named the company
-// `company`, and whose format 2 stored posting amounts as strings of pence.
+// The running build writes format 3 (the body packed, D40), with real migrations from format 1
+// (onboarding, T29) and format 2, which tests/sim/onboarding.save.test.ts and
+// tests/sim/onboarding.packed.test.ts prove. The chain itself is exercised here with test formats: a "format 3" build whose format 1 named the company
+// `company`, and whose format 2 stored posting amounts as strings of pence. As every real one does,
+// a test format from 3 on stores its body packed.
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { gameOf, loadGame, saveKeysFor, readUnreadableCode } from '../../src/save/load.ts';
 import { CURRENT_VERSIONING, MIGRATIONS, chainProblem, migrateBody, readStoredSave, statedVersion, type Migration, type Versioning } from '../../src/save/migrate.ts';
-import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { packBody } from '../../src/save/pack.ts';
+import { BUILD_ID, MAX_SAVE_LENGTH, PACKED_FROM_VERSION, SAVE_FORMAT, SAVE_VERSION, checksum, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { MAIN_KEYS, MAX_META_LENGTH, MAX_NEWER_META_LENGTH, META_VERSION, createSaver, freshPosition, metaStatedVersion, separateKeys, type SaveKeys } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS, type SaveStorage } from '../../src/save/storage.ts';
 import { tick } from '../../src/sim/core.ts';
@@ -58,7 +61,7 @@ function asV1(state: GameState): Body {
 
 /** Stored save text of format `version` with `body`, as that build would have written it. */
 function stored(body: unknown, version: number, generation = 1, day = (body as GameState).clock.day): string {
-  const text = JSON.stringify(body);
+  const text = version >= PACKED_FROM_VERSION ? packBody(JSON.stringify(body)) : JSON.stringify(body);
   return `${JSON.stringify({ format: SAVE_FORMAT, version, build: `build-${version}`, generation, day, checksum: checksum(text) })}\n${text}`;
 }
 
@@ -70,9 +73,9 @@ const newerSave = (state: GameState, version = SAVE_VERSION + 1, generation = 1)
 const snapshot = (s: MemoryStorage) => new Map(s.items);
 
 describe('the migration chain', () => {
-  it('the running build writes format 2, migrates format 1, and its chain is whole', () => {
-    expect(SAVE_VERSION).toBe(2);
-    expect(MIGRATIONS.map((m) => m.from)).toEqual([1]);
+  it('the running build writes format 3, migrates formats 1 and 2, and its chain is whole', () => {
+    expect(SAVE_VERSION).toBe(3);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2]);
     expect(Object.isFrozen(MIGRATIONS)).toBe(true);
     expect(CURRENT_VERSIONING).toEqual({ version: SAVE_VERSION, chain: MIGRATIONS });
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
@@ -390,11 +393,11 @@ describe('a save from a newer build (R70): left untouched, and a new game played
     const current = serialiseSave(at(1), { build: BUILD_ID, generation: 3 });
     const s = new MemoryStorage();
     s.items.set(SLOT_KEYS.a, current);
-    s.items.set(SLOT_KEYS.b, newerSave(at(1), 3, 2));
+    s.items.set(SLOT_KEYS.b, newerSave(at(1), SAVE_VERSION + 1, 2));
     s.items.set(META_KEY, metaFor('a', 3));
-    expect(loadGame(s)).toMatchObject({ kind: 'newer', version: 3 });
-    s.items.set(SLOT_KEYS.a, newerSave(at(1), 5, 4));
-    expect(loadGame(s)).toMatchObject({ kind: 'newer', version: 5 });
+    expect(loadGame(s)).toMatchObject({ kind: 'newer', version: SAVE_VERSION + 1 });
+    s.items.set(SLOT_KEYS.a, newerSave(at(1), SAVE_VERSION + 3, 4));
+    expect(loadGame(s)).toMatchObject({ kind: 'newer', version: SAVE_VERSION + 3 });
     s.items.set(SLOT_KEYS.a, current);
     s.items.set(SLOT_KEYS.b, current.replace(`"generation":3`, `"generation":2`));
     expect(loadGame(s)).toMatchObject({ kind: 'current', position: { slot: 'a' } });
