@@ -231,6 +231,11 @@ export interface IncidentsPanel {
   update(state: GameState): void;
 }
 
+/** How long after a tap on a response a second tap counts as part of a double tap, in ms. */
+export const DOUBLE_TAP_MS = 500;
+/** How far, in CSS px each way, a second tap can land from the first and still be part of the double tap. */
+export const DOUBLE_TAP_SLOP_PX = 24;
+
 export function createIncidentsPanel(doc: Document, params: Params, actions: IncidentActions): IncidentsPanel {
   const element = doc.createElement('section');
   element.className = 'panel incidents';
@@ -244,6 +249,32 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
   const body = doc.createElement('div');
   element.append(heading, summary, body);
   // Each button makes its command once, when it is drawn, so a double tap applies once (R21).
+  // A response closes the incident and the panel draws again, so the second tap of a double tap can
+  // land on whatever has moved under the finger (a Follow button, another response). For a moment
+  // after a tap on a response, a further tap or click on the same spot, other than on that same button,
+  // is dropped; taps elsewhere and keys act as usual.
+  let pressed: { readonly button: HTMLElement; readonly until: number; readonly x: number; readonly y: number } | null = null;
+  doc.addEventListener(
+    'click',
+    (event) => {
+      if (pressed === null || event.detail === 0) return;
+      if (event.timeStamp >= pressed.until) {
+        pressed = null;
+        return;
+      }
+      if (event.target === pressed.button) return;
+      if (Math.abs(event.clientX - pressed.x) > DOUBLE_TAP_SLOP_PX || Math.abs(event.clientY - pressed.y) > DOUBLE_TAP_SLOP_PX) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+  /** Runs `act` for a tap on `button`, guarding the double tap's second tap. */
+  const onTap = (button: HTMLElement, act: () => void) =>
+    button.addEventListener('click', (event) => {
+      if (event.detail > 0) pressed = { button, until: event.timeStamp + DOUBLE_TAP_MS, x: event.clientX, y: event.clientY };
+      act();
+    });
 
   let open = false;
   let latest: GameState | null = null;
@@ -260,7 +291,7 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
       give.type = 'button';
       give.textContent = 'Give it back';
       const command = actions.command('giveQueueBack', { staffId: b.staffId });
-      give.addEventListener('click', () => actions.dispatch(command));
+      onTap(give, () => actions.dispatch(command));
       p.append(give);
       nodes.push(p);
     }
@@ -323,7 +354,7 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
           }
           const payload = r.station === undefined ? { incidentId: view.id, response: r.response } : { incidentId: view.id, response: r.response, station: r.station };
           const command = actions.command('respondToIncident', payload);
-          button.addEventListener('click', () => {
+          onTap(button, () => {
             actions.dispatch(command);
             if (r.response === 'editRule') actions.openRules?.(view.staffId);
             if (r.response === 'hire') actions.openHiring?.();
