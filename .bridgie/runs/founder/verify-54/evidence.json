@@ -1,0 +1,91 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "Applications arrive at the open (src/sim/core.ts startDay calls startOnboardingDay; src/sim/onboarding.ts startOnboardingDay/drawApplication), and each one carries type, months trading, the website check, the director check, expected monthly volume and average ticket (onboarding.ts ApplicationSignals). The panel (src/ui/panels/applications.ts applicationRow) shows the type with its risk category and every signal in words. Approve takes a reserve picked from params.reserves.choices and starting on the type's standard reserve, or the player declines (core.ts approveApplication/declineApplication handlers with applicationError and parseReserveSetting). approveApplication sets firstPaymentDay = clock.day + 1 (onboarding.ts). The A and D keys work while the panel is open, and the desk opens the station (src/ui/desk.ts). Proof from the runner: behavioural-7.log lines 69, 240 and 410 show tests/sim/onboarding.e2e.ts:27 passing on desktop, phone and iphone-webkit. desktop-3d.spec.ts:193 (key 4 opens the panel) and fallback.spec.ts:136 passed. The unit tier passed: 135 files and 2029 tests, including onboarding.test.ts, which checks no payments on the approval day, payments from the next day, the reserve applied, and the rejections and double-applied ids.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-54/behavioural-7.log"
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "The backlog shows at each station: the desk list gives the applications backlog through applicationsBacklogText (src/ui/desk.ts and src/ui/panels/applications.ts). stationsBacklog/backlogTotal include applications (src/ui/stations.ts), and the board backlogOf covers applications (src/ui/panels/board.ts). Work grows with merchants: dailyWorkload sums paymentsPerDay over merchants trading or starting tomorrow, and workloadText shows it against onePersonItemsPerDay=30 on the merchants panel. onboarding.work.test.ts plays a game approving every application up to maxMerchants=8; payments that arrived go from under 30 on day 1 to over 30 by days 13-15. The onboarding.e2e test checks the 'A day's work ... from 3 merchants' line after an approval on phone and iphone-webkit (runner behavioural-7.log lines 240 and 410). The unit tier passed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-54/specified-5.log"
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "The underwriter role is now hirable while onboarding is on: roleOpen in src/sim/staff/roles.ts replaces the static OPEN_STATIONS, and unlockHiring/hireError in hiring.ts use it, so 2-3 candidates are drawn with skill, salary and capacity. hiring.e2e.ts:29 checks 2-3 underwriter articles and passed on all three projects (behavioural-7.log lines 68, 239 and 409). The hire sits at a desk through the generic seatFor/buildDesk for any station, including applications (src/view3d/staff.ts, src/view3d/stations.ts:55). They work the queue at daily capacity through APPLICATIONS_WORK in STATION_WORK (src/sim/staff/work.ts and stations/applications.ts). onboarding.underwriter.test.ts covers capacity, rules, slips, judgement and escalation, and is in the passing unit tier. Payroll is generic (payLines). The rule signals are the panel's (STATION_SIGNALS.applications in rules.ts).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-54/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-54/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/save/compact.ts",
+      "line": 256,
+      "criterion": "R47",
+      "claim": "itemKept keeps every applications decision whose action is approve and whose mistake is not null, forever, even when the applicant was sound. mistakenApproval (src/sim/staff/incidents.ts) only ever traces chargebacks to approvals of unsound applicants, so a slip or judgement approval of a sound applicant is kept, with its application through foldApplications, though nothing reads it again. The save grows a little with each such decision for no purpose.",
+      "repro": "With ALWAYS work params, give an underwriter the rule set {rules:[], fallback:{action:'decline'}} on a sound app-1. The decision records intended decline, done approve, mistake slip. Move the clock past foldThroughDay and run compactState: the decision and app-1 are still in work.decisions and onboarding.applications. Compare onboarding.underwriter.test.ts 'folds an approval that was no mistake', which covers only mistake:null and a mistaken decline."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

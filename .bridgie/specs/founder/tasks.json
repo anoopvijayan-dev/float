@@ -995,12 +995,19 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 7,
       "max_attempts": 7,
       "branch": "bridgie-task/founder/T29",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-53/evidence.json",
-      "escalation": "blocked after 6 attempts. Last: hardener run failed (see .bridgie/runs/founder) | guidance: Owner's decision: the work is done; this attempt only re-confirms it. The worktree already holds the fix for tests/e2e/touch.spec.ts:240 (implementer-73), and hardener-57 ran the full behavioural tier on it: 448 passed, 0 failed, 62 skipped (see .bridgie/runs/founder/hardener-57/behavioural-full.log and load-repeat.log). Hardener-57 was lost only because its final message answered a late notice from its own background watcher and had no json claim block (the T16 trap in gotchas). Do not redo or widen the work. Re-check briefly in the foreground: run the fixed test repeated under load and the unit tier; run no background jobs or watchers; then end the final message with the ```json claim block, even if it repeats an earlier one. Keep the earlier decisions (D40-D42): the compressed save as built; the click-only double-tap guard and the not-yet-folded unreleased fixed-reserve holds stay known limitations."
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-54/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-10T21:02:39.256Z"
+      }
     },
     {
       "id": "T30",
