@@ -1,0 +1,34 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "The fixed stick-walk test (formerly touch.spec.ts:240, now :288) passes repeatedly under load on the phone and iPhone WebKit profiles, portrait and landscape.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts:288 --project=phone --project=iphone-webkit --repeat-each=8 --workers=4 --reporter=line  (log: .bridgie/runs/founder/implementer-74/load-repeat.log)",
+      "proof_output": "[32/32] [iphone-webkit] › tests/e2e/touch.spec.ts:288:5 › landscape (R6) › shows a stick that walks, with no keys and no prompt to rotate\n  32 passed (2.3m)\nexit 0"
+    },
+    {
+      "text": "The unit tier passes on the unchanged worktree (second run; the first run had one timing failure in the T27 two-writer save test, see notes).",
+      "proof_cmd": "npm run test:unit  (log: .bridgie/runs/founder/implementer-74/unit-2.log)",
+      "proof_output": "Test Files  135 passed (135)\n      Tests  2029 passed | 3 expected fail (2032)\nexit 0"
+    },
+    {
+      "text": "The two-writer save test that failed once under the loaded first unit run passes when run alone, 5 times out of 5.",
+      "proof_cmd": "for i in 1 2 3 4 5; do npx vitest run tests/save/compact.twowriters.test.ts | grep 'Tests '; done  (log: .bridgie/runs/founder/implementer-74/twowriters-repeat.log)",
+      "proof_output": "Tests  3 passed (3)\nTests  3 passed (3)\nTests  3 passed (3)\nTests  3 passed (3)\nTests  3 passed (3)"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "tests/e2e/touch.spec.ts:240: [phone] landscape stick walk; the prompt never reached 'Authorisation queue: tap it to open it.' (timing flake in the behavioural tier)",
+      "disposition": "reproduced",
+      "evidence": "Fixed in commit 2ee3c05 (implementer-73, touch.spec.ts; the test is now at line 288); hardener-57 ran the full behavioural tier on it (448 passed, 0 failed, 62 skipped). Re-confirmed here: 32 of 32 passed with --repeat-each=8 --workers=4 on phone and iphone-webkit (implementer-74/load-repeat.log)."
+    },
+    {
+      "finding": "src/ui/incident.ts:257: the double-tap guard intercepts only 'click' events; pointer or touch handlers under a re-rendered button are not guarded (coverage note for R21)",
+      "disposition": "not_reproduced",
+      "evidence": "The finding itself says no test shows a failure. The owner's decision D40-D42 keeps the click-only double-tap guard as a known limitation. Not changed, as instructed."
+    }
+  ],
+  "notes": "Re-check only, as the owner's guidance asks; no code changed and the worktree is clean (git status: 0 entries). No background jobs or watchers were run. The first full unit run had 1 failure in tests/save/compact.twowriters.test.ts (gap 400 ms): expected 'saving' to be 'other-tab'. That test is from T27 and its comments name a residual race (T26) that shows under a loaded unit tier. Alone it passed 5 of 5, and a second full unit run passed all 135 files (2029 tests). T29 changed src/save (the D40 compressed format), which may make saves slower and the race likelier; this was not measured. If the verifier hits it, it needs an owner decision (retry, more time, or quarantine), like the touch.spec flake. Earlier decisions stand (D40-D42): the compressed save as built; the click-only double-tap guard and the not-yet-folded unreleased fixed-reserve holds stay known limitations."
+}

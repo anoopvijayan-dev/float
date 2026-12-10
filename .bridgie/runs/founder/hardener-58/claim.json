@@ -1,0 +1,17 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "The fixed touch test (tests/e2e/touch.spec.ts:288, implementer-73's fix) passes repeated under CPU load: 8 repeats × 2 orientations × phone and iphone-webkit, 4 workers, with 4 busy-loop CPU burners running for the whole run (all stopped in the same command).",
+      "proof_cmd": "(for i in 1 2 3 4; do timeout 900 sh -c 'while :; do :; done' & done; npx playwright test tests/e2e/touch.spec.ts:288 --project phone --project iphone-webkit --repeat-each=8 --workers=4 --reporter=line; kill $(jobs -p); wait) > .bridgie/runs/founder/hardener-58/load-repeat.log",
+      "proof_output": "[32/32] [iphone-webkit] › tests/e2e/touch.spec.ts:288:5 › landscape (R6) › shows a stick that walks, with no keys and no prompt to rotate\n  32 passed (2.8m)\nexit 0\n(pgrep afterwards: no burners left)"
+    },
+    {
+      "text": "Unit tier passes on the worktree as it stands; the 3 expected failures are the deliberate it.fails checks for the known gap on unreleased fixed-reserve holds (D40-D42).",
+      "proof_cmd": "npm run test:unit > .bridgie/runs/founder/hardener-58/unit.log",
+      "proof_output": "exit 0\n Test Files  135 passed (135)\n      Tests  2029 passed | 3 expected fail (2032)"
+    }
+  ],
+  "files_changed": [],
+  "notes": "Re-confirmation only, as the owner asked: no code changed, nothing ran in the background, and the worktree is unchanged (git status shows no changes on 2ee3c05). The full behavioural tier evidence stays hardener-57's (448 passed, 0 failed, 62 skipped). Known limitations kept per D40-D42: the compressed save as built; the click-only double-tap guard; and the unreleased fixed-reserve holds that are not folded yet, which the 3 expected failures in tests/sim/onboarding.pack.sweep.test.ts track."
+}
