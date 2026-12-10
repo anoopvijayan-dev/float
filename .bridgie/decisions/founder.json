@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 43,
+  "next_id": 44,
   "decisions": [
     {
       "id": "D1",
@@ -1203,6 +1203,26 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D43",
+      "type": "unblock",
+      "task": "T29",
+      "raised_by": null,
+      "context": "Task T29 \"Merchant onboarding (non-core flag): applications with risk signals, approve with reserve setting or decline, next-day start, pre-approved arrivals when off; work volume growing with merchants and backlog per station; underwriter role and its rule signals\" is blocked after 6 attempts. Last: hardener run failed (see .bridgie/runs/founder)",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-10T18:30:07.576Z"
     }
   ]
 }
