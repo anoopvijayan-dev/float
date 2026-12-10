@@ -995,12 +995,12 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "verify",
+      "status": "blocked",
       "attempts": 5,
       "max_attempts": 5,
       "branch": "bridgie-task/founder/T29",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-52/evidence.json",
-      "escalation": "blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e); major: The runner's behavioural tier (npm run test:e2e) failed with 2 tests. tests/sim/incidents.e2e.ts:92 failed on iphone-webkit (it passed in every earlier reviewer run). The error context shows the Ledger panel open instead of Incidents after the double tap on 'Take Authorisation queue back'. This change adds a 'Move … to Merchant applications' response before Take back (moveTargets now includes applications), which shifts the layout. The likely cause is that the first tap closes the incident and re-renders, and the second tap of the double tap lands on a ledger control that has moved under the finger. That breaks the 'a double tap changes the game once' expectation (R21) and the panel test. at src/ui/incident.ts:178; reviewer verdict fail | guidance: Owner's decision: keep the compressed save as built (17-20% of 512 KB). Fix only the iPhone double-tap bug: on iphone-webkit, a double tap on 'Take Authorisation queue back' in the incident panel opens the Ledger, because the new 'Move ... to Merchant applications' response shifts the layout and the first tap closes the incident and re-renders, so the second tap lands on a control that moved under the finger. A double tap must change the game once and never act on a different control (R21); tests/sim/incidents.e2e.ts:92 must pass on desktop, phone and iphone-webkit. The phone landscape stick-walk test (tests/e2e/touch.spec.ts:240) also failed in reviewer-31 before this change, so treat it as an existing timing flake: re-run it and do not change gameplay for it. Accepted known limitation for now: unreleased fixed-reserve holds are not yet folded past the fold horizon (saves stay well under the limit); leave the it.fails pin in tests/sim/onboarding.pack.sweep.test.ts and do not spend this attempt on it."
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-53/evidence.json",
+      "escalation": "blocked after 5 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e)"
     },
     {
       "id": "T30",

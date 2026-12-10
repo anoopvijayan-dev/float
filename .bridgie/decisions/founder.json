@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 42,
+  "next_id": 43,
   "decisions": [
     {
       "id": "D1",
@@ -1176,6 +1176,26 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D42",
+      "type": "unblock",
+      "task": "T29",
+      "raised_by": null,
+      "context": "Task T29 \"Merchant onboarding (non-core flag): applications with risk signals, approve with reserve setting or decline, next-day start, pre-approved arrivals when off; work volume growing with merchants and backlog per station; underwriter role and its rule signals\" is blocked after 5 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e)",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-10T13:48:23.542Z"
     }
   ]
 }
