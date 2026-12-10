@@ -1,0 +1,43 @@
+{
+  "task": "T27",
+  "criteria": [
+    {
+      "id": "R73",
+      "tier": "adversarial",
+      "check": "serialiseSave compacts every stored save and save code (src/save/serialise.ts:52-53). compactState (src/save/compact.ts:53-82) folds only detail on days <= foldThroughDay = day-1-max(windowDays, collateralVolumeDays, monitoringPeriodDays) (compact.ts:46-50), so it folds only payments whose chargeback window (delay <= windowDays from approval, disputes.ts:257) has closed. Decided, settled or declined payments fold unless a scheduled or unfinished chargeback, a refund, an escalation, an incident or the story names them (compact.ts:99-113). Paid batches fold into per-merchant carried lines. Released and used-up holds, old paydays and assessments fold. Postings not named by any kept record fold into daily per-merchant totals through foldPostings (src/sim/ledger.ts:167-211), which posts each account's net so balances are unchanged. I checked every core reader of old records: bank.ts:250 and 274-279 count only within the period and the volume days, which lie after the horizon; releaseDueHolds never releases a used-up hold (reserves.ts:221-223); the story's first-mistake search is bounded by windowDays (story.ts:213); the first-review report is frozen into state when it is made (story.ts:350-351), and story.ts:305-314 now counts from line.captures and line.gross, which equal the batch's paymentIds count and sum (settlement.ts:161,310). Size: compact.test.ts 'R73' asserts under 512 KB at day 181 for 6 seeds x 4 styles (approveAll under 0.85 x limit), and compact.sweep.test.ts does the same at day 181 across 30 seeds. Real command ids (src/app/dispatch.ts:47, `${base36}-${n}`) are about as long as the test ids, so the appliedCommandIds growth is represented. These tests ran in the runner's unit tier: specified-5.log shows 121 files and 1808 tests passed, and the unit include tests/**/*.test.ts minus tests/contracts gives exactly 122-1=121 files, including the 6 compact*.test.ts files.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-45/specified-5.log"
+    },
+    {
+      "id": "P15",
+      "tier": "adversarial",
+      "check": "Balances: foldPostings replaces a same-day group with its per-account net and leaves a group whose net exceeds MAX_AMOUNT_PENCE untouched (ledger.ts:186-211). dailyGroups never folds a posting that any string in the non-ledger state names (compact.ts:236-238). compact.ledger.test.ts covers random ledgers (3 seeds). compact.test.ts, compact.sweep.test.ts (30 seeds x 4 styles x 9 save days) and compact.code.test.ts assert balances(c.ledger) equals the original's, the trial balance is 0, and compacting again changes nothing. Open chargeback windows: every payment with decision null or decision.day+W >= clock.day is kept as the same object (sweep, compact.test.ts), disputes, disputes.scheduled and refunds.scheduled are the same objects, and chargebackDone (compact.ts:116-120) keeps a chargeback's payment until it is resolved and its recovery has been netted. Continuing from a compacted save reaches the uninterrupted game's compacted state (compact.test.ts, sweep, and compact.resave.test.ts for the mid-day case). All of these ran in the passing unit tier (specified-5.log, 121 files).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-45/specified-5.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/save/compact.ts",
+      "line": 183,
+      "criterion": "R73",
+      "claim": "Folding settlement batches drops who ran them: the carried batch is marked by 'player' and the other folded batches disappear. Kept records still name those batch ids: unreleased or recently released reserve holds (hold.batchId; rollingHoldDays 9 is less than the 15-day horizon) and kept collateral assessments with a top-up. src/ui/feed.ts:42-43 ranBy falls back to 'player' when the batch is missing. So after Continue, the event feed says a settlement 'you ran' for batches a settlement analyst ran, which breaks R57's rule to name who made the original decision. Before the save, the in-memory game names the analyst.",
+      "repro": "Start a game, hire a settlement and reconciliation analyst who runs settlements up to day 14, play to day 30 and let it autosave, then reload and Continue. Open the event feed: a 'reserve released' entry for a hold taken on day <= 14 reads '(a settlement you ran)', where before the reload it named the analyst. In a unit test: feedEntries(compactState(s, PARAMS), PARAMS) against feedEntries(s, PARAMS) for a state whose old batches have by = staff id. compact.test.ts only checks that feedEntries does not throw."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/rotation.spec.ts",
+      "line": 264,
+      "criterion": null,
+      "claim": "The runner's behavioural tier failed with one test: rotation.spec.ts:239 [desktop], 2D desk resize storm. after.atTop was 'Payment of £417.84 at Wrenfield Tech Outlet', expected the card at the top before the storm ('£4.88 at Tallowby Tea Rooms') or the focused card. It does not look caused by T27: the test starts from a day-1 save code (busyCode, rotation.spec.ts:37-40), where foldThroughDay is 0 and compactState returns the state unchanged, and the diff touches no UI code. The same test passed on phone and iphone-webkit in this run. It is still an intermittent R88 failure that the owner should track.",
+      "repro": "npx playwright test tests/e2e/rotation.spec.ts:239 --project desktop --repeat-each 10 (failed once in the runner's behavioural-7.log line 145; 409 passed, 61 skipped, 1 failed)"
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

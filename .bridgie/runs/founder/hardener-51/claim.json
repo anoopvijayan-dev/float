@@ -1,0 +1,84 @@
+{
+  "task": "T28",
+  "claims": [
+    {
+      "text": "FOUND AND FIXED (failure-modes: partial failure leaves a repairable state). errorText threw when the thrown value had a throwing getter (message, name or stack) or was a hostile Proxy. It runs inside the crash handler after `crashed = true` and stopPlay(), so the game stopped and no recovery screen appeared: a frozen page with no way back, against R83. errorText now reads each property through a guarded read() and never throws. Kept as unit tests (getters, Proxy, null prototype, Symbol) and as an e2e test that rejects a hostile Proxy in the real page on all 3 projects. Both fail on the implementer's errors.ts and pass with the fix.",
+      "proof_cmd": "npx vitest run tests/app/errors.test.ts (with HEAD's src/app/errors.ts, then with the fix); npx playwright test tests/e2e/crash.spec.ts -g getters (same swap, desktop)",
+      "proof_output": "HEAD errors.ts: '× never throws, whatever was thrown: getters that throw, a hostile Proxy, a null prototype', Tests 1 failed | 33 passed; e2e '1 failed [desktop] › crash.spec.ts:256 › a thrown value whose getters throw still reaches the recovery screen'. Fixed: unit 'Test Files 2 passed, Tests 43 passed' (errors + crash); e2e '3 passed' (desktop, phone, iphone-webkit). Probe before the fix: errorText of {get message(){throw}} / {get name} / {get stack} / Proxy all printed 'THROWS'."
+    },
+    {
+      "text": "Seeded sweeps over the parsing code, kept as tests. browserOf: seed 7, 3000 user agents assembled from real tokens in random order and number. Every result is a known browser name and version (with the LinkedIn mark) or 'Unknown browser', and never names the device or OS (iPhone, Android, Pixel, Windows, Linux, Mac). Hostile inputs (100k-digit version, 10k repeated 'Version/1 ') take under 50 ms in total, with no regex backtracking blow-up. errorText and reportText: seed 51, 1000 cases (5000-char messages, up to 40 x 200-char stack lines, names and messages that hold fake 'Build:' and 'Seed:' lines, plain 4000-char strings). The error is always at most MAX_ERROR_LENGTH (2000), and the report always ends with the true Build, Browser and Seed lines. Nothing failed in these sweeps; they stay as regression tests.",
+      "proof_cmd": "npx vitest run tests/app/errors.test.ts tests/ui/crash.test.ts",
+      "proof_output": "Test Files 2 passed (2), Tests 43 passed (43); exploratory probe before the fix: 'ua cases 3000 worst ms 0.15'"
+    },
+    {
+      "text": "Two writers, for real (shared state: localStorage save slots, session-storage resume mark). New e2e: tab A plays and crashes. Tab B continues the same save, plays and saves (time advances, pagehide save). During that, A's crash screen stays and A writes nothing. B closes, A presses Reload, and A continues B's later save: same company, time >= B's last HUD time. The single-tab test also checks that no save key changes for 1.5 s plus a pagehide after the crash. The resume mark lives in per-tab sessionStorage, so it cannot leak into the other tab.",
+      "proof_cmd": "npx playwright test tests/e2e/crash.spec.ts",
+      "proof_output": "18 passed (19.2s), including '[desktop|phone|iphone-webkit] › crash.spec.ts:221 › two tabs on one save: a crash in one writes nothing, the other plays and saves on, and the reload picks up its later save (R83, R72)'; with the getters test, 21 crash e2e tests pass across the 3 projects"
+    },
+    {
+      "text": "Failure modes: each external call has a timeout and a defined failure behaviour. The only external calls are navigator.clipboard.writeText and sessionStorage. A refused or missing clipboard falls back to selecting the report in its box, with a status line (crash.test.ts covers refused and missing). sessionStorage that is missing or throws makes markResume/takeResume return false, and the reload then lands on the title screen with Continue (errors.test.ts 'does without session storage, or with one that throws'). Nothing goes over the network: the e2e test records zero requests after the crash.",
+      "proof_cmd": "npx vitest run tests/app/errors.test.ts tests/ui/crash.test.ts; npx playwright test tests/e2e/crash.spec.ts",
+      "proof_output": "43 unit tests passed; e2e: 'expect(requests.map((r) => r.url())).toEqual([])' passes in crash.spec.ts:98 on all 3 projects"
+    },
+    {
+      "text": "Failure modes: idempotency. watchUnhandled reports only the first error, so later errors and rejections cannot redraw the screen or run stopPlay twice (unit test 'stops the game on the first unhandled error or rejection only'). The resume mark is one-shot: takeResume removes it, so only the reload that set it continues the save, and a later reload stops at the title screen (unit and e2e crash.spec.ts:142). Pressing Reload or Copy twice sets the same mark again or copies the same text again; neither changes game data.",
+      "proof_cmd": "npx vitest run tests/app/errors.test.ts; npx playwright test tests/e2e/crash.spec.ts",
+      "proof_output": "passing: 'marks the reload once, and the mark is used up when read'; e2e 'The mark is used up: a later reload stops at the title screen, offering Continue' passes on 3 projects"
+    },
+    {
+      "text": "Failure modes: retries with backoff and a dead-letter path. Not applicable: nothing is retried, there is no queue, and the player chooses to reload.",
+      "proof_cmd": "grep -n 'setTimeout\\|setInterval\\|retry' src/app/errors.ts src/ui/crash.ts",
+      "proof_output": "(no matches)"
+    },
+    {
+      "text": "Failure modes: partial failure leaves a repairable state. After a crash the autosave callback returns false (`!crashed && ...`), so the last save stays the last good one, and the reload repairs by loading it. The loop, the 3D view, its canvas and the pointer lock are stopped and removed (e2e: no canvas, data-scene 'none', the screen topmost at the centre and corners in 3D). Remaining gap: an error thrown while main.ts's modules are evaluated, before watchUnhandled is installed, still leaves a blank page (see notes).",
+      "proof_cmd": "npx playwright test tests/e2e/crash.spec.ts",
+      "proof_output": "crash.spec.ts:98 'no save is written while the screen shows, even as the page hides' and :195 'in the 3D view the recovery screen covers the page and the 3D view stops' pass on desktop, phone and iphone-webkit"
+    },
+    {
+      "text": "Data: migration additive and reversible, backfill, PII. No save format, storage key or setting changes. The only new key is session-scoped and one-shot (float.founder.resume, removed when read), so no migration and no backfill are needed. PII: the report holds only the error, the build id, the browser's name and version, and the seed. The e2e test checks that the report holds neither the company name nor the user agent, and the browserOf sweep checks that no OS or device token leaks. The report leaves the device only if the player copies it.",
+      "proof_cmd": "git diff ad42d21 -- src/save src/params | wc -l; npx playwright test tests/e2e/crash.spec.ts",
+      "proof_output": "0 (no save or params change); expectReport asserts not.toContain(NAME) and not.toContain(userAgent) and passes on 3 projects"
+    },
+    {
+      "text": "Security: authz on new entry points. There is no server or account. The new entry points are the window error and unhandledrejection listeners and one session-storage flag. The flag only chooses between continuing the existing validated save (it still goes through loadGame, the schema and the checksum) and showing the title screen, so a forged '1' gives nothing beyond the Continue button. Input at the boundary: thrown values are read defensively (the errorText fix), user agents are capped at 512 characters, and error text at 2000 characters and 8 frames. Everything is rendered through textContent and .value: crash.test.ts 'sets no markup, whatever the error says' counts zero markup writes for an <img onerror> report. No secrets. No new dependencies; package-lock.json is unchanged.",
+      "proof_cmd": "npx vitest run tests/ui/crash.test.ts; git diff ad42d21 --stat -- package.json package-lock.json",
+      "proof_output": "crash.test.ts all passed; package files: no diff"
+    },
+    {
+      "text": "Performance. Not applicable to the hot path: the boundary costs two event listeners at boot and runs nothing per frame. The report is bounded (2000-char error, 8 frames, 512-char user-agent read), and browserOf stays under 50 ms on hostile input (sweep test). No queries and no list endpoints.",
+      "proof_cmd": "npx vitest run tests/app/errors.test.ts",
+      "proof_output": "'names a known browser or none ... and stays fast on hostile input' passed"
+    },
+    {
+      "text": "Observability: log or metric, alert, dashboards. In the page, not applicable by design (D28: no telemetry; 'The crash screen's report leaves the device only if the player copies it'). The proof that it runs is the e2e suite. The alert for production is the synthetic check (R82, T39), which fails on any console error; T39 is not built yet (see notes).",
+      "proof_cmd": "grep -n 'crash screen' .bridgie/specs/founder/design.md (repo root)",
+      "proof_output": "design Observability: 'In the page: nothing is sent. The crash screen's report leaves the device only if the player copies it.'"
+    },
+    {
+      "text": "Operability: flag, rollback, runbook, config. R83 is core shell behaviour with no flag (R81 flags only the non-core systems). Rollback is a revert of the T28 commits. No save, key or setting changes, so nothing needs repair. The resume key is per tab and used up on the next load, so an old build simply ignores it. No config or secrets change. The runbook for a crash report: paste the reported seed and build into the debug replay (tests).",
+      "proof_cmd": "npm run build (twice) && git status --short docs/",
+      "proof_output": "build reproducible: the same docs/play/assets/index-a7ydi9CY.js both times; CSP ok for index, notes and record"
+    },
+    {
+      "text": "Docs: contract docs, design record, release note. The file headers of src/app/errors.ts and src/ui/crash.ts state the R83 contract; errors.ts now documents that errorText never throws, and why. design.md already records R83 (Failure modes, Observability). The build record page (docs/record) is the release note; Bridgie regenerates it on verify. There is no repository CHANGELOG.",
+      "proof_cmd": "ls (worktree root)",
+      "proof_output": "design docs eslint.config.js index.html marketing package-lock.json package.json playwright.config.ts scripts site src tests tsconfig.json vite.config.ts vitest.config.ts (no CHANGELOG)"
+    },
+    {
+      "text": "No regressions in the verify tiers: lint, typecheck, build, unit, contracts, and e2e on 3 projects. The full e2e run gave 432 passed, 2 failed, 61 skipped. Both failures are outside T28's code. Both pass alone. (1) slim-bar-sweep.e2e.ts:137 [desktop, 3D]: page.setViewportSize hung past 240 s under load; alone it passes in 8.2 s. A crash screen would have failed it within seconds on the missing .slim-bar. (2) incidents.e2e.ts:53 [iphone-webkit]: strict-mode violation, 2 feed articles named 'Staff mistake (judgement): Cerys Brindlow, inc-1', which is the timing-dependent further-cost entry from T41/D36. Alone it passed 3 of 3 (2.2, 2.8 and 2.3 min).",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e; npx playwright test tests/ui/slim-bar-sweep.e2e.ts:137 --project desktop -g '3D view'; npx playwright test tests/sim/incidents.e2e.ts:53 --project iphone-webkit (x3)",
+      "proof_output": "lint=0 typecheck=0; build CSP ok; unit: Test Files 126 passed, Tests 1872 passed; contracts: 1 file, 4 tests passed; e2e: '2 failed, 61 skipped, 432 passed (28.7m)'; reruns: sweep '1 passed (9.7s)', incidents ✓ 2.2m, ✓ 2.8m, ✓ 2.3m"
+    }
+  ],
+  "files_changed": [
+    "src/app/errors.ts",
+    "tests/app/errors.test.ts",
+    "tests/e2e/crash.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DwRXpLHY.js",
+    "docs/play/assets/index-a7ydi9CY.js"
+  ],
+  "notes": "Gaps for the owner. (1) Crash loop: if the last save crashes every time it loads, each 'Reload from last save' returns to the crash screen. The only way out is a manual browser reload, which lands on the title screen with Continue and Start. Whether the crash screen should also offer 'Start a new game' is a product decision, so I made no code change. (2) Errors thrown while main.ts's imports are evaluated, before boot() installs watchUnhandled, still give a blank page. Covering them needs an inline boundary in index.html, which the CSP (R77, script-src self) shapes, so it is a design question. (3) There is no production alert for crashes, by design (D28). It depends on T39's synthetic check failing on console errors. (4) Two e2e tests outside T28 failed once under full-suite load and passed alone: incidents.e2e.ts:53, a strict-mode duplicate feed article for inc-1, likely the T41/D36 further-cost entry sharing an accessible name with the first; and the 3D slim-bar sweep, a setViewportSize hang. Verify may hit them again. (5) The error text includes stack frames with the site's own asset URLs; nothing personal, but any future error message that interpolates game text (such as the company name) would carry it into the report. No symlink or node_modules was left under .bridgie/; scratch files are in /tmp/h51."
+}

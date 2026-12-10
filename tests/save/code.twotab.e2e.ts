@@ -1,15 +1,16 @@
 // Two tabs and a save code (R66, R72): found by the T24 hardening run. Tab B loads a save code and
 // saves it (generation 2, slot b); tab A, still playing its own game, then saves on pagehide into
 // slot b under the same generation, so the next visit continues tab A's game and the loaded one is
-// gone without a word. Two-tab coordination by the generation counter is T26's; this test states
-// what R72 asks for (the latest active tab's game is the one kept) and is marked fixme until then.
+// gone without a word. T26's two-tab coordination by the generation counter fixes it: loading the
+// code claims the save for tab B, and tab A, no longer the latest active tab, stops saving (R72).
 import { expect, test } from '@playwright/test';
 import { PARAMS } from '../../src/params/params.ts';
 import { exportCode } from '../../src/save/code.ts';
 import { createInitialState } from '../../src/sim/state.ts';
+import { expectCompanyName } from '../app/hud-locator.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
-test.fixme('a code loaded in one tab is not overwritten by another tab still playing (R72, T26)', async ({ context }) => {
+test('a code loaded in one tab is not overwritten by another tab still playing (R72, T26)', async ({ context }) => {
   const a = await context.newPage();
   await a.goto('/off/play/');
   await a.evaluate(() => {
@@ -27,7 +28,7 @@ test.fixme('a code loaded in one tab is not overwritten by another tab still pla
   await b.getByText('Have a save code? Load it').click();
   await b.getByLabel('Paste a save code').fill(await exportCode({ ...createInitialState(31, PARAMS), companyName: 'Code Co' }));
   await b.getByRole('button', { name: 'Load save code' }).click();
-  await expect(b.getByText('Code Co', { exact: true })).toBeVisible();
+  await expectCompanyName(b, 'Code Co');
 
   // Tab A, no longer the latest active tab, is hidden and would save.
   await a.waitForTimeout(1500);

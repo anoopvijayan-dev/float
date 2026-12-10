@@ -1,0 +1,14 @@
+const [newRoot, oldRoot] = process.argv.slice(2);
+const N = await import(`${newRoot}/src/save/code.ts`); const O = await import(`${oldRoot}/src/save/code.ts`);
+const { serialiseSave, BUILD_ID } = await import(`${newRoot}/src/save/serialise.ts`);
+const { createInitialState } = await import(`${newRoot}/src/sim/state.ts`);
+const { tick } = await import(`${newRoot}/src/sim/core.ts`);
+const { PARAMS } = await import(`${newRoot}/src/params/params.ts`);
+const s = tick(createInitialState(4, PARAMS), PARAMS.clock.realMsPerBusinessDay * 2, PARAMS).state;
+console.log('exports new:', Object.keys(N).join(','));
+const code = await N.packCode(serialiseSave(s, { build: BUILD_ID, generation: 1 }), 'z');
+const res = await O.importCode(code);
+console.log('old importCode on new code:', JSON.stringify(res).slice(0, 200));
+const back = await N.importCode(code); console.log('new importCode on own code:', back.ok);
+const oldCode = await O.exportCode((await import(`${oldRoot}/src/sim/state.ts`)).createInitialState(9, (await import(`${oldRoot}/src/params/params.ts`)).PARAMS), 'z');
+const fwd = await N.importCode(oldCode); console.log('new importCode on old code:', fwd.ok, fwd.ok ? fwd.state?.stateVersion ?? JSON.stringify(Object.keys(fwd)) : JSON.stringify(fwd));

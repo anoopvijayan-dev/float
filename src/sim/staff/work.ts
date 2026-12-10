@@ -17,6 +17,7 @@ import type { Params } from '../../params/params.ts';
 import type { BankEvent } from '../bank.ts';
 import { minuteOfDay } from '../clock.ts';
 import type { DisputeEvent, StaffHolder } from '../disputes.ts';
+import { findApplication, type OnboardingEvent } from '../onboarding.ts';
 import type { PaymentEvent } from '../payments.ts';
 import { chanceBps, createRng, type RngState } from '../rng.ts';
 import type { SettlementEvent } from '../settlement.ts';
@@ -25,14 +26,16 @@ import { firstMistakeMade, forceFirstMistake } from '../story.ts';
 import { msAtMinute } from '../tutorial.ts';
 import type { StaffMember } from './hiring.ts';
 import { isBenched } from './incidents.ts';
+import { stationOpen } from './roles.ts';
 import { judgementBps, misapplied, slipBps, type DoneAction, type MistakeKind } from './mistakes.ts';
 import { DEFAULT_RULE_SET, RULE_STATIONS, evaluate, parseRuleSet, type Fallback, type FallbackAction, type Rule, type RuleSet, type RuleSource, type RuleStation, type SignalValues, type StationAction } from './rules.ts';
+import { APPLICATIONS_WORK } from './stations/applications.ts';
 import { AUTH_WORK } from './stations/auth.ts';
 import { assignChargebacks, DISPUTES_WORK } from './stations/disputes.ts';
 import { batchItemId, SETTLEMENT_WORK } from './stations/settlement.ts';
 
 /** The money and queue events a staff member's action sets off. */
-export type ActionEvent = PaymentEvent | DisputeEvent | SettlementEvent | BankEvent;
+export type ActionEvent = PaymentEvent | DisputeEvent | SettlementEvent | BankEvent | OnboardingEvent;
 
 export interface WorkApplied {
   readonly state: GameState;
@@ -56,7 +59,7 @@ export interface StationWork {
   apply(state: GameState, itemId: string, done: DoneAction, member: StaffMember, params: Params): WorkApplied;
 }
 
-export const STATION_WORK: { readonly [S in RuleStation]: StationWork } = { authorisation: AUTH_WORK, disputes: DISPUTES_WORK, settlement: SETTLEMENT_WORK };
+export const STATION_WORK: { readonly [S in RuleStation]: StationWork } = { authorisation: AUTH_WORK, disputes: DISPUTES_WORK, settlement: SETTLEMENT_WORK, applications: APPLICATIONS_WORK };
 
 export interface StaffRules {
   readonly staffId: StaffHolder;
@@ -69,7 +72,7 @@ export interface StaffDecision {
   readonly id: string;
   readonly staffId: StaffHolder;
   readonly station: RuleStation;
-  /** The payment, the chargeback, or the day's batch (`settlement-day-N`). */
+  /** The payment, the chargeback, the day's batch (`settlement-day-N`), or the application. */
   readonly itemId: string;
   readonly day: number;
   readonly minute: number;
@@ -172,6 +175,7 @@ export function parseSetRules(state: GameState, staffId: unknown, rules: unknown
   if (member === undefined) return `no staff member ${staffId.slice(0, 32)}`;
   const station = stationOf(member, params);
   if (station === null) return `${member.name} has no queue to work by rules yet`;
+  if (!stationOpen(state, station)) return `${member.name} has no queue to work by rules: merchants arrive pre-approved`;
   const ruleSet = parseRuleSet(rules, station, params);
   if (typeof ruleSet === 'string') return ruleSet;
   return { staffId: member.id as StaffHolder, ruleSet };
@@ -368,6 +372,8 @@ export function escalationOpen(state: GameState, e: Escalation): boolean {
     }
     case 'settlement':
       return e.itemId === batchItemId(state.clock.day) && state.settlement.lastRunDay !== state.clock.day;
+    case 'applications':
+      return findApplication(state, e.itemId)?.status === 'pending';
   }
 }
 

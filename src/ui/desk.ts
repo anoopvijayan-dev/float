@@ -1,8 +1,9 @@
 // The 2D desk: the HUD, the list of stations and their work panels, and the books: the merchants
 // panel and the event feed (R57). Hiring, each hire's rules (R48) and the items staff escalate to
 // the player (R54) are listed after the books, and, while a station is staffed, the staff board (R55). The authorisation queue, disputes, settlement and the ledger
-// (postings by account and by payment, R58) open from their stations; merchant applications
-// arrive with onboarding. Over the 3D view the same list and panels are shown. In the compact 3D
+// (postings by account and by payment, R58) open from their stations, and so do merchant
+// applications (R42), unless the build switched onboarding off and merchants arrive pre-approved.
+// The list shows each station's backlog, and the merchants panel a day's work against one person's (R44). Over the 3D view the same list and panels are shown. In the compact 3D
 // layout (R86) the list waits behind the Stations control, which shows the total waiting, and opens
 // as a sheet below the slim bar; picking a station swaps the list for that station's panel, and
 // every sheet has its own Close. The layout unit's stylesheet decides what is drawn where.
@@ -20,6 +21,7 @@ import { createIncidentsPanel } from './incident.ts';
 import type { LayoutUnit } from './layout.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
+import { applicationsBacklogText, createApplicationsPanel } from './panels/applications.ts';
 import { createAuthPanel } from './panels/auth.ts';
 import { createBoardPanel } from './panels/board.ts';
 import { createDisputesPanel } from './panels/disputes.ts';
@@ -28,6 +30,7 @@ import { createMerchantsPanel } from './panels/merchants.ts';
 import { createEscalationsPanel, escalationsBacklogText } from './panels/escalations.ts';
 import { createSettlementPanel } from './panels/settlement.ts';
 import { createRulesBuilder } from './rules-builder.ts';
+import { onboardingOf } from '../sim/onboarding.ts';
 import { STATIONS, backlogTotal, createStationsControl, stationsBacklog } from './stations.ts';
 
 export interface Desk {
@@ -216,11 +219,12 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const settlement = createSettlementPanel(doc, params, actions);
   const disputes = createDisputesPanel(doc, params, actions);
   const merchants = createMerchantsPanel(doc, params, actions);
+  const applications = createApplicationsPanel(doc, params, actions);
   const ledger = createLedgerPanel(doc, params);
   const hiring = createHiringPanel(doc, params, { ...actions, onOpenChange: (open) => actions.onHiringScreen?.(open) });
-  const panels: Partial<Record<StationId, Togglable>> = { authorisation: auth, disputes, settlement, ledger };
+  const panels: Partial<Record<StationId, Togglable>> = { authorisation: auth, disputes, settlement, applications, ledger };
   // The job stations show their backlog; the ledger has none.
-  const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span') };
+  const backlogs = { authorisation: doc.createElement('span'), disputes: doc.createElement('span'), settlement: doc.createElement('span'), applications: doc.createElement('span') };
   const backlogOf: Partial<Record<StationId, HTMLElement>> = backlogs;
   const rules = createRulesBuilder(doc, params, { ...actions, onOpenChange: (open) => actions.onRulesBuilder?.(open) });
   // An escalation's button opens the station where it is decided, as the list does (R7).
@@ -262,18 +266,27 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       show('ledger');
     },
   });
+  // Whether the game in play has onboarding on; off, the applications station has nothing to open (R81).
+  let onboardingOn = true;
+  const applicationsOff = doc.createElement('span');
+  applicationsOff.textContent = 'Off in this build: merchants arrive pre-approved.';
+  applicationsOff.hidden = true;
   for (const station of STATIONS) {
     const item = doc.createElement('li');
     const name = doc.createElement('strong');
     name.textContent = station.name;
     item.append(name, doc.createTextNode(` · ${station.job} `));
     const panel = panels[station.id];
-    if (panel !== undefined && station.id !== 'applications') {
+    if (panel !== undefined) {
       const toggle = toggleButton(doc, station.name, panel, hooksFor(station.id, () => actions.onStationOpen?.(station.id)));
       toggles.set(station.id, toggle);
       const backlog = backlogOf[station.id];
       if (backlog !== undefined) item.append(backlog, doc.createTextNode(' '));
       item.append(toggle.button);
+      if (station.id === 'applications') {
+        // With onboarding off, the station has nothing to decide (R81).
+        item.append(applicationsOff);
+      }
     } else {
       item.append(doc.createTextNode('No work yet.'));
     }
@@ -333,13 +346,13 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('board', boardToggle);
   boardItem.append(boardName, doc.createTextNode(' · Each staffed station’s backlog, work today, decisions by rule, losses and incidents. '), boardToggle.button);
   list.append(boardItem);
-  element.append(hud.element, stationSheet, auth.element, disputes.element, settlement.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element, board.element);
+  element.append(hud.element, stationSheet, auth.element, disputes.element, settlement.element, applications.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element, board.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
   const openStation = (id: StationId): boolean => {
     const target = toggles.get(id);
-    if (target === undefined) return false;
+    if (target === undefined || (id === 'applications' && !onboardingOn)) return false;
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
     if (!target.panel.open) {
       target.set(true);
@@ -377,7 +390,19 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       set(backlogs.authorisation, backlogText(authorisationQueue(state).length));
       set(backlogs.disputes, disputesBacklogText(state, params));
       set(backlogs.settlement, settlementBacklogText(state));
+      set(backlogs.applications, applicationsBacklogText(state, params));
+      onboardingOn = onboardingOf(state).enabled;
+      if (applicationsOff.hidden !== onboardingOn) {
+        applicationsOff.hidden = onboardingOn;
+        backlogs.applications.hidden = !onboardingOn;
+        const toggle = toggles.get('applications');
+        if (toggle !== undefined) {
+          toggle.button.hidden = !onboardingOn;
+          if (!onboardingOn && toggle.panel.open) toggle.set(false);
+        }
+      }
       auth.update(state);
+      applications.update(state);
       disputes.update(state);
       settlement.update(state);
       merchants.update(state);
@@ -417,7 +442,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       hud.collapse();
     },
     hasPanel(id) {
-      return toggles.has(id);
+      return toggles.has(id) && (id !== 'applications' || onboardingOn);
     },
     closePanels() {
       for (const toggle of toggles.values()) if (toggle.panel.open) toggle.set(false);

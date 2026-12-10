@@ -2,6 +2,7 @@
 // percentages become whole pence and basis points; rules are added, edited, reordered and removed
 // within the limits; each draft reads as sentences; and each escalation says what it is, who
 // escalated it under which rule, and its deadline. The DOM is driven in rules.e2e.ts.
+import { onboardingOf } from '../../src/sim/onboarding.ts';
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../../src/params/params.ts';
 import { tick } from '../../src/sim/core.ts';
@@ -169,13 +170,17 @@ describe('who the builder offers, and the rules in force', () => {
       members: [member({ id: 'staff-1', name: 'Ada Ashcombe', role: 'paymentsAnalyst' }), member({ id: 'staff-2', name: 'Cal Crane', role: 'underwriter' }), member({ id: 'staff-3', name: 'Dee Dale', role: 'disputesAnalyst' })],
     },
   };
+  const off = { ...s, onboarding: { ...onboardingOf(s), enabled: false } };
 
   it('lists the staff who work a queue by rules, with their station', () => {
     expect(staffChoices(s, P)).toEqual([
       { id: 'staff-1', label: 'Ada Ashcombe, payments analyst at the Authorisation queue', station: 'authorisation' },
+      { id: 'staff-2', label: 'Cal Crane, underwriter at the Merchant applications', station: 'applications' },
       { id: 'staff-3', label: 'Dee Dale, disputes analyst at the Disputes', station: 'disputes' },
     ]);
     expect(staffChoices(s0, P)).toEqual([]);
+    // With onboarding off the underwriter has no queue to work by rules (R81).
+    expect(staffChoices(off, P).map((c) => c.id)).toEqual(['staff-1', 'staff-3']);
   });
 
   it('shows a member’s rules in force as numbered sentences, the fallback last', () => {
@@ -185,7 +190,8 @@ describe('who the builder offers, and the rules in force', () => {
       '1. If the win chance with the best evidence is less than 20.00%, accept it.',
       'For any chargeback no rule matches, fight it with the best evidence the merchant can supply.',
     ]);
-    expect(rulesInForce(s, s.staff.members[1], P)).toEqual([]);
+    expect(rulesInForce(s, s.staff.members[1], P)).toEqual(['For every merchant application, use your judgement.']);
+    expect(rulesInForce(off, off.staff.members[1], P)).toEqual([]);
   });
 });
 

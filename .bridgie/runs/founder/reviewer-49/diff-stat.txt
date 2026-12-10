@@ -1,0 +1,60 @@
+ docs/notes/index.html                    |  15 +-
+ docs/play/assets/index-BLcs8LUn.css      | Bin 0 -> 22369 bytes
+ docs/play/assets/index-CEgqC5xj.js       | Bin 0 -> 843372 bytes
+ docs/play/assets/index-DdZNARJP.css      | Bin 22085 -> 0 bytes
+ docs/play/assets/index-a7ydi9CY.js       | Bin 826020 -> 0 bytes
+ docs/play/index.html                     |   4 +-
+ docs/record/index.html                   |   2 +-
+ scripts/build-notes.ts                   |  89 ++++++
+ src/app/rewind.ts                        |   9 +-
+ src/main.ts                              |   6 +-
+ src/params/params.ts                     |  56 +++-
+ src/save/compact.ts                      |  18 ++
+ src/save/schema/state.ts                 |  26 +-
+ src/sim/core.ts                          |  32 +-
+ src/sim/onboarding.ts                    | 334 +++++++++++++++++++
+ src/sim/staff/hiring.ts                  |  17 +-
+ src/sim/staff/incidents.ts               |  37 ++-
+ src/sim/staff/roles.ts                   |  26 ++
+ src/sim/staff/rules.ts                   |  54 +++-
+ src/sim/staff/stations/applications.ts   |  60 ++++
+ src/sim/staff/work.ts                    |  12 +-
+ src/sim/state.ts                         |   9 +
+ src/sim/story.ts                         |  13 +-
+ src/style.css                            |  23 +-
+ src/ui/desk.ts                           |  41 ++-
+ src/ui/hiring.ts                         |   7 +-
+ src/ui/incident.ts                       |   9 +-
+ src/ui/panels/applications.ts            | 286 +++++++++++++++++
+ src/ui/panels/board.ts                   |   3 +-
+ src/ui/panels/escalations.ts             |   6 +
+ src/ui/panels/merchants.ts               |  10 +-
+ src/ui/rules-builder.ts                  |   5 +-
+ src/ui/stations.ts                       |  36 ++-
+ tests/e2e/desktop-3d.spec.ts             |   7 +-
+ tests/e2e/fallback.spec.ts               |   6 +-
+ tests/save/code.schema.test.ts           |   4 +-
+ tests/sim/bank.fixtures.ts               |  11 +-
+ tests/sim/core.test.ts                   |   2 +-
+ tests/sim/hiring.e2e.ts                  |   7 +-
+ tests/sim/hiring.panel.test.ts           |   8 +-
+ tests/sim/hiring.test.ts                 |  34 +-
+ tests/sim/incidents.feed.test.ts         |   1 +
+ tests/sim/incidents.sweep.test.ts        |   2 +-
+ tests/sim/incidents.test.ts              |   9 +-
+ tests/sim/onboarding.e2e.ts              |  78 +++++
+ tests/sim/onboarding.sweep.test.ts       | 187 +++++++++++
+ tests/sim/onboarding.test.ts             | 529 +++++++++++++++++++++++++++++++
+ tests/sim/onboarding.twotab.test.ts      |  85 +++++
+ tests/sim/onboarding.underwriter.test.ts | 246 ++++++++++++++
+ tests/sim/onboarding.work.test.ts        | 167 ++++++++++
+ tests/sim/params.test.ts                 |   2 +-
+ tests/sim/purity.test.ts                 |   2 +-
+ tests/sim/rules-builder.test.ts          |   8 +-
+ tests/sim/rules.test.ts                  |   5 +-
+ tests/sim/rules.work.test.ts             |   6 +-
+ tests/site/notes.sweep.test.ts           |   1 +
+ tests/site/notes.test.ts                 |  28 +-
+ tests/ui/board.sweep.test.ts             |  16 +-
+ tests/ui/sheets.test.ts                  |  16 +-
+ 59 files changed, 2576 insertions(+), 136 deletions(-)

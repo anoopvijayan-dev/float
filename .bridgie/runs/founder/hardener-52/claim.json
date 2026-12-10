@@ -1,0 +1,95 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Failure modes / idempotency (mutation guarded by an idempotency key): approveApplication and declineApplication go through the core's command-id guard (R21). A repeated command id is ignored, and the panel keeps one command per (application, decision, reserve), so a double press applies once. Proven in the core and in real browsers on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts -t 'applies a repeated command once'; npx playwright test tests/sim/onboarding.e2e.ts",
+      "proof_output": "unit: passed (twice.state toBe once.state; events [commandIgnored 'already applied']; 3 merchants, not 4). e2e: 3 passed ([desktop] decline by D key, [phone] and [iphone-webkit] Approve dblclick with 3 merchants after)."
+    },
+    {
+      "text": "Seeded sweep over onboarding at the real rates. 100 games of 22 days: random seeds, random approve/decline/lapse with random reserve choices, an underwriter hired with one of 6 rule setups, onboarding switched off mid-game or from the start, and random save/reload. After each of 49,465 steps it is checked against independent reads: ledger balances; merchant ids unique; at most maxMerchants counted; each approved application made exactly one merchant with its name, type, months, reserve, firstPaymentDay = decision day + 1 and a profile recomputed here (half up, capped at 10000); no payment before a new merchant's first day; nothing pending past its cutoff; withdrawn ones undecided; ids unique and below nextId; no name clashes; with onboarding off, every later decision is preApproved; a reload plays on one day with the same merchants, pending applications and per-account balances (P7). It found nothing in the code. Its two early failures were my own invariants, both wrong: compaction legitimately folds old ids, and the player could decide on the switch-off day before the switch. Both were corrected, and the sweep is kept as a test.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.sweep.test.ts --silent=false",
+      "proof_output": "onboarding sweep seed 20261208: {\"approved\":436,\"declined\":253,\"withdrawn\":2,\"preApproved\":227,\"staffDecided\":38,\"reloads\":29,\"switchedOff\":10,\"steps\":49465}  Tests 1 passed (1)"
+    },
+    {
+      "text": "Two writers on shared state, for real. Onboarding state rides in the save, which two tabs share. Unit test: two tab savers over one shared storage, with tab A approving app-1 (Rolling 10%) and tab B declining it, run in all 24 orders of claim/save. Every order leaves one tab's whole game: approved with exactly its merchant, declined with none, or still pending. It is never a decision without its merchant. In real browsers, the existing two-tab suite passes with this build, including the desktop race test (two real tabs, 0 duplicates).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.twotab.test.ts --silent=false; npx playwright test tests/e2e/tabs.spec.ts tests/save/code.twotab.e2e.ts tests/sim/onboarding.e2e.ts",
+      "proof_output": "two-tab onboarding: 24 orders, outcomes approved, declined, pending  Tests 1 passed (1). Playwright: 28 passed, 2 skipped (tabs.spec.ts:345 race runs on desktop only by design; it passed on [desktop] in 5.7s)."
+    },
+    {
+      "text": "Partial failure leaves a repairable state: an application nobody decides is withdrawn at its cutoff. Switching the flag off with applications pending pre-approves them, so nothing waits for a panel the build hides. A save from before onboarding existed loads, reads as on, and gets its first application at the next open.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts",
+      "proof_output": "passed within the unit tier: 'an application nobody decides is withdrawn', 'switched off with applications waiting, pre-approves them', 'a game saved before onboarding existed ... loads with none', 'plays the same whether it was saved and reloaded or not (P7)'"
+    },
+    {
+      "text": "Failure modes: external calls with timeouts, and retries with a dead-letter path. Not applicable: onboarding is pure simulation code with no network, storage or timer calls. tests/sim/purity.test.ts and the rules.test.ts staff-module purity check include onboarding.ts, roles.ts and stations/applications.ts.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files 131 passed (131); Tests 1977 passed (1977)"
+    },
+    {
+      "text": "Data: migration is additive. `onboarding` is an optional state field (schema optional(onboarding)), so old saves load as they are, and a round trip keeps every application. The application schema refuses unknown keys and bad enum values. Compaction folds decided and withdrawn applications past the horizon but keeps any a kept staff decision or escalation names. The 180-day save stays under 512 KB, with onboarding on by default in those games.",
+      "proof_cmd": "npm run test:unit (onboarding.test.ts 'a save compacts old applications', 'saving a game with applications', code.schema.test.ts, compact.test.ts R73)",
+      "proof_output": "Test Files 131 passed (131); Tests 1977 passed (1977)"
+    },
+    {
+      "text": "Data: is the migration reversible on rollback? GAP. The save format is not bumped (STATE_VERSION and SAVE_VERSION stay 1) while the state gains `onboarding`. The previous build (5074048) has a strict schema that refuses unknown keys, so it refuses every save this build writes as 'wrong shape', even a day-1 save with no applications. The R70 'newer save left untouched' path does not trigger, because the version is the same. The old build shows the unreadable-data save code and offers a new game. If the player starts one, the slots are overwritten. Rolling back by reverting T29 therefore loses preview players' saves unless they copy the code. No code change was made: fixing this means a save-format bump, a migration and fixtures outside this task's touches. See notes.",
+      "proof_cmd": "R=.bridgie/runs/founder/hardener-52; mkdir -p $R/old; git archive 5074048 src | tar -x -C $R/old; node $R/probe/write.ts > $R/probe/saves.json; node $R/probe/read.ts $R/probe/saves.json",
+      "proof_output": "day1 refused: wrong shape\nday2 refused: wrong shape"
+    },
+    {
+      "text": "Data: backfill. Not applicable: there is no server data. An old save needs no backfill, because onboardingOf() reads the absence as on and empty.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts -t 'saved before onboarding'",
+      "proof_output": "passed (schema check null on a state without onboarding; first application arrives at day 4's open)"
+    },
+    {
+      "text": "Data: PII. Not applicable: applicant names are drawn from the game's fictional name lists, and no personal data is collected (R75). The hidden truth and profile never reach the panel model.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.work.test.ts -t 'never shows the hidden truth'",
+      "proof_output": "passed (applicationsModel JSON contains none of sound/unsound/fraudBps/failureBps/profile/truth)"
+    },
+    {
+      "text": "Security: every new entry point is validated at the boundary. There are no accounts or server, so there is no authz layer (design: Security notes); the command boundary is the guard. approveApplication and declineApplication refuse extra keys, non-text ids, unknown or already-decided applications and invalid reserve settings. setRules for an underwriter refuses another station's signals and actions, and refuses when onboarding is off. New UI text is set with textContent only.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts tests/sim/onboarding.underwriter.test.ts tests/sim/rules.work.test.ts; grep -n 'innerHTML\\|insertAdjacentHTML' src/ui/panels/applications.ts src/ui/stations.ts src/ui/desk.ts",
+      "proof_output": "tests passed ('refuses an unknown or already decided application, a bad reserve and a bad payload'; 'refuse a rule that tests another station’s signal or action'); grep: no matches"
+    },
+    {
+      "text": "Security: no secrets, and no new dependencies.",
+      "proof_cmd": "git diff HEAD~1 --stat -- package.json package-lock.json",
+      "proof_output": "(empty: no dependency change)"
+    },
+    {
+      "text": "Performance: payload sizes are bounded. At most maxMerchants (8) are trading, starting or applying, which the sweep checks at every step. Old applications fold on save, and the 180-day save stays under 512 KB. The per-tick hot path adds a filter over at most 8 pending applications. The full unit tier, including the new 49k-step sweep, runs in about 91 s. Queries, indexes and N+1: not applicable (no database).",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files 131 passed (131); Tests 1977 passed (1977); Duration 91.25s"
+    },
+    {
+      "text": "Observability: what proves the behaviour ran. The sim emits applicationArrived, applicationApproved (with by and merchantId), applicationDeclined and applicationWithdrawn events. Each decision is kept on the application (day, minute, by, reserve, merchantId), and a staff decision records its rule or fallback (P6). A sound application an underwriter declined by mistake raises an incident (cause soundDeclined) with the forgone margin. Alerts and dashboards: not applicable in the page (D28, no telemetry). The synthetic check (R82) and the board/backlog counts are the production signals.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.underwriter.test.ts",
+      "proof_output": "passed ('records “your rule” ... with an incident for the margin forgone': cost cause soundDeclined amount 22680)"
+    },
+    {
+      "text": "Operability: behind a flag with a rollback path. The `onboarding` flag (NON_CORE_SYSTEMS, default true) is passed to new games and to continued games (runEnd.restart). Off means merchants arrive pre-approved, the underwriter role and the applications panel close, and pending applications are pre-approved. This path was tried in a non-production run in unit tests. A rollback by code revert is the data gap described above.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts -t 'build’s onboarding flag'; npx vitest run tests/sim/hiring.test.ts -t 'onboarding is off'",
+      "proof_output": "passed (restart with onboarding:false: pending [] and 4 merchants; default on leaves the state untouched; no underwriter slate when off)"
+    },
+    {
+      "text": "Operability: runbook and config. No new alert, so no runbook entry. No secrets or config beyond the existing build-time flag file (src/params/flags.ts, onboarding: true).",
+      "proof_cmd": "grep -n onboarding src/params/flags.ts",
+      "proof_output": "7: NON_CORE_SYSTEMS = ['onboarding', ...]  20:  onboarding: true,"
+    },
+    {
+      "text": "Docs: the notes page has every onboarding parameter, generated from params (P12), with the parameter version bumped to 12 and the hiring and record copy updated. No design.md change was needed: the design already describes onboarding, pre-approved-when-off, and the underwriter. Changelog: the project keeps none; the record page is generated by verify.",
+      "proof_cmd": "npx vitest run tests/site/notes.test.ts",
+      "proof_output": "passed within the unit tier (13 onboarding rows with exact values; 'Parameter file version 12.')"
+    },
+    {
+      "text": "Lint and typecheck pass with the new tests.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "eslint . (no output); tsc --noEmit -p tsconfig.json (no output)"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/onboarding.sweep.test.ts",
+    "tests/sim/onboarding.twotab.test.ts"
+  ],
+  "notes": "GAPS FOR THE OWNER:\n(1) Rollback data gap (design-level). T29 adds `onboarding` to the saved state without bumping the save format (still 1). The previous build's strict schema refuses unknown keys, so after a revert of T29, every save this build wrote reads as 'wrong shape': reproduced with probe/write.ts and probe/read.ts in this run directory against 5074048. The old build shows the unreadable-data code and offers a new game; starting one overwrites the slots. So 'revert the commit' loses preview players' progress unless they copy the code. The same pattern was already accepted for story.firstReview (T21). Options: bump SAVE_VERSION with a 1->2 migration and a format-2 fixture, so a rollback takes the R70 newer-save path; or make the schema tolerate unknown top-level keys from a same-version newer build; or accept it while only /play/ has players. This needs a decision and touches src/save outside T29's touches, so no code was changed.\n(2) Application arrivals and withdrawals produce no feed entry or notice-slot item (the feed lists money causes only). A withdrawn applicant disappears with no trace except the backlog count dropping. Consider a notice or feed line in a later UI task.\n(3) Minor: the forgone margin (monthlyMargin) rounds once on (msc - interchange), while a payment's earned margin rounds msc and interchange separately, so the two can differ by a penny. It is an estimate shown as such. Also, onboardingParamsErrors does not check that paymentsPerDay x averageTicket x businessDaysPerMonth stays a safe integer (absurd params would throw in mulDivHalfUp rather than fail validation).\nThe probe scripts are kept in .bridgie/runs/founder/hardener-52/probe/. The extracted old source tree was deleted, and there are no symlinks or node_modules under .bridgie."
+}

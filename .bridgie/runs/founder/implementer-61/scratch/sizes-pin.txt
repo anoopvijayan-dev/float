@@ -1,0 +1,96 @@
+#3m busy staffed judgement respond|s1|d181||size=373189|recentPay=25
+#3m busy staffed judgement respond|s2|d181||size=566867|recentPay=51
+#3m busy staffed judgement respond|s3|d181||size=562634|recentPay=48
+#3m busy staffed judgement respond|s4|d181||size=566238|recentPay=58
+#3m busy staffed judgement respond|s5|d181||size=568808|recentPay=55
+#3m busy staffed judgement respond|s6|d181||size=492134|recentPay=37
+#3m busy staffed judgement respond|s7|d181||size=234849|recentPay=16
+#3m busy staffed judgement respond|s8|d181||size=307865|recentPay=17
+#3m busy staffed rules respond|s1|d181||size=378645|recentPay=25
+#3m busy staffed rules respond|s2|d181||size=575778|recentPay=51
+#3m busy staffed rules respond|s3|d181||size=554939|recentPay=48
+#3m busy staffed rules respond|s4|d181||size=552997|recentPay=58
+#3m busy staffed rules respond|s5|d181||size=594062|recentPay=55
+#3m busy staffed rules respond|s6|d181||size=518012|recentPay=37
+#3m busy staffed rules respond|s7|d181||size=236310|recentPay=16
+#3m busy staffed rules respond|s8|d181||size=276059|recentPay=17
+#2m busy staffed rules|s1|d181||size=321047|recentPay=21
+#2m busy staffed rules|s2|d181||size=392673|recentPay=36
+#2m busy staffed rules|s3|d181||size=243357|recentPay=23
+#2m busy staffed rules|s4|d181||size=391076|recentPay=44
+#2m busy staffed rules|s5|d181||size=277801|recentPay=26
+#2m busy staffed rules|s6|d181||size=361564|recentPay=34
+#2m busy staffed rules|s7|d181||size=77909|recentPay=0
+#2m busy staffed rules|s8|d181||size=231657|recentPay=27
+#2m busy staffed judgement|s1|d181||size=298953|recentPay=21
+#2m busy staffed judgement|s2|d181||size=416843|recentPay=36
+#2m busy staffed judgement|s3|d181||size=272753|recentPay=23
+#2m busy staffed judgement|s4|d181||size=429657|recentPay=44
+#2m busy staffed judgement|s5|d181||size=265691|recentPay=26
+#2m busy staffed judgement|s6|d181||size=374083|recentPay=34
+#2m busy staffed judgement|s7|d181||size=81430|recentPay=0
+#2m busy staffed judgement|s8|d181||size=250994|recentPay=27
+#3m busy staffed rules|s1|d181||size=343867|recentPay=25
+#3m busy staffed rules|s2|d181||size=536373|recentPay=51
+#3m busy staffed rules|s3|d181||size=518031|recentPay=48
+#3m busy staffed rules|s4|d181||size=528292|recentPay=58
+#3m busy staffed rules|s5|d181||size=551283|recentPay=55
+#3m busy staffed rules|s6|d181||size=473265|recentPay=37
+#3m busy staffed rules|s7|d181||size=221824|recentPay=16
+#3m busy staffed rules|s8|d181||size=255411|recentPay=17
+#3m busy staffed judgement|s1|d181||size=332610|recentPay=25
+#3m busy staffed judgement|s2|d181||size=577088|recentPay=51
+#3m busy staffed judgement|s3|d181||size=550075|recentPay=48
+#3m busy staffed judgement|s4|d181||size=586143|recentPay=58
+#3m busy staffed judgement|s5|d181||size=519884|recentPay=55
+#3m busy staffed judgement|s6|d181||size=473399|recentPay=37
+#3m busy staffed judgement|s7|d181||size=228183|recentPay=16
+#3m busy staffed judgement|s8|d181||size=267219|recentPay=17
+#2m approveAll|s1|d181||size=329907|recentPay=21
+#2m approveAll|s2|d181||size=355628|recentPay=36
+#2m approveAll|s3|d181||size=215268|recentPay=23
+#2m approveAll|s4|d181||size=389085|recentPay=44
+#2m approveAll|s5|d181||size=265995|recentPay=26
+#2m approveAll|s6|d181||size=363278|recentPay=34
+#2m approveAll|s7|d181||size=63992|recentPay=0
+#2m approveAll|s8|d181||size=210476|recentPay=27
+#3m sensible|s1|d181||size=287229|recentPay=25
+#3m sensible|s2|d181||size=439405|recentPay=51
+#3m sensible|s3|d181||size=418363|recentPay=48
+#3m sensible|s4|d181||size=430771|recentPay=58
+#3m sensible|s5|d181||size=454856|recentPay=55
+#3m sensible|s6|d181||size=387105|recentPay=37
+#3m sensible|s7|d181||size=186110|recentPay=16
+#3m sensible|s8|d181||size=213955|recentPay=17
+#3m approveAll|s1|d181||size=331046|recentPay=25
+#3m approveAll|s2|d181||size=517338|recentPay=51
+#3m approveAll|s3|d181||size=457899|recentPay=48
+#3m approveAll|s4|d181||size=489759|recentPay=58
+#3m approveAll|s5|d181||size=523632|recentPay=55
+#3m approveAll|s6|d181||size=477192|recentPay=37
+#3m approveAll|s7|d181||size=208072|recentPay=16
+#3m approveAll|s8|d181||size=236652|recentPay=17
+#2m sensible|s1|d181||size=265206|recentPay=21
+#2m sensible|s2|d181||size=314207|recentPay=36
+#2m sensible|s3|d181||size=196872|recentPay=23
+#2m sensible|s4|d181||size=310043|recentPay=44
+#2m sensible|s5|d181||size=223218|recentPay=26
+#2m sensible|s6|d181||size=285642|recentPay=34
+#2m sensible|s7|d181||size=61374|recentPay=0
+#2m sensible|s8|d181||size=186687|recentPay=27
+#2m busy staffed rules respond|s1|d181||size=361474|recentPay=21
+#2m busy staffed rules respond|s2|d181||size=419064|recentPay=36
+#2m busy staffed rules respond|s3|d181||size=262405|recentPay=23
+#2m busy staffed rules respond|s4|d181||size=405728|recentPay=44
+#2m busy staffed rules respond|s5|d181||size=299658|recentPay=26
+#2m busy staffed rules respond|s6|d181||size=396805|recentPay=34
+#2m busy staffed rules respond|s7|d181||size=82886|recentPay=0
+#2m busy staffed rules respond|s8|d181||size=257232|recentPay=27
+#2m busy staffed judgement respond|s1|d181||size=336488|recentPay=21
+#2m busy staffed judgement respond|s2|d181||size=418568|recentPay=36
+#2m busy staffed judgement respond|s3|d181||size=273997|recentPay=23
+#2m busy staffed judgement respond|s4|d181||size=406086|recentPay=44
+#2m busy staffed judgement respond|s5|d181||size=295125|recentPay=26
+#2m busy staffed judgement respond|s6|d181||size=388070|recentPay=34
+#2m busy staffed judgement respond|s7|d181||size=87185|recentPay=0
+#2m busy staffed judgement respond|s8|d181||size=267592|recentPay=27

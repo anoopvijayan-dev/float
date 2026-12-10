@@ -896,12 +896,19 @@
         "tests/save/storage*.test.ts",
         "tests/e2e/tabs.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T26",
-      "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-43/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-07T16:11:34.949Z"
+      }
     },
     {
       "id": "T27",
@@ -920,12 +927,19 @@
         "src/sim/ledger.ts",
         "tests/save/compact*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
-      "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "status": "passed",
+      "attempts": 6,
+      "max_attempts": 6,
+      "branch": "bridgie-task/founder/T27",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-47/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-08T13:01:13.092Z"
+      }
     },
     {
       "id": "T28",
@@ -942,12 +956,19 @@
         "src/ui/crash.ts",
         "tests/e2e/crash.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T28",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-48/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-08T15:33:57.137Z"
+      }
     },
     {
       "id": "T29",
@@ -974,12 +995,19 @@
         "src/save/schema/**",
         "tests/sim/onboarding*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
-      "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "status": "passed",
+      "attempts": 7,
+      "max_attempts": 7,
+      "branch": "bridgie-task/founder/T29",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-54/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-10T21:02:39.256Z"
+      }
     },
     {
       "id": "T30",
@@ -1004,9 +1032,9 @@
       "status": "todo",
       "attempts": 0,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T30",
       "evidence": null,
-      "escalation": null
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T31",

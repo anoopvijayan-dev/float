@@ -1,0 +1,14 @@
+ docs/play/assets/index-BrUadVSs.css | Bin 21456 -> 0 bytes
+ docs/play/assets/index-DdZNARJP.css | Bin 0 -> 22085 bytes
+ docs/play/assets/index-DwRXpLHY.js  | Bin 0 -> 825922 bytes
+ docs/play/assets/index-K59p_Qul.js  | Bin 821882 -> 0 bytes
+ docs/play/index.html                |   4 +-
+ docs/record/index.html              |   7 +-
+ src/app/errors.ts                   | 147 ++++++++++++++++++++++
+ src/main.ts                         | 103 +++++++++++++---
+ src/style.css                       |   8 ++
+ src/ui/crash.ts                     |  86 +++++++++++++
+ tests/app/errors.test.ts            | 237 ++++++++++++++++++++++++++++++++++++
+ tests/e2e/crash.spec.ts             | 219 +++++++++++++++++++++++++++++++++
+ tests/ui/crash.test.ts              | 129 ++++++++++++++++++++
+ 13 files changed, 921 insertions(+), 19 deletions(-)

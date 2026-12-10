@@ -353,8 +353,12 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
     add({ kind: 'staffApproved', key: `${key}:approved`, day: g.day, minute: last.minute, posting: null, paymentId: null, staffId: g.staffId, paymentIds: g.payments.map((p) => p.id), total }, moved);
   }
   // A batch a settlement analyst ran; one the player ran is their own choice. Payouts follow from the run.
+  // A batch that names no payment and made no settlement posting settled nothing: a run with nothing to
+  // settle, or what a compacted save keeps of older batches (save/compact.ts), which says who ran them
+  // but not what they settled (R73). The feed tells of neither as a run.
   for (const batch of state.settlement.batches) {
     if (batch.by === 'player') continue;
+    if (batch.paymentIds.length === 0 && batch.merchants.every((l) => l.postingId === null)) continue;
     add({ kind: 'staffSettlement', key: `${batch.id}:run`, day: batch.day, minute: batch.minute, posting: null, paymentId: null, batch }, found(batch.merchants.map((l) => l.postingId)));
   }
   causes.sort((a, b) => b.cause.day - a.cause.day || b.cause.minute - a.cause.minute || b.seq - a.seq);

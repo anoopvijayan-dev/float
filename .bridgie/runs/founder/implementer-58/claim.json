@@ -1,0 +1,43 @@
+{
+  "task": "T26",
+  "claims": [
+    {
+      "text": "R71/R72 core: a tab saver over the generation counter. A claim (play starting, a continue, a loaded save code, or 'Save this tab instead') writes one generation above every stored one. Any other save checks that the meta record still points at this tab's last save; if it doesn't, the tab stops saving with status other-tab and writes nothing more. A storage event on the meta record stops it at once. Storage that is missing, refuses or is full gives the status unavailable and play goes on in memory; a later save that works clears it. A claim after a backup load writes over the damaged slot and keeps the good backup (R68). The warning UI is text only and offers the save code, plus 'save this tab instead' for other-tab.",
+      "proof_cmd": "npx vitest run --project unit tests/save/storage",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  24 passed (24)"
+    },
+    {
+      "text": "In real browsers (desktop, Pixel 7, WebKit iPhone): the tab used last saves and the other says so at once and writes nothing more, even on pagehide. Continue picks up the save as it is now. When saves are refused (quota error) or localStorage throws, play goes on with the warning and the save code. In the compact 3D layout the warning waits in the notice slot with nothing over the clear area. The R72 test from T24 (code.twotab) is un-fixme'd and passes. The existing save e2e tests are updated for the save at play start.",
+      "proof_cmd": "npx playwright test tests/e2e/tabs.spec.ts tests/save/ --reporter=line",
+      "proof_output": "57 passed (1.0m)"
+    },
+    {
+      "text": "Lint, typecheck, the whole unit suite, contracts and build pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "eslint . (no output)\ntsc --noEmit (no output)\nTest Files  114 passed (114)\n      Tests  1700 passed (1700)\nTests  4 passed (4)\nlaunch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html\n  CSP ok  record/index.html"
+    },
+    {
+      "text": "Full e2e suite: 402 passed and 1 failed. The failure is the T42 resize-storm test, which is flaky on the unchanged integration branch too (2 of 20 repeats failed on bridgie/founder at c68f6ba). It is not caused by this task.",
+      "proof_cmd": "npx playwright test --reporter=line (log: .bridgie/runs/founder/implementer-58/e2e.log); base check: npx playwright test tests/e2e/rotation.spec.ts:239 --project phone --repeat-each 10 in a detached worktree of bridgie/founder",
+      "proof_output": "1 failed\n    [phone] › tests/e2e/rotation.spec.ts:239:3 › in the 2D desk, a storm of resizes (seed 9001) ...\n  59 skipped\n  402 passed (25.2m)\n--- on bridgie/founder base:\n  2 failed\n    [phone] › tests/e2e/rotation.spec.ts:239:3 ...\n  18 passed (1.6m)"
+    }
+  ],
+  "files_changed": [
+    "src/save/tabs.ts",
+    "src/save/slots.ts",
+    "src/ui/save-warning.ts",
+    "src/app/autosave.ts",
+    "src/main.ts",
+    "src/ui/menu.ts",
+    "src/style.css",
+    "tests/save/storage.tabs.test.ts",
+    "tests/save/storage.unavailable.test.ts",
+    "tests/e2e/tabs.spec.ts",
+    "tests/save/code.twotab.e2e.ts",
+    "tests/save/core.e2e.ts",
+    "tests/save/migrate.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/*"
+  ],
+  "notes": "This worktree was based on T25 and was missing the compact layout (T40–T42) that bridgie/founder now has. I fast-forwarded the branch to bridgie/founder (c68f6ba; the branch had no commits of its own), reapplied the interrupted attempt's work and resolved the conflicts in main.ts and style.css. Nothing is committed. The save warning goes into the notice slot as an 'other' item, like the backup notice (R86). Outside the touch list: the start save that claims the save for the tab changes generation numbers, so three existing save e2e tests (core.e2e R65/R68, migrate.e2e R70) are updated. In the R70 test, the hide just after Continue writes only if a frame ran in between, so that assertion accepts either outcome. src/save/slots.ts gains Saver.write/claim and currentPosition. currentPosition prefers the readable slot when the one the meta record points at is damaged, so a claim never overwrites the good backup. main.ts, menu.ts (showSaveCode), autosave.ts (a 'start' reason) and style.css are wiring. docs/play was rebuilt by npm run build. tests/e2e/rotation.spec.ts:239 is flaky on the base branch too and should go to T42's owner."
+}

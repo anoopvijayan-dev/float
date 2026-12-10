@@ -1,0 +1,97 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "R42: merchants apply at the open (first on day 2, then every 2 business days, while fewer than maxMerchants are trading, starting or applying). Each application shows business type and risk category, months trading, website and stock check, director check, expected monthly volume and average ticket. Its hidden soundness is hinted at imperfectly: every check shows both ways for sound and unsound applicants. The player approves with a reserve setting (the merchant joins with that reserve and sends payments from the next business day) or declines. Undecided applications are withdrawn at the cutoff openDays after arrival. Commands are validated and a repeated id applies once (R21). Unsound merchants' fraud, dispute and failure rates are multiplied, capped at 100%.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.test.ts tests/sim/onboarding.underwriter.test.ts tests/sim/onboarding.work.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  61 passed (61)"
+    },
+    {
+      "text": "R81 (onboarding flag): the core keeps onboarding.enabled in the state. With it off, applications arrive pre-approved with their type's starting reserve, the applications station and the underwriter role close, and the player has nothing to decide. The shell passes flags.onboarding to new games and applies it to continued or imported games (rewind.ts restart), which pre-approves any waiting applications. A save written before onboarding existed has no onboarding field; it validates, loads (the v1 fixtures still pass P9) and plays on deterministically: the first application comes at the next open.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.test.ts tests/save tests/contracts",
+      "proof_output": "onboarding.test.ts 34 passed (incl. 'with onboarding off, merchants arrive pre-approved', 'a game saved before onboarding existed', 'the shell gives each game the build’s onboarding flag'); tests/save 27 files passed incl. migrate.fixtures.test.ts; contracts 4 passed"
+    },
+    {
+      "text": "R47: the underwriter can be hired (2–3 candidates with skill, salary and capacity, paid on payday) and sits at the applications station's desk. They work the queue at their daily capacity by the player's rules over the applications panel's seven signals. They approve with the type's standard reserve, decline, or escalate to the player's queue. Every decision records the rule or fallback and its mistake kind: your rule, slip or judgement. A sound application declined by mistake raises an incident for one month's forgone margin. An underwriter first hire gets the R52 guaranteed mistake: a sound application declined.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.underwriter.test.ts",
+      "proof_output": "Tests  15 passed (15)"
+    },
+    {
+      "text": "R44: the station list shows each station's backlog, now including applications ('N waiting; first withdrawn Day D · 17:00'), and the Stations control's total adds them. The staff board's applications row shows its real backlog. The merchants panel shows a day's work against what one person clears (onePersonItemsPerDay = 30). In a played game where the player approves every application, arrivals grow from under 30 payments a day on day 1 to over 30 a day by days 13–15; declining every application keeps the work flat.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.work.test.ts tests/ui/sheets.test.ts tests/ui/board.sweep.test.ts",
+      "proof_output": "onboarding.work.test.ts 12 passed; sheets.test.ts and board.sweep.test.ts passed (board sweep now also hires underwriters)"
+    },
+    {
+      "text": "In a real browser (desktop, Pixel 7, iPhone WebKit), day 2 brings an application that the station list shows waiting. The panel shows each signal under its term. On phones the player picks Rolling 5.00% and approves (a double press applies once), and the merchant appears on the merchants panel with that reserve. On desktop the D key declines it while the panel is open (R8).",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.e2e.ts --reporter=line",
+      "proof_output": "3 passed (9.2s)"
+    },
+    {
+      "text": "The whole suite is green apart from the e2e note below. Typecheck and lint are clean, unit and contract tests pass, and the build regenerates the model notes with a row for each of the 13 new onboarding parameters (P12, PARAMS_VERSION 12).",
+      "proof_cmd": "npm run typecheck && npm run lint && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "tsc: no errors; eslint: no output; unit: Test Files 129 passed (129), Tests 1975 passed (1975); contracts: Tests 4 passed (4); build: CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    },
+    {
+      "text": "End-to-end: a full run finished with 423 passed, 61 skipped and 14 failed. Thirteen of the failures came from spec files I edited mid-run: Playwright had already loaded the old copies, which pinned the 'applications has no work yet' placeholder. The fourteenth was board-3d: the new workload line made the desktop station column cover the wall board, so I moved the line into the merchants panel. Rerun on the final code, every spec that failed passes.",
+      "proof_cmd": "npx playwright test tests/sim/hiring.e2e.ts tests/e2e/desktop-3d.spec.ts tests/e2e/fallback.spec.ts tests/e2e/board-3d.spec.ts --reporter=line; npx playwright test tests/sim/onboarding.e2e.ts --reporter=line",
+      "proof_output": "full run: 14 failed, 61 skipped, 423 passed (27.1m); rerun: 28 passed, 24 skipped (the 2 phone failures in that run were onboarding.e2e.ts, fixed after); onboarding.e2e.ts: 3 passed (9.2s)"
+    }
+  ],
+  "files_changed": [
+    "src/sim/onboarding.ts",
+    "src/sim/staff/roles.ts",
+    "src/sim/staff/stations/applications.ts",
+    "src/ui/panels/applications.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/sim/story.ts",
+    "src/sim/staff/hiring.ts",
+    "src/sim/staff/incidents.ts",
+    "src/sim/staff/rules.ts",
+    "src/sim/staff/work.ts",
+    "src/params/params.ts",
+    "src/save/schema/state.ts",
+    "src/save/compact.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "src/style.css",
+    "src/ui/desk.ts",
+    "src/ui/stations.ts",
+    "src/ui/hiring.ts",
+    "src/ui/incident.ts",
+    "src/ui/rules-builder.ts",
+    "src/ui/panels/board.ts",
+    "src/ui/panels/escalations.ts",
+    "src/ui/panels/merchants.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/*",
+    "docs/record/index.html",
+    "tests/sim/onboarding.test.ts",
+    "tests/sim/onboarding.underwriter.test.ts",
+    "tests/sim/onboarding.work.test.ts",
+    "tests/sim/onboarding.e2e.ts",
+    "tests/e2e/desktop-3d.spec.ts",
+    "tests/e2e/fallback.spec.ts",
+    "tests/save/code.schema.test.ts",
+    "tests/sim/bank.fixtures.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/hiring.e2e.ts",
+    "tests/sim/hiring.panel.test.ts",
+    "tests/sim/hiring.test.ts",
+    "tests/sim/incidents.feed.test.ts",
+    "tests/sim/incidents.sweep.test.ts",
+    "tests/sim/incidents.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/rules-builder.test.ts",
+    "tests/sim/rules.test.ts",
+    "tests/sim/rules.work.test.ts",
+    "tests/site/notes.sweep.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/ui/board.sweep.test.ts",
+    "tests/ui/sheets.test.ts"
+  ],
+  "notes": "(1) R73 conflict, the main thing to escalate. Growing the book (R44) breaks R73's 512 KB budget. I probed day-181 saves with onboarding off (up to 8 merchants, the same book a player builds by approving applications): 1,224–1,389 KB with sensible play and 1,418–1,580 KB approving every payment, over seeds 1, 2, 4, 6, 9 and 10. The bulk is compaction's daily per-merchant folded postings (about 1,400 postings, 450 KB+) and the chargebacks. The design (Data changes) and R73's own wording fix compaction at 'daily totals per merchant', and foldPostings refuses a group spanning days, so size grows with merchants × days. Meeting R73 with growth needs a design decision: multi-day folding of old days, or a much smaller merchant cap (but 3 merchants already reached 575 KB per implementer-62). I did not change that contract. The existing R73 tests still pass: their bots never approve applications, so the book stays at 2 merchants. I also made compaction fold applications decided or withdrawn past the horizon, so long games do not accumulate them. Saves stay loadable up to MAX_SAVE_LENGTH (4 MB), so the game keeps saving; only the R73 budget is exceeded, at roughly day 60–70 for a fully grown book. (2) Save compatibility: GameState.onboarding is optional, following the precedent of story.firstReview. Older saves lack it and load as is; read it through onboardingOf(). I added no save-format bump or migration, and the v1 fixtures pass P9. (3) Files outside the listed touches, and why: core.ts (two commands, plus day start and end); rules.ts and work.ts (the applications rule station); story.ts (the R52 case for an underwriter); incidents.ts (soundDeclined cost, moveTargets now takes state); hiring.ts (roleOpen moved to roles.ts and is state-aware); compact.ts (fold applications); desk.ts, board.ts, escalations.ts, hiring.ts UI, incident.ts, rules-builder.ts and merchants.ts (wiring and text); style.css (application card styles); rewind.ts and main.ts (pass the build flag); scripts/build-notes.ts (P12 requires a note per parameter). (4) Existing tests changed because they pinned the pre-T29 placeholder that the underwriter has no queue: hiring.test.ts, hiring.panel.test.ts, rules.work.test.ts, rules-builder.test.ts, incidents.test.ts, incidents.feed.test.ts, rules.test.ts (station lists and file list), purity.test.ts (module list), code.schema.test.ts (onboarding may be absent, as story.firstReview may), core.test.ts and params.test.ts (params version 12), notes.test.ts and notes.sweep.test.ts (new rows), sheets.test.ts (backlog shape), board.sweep.test.ts (also hires underwriters; its independent oracle counts pending applications and soundDeclined forgone margin), and desktop-3d, fallback and hiring.e2e (the applications station now opens). bank.fixtures.ts hired() used an underwriter as a no-work hire; it now benches that hire, with the queue taken back, so bank tests are unchanged. (5) Limits: an underwriter approving an unsound merchant is recorded as a 'your rule' or slip decision, but that merchant's later chargebacks are not traced back into an incident against the underwriter. Only a sound application declined raises one, for one month of forgone margin. Staff approve with the type's standard reserve; the player can change it on the merchants panel. (6) Every applicant of a type declares its type's typical volume and ticket and trades at it; the model notes say so. (7) Command ids: the panel makes one command per application, decision and reserve choice, so a double press applies once."
+}

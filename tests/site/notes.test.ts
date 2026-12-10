@@ -181,6 +181,19 @@ describe('parameter table (P12)', () => {
       'Coaching takes': '2 business days, then the staff member’s skill rises by one level at the open',
       'The first hire’s first costly mistake':
         'guaranteed: their first item that can go wrong does, choosing a kind your own setup makes possible (your rule when a rule can cost money, otherwise a slip, or judgement when they have no rules); a disputes analyst with nothing to get wrong is sent, at the next open, a chargeback on a genuine payment that the merchant’s evidence would win; a payment they approve is charged back 1 business day later, at the open',
+      'First merchant application': 'at the open of business day 2',
+      'Applications arrive': 'one at the open every 2 business days',
+      'An application waits': '3 business days after it arrives, then the applicant withdraws at the cutoff',
+      'Most merchants at once': 'no application arrives while 8 merchants are trading, starting or applying',
+      'Who applies': 'cafe weight 2, electronics weight 1, subscriptions weight 2',
+      'Hidden: unsound applicants': 'cafe 15.00%, electronics 40.00%, subscriptions 30.00%',
+      'What unsound costs': 'its hidden fraud, dispute and failure rates times 300.00% (at most 100%)',
+      'A new business': 'trading fewer than 12 months',
+      'How often an applicant is a new business': 'sound applicants 20.00%, unsound 60.00%',
+      'Website and stock check raises concerns': 'sound applicants 10.00%, unsound 55.00%',
+      'Director check flagged': 'sound applicants 5.00%, unsound 40.00%',
+      'Expected monthly volume': 'the type’s payments a business day times its average ticket times 21 business days; a sound applicant declined by an underwriter forgoes a month of its margin',
+      'What one person clears in a day': 'about 30 items: payments, chargebacks, applications and a batch; the station list shows the day’s work against it',
     });
   });
 
@@ -288,6 +301,19 @@ describe('parameter table (P12)', () => {
       'incidents.coachCostPence',
       'incidents.coachDays',
       'incidents.firstMistakeChargebackDays',
+      'onboarding.firstApplicationDay',
+      'onboarding.everyDays',
+      'onboarding.openDays',
+      'onboarding.maxMerchants',
+      'onboarding.typeWeights',
+      'onboarding.unsoundBps',
+      'onboarding.unsoundRateMultipleBps',
+      'onboarding.newBusinessMonths',
+      'onboarding.newBusiness',
+      'onboarding.websiteConcerns',
+      'onboarding.directorFlagged',
+      'onboarding.businessDaysPerMonth',
+      'onboarding.onePersonItemsPerDay',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -317,7 +343,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 11.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 12.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

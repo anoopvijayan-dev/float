@@ -1,0 +1,64 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Saves this build writes are now save format 2 with state version 2 (SAVE_VERSION and STATE_VERSION raised), and a 1->2 migration is in the chain. A format 1 save migrates in memory with only stateVersion changed and no onboarding added. The migration refuses a body that is not a format 1 game (non-object, array, null, stateVersion other than 1) and one that already has onboarding. Three frozen v2 fixtures were added by make-fixtures.ts, and the v1 fixtures still load with the same balances, day, merchants, staff and rules (P9).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.save.test.ts tests/save/migrate.fixtures.test.ts tests/sim/onboarding.underwriter.test.ts tests/save/core.properties.test.ts tests/ui/board.sweep.test.ts",
+      "proof_output": "Test Files  5 passed (5)\n      Tests  39 passed (39)"
+    },
+    {
+      "text": "Rollback (R70, design: Bad build): the real previous build (5074048, its src extracted with git archive into the run dir) reads a save this build wrote as a newer version, not as damaged. It leaves the main slots and meta record untouched and saves its new game only in the separate v1 slots.",
+      "proof_cmd": "cd /home/user/float/.bridgie/runs/founder/implementer-68/probe && node rollback.ts",
+      "proof_output": "old readSave: unsupported version\nold loadGame kind: newer version: 2 keys: {\"a\":\"float.founder.save.v1.a\",\"b\":\"float.founder.save.v1.b\",\"meta\":\"float.founder.save.v1.meta\"}\nold new game saved: true\nwrites by old build: [\"float.founder.save.v1.a\",\"float.founder.save.v1.meta\"]\nmain slots untouched: true"
+    },
+    {
+      "text": "R53: sometimes an underwriter approves an unsound applicant by mistake. Each later chargeback on that merchant now joins an incident traced to the approval decision, with the new cause 'unsoundApproved' (cost kind 'lost'). The cost carries the amount plus fee, the posting and the cash taken, and a recovery or win updates it. A payment a payments analyst also approved by mistake is still traced to that analyst. A sound merchant raises nothing, even when a slip approved it. The incident panel describes the cost, and the board counts it as money lost. A save keeps the mistaken approval decision and its application past the fold horizon, so the merchant's chargebacks are still traced after a reload (P7 passes).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.underwriter.test.ts",
+      "proof_output": "Tests  20 passed (20)"
+    },
+    {
+      "text": "Every verify tier passes in the worktree.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e",
+      "proof_output": "eslint . (no errors); tsc --noEmit (no errors); build: CSP ok index.html, notes/index.html, record/index.html; unit: Test Files 132 passed (132), Tests 1991 passed (1991); contracts: Test Files 1 passed (1), Tests 4 passed (4); e2e: 437 passed (27.4m), EXIT 0 (log: /home/user/float/.bridgie/runs/founder/implementer-68/e2e.log)"
+    }
+  ],
+  "files_changed": [
+    "src/save/serialise.ts",
+    "src/save/migrate.ts",
+    "src/save/schema/state.ts",
+    "src/save/compact.ts",
+    "src/sim/state.ts",
+    "src/sim/staff/incidents.ts",
+    "src/ui/incident.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CEgqC5xj.js",
+    "docs/play/assets/index-BJ2J6wd_.js",
+    "tests/sim/onboarding.save.test.ts",
+    "tests/sim/onboarding.underwriter.test.ts",
+    "tests/save/fixtures/v2-new-game.save",
+    "tests/save/fixtures/v2-hired-with-rules.save",
+    "tests/save/fixtures/v2-diligent-first-review.save",
+    "tests/save/fixtures/expected.json",
+    "tests/contracts/save-format.test.ts",
+    "tests/save/code.test.ts",
+    "tests/save/core.serialise.test.ts",
+    "tests/save/migrate.test.ts",
+    "tests/save/migrate.probe.test.ts",
+    "tests/save/migrate.e2e.ts",
+    "tests/sim/core.test.ts",
+    "tests/ui/board.sweep.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/save/schema/state.ts:430: the onboarding field was added with STATE_VERSION and SAVE_VERSION left at 1, so after a revert the previous build reads this build's saves as 'wrong shape' and overwrites them through the R68 path instead of the R70 path.",
+      "disposition": "reproduced",
+      "evidence": "Raised SAVE_VERSION to 2 (src/save/serialise.ts) and STATE_VERSION to 2 (src/sim/state.ts). Added the format 1->2 migration addOnboarding to MIGRATIONS (src/save/migrate.ts), which sets stateVersion 2 and refuses non-format-1 bodies. Generated the v2 fixtures. Proof against the real previous build's code: probe/rollback.ts gives 'old loadGame kind: newer version: 2', the old build writes only float.founder.save.v1.*, and 'main slots untouched: true' (hardener-52 had reproduced 'wrong shape' before the change). Unit proof: tests/sim/onboarding.save.test.ts ('the build before it sees a newer save, leaves both slots and the meta record untouched...', plus the migration boundary tests). Tests that pinned format 1 as the running format were updated to use SAVE_VERSION or 2. The meta record version stays 1."
+    },
+    {
+      "finding": "minor src/sim/staff/incidents.ts:234: only a mistaken decline of a sound application raises an incident. An underwriter's mistaken approval of an unsound applicant never traces that merchant's later chargebacks, so the board and incidents never show that cost.",
+      "disposition": "reproduced",
+      "evidence": "The new test 'traces every chargeback on its payments to the approval...' failed first ('expected [] to have a length of 1'). Fix: in the noteIncidents chargebackArrived case, when no mistaken authorisation decision applies, mistakenApproval() finds the merchant's application. If that application was unsound and approved by a staff decision recorded as a mistake, the chargeback amount and fee are added as cause 'unsoundApproved' (COST_KIND lost). Recoveries and wins update it like chargedBack. costText describes it (src/ui/incident.ts). compact.ts keeps applications decisions that approved by mistake, so the trace survives save and reload (core.properties P7 caught this and now passes). Tests: onboarding.underwriter.test.ts, 4 new tests covering the exact cost fields, the sound and slip-approved negatives, the text, and the compaction keep and fold both ways."
+    }
+  ],
+  "notes": "This fix had to touch files outside the task's listed touches: src/save/serialise.ts, src/save/migrate.ts and src/save/compact.ts (save format and migrations), src/sim/staff/incidents.ts and src/ui/incident.ts (the incident cause), and existing save and board tests. The design already names the save format contract ('v1 and every later version, with a migration from each released version to the next'), and the reviewer asked for exactly this bump. So no unlisted contract was invented, but the verifier should know the diff goes beyond `touches`. The migration leaves `onboarding` absent in a migrated format 1 game, and the schema keeps it optional. onboardingOf() already reads an absent onboarding as on, with nothing applied yet, which keeps the behaviour verified in the earlier attempt. The code.e2e tests that build a crafted 'version 1' save still get the same 'invalid' message, now through 'migration failed' instead of 'wrong shape'. The new unsoundApproved test raises the application's hidden fraudBps to 3000 so chargebacks arrive within 12 game days; default rates give too few. docs/play changed because `npm run build` writes the preview there. The run dir holds old/src (5074048 source only, no node_modules and no links) and probe/rollback.ts as proof."
+}

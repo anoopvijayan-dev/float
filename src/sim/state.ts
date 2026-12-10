@@ -1,11 +1,13 @@
 // The game state: plain, serialisable data that the core owns. Later systems add their own fields.
 
-import type { Params } from '../params/params.ts';
+import type { ChargebackReason, Params } from '../params/params.ts';
 import { EMPTY_BANK, type BankState } from './bank.ts';
 import { START_CLOCK, minuteOfDay, type ClockState } from './clock.ts';
 import { createDisputes, type DisputesState } from './disputes.ts';
 import { EMPTY_LEDGER, post, type LedgerState } from './ledger.ts';
 import { createStartingMerchants, type Merchant } from './merchants.ts';
+import type { Pence } from './money.ts';
+import { createOnboarding, type OnboardingState } from './onboarding.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
 import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
@@ -19,7 +21,7 @@ import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export interface GameState {
   readonly stateVersion: number;
@@ -54,17 +56,37 @@ export interface GameState {
   readonly work: WorkState;
   /** Incidents raised when staff decisions cost money, the responses to them, coaching and leavers (R53). */
   readonly incidents: IncidentsState;
+  /**
+   * Merchant applications, decided by the player or an underwriter, or pre-approved when onboarding
+   * is off (R42, R81). Absent in a game saved before onboarding existed: read it with `onboardingOf`.
+   */
+  readonly onboarding?: OnboardingState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
-  /** Ids of every command already applied, oldest first (R21). */
+  /**
+   * What a compacted save carries of the records it folded away (R73; src/save/compact.ts). Absent
+   * until a save folds a chargeback, and in a game that was never saved.
+   */
+  readonly folded?: FoldedTotals;
+  /** Ids of every command already applied, oldest first (R21). A compacted save keeps the latest of them. */
   readonly appliedCommandIds: readonly string[];
   /** The optional company name the player typed; the only text a player types (R75). */
   readonly companyName: string;
 }
 
+/** The totals of chargebacks a save folded away, so losses by reason still count them (R62, R73). */
+export interface FoldedTotals {
+  /** The last business day whose chargebacks may have folded: their postings, folded or not, are counted here. */
+  readonly chargebacksThroughDay: number;
+  /** What the folded chargebacks cost the books by reason: their amount and fee lines, net. */
+  readonly chargebackLosses: Readonly<Record<ChargebackReason, Pence>>;
+}
+
 export interface NewGameOptions {
   /** Whether the game starts with the tutorial (R61). The shell's new games do; tests of other systems need not. */
   readonly tutorial?: boolean;
+  /** Whether merchants apply for the player to decide (R42), or arrive pre-approved (R81). The shell passes its build flag; on unless said. */
+  readonly onboarding?: boolean;
 }
 
 /**
@@ -103,6 +125,7 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     payroll: EMPTY_PAYROLL,
     work: createWork(seed),
     incidents: EMPTY_INCIDENTS,
+    onboarding: createOnboarding(seed, options.onboarding !== false, params),
     story: STORY_START,
     appliedCommandIds: [],
     companyName: '',

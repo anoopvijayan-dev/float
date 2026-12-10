@@ -1,0 +1,70 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "R73 with onboarding's 8-merchant cap: a 180-day save, measured as the exact string the game's saver writes to storage (createSaver into storage, read back from the slot), is 86-93 KB (16.5-17.7% of 512 KB) with onboarding on and off, across seeds 1-4 and both play styles. The test's bound is 75% of the limit, and the day-181 save is no more than 1.25x the day-91 save. Every ledger balance and the losses by reason survive (P15).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.size.test.ts --silent=false",
+      "proof_output": "R73 seed 1, onboarding on: 89689 bytes stored (17.1% of 512 KB); day 91: 89397 | seed 2 on: 90282 (17.2%) | seed 4 on: 86361 (16.5%) | seed 1 on, approve all: 92565 (17.7%) | seed 4 on, approve all: 87295 (16.7%) | seed 1 off: 89623 (17.1%) | seed 3 off, approve all: 87758 (16.7%)\n Test Files  1 passed (1)\n      Tests  7 passed (7)"
+    },
+    {
+      "text": "New save format 3 (SAVE_VERSION 3, PACKED_FROM_VERSION 3): the header line stays plain JSON with the same keys, and the body is the state's JSON compressed with deflate-raw (synchronous fflate 0.8.3, now a direct pinned dependency, pure JS so no browser lacks it) in URL-safe base64. The checksum covers the stored body. Unpacking is capped at MAX_UNPACKED_LENGTH and stops as soon as it passes it, so bodies that are not base64, not deflate, cut short or not UTF-8 read as 'damaged body'. Migrations 1->2->3 run through the T25 chain; 2->3 passes format 2's state through unchanged and refuses any other body. Format 2 fixtures load with migratedFrom 2, and the original stays in storage until the format 3 save is written. Builds of format 2 and format 1 read a format 3 save as 'newer version' and leave the slots untouched (R70). Format 3 fixtures were added.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.packed.test.ts tests/save/migrate.fixtures.test.ts tests/save/core.serialise.test.ts tests/save/migrate.test.ts tests/save/migrate.probe.test.ts tests/sim/onboarding.save.test.ts && npm run test:contracts",
+      "proof_output": "unit: all passed (onboarding.packed 6, migrate.fixtures 11 incl. v3-*.save, core.serialise 15, migrate 28, migrate.probe, onboarding.save); contracts: Tests 4 passed (4)"
+    },
+    {
+      "text": "Sponsor bank reviews now fold past the fold horizon. A save keeps the latest review, reviews after the horizon, the run of non-pass reviews ending at the latest (capped at MAX_CHAIN_LINKS, the run-end chain), and, while the first-review report is not yet raised, every review from the first incident's day. With 60 reviews at day 181 the save keeps at most MAX_CHAIN_LINKS+1 (4 in practice). Each boundary is tested on both sides.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.test.ts",
+      "proof_output": "Tests  84 passed (84)"
+    },
+    {
+      "text": "R47 minor: a save that already says onboarding is off, but holds an underwriter, now moves the underwriter to the authorisation queue with their application rules dropped. Before this, setOnboardingEnabled returned early when the flag was already off. Salary is unchanged and other staff are untouched.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/onboarding.underwriter.test.ts",
+      "proof_output": "Tests  24 passed (24)"
+    },
+    {
+      "text": "Full gates: lint, typecheck and build pass. The whole unit tier passes (it failed on R73 last time), as do contracts. Playwright: desktop and phone passed with no failures in the full run (stopped by the tool time limit during the iPhone project), and the iPhone WebKit project rerun on its own passed.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:contracts && npm run test:e2e (iphone-webkit rerun: npx playwright test --project iphone-webkit)",
+      "proof_output": "lint/typecheck clean; build: CSP ok play/index.html, index.html, notes, record; unit: Test Files 134 passed (134), Tests 2024 passed (2024); contracts: Tests 4 passed (4); e2e desktop+phone: 295 passed, 0 failed (no ✘ in log); iphone-webkit: 22 skipped, 145 passed (8.7m)"
+    }
+  ],
+  "files_changed": [
+    "package.json",
+    "package-lock.json",
+    "src/save/pack.ts",
+    "src/save/serialise.ts",
+    "src/save/migrate.ts",
+    "src/save/code.ts",
+    "src/save/compact.ts",
+    "src/sim/onboarding.ts",
+    "tests/contracts/save-format.test.ts",
+    "tests/save/code.test.ts",
+    "tests/save/compact.test.ts",
+    "tests/save/core.properties.test.ts",
+    "tests/save/core.serialise.test.ts",
+    "tests/save/migrate.probe.test.ts",
+    "tests/save/migrate.test.ts",
+    "tests/save/fixtures/expected.json",
+    "tests/save/fixtures/v3-new-game.save",
+    "tests/save/fixtures/v3-hired-with-rules.save",
+    "tests/save/fixtures/v3-diligent-first-review.save",
+    "tests/sim/onboarding.packed.test.ts",
+    "tests/sim/onboarding.save.test.ts",
+    "tests/sim/onboarding.size.test.ts",
+    "tests/sim/onboarding.underwriter.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-ClYqwtgH.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "blocker src/params/params.ts:525 R73: with maxMerchants=8 a 180-day save is 597,620-638,766 bytes (114-122% of 512 KB); tests/sim/onboarding.size.test.ts fails",
+      "disposition": "reproduced",
+      "evidence": "Per the owner's decision (D40), save format 3 stores the body compressed with deflate-raw (src/save/pack.ts, serialise.ts), migrated from formats 1 and 2. The cap, the budget and P15 are unchanged. onboarding.size.test.ts now measures the exact string createSaver writes to storage: 86,361-92,565 bytes (16.5-17.7%) across 7 cases, onboarding on and off, all under the 75% bound. Unit tier: 2024/2024 passed."
+    },
+    {
+      "finding": "major src/save/compact.ts:1 R73: in-window detail is 84-87% of 512 KB so folding cannot meet R73; unreleased fixed-reserve holds and bank.reviews grow without bound and are never folded",
+      "disposition": "reproduced",
+      "evidence": "The size part is fixed by packing (see above). bank.reviews: reproduced and fixed. compact.ts foldReviews keeps 4 of 60 at day 181 in practice, at most MAX_CHAIN_LINKS+1, and compact.test.ts has the boundary tests. Fixed-reserve holds: unbounded growth NOT reproduced. A probe of compacted saves at days 32/62/92/122/152/182 found 134/146/118/144/122/104 unreleased fixed holds (seed 1), and 143/192/191/210/201/191 (seed 4, approving all). The count levels off because what is left of them per merchant never exceeds the fixed target. onboarding.size.test.ts now asserts left <= targetPence per fixed merchant, and that the day-181 save is <= 1.25x the day-91 save. I did build a fold that merged them into one hold per merchant, but it broke P7 (tests/save/core.properties.test.ts: a continued game's posting ids diverged, p255 vs p252). The core still uses each unreleased hold oldest first and releases each with its own posting, so I took it out. See notes."
+    }
+  ],
+  "notes": "1) Deviation from guidance: the owner asked to fold unreleased fixed-reserve holds past the horizon. Doing that in compaction breaks P7 (save, reload, continue must reach the uninterrupted state), because the core reads unreleased holds: useReserve splits uses across them and releaseDueHolds posts one release per hold. Merging changes later posting ids and use records. Measurement shows they are bounded by each merchant's fixed target, not growing with days played, and the test now asserts that. If the owner still wants them folded, the core would have to keep one fixed hold per merchant, which changes R36's per-hold records and feed. That needs a design decision. 2) Files outside the task's touches list, all required by the guidance: package.json and package-lock.json (fflate 0.8.3 promoted from a transitive dev dependency to a pinned dependency), src/save/{pack,serialise,migrate,code,compact}.ts, tests/save/** and tests/contracts/save-format.test.ts (the save format contract now documents format 3). 3) STATE_VERSION stays 2: format 3 changes only how the body is stored, so BUILD_ID is unchanged. 4) Save codes (code.ts, code format 1) still wrap the stored save exactly as stored, so a 'z' code deflates text that is already packed. The size is about the same as before; the code still round-trips, and imports format 1/2 saves via migration. 5) No uncompressed fallback exists or is needed: fflate is bundled plain JS and runs wherever the game runs. 6) The docs/play build output was regenerated by npm run build (new asset hash)."
+}

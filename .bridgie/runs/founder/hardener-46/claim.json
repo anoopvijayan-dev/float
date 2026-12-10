@@ -1,0 +1,56 @@
+{
+  "task": "T26",
+  "claims": [
+    {
+      "text": "R72 (verify-42 finding): the tab the player goes back to is the one that saves. Seeded sweep with a new 'return' step (the page's visibilitychange/focus handler: claim if needsClaim). It found a gap: a tab whose claim storage had refused, gone back to after another tab saved, did not claim and stayed not saving. Fixed in needsClaim (src/save/tabs.ts): a pending refused claim, or a save refused while another tab has saved since, now means claim. Seed 707738360 is pinned as a test.",
+      "proof_cmd": "git stash the fix, then npx vitest run --project unit tests/save/storage.sweep.test.ts; restore the fix and run it again",
+      "proof_output": "before fix: 1 failed | seed 707738360: op 25: tab 3 was gone back to but tab 1 still holds the save. After fix: 3 passed, including 'keeps every promise over 600 random histories of 60 steps (seed 31270)' (0x7a26) and 'history seed 707738360: a tab gone back to after a refused claim takes the save'"
+    },
+    {
+      "text": "R71/R72 unit tier: tab saver, save warning, Saver.claim/currentPosition, plus 3 new needsClaim cases (refused claim gone back to; own save refused then another tab claims; full storage claim retried harmlessly, nothing written).",
+      "proof_cmd": "npx vitest run --project unit tests/save",
+      "proof_output": "Test Files 18 passed (18); Tests 195 passed (195)"
+    },
+    {
+      "text": "Two writers for real: the tab saver bundled from source runs in two tabs of one Chromium context, with real storage events and seeded claims. At the real cadence there are no duplicate generations and no out-of-turn writes. Once storage settles, only the tab that claimed last saves, the other says 'other-tab', and the next visit continues the saving tab. The hot loop (gap 0) measures the eventual-consistency window: duplicates happen there, but the outcome after settling is still correct.",
+      "proof_cmd": "T26_RACE_GAP=25 and T26_RACE_GAP=0 npx playwright test tests/e2e/tabs.spec.ts -g racing --project desktop",
+      "proof_output": "gap 25-75 ms: 159 attempts, 82 writes, 11 claims, 0 generations written twice, 0 writes out of turn; after settling A saving, B other-tab, next visit A-final-2; 1 passed. gap 0 ms: 1896 attempts, 1116 writes, 98 claims, 95 generations written twice, 144 writes out of turn; after settling A other-tab, B saving, next visit B-final; 1 passed"
+    },
+    {
+      "text": "R71/R72 in a real browser on all three projects (desktop, Pixel 7, iPhone WebKit): going back (shown or focused) takes the save back even with the warning dismissed; focusing a tab that already holds the save writes nothing (idempotent); focus while hidden or on the title screen claims nothing; storage full or missing plays in memory with the warning and the save code; the warning waits in the notice slot off the clear area; the T24 code/two-tab regression passes; the R65/R68/R70 save tests are updated for the claim on start.",
+      "proof_cmd": "npx playwright test tests/e2e/tabs.spec.ts tests/save/code.twotab.e2e.ts tests/save/core.e2e.ts tests/save/migrate.e2e.ts --reporter=line",
+      "proof_output": "49 passed (1.1m), 2 skipped (the race test runs on desktop only by design)"
+    },
+    {
+      "text": "Untrusted input on the new entry point: a storage event's newValue from another tab goes through parseMeta. Damaged, null or unrelated keys, and late events below this tab's generation, never stop the tab. The visibility/focus handlers take no input. Authz: no server or account, so nothing to authorise (design: Security notes).",
+      "proof_cmd": "npx vitest run --project unit tests/save/storage.tabs.test.ts -t 'storage event'",
+      "proof_output": "covered within the 195 passing save tests: 'another tab saving is seen at once through the storage event, for the meta record only', 'a storage event that arrives late ... does not stop it', 'a storage event before this tab has claimed anything changes nothing'"
+    },
+    {
+      "text": "Rollback path / reversibility: T26 does not change the save format, keys or migrations, only who writes and when. Reverting the T26 commits restores T25 behaviour, and the saves stay readable by T25.",
+      "proof_cmd": "git diff c68f6ba --stat -- src/save/serialise.ts src/save/storage.ts src/save/migrate.ts",
+      "proof_output": "(empty: no changes)"
+    },
+    {
+      "text": "Gates: typecheck, lint, the full unit and contracts suites, and the build (CSP check).",
+      "proof_cmd": "npm run typecheck && npm run lint && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "tsc ok; eslint ok; Tests 1716 passed (1716); contracts Tests 4 passed (4); CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    }
+  ],
+  "files_changed": [
+    "src/save/tabs.ts",
+    "tests/save/storage.sweep.test.ts",
+    "tests/save/storage.tabs.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CSNw5dqG.js",
+    "docs/play/assets/index-sQWlXg17.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "verify-42 major: the tab the player is using most recently can be the one that does not save; returning to or playing in a tab never claims, and a dismissed warning hides the loss.",
+      "disposition": "reproduced",
+      "evidence": "implementer-59's visibilitychange/focus return claim fixes the main case (tabs.spec.ts:134 passes on all 3 projects). Hardening found a remaining sub-case the same finding covers: a tab whose claim storage refused, gone back to after another tab saved, did not claim (needsClaim returned false while status was 'unavailable'). Sweep seed 707738360 shows it. Fixed in src/save/tabs.ts needsClaim, with the seed pinned and 3 unit tests added."
+    }
+  ],
+  "notes": "Gaps for the owner: (1) Storage events reach other tabs only eventually. In the hot loop with no gap between saves, a save and a claim a few ms apart can both pass the generation check (95 duplicate generations in 1896 attempts). At real save cadence (day end, hide, 60 s) there were none, and once storage settles the outcome is always correct. Closing the window fully would need a lock (navigator.locks or BroadcastChannel). That is a design change, so it is not made here. (2) A tab gone back to whose claim storage refused now retries the claim once per return. Full storage costs one refused write each time, which I accepted as harmless. (3) Not proven: the iOS in-app browser's real visibilitychange/focus firing when switching LinkedIn tabs. The e2e simulates those events, so it belongs in the owner's D32/D15 phone check. Changes are left uncommitted in the worktree. docs/play was rebuilt by npm run build because src changed."
+}

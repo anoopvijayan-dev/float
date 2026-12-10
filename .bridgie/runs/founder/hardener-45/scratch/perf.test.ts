@@ -1,0 +1,20 @@
+import { it } from 'vitest';
+import { PARAMS } from '/home/user/float/.bridgie/worktrees/founder/T26/src/params/params.ts';
+import { createSaver } from '/home/user/float/.bridgie/worktrees/founder/T26/src/save/slots.ts';
+import { createTabSaver } from '/home/user/float/.bridgie/worktrees/founder/T26/src/save/tabs.ts';
+import { tick } from '/home/user/float/.bridgie/worktrees/founder/T26/src/sim/core.ts';
+import { createInitialState } from '/home/user/float/.bridgie/worktrees/founder/T26/src/sim/state.ts';
+import { MemoryStorage } from '/home/user/float/.bridgie/worktrees/founder/T26/tests/save/memory-storage.ts';
+it('perf', () => {
+  let st = createInitialState(9, PARAMS);
+  for (let d = 0; d < 30; d++) st = tick(st, PARAMS.clock.realMsPerBusinessDay, PARAMS).state;
+  const s = new MemoryStorage();
+  const saver = createSaver(s, 'p', null);
+  const t = createTabSaver(s, saver);
+  t.claim(st); saver.write(st);
+  const time = (f: () => void, n = 50) => { const a = performance.now(); for (let i = 0; i < n; i++) f(); return ((performance.now() - a) / n).toFixed(2); };
+  const plain = time(() => saver.write(st));
+  const save = time(() => t.save(st));
+  const claim = time(() => t.claim(st));
+  console.log(`day ${st.clock.day}, save ${s.items.get('float.founder.save.a')!.length} chars: Saver.write ${plain} ms, TabSaver.save ${save} ms, TabSaver.claim ${claim} ms (mean of 50)`);
+});

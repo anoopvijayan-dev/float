@@ -1,0 +1,46 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Root cause of the touch.spec.ts:240 stall under load: walkUntil timed each stick push in wall time (120 ms). On a loaded software-rendered machine one push walked about 0.5 m. The walk that just reaches the queue can leave only a few centimetres along the back wall where the queue is in view, so a strafe push can cross it between two reads and walk into the side wall, where the prompt never changes until the 15 s budget runs out (both runner failures were at line 252, the strafe back to the queue). An offline simulation with the game's own walk() and stationInView() reproduces the miss with step sizes like those.",
+      "proof_cmd": "node --experimental-strip-types /home/user/float/.bridgie/runs/founder/implementer-73/reach-window-sim-before.ts",
+      "proof_output": "in/out 0.03, slip 0.1, strength 1: 24/400\nin/out 0.03, slip 0.3, strength 1: 55/400\nin/out 0.03, slip 1, strength 1: 57/400"
+    },
+    {
+      "text": "Fix (test only, no game code): walkUntil holds the stick across one animation frame per push, so a push walks at most 0.18 m (0.36 m if a second frame slips in) at any frame rate. Its budget is now 400 pushes, not 15 s of wall time. After reaching the queue, the test walks at least 0.5 m further toward the back wall (walkFor, measured from the page's own frame times, counting each frame at no more than 50 ms) and asserts the queue is still in view before strafing. No assertion was removed; nothing is skipped, quarantined or retried. The simulation then misses 0 of 4,000 runs.",
+      "proof_cmd": "node --experimental-strip-types /home/user/float/.bridgie/runs/founder/implementer-73/reach-window-sim-after.ts",
+      "proof_output": "in/out 0.03, depth >=0.5, strafe <=0.36: 0/1000\nin/out 0.03, depth >=1, strafe <=0.36: 0/1000\nin/out 0.03, depth >=1.5, strafe <=0.36: 0/1000\nin/out 0.03, depth >=3, strafe <=0.36: 0/1000"
+    },
+    {
+      "text": "The stick-walk test passes repeated under heavy parallel load: 8 CPU-burning processes, 4 workers, --repeat-each=8, phone and iPhone WebKit projects, portrait and landscape: 32 of 32 passed, each run 26-29 s against the 90 s limit.",
+      "proof_cmd": "for i in 1 2 3 4 5 6 7 8; do (timeout 1500 node -e 'for(;;){}' &); done; npx playwright test tests/e2e/touch.spec.ts --project=phone --project=iphone-webkit -g 'shows a stick that walks' --repeat-each=8 --workers=4  (log: /home/user/float/.bridgie/runs/founder/implementer-73/touch-walk-under-load.log)",
+      "proof_output": "32 passed (4.0m)"
+    },
+    {
+      "text": "The full behavioural tier passes on a quiet machine, including touch.spec.ts:288 (formerly :240) on phone and iphone-webkit in both orientations.",
+      "proof_cmd": "npm run test:e2e  (log: /home/user/float/.bridgie/runs/founder/implementer-73/test-e2e.log)",
+      "proof_output": "✓  322 [phone] › tests/e2e/touch.spec.ts:288:5 › portrait (R6) › shows a stick that walks ... (14.3s)\n✓  328 [phone] › tests/e2e/touch.spec.ts:288:5 › landscape (R6) › shows a stick that walks ... (12.6s)\n✓  492 [iphone-webkit] › ... portrait ... (8.9s)\n✓  498 [iphone-webkit] › ... landscape ... (7.8s)\n62 skipped\n448 passed (27.4m)\nexit 0"
+    },
+    {
+      "text": "The whole touch spec passes unloaded on both phone projects, and lint and typecheck pass.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts --project=phone --project=iphone-webkit; npm run lint; npm run typecheck",
+      "proof_output": "26 passed (2.5m); eslint . (no errors); tsc --noEmit -p tsconfig.json exit 0"
+    }
+  ],
+  "files_changed": [
+    "tests/e2e/touch.spec.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "tests/e2e/touch.spec.ts:240: the runner's behavioural tier is red on [phone] touch.spec.ts:240 (landscape stick walk); the prompt never reached 'Authorisation queue: tap it to open it.'",
+      "disposition": "reproduced",
+      "evidence": "Reproduced the cause rather than the flake: the reach-window simulation with the game's own walk()/stationInView() shows pushes of about 0.5 m (measured under load: 2.35 m walked in 5 pushes) can skip the narrow stretch where the queue is in view and pin the player against the wall (24-57 misses in 400). Fixed in the test only: frame-bounded pushes, a push-count budget instead of wall time, and a measured step of at least 0.5 m toward the back wall (asserting the queue is still in view) before strafing. Proof: 32/32 under 8 CPU burners with 4 workers, and the full npm run test:e2e at 448 passed, 0 failed."
+    },
+    {
+      "finding": "src/ui/incident.ts:257: the double-tap guard intercepts only 'click' events; a control acting on pointerdown/pointerup/touchend that moves under the finger after a re-render would not be guarded.",
+      "disposition": "not_reproduced",
+      "evidence": "Out of scope for this attempt by the owner's guidance and recorded as a known limitation. No current test or control shows a failure: the reviewer marked it a coverage note, not a confirmed defect. No code was changed for it."
+    }
+  ],
+  "notes": "No game code changed; T29's game code stays as built, per the owner's decision. Cause found: a wall-time push walked about 0.5 m under load, enough to skip a narrow in-view stretch along the back wall (a few centimetres wide when the forward walk stops right at the edge of reach). No per-frame work added by T29 was involved. My first full e2e run (kept as test-e2e-with-burners.log) had 2 load failures, motion.spec.ts:330 at 26 fps and rotation.spec.ts:113 with an extra payment card: my CPU burners from the load tests were still running because the pkill pattern 'for(;;)' is a regex group and never matched them. They expired on their own timeouts; the clean re-run passed 448/448. Known limitation, recorded per the owner: the incident double-tap guard (src/ui/incident.ts:257) intercepts only click events."
+}

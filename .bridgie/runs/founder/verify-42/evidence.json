@@ -1,0 +1,100 @@
+{
+  "task": "T26",
+  "criteria": [
+    {
+      "id": "R71",
+      "tier": "adversarial",
+      "check": "Storage null (src/main.ts:68-75 browserStorage) gives saver=null, so the tab saver's claim returns after('failed') and the status becomes 'unavailable' (src/save/tabs.ts:79). A refused write in Saver.writeFrom (src/save/slots.ts:183-195) returns 'failed', which also gives 'unavailable'. readKey and writeKey never throw (src/save/storage.ts). Play goes on, because autosave only records the failure (src/app/autosave.ts:40-49). The warning (src/ui/save-warning.ts:10-11, 66-77) says progress will not survive closing the page and offers 'Get a save code', which opens the menu's save-code view (src/ui/menu.ts:135-138, src/main.ts:401). The warning is added to the notice slot (src/main.ts:291). Runner proof: tabs.spec.ts 'storage that refuses saves', 'no storage at all' and 'compact 3D layout' passed on desktop, phone and iphone-webkit (behavioural-7.log:34-36, 183-185, 338-340). Unit tests storage.unavailable.test.ts passed in test:unit (115 files, 1704 tests).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-42/behavioural-7.log"
+    },
+    {
+      "id": "R72",
+      "tier": "adversarial",
+      "check": "The generation check in tabs.ts stillMine (src/save/tabs.ts:60-66), the storage event (src/main.ts:335-337, tabs.ts:105-111) and claims on start, continue, a loaded code and 'Save this tab instead' (src/main.ts:169-173, 410, 439, 182) do make a superseded tab stop saving and say so. That is proven by tabs.spec.ts:71 and :111 and code.twotab.e2e.ts on all three projects, and by the racing test on desktop (behavioural-7.log:33, 37, 40, 44). But 'active' only ever changes on an explicit claim. A tab the player returns to and plays in is never treated as the most recently active one: no visibilitychange or focus handler claims (src/main.ts:226-231). So the most recently active tab can be the one that does not save (see finding).",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-42/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-42/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/main.ts",
+      "line": 228,
+      "criterion": "R72",
+      "claim": "The tab the player is using most recently can be the one that does not save. A tab becomes the saver only by an explicit claim (start, Continue, loading a code, 'Save this tab instead'). Making a tab visible again or playing in it never claims, so R72's 'only the most recently active tab saves' is not met. The game is lost silently once the warning has been dismissed. 'Got it' keeps it hidden for as long as the status stays 'other-tab' (src/ui/save-warning.ts:56-58, 70).",
+      "repro": "1. Tab A: Start a game (A claims). 2. Open tab B and press Continue (B claims; A shows 'This game is saving in another tab'). 3. In tab A press 'Got it'. 4. Close tab B, which saves on hide as the owner. 5. Go back to tab A and play several business days: day-end, interval and hidden saves all return false because the status is 'other-tab' (src/save/tabs.ts:89). 6. Close A and reopen the URL: Continue offers B's game from step 4, and all the play in A, the most recently active tab, is lost. Fix: claim when the page becomes visible or gets focus during play (for example in the visibilitychange handler at src/main.ts:226-229, when !document.hidden), or treat the first input after a visibility change as a claim."
+    },
+    {
+      "severity": "minor",
+      "file": "src/save/tabs.ts",
+      "line": 65,
+      "criterion": "R72",
+      "claim": "Ownership is decided by comparing generation numbers only. A save from the superseded tab that lands inside the cross-process propagation window can write the same generation the claiming tab just wrote. That write either looks like the owner's own record to the owner, or makes the owner stop while the stale tab carries on, so for a while the wrong tab's game is what the next visit continues. The producer measured 180 duplicated generations and 329 out-of-turn writes in the hot loop. The gap is listed in the claim's notes but is not an owner-accepted known limitation.",
+      "repro": "Run T26_RACE_GAP=0 npx playwright test tests/e2e/tabs.spec.ts --project=desktop -g racing and read the 'race' annotation: duplicated generations and out-of-turn writes are greater than 0. At real save rates this needs a claim within milliseconds of the other tab's autosave. One way to close it is a per-tab claimant id in the meta record, compared alongside the generation."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/save/migrate.e2e.ts",
+      "line": 105,
+      "criterion": "R72",
+      "claim": "The test is still titled 'two tabs playing after a rollback both save' and simulates both tabs hiding in turn. After T26 only the tab that started last saves, so the title states behaviour that R72 forbids, and the test asserts nothing about which tab saved. That hides the R72 behaviour in the separate R70 slots instead of pinning it.",
+      "repro": "Read tests/save/migrate.e2e.ts:105-141. Nothing checks that the first tab's hidden saves are refused, or that it shows 'This game is saving in another tab'."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

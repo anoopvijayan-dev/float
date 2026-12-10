@@ -1,0 +1,427 @@
+:root {
+  --bg: #0b0d10;
+  --text: #e8eef5;
+  --muted: #9fb0c3;
+  --amber: #ffcf6e;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+p { margin: 0 0 14px; color: var(--muted); }
+.label { color: var(--amber); }
+
+/* Title screen, pause menu and settings. Every touch target is at least 44 × 44 CSS px (R6). */
+.credit { font-size: 15px; }
+.hint { font-size: 15px; margin: 4px 0 0; }
+.title-form { margin-top: 24px; }
+/* Said in words, not by colour alone (R12); #ff9b8f on the background is well over 4.5:1. */
+.problem { color: #ff9b8f; margin: 8px 0 0; }
+.problem:empty { display: none; }
+label { display: block; color: var(--text); }
+input[type="text"], select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text);
+  background: #151a21;
+  border: 1px solid #3a4655;
+  border-radius: 8px;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 20px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: #1d2430;
+  border: 1px solid #3a4655;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button.primary { color: #111; background: var(--amber); border-color: var(--amber); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.company { margin: 0 0 12px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.company[hidden] { display: none; }
+/* Read out, but not drawn. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+dialog.menu {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px 16px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid #3a4655;
+  border-radius: 12px;
+}
+/* WebKit before 15.4 treats <dialog> as an unknown element: hide it when closed and centre it when open. */
+dialog.menu:not([open]) { display: none; }
+dialog.menu[role="dialog"][open] { display: block; position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 10; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.7); }
+dialog.menu::backdrop { background: rgb(0 0 0 / 0.7); }
+dialog.menu h2 { margin: 0 0 12px; font-size: 22px; }
+.settings .field { margin-bottom: 18px; }
+.settings label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.settings input[type="checkbox"] { width: 24px; height: 24px; margin: 0; accent-color: var(--amber); }
+.settings input[type="range"] { display: block; width: 100%; min-height: 44px; accent-color: var(--amber); }
+output { color: var(--amber); }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+/* Links to the model notes, the one-time time notice (R15, R59), the 2D desk switch notice (R9) the tutorial prompt (R61) and the first-hire prompt (R45). Links are 44 px tall touch targets (R6). */
+a { color: var(--amber); }
+.notes-link { margin: 16px 0 0; }
+.notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
+.notice, .switch-notice, .save-notice, .save-warning, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice, .bank-notice, .feed-notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: #151a21;
+  border: 1px solid #3a4655;
+  border-left: 4px solid var(--amber);
+  border-radius: 8px;
+}
+.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden], .save-warning[hidden], .bank-notice[hidden], .feed-notice[hidden] { display: none; }
+.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .bank-notice h2, .feed-notice h2, .save-notice h2, .save-warning h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
+.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .bank-notice p, .feed-notice p, .save-notice p, .save-warning p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
+.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .bank-notice .actions, .feed-notice .actions, .save-notice .actions, .save-warning .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
+.tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
+
+/* Station panels (R8): body text at least 16 CSS px on a phone. */
+.stations li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.stations li[hidden] { display: none; }
+.panel { margin-top: 16px; font-size: 16px; }
+.panel h2 { font-size: 22px; margin: 0 0 8px; }
+.queue { list-style: none; margin: 0; padding: 0; }
+.payment article { margin: 0 0 12px; padding: 12px; border: 1px solid #3a4655; border-radius: 8px; background: #11151b; }
+.payment[aria-current="true"] article { border: 3px solid var(--amber); }
+.payment h3 { display: inline; margin: 0 8px 0 0; font-size: 18px; }
+.payment .selected { color: var(--amber); font-weight: 600; }
+.payment .status { margin: 6px 0 0; color: var(--text); }
+.payment .status:empty { display: none; }
+.payment dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
+.payment dt { color: var(--muted); }
+.payment dd { margin: 0; overflow-wrap: anywhere; }
+.payment .outlook { margin: 4px 0; color: var(--text); }
+.payment .actions { margin-top: 8px; }
+.chargeback { margin: 0 0 12px; padding: 12px; border: 1px solid #3a4655; border-radius: 8px; background: #11151b; }
+.chargeback h4 { margin: 0; font-size: 18px; }
+.chargeback dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
+.chargeback dt { color: var(--muted); }
+.chargeback dd { margin: 0; overflow-wrap: anywhere; }
+.chargeback fieldset { margin: 8px 0; border: 1px solid #3a4655; border-radius: 8px; }
+.chargeback label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.chargeback input[type="checkbox"] { width: 24px; height: 24px; }
+.chargeback .outlook { margin: 4px 0; color: var(--text); }
+.chargeback .actions { margin-top: 8px; }
+.bank-note { margin: 8px 0 0; overflow-wrap: anywhere; }
+.gameover { margin: 0 0 16px; padding: 16px; border: 2px solid var(--amber); border-radius: 8px; background: #1d2430; }
+.gameover h2 { margin: 0 0 8px; font-size: 22px; }
+.gameover h2:focus { outline: none; }
+.gameover .chain { padding-left: 20px; overflow-wrap: anywhere; }
+.gameover .chain li { margin: 4px 0; }
+/* The first-review report (R62) replaces play: it covers the view, under the pause menu, and scrolls on a phone. */
+.report { position: fixed; inset: 0; z-index: 8; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: #1d2430; }
+.report[hidden] { display: none; }
+.report h2 { margin: 0 0 8px; font-size: 22px; }
+.report h2:focus { outline: none; }
+.report dl { margin: 12px 0; }
+.report dt { margin-top: 12px; color: var(--muted); }
+.report dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.report dd ul { margin: 4px 0 0; padding-left: 20px; }
+.report .actions button { min-height: 44px; min-width: 44px; }
+.report .notes-link a { display: inline-flex; align-items: center; min-height: 44px; }
+/* The reader's next step on the report and the pause menu (R63): the notes, the record and the
+   maker's LinkedIn profile, and Share my result, all 44 px touch targets (R6). */
+.links { list-style: none; margin: 16px 0 0; padding: 0; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; }
+.share { margin: 8px 0 0; }
+.share p { margin: 4px 0 0; color: var(--text); }
+.share label { margin-top: 8px; }
+.share textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #151a21; border: 1px solid #3a4655; border-radius: 8px; }
+.share textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.share [hidden] { display: none; }
+/* Saving (R65, R68): the saved game the title screen offers to continue, and the copy of saved data
+   that could not be read, as a save code in a box to copy from. */
+.continue-detail { margin: 12px 0 0; color: var(--muted); }
+.unreadable-save, .newer-save { margin-top: 24px; }
+.unreadable-save textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
+.unreadable-save textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.unreadable-save button { min-height: 44px; min-width: 44px; }
+/* Save codes (R66): copy this game's code, or paste one, in the pause menu and on the title screen. */
+.save-code h3 { margin: 16px 0 6px; font-size: 18px; }
+.save-code p { margin: 0 0 8px; }
+.save-code label { display: block; margin-top: 8px; }
+.save-code textarea { display: block; width: 100%; min-height: 96px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #0f1318; border: 1px solid #3a4655; border-radius: 8px; overflow-wrap: anywhere; }
+.save-code textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.save-code .actions { margin-top: 12px; }
+.save-code button { min-height: 44px; min-width: 44px; }
+.save-code-title { margin-top: 24px; }
+.save-code-title summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.save-code-title summary:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* The 3D garage (R4, R8): the canvas fills the window behind the page; the HUD and the station
+   list sit at the left over it, and an open station panel is a sheet over the view. Only the HUD,
+   list and panels take clicks; everywhere else a click reaches the view. */
+canvas.view3d { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; z-index: 0; touch-action: none; }
+canvas.view3d[hidden], .overlay-slot[hidden] { display: none; }
+:root[data-scene="3d"] body { overflow: hidden; }
+:root[data-scene="3d"] main {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+  padding: 12px 16px;
+  overflow-y: auto;
+  pointer-events: none;
+}
+:root[data-scene="3d"] main > *, :root[data-scene="3d"] .desk > *, :root[data-scene="3d"] .notice-items > * { pointer-events: auto; max-width: 420px; }
+:root[data-scene="3d"] .desk, :root[data-scene="3d"] main > .overlay-slot, :root[data-scene="3d"] main > .bottom-strip, :root[data-scene="3d"] .desk > .station-sheet { pointer-events: none; max-width: none; }
+:root[data-scene="3d"] .station-sheet > * { pointer-events: auto; max-width: 420px; }
+:root[data-scene="3d"][data-layout="full"] .hud, :root[data-scene="3d"] .stations, :root[data-scene="3d"] .station-sheet > h2 {
+  background: rgb(11 13 16 / 0.82);
+  border-radius: 8px;
+}
+:root[data-scene="3d"][data-layout="full"] .hud { padding: 8px 12px; font-size: 15px; }
+:root[data-scene="3d"][data-layout="full"] .hud dl > div { grid-template-columns: 11em 1fr; }
+:root[data-scene="3d"] .station-sheet > h2 { display: inline-block; margin: 12px 0 0; padding: 4px 12px; font-size: 18px; }
+:root[data-scene="3d"] .stations { margin: 0; padding: 8px 12px; list-style: none; }
+:root[data-scene="3d"] .panel:not([hidden]) {
+  padding: 16px;
+  background: rgb(11 13 16 / 0.96);
+  border: 1px solid #3a4655;
+  border-radius: 12px;
+}
+/* Wide enough for the view, the list and a panel side by side: the panel is a sheet on the right.
+   Narrower, it opens in the column under the station list, so the list's Close stays in reach. */
+@media (min-width: 800px) {
+  :root[data-scene="3d"] .panel:not([hidden]) {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    bottom: 12px;
+    z-index: 2;
+    width: min(520px, calc(100vw - 468px));
+    max-width: none;
+    margin: 0;
+    overflow-y: auto;
+  }
+}
+.panel:focus { outline: none; }
+.overlay3d .crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.walk-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--text);
+  font-size: 16px;
+  text-align: center;
+  background: rgb(11 13 16 / 0.82);
+  border-radius: 8px;
+  pointer-events: none;
+}
+/* With a panel open the panel's own hint says what its keys do, so the prompt is kept for screen
+   readers only and nothing is drawn over the panel or the HUD. */
+:root[data-scene="3d"]:has(.panel:not([hidden])) .walk-prompt {
+  width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* The walking prompt lives in the notice slot (R86) and belongs to the 3D view alone. */
+:root:not([data-scene="3d"]) .walk-prompt { display: none; }
+/* What only the compact 3D layout draws (src/ui/styles/compact.css): the Stations control, the
+   notice slot's summary and Close, and each sheet's own Close. Elsewhere the bottom strip and the
+   notice slot draw nothing of their own, and the notices sit in the page as they always have. */
+.bottom-strip, .notice-slot, .notice-items { display: contents; }
+.stations-control, .notice-summary, .notice-close, .sheet-close { display: none; }
+/* The sponsor bank's word is in the status in the full layout and the 2D desk (R17). */
+.bank-notice { display: none; }
+/* New feed entries wait in the notice slot of the compact 3D layout only; elsewhere the feed is in the station list. */
+.feed-notice { display: none; }
+
+/* The hiring screen (R47): each candidate's skill, salary and capacity as a short list, with a 44 px Hire button (R6). */
+.hiring .role { margin-top: 12px; }
+.hiring .candidate { margin: 8px 0; padding: 8px 12px; border: 1px solid #3a4655; border-radius: 8px; }
+.hiring .candidate h4 { margin: 0 0 4px; }
+.hiring .candidate dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 8px; }
+.hiring .candidate dd { margin: 0; }
+.hiring button { min-height: 44px; min-width: 44px; }
+
+/* The rules builder (R48): one rule to a box, each condition's three pickers in a row that wraps
+   on a phone, every control 44 px tall (R6), and the rule's sentence above its pickers. */
+.rules-builder fieldset.rule { margin: 12px 0; padding: 8px 12px 12px; border: 1px solid #3a4655; border-radius: 8px; min-width: 0; }
+.rules-builder legend { font-weight: 600; padding: 0 4px; }
+.rules-builder .sentence { margin: 4px 0 8px; font-style: italic; }
+.rules-builder .condition { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.rules-builder .condition label { flex: 1 1 140px; min-width: 0; }
+.rules-builder input[type="text"] { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; font: inherit; color: var(--text); background: #151a21; border: 1px solid #3a4655; border-radius: 8px; }
+.rules-builder .actions { margin-top: 8px; }
+.rules-builder button:disabled { opacity: 0.6; cursor: not-allowed; }
+.rules-builder .sentences { padding-left: 1.4em; }
+.escalations .escalation { margin: 8px 0; padding: 8px 12px; border: 1px solid #3a4655; border-radius: 8px; }
+.escalations .escalation h3 { margin: 0 0 4px; }
+
+/* The status (R17, R84). In the full layout every figure shows at once, as one list, with the pause
+   control beside it; the status toggle and the warning mark are not drawn there. */
+.hud dl { margin: 0; }
+.hud dl > div { display: grid; grid-template-columns: 13em 1fr; gap: 0 10px; }
+.hud dl > div[hidden], .hud .status-toggle[hidden], .full-status[hidden] { display: none; }
+.hud dt { color: var(--muted); }
+.hud dd { margin: 0; overflow-wrap: anywhere; }
+:root[data-layout="full"] .slim-bar { display: flex; align-items: flex-start; gap: 12px; }
+:root[data-layout="full"] .slim-bar .slim { flex: 1; min-width: 0; }
+:root[data-layout="full"] .slim-bar .pause { order: 2; }
+:root[data-layout="full"] .hud { margin-bottom: 12px; }
+
+/* The compact layout (R84): one slim bar along the top edge, below the safe area and never more than
+   56 CSS px tall, fixed above panels and while the 2D desk scrolls. It holds the pause control, then
+   Time, Cash and Settlement cutoff on at most two lines that never clip, for day 999 and eight-digit
+   cash either side of zero, on a 360 px viewport. A tap anywhere else on the bar expands the full
+   status over what lies beneath. */
+:root[data-layout="compact"] { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 64px); }
+:root[data-layout="compact"] main { padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
+:root[data-layout="compact"][data-scene="3d"] main { padding-top: calc(env(safe-area-inset-top, 0px) + 64px); }
+:root[data-layout="compact"] .hud {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-width: none;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+:root[data-layout="compact"] .slim-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  padding: 0 max(4px, env(safe-area-inset-right, 0px)) 0 max(4px, env(safe-area-inset-left, 0px));
+  background: #0f1318;
+  border-bottom: 1px solid #3a4655;
+  pointer-events: auto;
+}
+/* The strip above the bar, under the notch or status bar, is filled so the page never shows there. */
+:root[data-layout="compact"] .slim-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+}
+:root[data-layout="compact"] .slim-bar .pause {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 0;
+}
+/* Two bars drawn for the pause control; its name stays the word Pause. */
+:root[data-layout="compact"] .slim-bar .pause::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 16px;
+  margin: 0 auto;
+  border-left: 4px solid var(--text);
+  border-right: 4px solid var(--text);
+}
+/* Always two lines: Time and Cash, then the cutoff and any warning mark; the chevron sits at the end
+   of the first line, so the second has the bar's full width. */
+:root[data-layout="compact"] .slim {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-layout="compact"] .slim::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+:root[data-layout="compact"] .slim > .cutoff, :root[data-layout="compact"] .slim > .warning { order: 2; }
+:root[data-layout="compact"] .slim > .cash { margin-right: 24px; }
+:root[data-layout="compact"] .slim > div { display: block; white-space: nowrap; }
+:root[data-layout="compact"] .slim > div[hidden] { display: none; }
+:root[data-layout="compact"] .slim dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root[data-layout="compact"] .slim dd { display: inline; font-weight: 600; color: var(--text); overflow-wrap: normal; }
+:root[data-layout="compact"] .slim .cutoff dd::before { content: "Cutoff "; content: "Cutoff " / ""; font-weight: 400; color: var(--muted); }
+/* The warning mark (R87): an icon and the figure's name in a box, never colour alone, on a line the
+   bar already has, so the bar is no taller with it. */
+:root[data-layout="compact"] .slim .warning dd {
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+}
+:root[data-layout="compact"] .slim .warning dd::before { content: "⚠ "; content: "⚠ " / ""; }
+/* The toggle covers the whole bar; the pause control sits above it. */
+.slim-bar .status-toggle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 15px 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.slim-bar .status-toggle:focus-visible { outline-offset: -3px; }
+.status-toggle .chevron { width: 8px; height: 8px; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); transform: translateY(-2px) rotate(45deg); }
+.hud.expanded .status-toggle .chevron { transform: translateY(2px) rotate(-135deg); }
+/* The full status, expanded over the view or the page below the bar; it scrolls when long. */
+:root[data-layout="compact"] .full-status {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 72px);
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+  font-size: 16px;
+  background: rgb(11 13 16 / 0.98);
+  border-bottom: 1px solid #3a4655;
+  pointer-events: auto;
+}
+:root[data-layout="compact"] .full-status dl > div { grid-template-columns: 1fr; margin-bottom: 8px; }

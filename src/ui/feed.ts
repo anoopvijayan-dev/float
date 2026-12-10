@@ -44,8 +44,10 @@ function ranBy(state: GameState, batchId: string): string {
 }
 
 function approvedText(state: GameState, paymentId: string): string {
+  // A compacted save folds an old payment once nothing more can happen to it (R73); its chargeback
+  // still records who approved it and when, so the feed names them as it did before the save (R57).
   const payment = state.payments.items.find((p) => p.id === paymentId);
-  const d = payment?.decision;
+  const d = payment?.decision ?? state.disputes.items.find((c) => c.paymentId === paymentId)?.approvedBy;
   if (d == null) return `${paymentId} was approved`;
   return `${paymentId} was approved by ${holderText(d.by, state)} on ${formatGameTime(d.day, d.minute)}`;
 }
@@ -155,10 +157,12 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
     }
     case 'staffSettlement': {
       const b = cause.batch;
+      // Counted from the merchant lines, which a compacted save keeps after the batch's payments fold (R73).
       const payout = b.merchants.reduce((sum, l) => sum + l.payout, 0);
+      const captures = b.merchants.reduce((sum, l) => sum + l.captures, 0);
       return {
         title: `Settlement ${b.id} run by ${holderText(b.by, state)}`,
-        text: `${holderText(b.by, state, params)} ran the Day ${b.day} batch: ${count(b.paymentIds.length, 'capture')} settled, ${formatMoney(payout)} to pay the merchants on ${formatGameTime(b.payoutDay, params.clock.openMinute)}.`,
+        text: `${holderText(b.by, state, params)} ran the Day ${b.day} batch: ${count(captures, 'capture')} settled, ${formatMoney(payout)} to pay the merchants on ${formatGameTime(b.payoutDay, params.clock.openMinute)}.`,
       };
     }
   }

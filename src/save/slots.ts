@@ -10,7 +10,7 @@
 // a separate set of keys for its own format, which the newer build never reads as its own.
 
 import type { GameState } from '../sim/state.ts';
-import { statedVersion } from './migrate.ts';
+import { readStoredSave, statedVersion } from './migrate.ts';
 import { SAVE_VERSION, readHeader, serialiseSave } from './serialise.ts';
 import { META_KEY, SLOT_KEYS, otherSlot, readKey, writeKey, type SaveStorage, type SlotName } from './storage.ts';
 
@@ -125,11 +125,42 @@ export function freshPosition(storage: SaveStorage, keys: SaveKeys = MAIN_KEYS):
   return { slot: a <= b ? 'b' : 'a', generation: Math.max(a, b, m) };
 }
 
+/** What a save did: written, refused because a newer build's save is in the slots (R70), or refused by storage (R71). */
+export type SaveResult = 'saved' | 'newer' | 'failed';
+
 export interface Saver {
   /** Writes `state` as the new current save. Returns whether it was saved; on failure the last good save stays current. */
   save(state: GameState): boolean;
+  /** As save, saying why a save was not written. */
+  write(state: GameState): SaveResult;
+  /**
+   * Writes `state` as the new current save, taking the slots over from whatever saved in them since
+   * (another tab, R72): where to write is read from storage now, one generation above every one
+   * stored, into the slot that does not hold the save the meta record points at, which stays as the backup.
+   */
+  claim(state: GameState): SaveResult;
   /** Where the last good save is, or null before the first. */
   readonly last: SavePosition | null;
+}
+
+/**
+ * Where the slots stand now: the save the meta record points at, at a generation at or above every
+ * one stored; with no readable meta record, as freshPosition. When the save it points at cannot be
+ * read and the other one can (the backup a continue loaded, R68), the readable one, so the next save
+ * goes over the damaged slot and the good save stays as the backup.
+ */
+export function currentPosition(storage: SaveStorage, keys: SaveKeys = MAIN_KEYS): SavePosition {
+  const fresh = freshPosition(storage, keys);
+  const raw = readKey(storage, keys.meta);
+  const meta = raw.ok ? parseMeta(raw.value) : null;
+  if (meta === null) return fresh;
+  const readable = (slot: SlotName) => {
+    const r = readKey(storage, keys[slot]);
+    return r.ok && readStoredSave(r.value).ok;
+  };
+  const other = otherSlot(meta.current);
+  const slot = !readable(meta.current) && readable(other) ? other : meta.current;
+  return { slot, generation: fresh.generation };
 }
 
 /**
@@ -149,21 +180,27 @@ export function createSaver(storage: SaveStorage, build: string, from: SavePosit
   // a save that fails after its slot write (a torn save) is retried into the same slot, never the
   // other one: as after a good save, a save that did not complete touches only one slot.
   let fresh: SavePosition | null = null;
+  const raw = (key: string) => {
+    const r = readKey(storage, key);
+    return r.ok ? r.value : null;
+  };
+  const writeFrom = (state: GameState, before: SavePosition): SaveResult => {
+    if (newerStated(raw(keys.a), raw(keys.b), raw(keys.meta), version) !== undefined) return 'newer';
+    const slot = otherSlot(before.slot);
+    const generation = before.generation + 1;
+    if (!writeKey(storage, keys[slot], serialiseSave(state, { build, generation }))) return 'failed';
+    const meta: SaveMeta = { version: META_VERSION, build, generation, current: slot, day: state.clock.day };
+    if (!writeKey(storage, keys.meta, JSON.stringify(meta))) return 'failed';
+    last = { slot, generation };
+    return 'saved';
+  };
+  const write = (state: GameState): SaveResult => writeFrom(state, last ?? (fresh ??= freshPosition(storage, keys)));
   return {
-    save(state) {
-      const raw = (key: string) => {
-        const r = readKey(storage, key);
-        return r.ok ? r.value : null;
-      };
-      if (newerStated(raw(keys.a), raw(keys.b), raw(keys.meta), version) !== undefined) return false;
-      const before = last ?? (fresh ??= freshPosition(storage, keys));
-      const slot = otherSlot(before.slot);
-      const generation = before.generation + 1;
-      if (!writeKey(storage, keys[slot], serialiseSave(state, { build, generation }))) return false;
-      const meta: SaveMeta = { version: META_VERSION, build, generation, current: slot, day: state.clock.day };
-      if (!writeKey(storage, keys.meta, JSON.stringify(meta))) return false;
-      last = { slot, generation };
-      return true;
+    save: (state) => write(state) === 'saved',
+    write,
+    claim(state) {
+      fresh = currentPosition(storage, keys);
+      return writeFrom(state, fresh);
     },
     get last() {
       return last;

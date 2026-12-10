@@ -1,0 +1,48 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "R73: the day-181 save is under 512 KB for every play style tried, seeds 1,2,4,6,9,10. Unstaffed reviewing by risk score max 338 KB. Unstaffed approving every payment max 404 KB (79%), with 60 or more chargebacks per run; the test bound is 0.85 x 512 KB. Staffed on rules max 155 KB and staffed using judgement max 96 KB, both bound under 0.5 x 512 KB. Staffed runs start with GBP 500,000 because under today's balance payroll ends every staffed bot run by about day 45. Tests: compact.test.ts 'R73: a save stays under 512 KB...' (24 cases) and the sweep, which now has a 4th style, approve-everything, with a day-181 size check.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts tests/save/compact.sweep.test.ts; sizes measured by a throwaway probe written to the run dir sizes.txt",
+      "proof_output": "R73 cases seed 1..10 x {unstaffed risk, approving every payment, staffed on rules, staffed judgement}: all passed. Sweep: seeds 100-129 unstaffed / approving everything / staffed / staffed with rules: 4 passed. sizes.txt: unstaffed-risk 282,330,326,302,334,338; unstaffed-approveAll 346,371,404,378,383,402; staffed-rules(rich) 155,128,130,128,136,132; staffed-judgement(rich) 95,86,75,81,96,82 KB"
+    },
+    {
+      "text": "P15 still holds. Every ledger balance is unchanged. Every payment with an open chargeback window is kept as the same object. Disputes are never rewritten. Compacting twice equals compacting once, including the new re-keying of a day's groups by the merchants their net still touches. A game continued from a compacted save matches the uninterrupted game, compacted.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts tests/save/compact.code.test.ts tests/save/compact.sweep.test.ts tests/save/compact.ledger.test.ts tests/save/compact.twowriters.test.ts",
+      "proof_output": "Test Files 5 passed (5); Tests 93 passed (93)"
+    },
+    {
+      "text": "Full gates: lint, typecheck, build, unit and contracts pass. The e2e run passed 409 tests and failed 1, tests/e2e/rotation.spec.ts:239 [phone], a resize-storm layout test. That test is flaky without this change: it failed 1 of 3 repeats with the new code, and 1 of 12 runs with HEAD's compact.ts put back.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e (log: implementer-62/e2e.log); npx playwright test tests/e2e/rotation.spec.ts:239 --project=phone --repeat-each=6 with HEAD's src/save/compact.ts",
+      "proof_output": "lint ok; typecheck ok; build CSP ok x4; unit Test Files 120 passed, Tests 1809 passed; contracts 4 passed; e2e: 1 failed [phone] rotation.spec.ts:239, 61 skipped, 409 passed (25.9m); with HEAD compact.ts: 1 failed, 11 passed"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "tests/save/compact.test.ts",
+    "tests/save/compact.sweep.test.ts",
+    "tests/save/compact.code.test.ts",
+    "tests/save/compact.play.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-D31b6cGB.js",
+    "docs/play/assets/index-DK4Bo4As.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major tests/save/compact.test.ts:443 R73: 180-day/512 KB bound proven only for unstaffed bot with 2 merchants (93% of limit); staffed play never reached day 180; no high-chargeback style measured; each chargeback keeps payment, batch, hold and postings forever; appliedCommandIds never folded.",
+      "disposition": "reproduced",
+      "evidence": "Probe on the old code: unstaffed approving every payment gave 530-592 KB at day 181. Changes in compact.ts. (1) chargebackDone: once a chargeback is resolved, arrived, resolved and recovered on folded days, with its recovery netted, it no longer keeps its payment. The chargeback record and its postings stay, because lossesByReason and the feed need them. (2) foldHolds: holds used up by recoveries on folded days fold with their uses; released holds are no longer pinned by kept batches. (3) foldBatches: an old batch kept for a payment keeps only that merchant's lines; the other lines join the carried totals. New tests: R73 for seeds 1,2,4,6,9,10 x {approving every payment, staffed on rules, staffed using judgement} at day 181 (staffed with GBP 500,000 starting cash so a staffed run reaches day 181); sweep gains the approve-everything style. Max sizes: 404 KB approving everything, 155 KB staffed. appliedCommandIds is not trimmed (about 26-30 KB at day 181; see notes)."
+    },
+    {
+      "finding": "major src/save/compact.ts:114 Compaction nulls payoutPostingId on kept/carried paid batches, so explain shows 'payoutWithheld' ('merchant has failed') and the settlement panel reports payouts withheld.",
+      "disposition": "reproduced",
+      "evidence": "New tests in compact.test.ts, 'a compacted save tells the same story of every payment it keeps', for unstaffed, staffed and approve-everything runs. They fail on HEAD's compact.ts (7 failed: trail mismatch on pay-59, 'batch-27 ... withheld') and pass now. Kept old batches are no longer stripped of postings, so every kept payment's ledger history equals the uncompacted one, apart from the steps of folded reserve holds. The carried batch's lines name the last payout posting folded into them, which stays. The last KEEP_LAST_BATCHES (5, at least the panel's HISTORY_SHOWN) batches, and any batch that withheld a failed merchant's payout, are never changed. settlementModel(compacted) equals settlementModel(original), and the carried batch read alone contains no 'withheld'."
+    },
+    {
+      "finding": "major src/save/serialise.ts:53 Export codes now compact, so P10 export/import no longer gives the same state past day 13; P10 tests stop before the fold horizon; not reconciled.",
+      "disposition": "reproduced",
+      "evidence": "Confirmed: importCode(exportCode(s)) gives compactState(s), not s, once anything is past the horizon. Codes must compact: an uncompacted long game is over 2 x 512 KB and grows past the code limits. New tests/save/compact.code.test.ts. Before the horizon, the round trip is toStrictEqual(state) with both the 'z' and 'p' methods. Past it, for seed 4 day 40, seed 9 day 30 staffed on rules, and seed 2 day 90 approving every payment: import equals compactState(state); balances, clock, merchants, staff, disputes, incidents, story, appliedCommandIds, rng and rules are equal; open-window payments are kept; exporting again gives the same state; and the imported game plays 5 more days to the same balances and compacted state. 4 tests pass. P10 therefore holds up to folded detail, as P7 does."
+    }
+  ],
+  "notes": "(1) What still grows after the fold horizon: the daily per-merchant totals (about 0.6 KB a day with 2 merchants), the chargebacks (about 1.2 KB each, record plus postings, kept for losses by reason and the feed) and appliedCommandIds (about 0.15 KB a day). Trimming appliedCommandIds could let an old command id apply twice (R21), so it is not trimmed. (2) Headroom for T29 onboarding: with 3 starting merchants (subscriptions startingCount 1), the unstaffed day-181 save is 306-491 KB, and approving every payment gives 349-575 KB, so 4 of 6 seeds are over. T29 should re-run the R73 tests with onboarding on. (3) What a reload past the horizon no longer shows: a chargeback settled for good on a folded day keeps its record and postings, but its payment folds, so paymentView returns null for it, as for any folded payment. Reserve holds that folded drop out of kept payments' histories; the settle step still gives the reserve-hold amount. (4) Grouping: a day's posting groups are now keyed by the merchants their net still touches, repeated until stable. Without this, compacting twice changed a folded posting's label (found by the sweep, seed 107 day 121) and a crafted test pins it. If merchant lines net to nothing exactly when a pinned posting is later unpinned, folding in several saves can still give a different (balance-identical) ledger from folding once, as before. (5) E2E: tests/e2e/rotation.spec.ts:239 [phone] failed in the full run. It is intermittent and fails with HEAD's compact.ts too, and this task changes no UI code. (6) tests/save/compact.play.ts, outside the listed touches but a helper this task created, gains an approveAll option. docs/play was rebuilt by npm run build."
+}

@@ -2,6 +2,7 @@ import './style.css';
 import './ui/styles/touch.css';
 import './ui/styles/compact.css';
 import { createAutosave } from './app/autosave.ts';
+import { browserOf, errorText, markResume, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { displayMode, type Fallback } from './app/mode.ts';
@@ -23,10 +24,12 @@ import { createInitialState } from './sim/state.ts';
 import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
 import { BUILD_ID } from './save/serialise.ts';
 import { createSaver } from './save/slots.ts';
+import { RETURN_CLAIM_DELAY_MS, createTabSaver } from './save/tabs.ts';
 import { exportCode, importCode } from './save/code.ts';
 import { firstReviewOpen } from './sim/story.ts';
 import { tutorialPaused } from './sim/tutorial.ts';
-import { createContinueDetail, createNewerSave, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
+import { continueText, createContinueDetail, createNewerSave, createSaveNotice, createUnreadableSave } from './ui/continue.ts';
+import { createCrashScreen } from './ui/crash.ts';
 import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
@@ -37,6 +40,7 @@ import { walkPromptOf } from './ui/overlay.ts';
 import { createPauseMenu } from './ui/menu.ts';
 import { createReport } from './ui/report.ts';
 import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
+import { createSaveWarning } from './ui/save-warning.ts';
 import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
@@ -62,6 +66,8 @@ import type { GameState } from './sim/state.ts';
 // the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
 // gives the game as a save code and loads one, and the title screen loads one too, so a game moves
 // to another browser or device; a code that fails any check changes nothing (R66, R67).
+// An unhandled error stops the game and the crash recovery screen takes the page: it reloads from
+// the last save and offers the error report to copy, and sends nothing anywhere (R83).
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -72,11 +78,35 @@ function browserStorage(): KeyValueStorage | null {
   }
 }
 
+function sessionStore(): SessionStore | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 function randomWord(): string {
   return crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 }
 
 async function boot(app: HTMLElement): Promise<void> {
+  // The error boundary, first of all, so an error anywhere from here on stops the game (R83). What
+  // it stops and the seed it reports are filled in below as they come to exist.
+  let crashed = false;
+  let stopPlay = () => {};
+  let seedNow = (): number | null => null;
+  watchUnhandled(window, (error) => {
+    crashed = true;
+    try {
+      stopPlay();
+    } catch {
+      // The loop stops first; whatever else failed to stop is covered by the screen.
+    }
+    showCrash(app, error, seedNow());
+  });
+  // This page was loaded by the crash screen's reload: go straight into the last save.
+  const resume = takeResume(sessionStore());
   const storage = browserStorage();
   const loaded = loadSettings(storage);
   let settings: Settings = loaded.settings;
@@ -102,7 +132,9 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
   // A new game starts with the tutorial (R61).
-  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true }), PARAMS);
+  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding }), PARAMS);
+  // The game in play's own seed: a continued or loaded game brings its own.
+  seedNow = () => store.state.seed;
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
   const command = createCommandFactory(randomWord());
   // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
@@ -118,7 +150,7 @@ async function boot(app: HTMLElement): Promise<void> {
   let boardFrom: readonly unknown[] = [];
   let board: readonly WallLine[] = [];
   const boardOf = (state: GameState): readonly WallLine[] => {
-    const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day];
+    const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day, state.onboarding];
     if (from.some((x, i) => x !== boardFrom[i])) {
       boardFrom = from;
       board = wallLines(boardModel(state, PARAMS));
@@ -138,6 +170,7 @@ async function boot(app: HTMLElement): Promise<void> {
   });
   // Set once the pause menu exists, below.
   let showMenu = () => {};
+  let showSaveCode = () => {};
   const desk = createDesk(document, PARAMS, {
     layout,
     onPause: () => showMenu(),
@@ -151,15 +184,33 @@ async function boot(app: HTMLElement): Promise<void> {
     onRulesBuilder: (open) => onRulesBuilder(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
-  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command });
+  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding });
   // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
   // An older save is migrated in memory and its original kept until the next save (R69). A newer
   // build's save is left untouched, and this build plays and saves in its separate slots (R70).
   const found = loadGame(storage);
   const saved = gameOf(found);
   const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null, saveKeysFor(found));
-  const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
+  // Every save goes through the tab saver: storage that is missing or full leaves the game in memory
+  // with a warning and the save code (R71), and when the same save is open in two tabs only the one
+  // the player made active last saves (R72). Play starting, a continue or a loaded code claims it.
+  const tabSaver = createTabSaver(storage, saver, saveKeysFor(found));
+  // Once the game has crashed nothing is saved, so the last save stays the last good one (R83).
+  const autosave = createAutosave(store, PARAMS, (state, reason) => !crashed && (reason === 'start' ? tabSaver.claim(state) : tabSaver.save(state)));
+  // Saves the game in play at once, taking the save over for this tab.
+  const claimSave = () => {
+    autosave.start();
+    autosave.saveNow('start');
+  };
   const saveNotice = createSaveNotice(document, PARAMS);
+  // The warning when the game is not being saved: storage is off or full (R71), or another tab took
+  // the save over (R72). It offers the save code, and in the second case to save this tab instead.
+  // It waits in the notice slot with the rest of what the game raises (R86).
+  const saveWarning = createSaveWarning(document, {
+    openSaveCode: () => showSaveCode(),
+    saveHere: () => claimSave(),
+  });
+  tabSaver.onChange((status) => saveWarning.update(status));
   const gameOver = createGameOver(document, runEnd);
   store.subscribe((state, events) => {
     gameOver.update(state, runEnd.rewindDay());
@@ -196,7 +247,7 @@ async function boot(app: HTMLElement): Promise<void> {
   // Game time runs only while nothing holds it: the title screen, a menu or a hidden page (R16).
   const pause = new PauseController(
     (running) => {
-      if (running) loop.start();
+      if (running && !crashed) loop.start();
       else loop.stop();
       syncView();
     },
@@ -209,6 +260,21 @@ async function boot(app: HTMLElement): Promise<void> {
     if (document.hidden) autosave.saveNow('hidden');
   });
   window.addEventListener('pagehide', () => autosave.saveNow('hidden'));
+  // Going back to a tab during play (showing it again, or focusing its window) makes it the most
+  // recently active one, so if another tab took the save over meanwhile, this one takes it back and
+  // the other stops (R72). It looks a moment later: the tab just left saves as it hides, and storage
+  // reaches the other tabs a few milliseconds after, so claiming at once could write the same
+  // generation as that save. Claiming above it keeps one owner.
+  let returning: ReturnType<typeof setTimeout> | null = null;
+  const returned = () => {
+    if (returning !== null) clearTimeout(returning);
+    returning = setTimeout(() => {
+      returning = null;
+      if (!document.hidden && tabSaver.needsClaim()) claimSave();
+    }, RETURN_CLAIM_DELAY_MS);
+  };
+  document.addEventListener('visibilitychange', returned);
+  window.addEventListener('focus', returned);
   // No game time passes while the hiring screen is open (R16).
   onHiringScreen = (open) => (open ? pause.hold('hiring') : pause.release('hiring'));
   // Nor while the rules builder is open (R16).
@@ -268,6 +334,7 @@ async function boot(app: HTMLElement): Promise<void> {
   // so in the compact 3D layout nothing but the crosshair is drawn over the clear area (R85, R86).
   const noticeSlot = createNoticeSlot(document);
   noticeSlot.add(saveNotice.element, 'other');
+  noticeSlot.add(saveWarning.element, 'other');
   noticeSlot.add(tutorial.element, 'prompt');
   noticeSlot.add(hirePrompt.element, 'prompt');
   noticeSlot.add(incidentNotice.element, 'incident');
@@ -310,6 +377,10 @@ async function boot(app: HTMLElement): Promise<void> {
       },
     }),
   });
+  // Another tab saved the same game: this one stops saving and says so at once (R72).
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === storage) tabSaver.storageChanged(event.key, event.newValue);
+  });
   // Another tab changed the record: follow it, so this tab's next change does not undo theirs.
   window.addEventListener('storage', (event) => {
     if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
@@ -325,6 +396,7 @@ async function boot(app: HTMLElement): Promise<void> {
   const overlaySlot = document.createElement('div');
   overlaySlot.className = 'overlay-slot';
   syncView = () => {
+    if (crashed) return;
     if (!viewTried && !settings.desk2d) {
       viewTried = true;
       view = createView3d(document, {
@@ -372,14 +444,34 @@ async function boot(app: HTMLElement): Promise<void> {
     view.setRunning(on && pause.worldLive);
   };
 
+  // What a crash stops: game time, the 3D view and its input, and the pointer the view captured.
+  stopPlay = () => {
+    loop.stop();
+    playing = false;
+    document.documentElement.dataset.scene = 'none';
+    // The 3D view stops drawing and taking input for good, and leaves the page.
+    const stopped = view;
+    view = null;
+    try {
+      stopped?.dispose();
+    } finally {
+      stopped?.canvas.remove();
+      // iOS WebKit has no pointer lock at all.
+      if (document.pointerLockElement && typeof document.exitPointerLock === 'function') document.exitPointerLock();
+    }
+  };
+
   showMenu = () => menu.show();
+  showSaveCode = () => menu.showSaveCode();
 
   // A game from a save code replaces the one in play, and is saved at once so the next visit
   // continues it; storage that refuses leaves it playable in memory all the same.
   loadCode = (state) => {
     runEnd.restart(state);
     desk.collapseStatus();
-    saver?.save(state);
+    // Loading a code makes this tab the one that saves (R72). From the title screen, play() saves it
+    // as play starts.
+    if (playing) claimSave();
     menu.close();
   };
 
@@ -402,13 +494,13 @@ async function boot(app: HTMLElement): Promise<void> {
     // Esc pauses (R5); while the menu is open the browser's own Esc closes it, and where the
     // browser has no modal dialog the menu's close does.
     document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || crashed) return;
       event.preventDefault();
       if (menu.open) menu.close();
       else menu.show();
     });
     playing = true;
-    autosave.start();
+    claimSave();
     syncView();
     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
@@ -417,17 +509,23 @@ async function boot(app: HTMLElement): Promise<void> {
     return null;
   };
 
+  const continueGame = () => {
+    // The save as it is now, not as the page found it: another tab may have saved the same game
+    // since this title screen opened, and continuing takes the save over (R72).
+    const now = loadGame(storage);
+    const latest = saveKeysFor(now).meta === saveKeysFor(found).meta ? gameOf(now) : saved;
+    const game = latest.kind === 'current' || latest.kind === 'backup' ? latest : saved;
+    if (game.kind !== 'current' && game.kind !== 'backup') return;
+    runEnd.restart(game.state);
+    void play('');
+    if (game.kind === 'backup') saveNotice.showBackup(game.state);
+  };
   const title = createTitle(document, {
     canContinue: saved.kind === 'current' || saved.kind === 'backup',
     preview: !flags.launch,
     notesHref: notes,
     onStart: play,
-    onContinue: () => {
-      if (saved.kind !== 'current' && saved.kind !== 'backup') return;
-      runEnd.restart(saved.state);
-      void play('');
-      if (saved.kind === 'backup') saveNotice.showBackup(saved.state);
-    },
+    onContinue: () => continueGame(),
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
   if (found.kind === 'newer') title.element.append(createNewerSave(document));
@@ -445,8 +543,31 @@ async function boot(app: HTMLElement): Promise<void> {
     }),
   );
   app.replaceChildren(title.element);
+  // The crash screen reloaded the page to pick the last save up again (R83).
+  if (resume && (saved.kind === 'current' || saved.kind === 'backup')) continueGame();
   // After the title screen is drawn, so the 3D set-up never delays it (R3).
   window.setTimeout(() => syncView(), 0);
+}
+
+/**
+ * The crash recovery screen in place of everything else on the page (R83). It reads the last save
+ * afresh, so it names what the reload will pick up. Nothing in it runs unless the player presses it.
+ */
+function showCrash(app: HTMLElement, error: unknown, seed: number | null): void {
+  const storage = browserStorage();
+  const saved = gameOf(loadGame(storage));
+  const hasSave = saved.kind === 'current' || saved.kind === 'backup';
+  const screen = createCrashScreen(document, {
+    report: reportText({ error: errorText(error), build: BUILD_ID, browser: browserOf(navigator.userAgent), seed }),
+    lastSave: hasSave ? continueText(saved.state, PARAMS) : null,
+    onReload: () => {
+      if (hasSave) markResume(sessionStore());
+      window.location.reload();
+    },
+    device: browserDevice(navigator),
+  });
+  app.replaceChildren(screen.element);
+  screen.element.querySelector<HTMLElement>('h2')?.focus();
 }
 
 const app = document.getElementById('app');

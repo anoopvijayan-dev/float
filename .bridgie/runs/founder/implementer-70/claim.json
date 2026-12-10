@@ -1,0 +1,64 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Coarser compaction as the owner directed (2026-12-08): ledger postings past the fold horizon fold into one posting per 5-day week, all merchants together; fully settled chargebacks past the horizon fold (unless their payment is kept, they are among the 5 the disputes panel shows, or a kept record names them or their postings), with their losses by reason carried in state.folded; only the latest 1,000 applied command ids are kept. Every other unit test passes, including P7 save/reload/continue, saved-several-times-equals-once, P10 save codes and the P15/R73 sweep.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  1 failed | 132 passed (133)\n      Tests  7 failed | 2001 passed (2008)\n(the 7 failures are all tests/sim/onboarding.size.test.ts)"
+    },
+    {
+      "text": "The 180-day save with every application taken on (onboarding on and off, seeds 1-4, approving below risk 50 or approving everything) went from 1.18-1.53 MB to 598-639 KB, but is still 114-122% of R73's 512 KB limit, so onboarding.size.test.ts fails. Every ledger balance and lossesByReason survive the round trip in all 7 cases (the assertions before the size check pass).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.size.test.ts",
+      "proof_output": "AssertionError: 597620 bytes, 114.0% of the limit\n603777 bytes, 115.2%\n605616 bytes, 115.5%\n606307 bytes, 115.6%\n613900 bytes, 117.1%\n618983 bytes, 118.1%\n638766 bytes, 121.8% (expected to be less than 393216)\nTests  7 failed (7)"
+    },
+    {
+      "text": "The structural floor: in an 8-merchant 180-day save, the records inside the open chargeback window that R73 requires keeping (all payments, plus postings, batches and holds dated after the horizon) total 434,272 bytes (approve below risk 50) and 448,632 bytes (approve all), plus 13,789 / 40,666 bytes of unreleased fixed-reserve holds. That is measured with a throwaway probe test (since deleted) over compactState(seed 1, day 182).",
+      "proof_cmd": "npx vitest run tests/sim/zz-probe.test.ts --reporter=verbose (temporary probe, removed)",
+      "proof_output": "== risk\ntotal 605513\nWINDOW 434272 fixedOldHolds 13789 n=32\n== all\ntotal 637663\nWINDOW 448632 fixedOldHolds 40666 n=94"
+    },
+    {
+      "text": "Compaction tests updated to the new rules and boundaries: weekly fold (weekOf, FOLD_WEEK_DAYS, no fold past the horizon in a shared week), chargeback folding with the exact expected set (done, payment folded, not among the last KEEP_LAST_CHARGEBACKS = DISPUTE_HISTORY_SHOWN, not named), carried losses equal to the folded postings' loss lines, the lossesByReason day boundary (day 10 skipped, day 11 throws), KEEP_COMMAND_IDS at exactly 1000 / 1001, a kept id still refused (R21), and the horizon moving with every save.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts tests/save/compact.code.test.ts",
+      "proof_output": "Tests  80 passed (80) [compact.test.ts]; earlier combined run: Tests  83 passed (83)"
+    },
+    {
+      "text": "Underwriter minor finding fixed: switching onboarding off moves any underwriter to paymentsAnalyst (authorisation queue), drops their application rules and benching, and emits underwriterMoved; unit tests pass, and the onboarding, flag-off and hiring e2e pass on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.flagoff.e2e.ts tests/sim/onboarding.e2e.ts tests/sim/hiring.e2e.ts",
+      "proof_output": "9 passed (4.6m)"
+    },
+    {
+      "text": "Lint, typecheck and the contracts tier pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nTest Files  1 passed (1)\n      Tests  4 passed (4)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "src/save/schema/state.ts",
+    "src/sim/ledger.ts",
+    "src/sim/onboarding.ts",
+    "src/sim/state.ts",
+    "src/sim/story.ts",
+    "tests/save/compact.code.test.ts",
+    "tests/save/compact.ledger.test.ts",
+    "tests/save/compact.play.ts",
+    "tests/save/compact.sweep.test.ts",
+    "tests/save/compact.test.ts",
+    "tests/sim/onboarding.size.test.ts",
+    "tests/sim/onboarding.sweep.test.ts",
+    "tests/sim/onboarding.underwriter.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major: This change breaks R73 (a save stays under 512 KB for at least 180 business days). The default build (onboarding on) now lets the book grow to maxMerchants=8, and with onboarding off, applications are pre-approved up to the same cap. A 180-day save then reaches about 1.18-1.53 MB. (src/params/params.ts:525)",
+      "disposition": "reproduced",
+      "evidence": "Reproduced at HEAD (1,528,352 bytes of compacted JSON for seed 1, approving all). Per the owner's 2026-12-08 decision, compaction is now coarser (weekly all-merchant posting fold, settled chargebacks fold with carried losses by reason, latest 1,000 command ids), which brings the save to 597,620-638,766 bytes. NOT fully fixed: tests/sim/onboarding.size.test.ts still fails in all 7 cases. The detail R73 itself keeps (payments inside the 12-day chargeback window and the postings, batches and holds they name) is 434-449 KB at 8 merchants, so folding alone cannot meet 512 KB with margin. See notes."
+    },
+    {
+      "finding": "minor: When a continued game is restarted under a build with onboarding off, a hired underwriter stays on staff and on payroll with no queue. (src/sim/onboarding.ts:297)",
+      "disposition": "reproduced",
+      "evidence": "setOnboardingEnabled(state, false) now moves each underwriter to paymentsAnalyst, drops their rules and benching, and emits underwriterMoved. Proved by tests/sim/onboarding.underwriter.test.ts 'an underwriter in a game continued under a build with onboarding off (R81)' (3 tests: the exact moved member, unchanged salaries, rules and benched emptied, one event; no change when on or already off; no change without an underwriter), and by the sweep check that no underwriter is on staff while onboarding is off. All pass in npm run test:unit."
+    }
+  ],
+  "notes": "ESCALATION: the owner's R73 decision (keep maxMerchants=8 and the 512 KB / 180-day budget, make compaction coarser) cannot be met by folding alone. I implemented the coarser fold as directed and measured the floor: the records R73 requires keeping (payments whose chargeback window is still open, i.e. the last 13 business days, plus the capture, settlement, payout and hold postings, batches and holds they name) are 434 KB (approve below risk 50) to 449 KB (approve all) at 8 merchants, plus 14-41 KB of unreleased fixed-reserve holds. Even with every older record gone, the save would be about 450-490 KB (88-96% of the limit), and the current result is 598-639 KB. The remaining old detail (about 150 KB: weekly totals, bank reviews, collateral assessments, withheld batches, recent chargebacks) could shrink by perhaps another 50-100 KB, but that cannot reach a margin, so I did not add more risk. Options for the owner: (a) losslessly pack the stored body, which needs a save format version and a dependency; the interrupted previous attempt's fflate/deflate implementation is preserved in this run folder as pack.ts and pack.test.ts and measured 170-215 KB; (b) let settled payments with nothing scheduled fold before their window closes, which contradicts R73's wording and P15 and costs R58 trails for recent payments; (c) accept saves just under the limit for risk-score play, with approve-everything at or over it; (d) a lower merchant cap. The size test (rewritten: onboarding on and off, seeds 1-4, approve-all cases, balances and losses by reason survive) states the requirement with a bound of three quarters of the limit and fails until one is chosen. Scope notes: src/save/compact.ts, src/sim/ledger.ts (foldPostings no longer refuses groups spanning days) and src/sim/story.ts (lossesByReason counts state.folded and skips folded loss postings on or before chargebacksThroughDay) are outside the task's touch list, but the owner's decision requires them. The new optional GameState.folded field is in state version 2, which this branch introduced and which was never released, so no migration is needed. tests/save/compact.play.ts now continues command ids from the last applied id rather than the list length, because a save keeps only the latest 1,000; the shell's ids use a random session word per page load (src/main.ts:139), so it does not have that problem. Earlier tests that pinned 'disputes untouched', 'one posting per merchant per day' and 'cross-day fold group throws' were updated to the new rules."
+}

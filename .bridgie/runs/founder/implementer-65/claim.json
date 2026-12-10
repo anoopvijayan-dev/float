@@ -1,0 +1,45 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "When every foldable batch keeps a payment or refund (nothing folds whole, so there is no carried batch), foldBatches now leaves those batches whole, so every settled merchant line (captures, gross, msc, margin, payout, payoutPostingId) stays in the save. Once a batch folds whole, the lines carry forward into it as before. New tests in tests/save/compact.allkept.test.ts cover this: six real games saved at the start of day 14 (seeds 1, 2, 4, 6, 9 and 10), the reviewer's case with seed 1, a crafted 40-day game where every foldable batch keeps a payment (including a later fold from the save matching the fold from the whole game), and a game continued from a day-14 save compacting the same as the uninterrupted game. Before the fix, 5 of these 9 tests failed (seeds 1, 6 and 10, the crafted case, and the reviewer's case, which used seed 4 in that run).",
+      "proof_cmd": "npx vitest run tests/save/compact.allkept.test.ts",
+      "proof_output": "Tests  9 passed (9)"
+    },
+    {
+      "text": "Unit tier passes, including the existing R73 size tests, the P15 tests and the compact sweep and resave tests",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  123 passed (123)\n      Tests  1826 passed (1826)"
+    },
+    {
+      "text": "Lint, typecheck, contracts and build pass",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts && npm run build",
+      "proof_output": "eslint . (no errors); tsc --noEmit (no errors); Test Files 1 passed (1), Tests 4 passed (4); build: CSP ok notes/index.html, CSP ok record/index.html"
+    },
+    {
+      "text": "E2E tier passes",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "61 skipped\n  413 passed (26.3m)"
+    },
+    {
+      "text": "No symlink or node_modules copy under .bridgie/ outside the worktree's own node_modules",
+      "proof_cmd": "find /home/user/float/.bridgie -type l -not -path '*/node_modules/*'",
+      "proof_output": "(no output)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "tests/save/compact.allkept.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-K59p_Qul.js",
+    "docs/play/assets/index-BNFPm8gF.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "foldBatches loses settled merchant lines when every foldable batch keeps a payment or refund (src/save/compact.ts:224): with `folding` empty, `last` is undefined, no carried batch is written, and the trimmed merchants' lines disappear from the save.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced with tests/save/compact.allkept.test.ts: seeds 1, 6 and 10 saved at the start of day 14 lost one merchant's totals, as did a crafted 40-day game where every foldable batch keeps a payment. The fix is in src/save/compact.ts foldBatches: when `folding` is empty, a player batch that keeps a payment is not trimmed and its lines are not moved into the carried totals, so it stays whole with its postings until a later compaction has a whole batch to carry into. Because that batch is unchanged, a game continued from the save compacts the same as the uninterrupted game; the test 'a game continued from a save on the first day anything folds' checks this with toStrictEqual. The 9 new tests now pass, and the rest of the unit tier passes unchanged (1826 tests)."
+    }
+  ],
+  "notes": "Smallest fix: if nothing folds whole, batches that keep a payment stay whole instead of being trimmed. Staff-run batches that keep a payment (ownLines) were already kept with every line, so they are unchanged. In such a save, the postings on those untrimmed lines stay unfolded until a batch folds whole, typically one compaction later, so the save is slightly bigger for that time. The R73 size tests still pass. docs/play was rebuilt by npm run build, as in earlier attempts. My first e2e run hit my own 590 s timeout and was killed, leaving a preview server on port 4173 that made the next run fail at startup with 'port already used'. I stopped that server and ran e2e again, which passed: 413 passed, 61 skipped."
+}

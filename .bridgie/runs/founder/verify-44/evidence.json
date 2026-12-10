@@ -1,0 +1,100 @@
+{
+  "task": "T27",
+  "criteria": [
+    {
+      "id": "R73",
+      "tier": "adversarial",
+      "check": "Folding: src/save/compact.ts compactState (lines 44-73) folds payments decided on or before foldThroughDay (lines 38-41: day-1-max(windowDays, collateralVolumeDays, monitoringPeriodDays)), paid batches, released holds, paydays, old assessments, staff decisions and unnamed postings into per-merchant daily totals. The save path applies it in serialiseSave (src/save/serialise.ts:53). Balances are kept (foldPostings nets each account, ledger.ts:+168-212). The size bound is proven only for one configuration: tests/save/compact.test.ts:443 and compact.sweep.test.ts day-181 points use the unstaffed bot ({hire:false}) with the default 2 merchants. The largest save was 475,237 bytes (93% of 524,288). Staffed runs in the sweep all end before day 47, so no staffed game was measured at 180 days (claim notes item 2). No style that approves risky payments was measured, though every chargeback keeps its payment, batch, hold and postings forever (compact.ts:79-84, 109-111, 54). appliedCommandIds is never trimmed. The producer's own probes show 3 merchants at 434-693 KB. 'At least 180 business days of play' for ordinary play is therefore not proven.",
+      "result": "not_proven",
+      "artifact": null
+    },
+    {
+      "id": "P15",
+      "tier": "adversarial",
+      "check": "Ledger balances: foldPostings (src/sim/ledger.ts:+168-198) replaces each group with one posting carrying the group's net per account, and a group past maxLine is left as it is. Per-account sums are therefore invariant. Named postings are excluded from groups by dailyGroups (compact.ts:183-193). Open windows: the horizon is at least windowDays+1 days back (compact.ts:38-41). Payments named by scheduled or arrived chargebacks, refunds and escalations are kept (compact.ts:79-84). disputes is never rewritten (compactState only spreads it through). Undecided and captured-unsettled payments are kept (compact.ts:86-87). Runner proof: tests/save/compact.sweep.test.ts (442 points: balances equal, open-window payments kept as the same object, disputes identical, idempotent) and compact.ledger.test.ts (seeded random ledgers) are under the unit include (vitest.config.ts:9). The unit tier passed with 119 files and 1,773 tests, the same counts the claim gives with these files (specified-5.log). The log does not list files by name.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-44/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-44/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tests/save/compact.test.ts",
+      "line": 443,
+      "criterion": "R73",
+      "claim": "The 180-day/512 KB bound is proven only for an unstaffed bot with today's 2 merchants, and the worst case found is already 93% of the limit. Staffed play (the game's core path) was never run to day 180: the sweep's staffed runs end before day 47. No play style with more chargebacks was measured either. Each chargeback permanently keeps its payment (compact.ts:80-81), its whole batch (compact.ts:109-111), that batch's hold (compact.ts:53-54) and the postings they name. appliedCommandIds is never folded, so save size depends on play style in ways the tests do not cover.",
+      "repro": "Proof missing: run longRunner(seed, PARAMS, {hire:true, rules:true}) in a configuration that survives to day 181, or an unstaffed player that approves every payment (R41 keeps an unstaffed run alive whatever its losses). Then measure new TextEncoder().encode(serialiseSave(state,{build:'b',generation:1})).length against 524288. Neither is in the suite. The producer's own probe with merchants.types.subscriptions.startingCount=1 gives 434-693 KB at day 181, with 4 of 5 seeds over the limit."
+    },
+    {
+      "severity": "major",
+      "file": "src/save/compact.ts",
+      "line": 114,
+      "criterion": "R73",
+      "claim": "Compaction sets payoutPostingId (and postingId) to null on paid batches it keeps (slim, lines 114-117) and on the carried batch (carriedLine, line 149), but leaves paidDay set. Consumers read 'paid batch with null payoutPostingId' as 'merchant failed, payout withheld'. src/sim/explain.ts:165-166 adds a payoutWithheld step, which src/ui/panels/ledger.ts:200-201 renders as '<merchant> has failed, so £X ... is not paid'. src/ui/panels/settlement.ts:84-87 reports the whole payout as 'withheld' with '£0.00 paid'. After any reload past day 13, the ledger view (R58) of every chargebacked payment from a folded day gives a false cause. The settlement history does the same when slimmed or carried batches are among its last 5.",
+      "repro": "s = playUntil(4, PARAMS, 40) (tests/save/compact.play.ts); c = compactState(s, PARAMS); H = foldThroughDay(s, PARAMS). Take a chargeback x in c.disputes.items whose payment has decision.day <= H. paymentTrails(s, PARAMS.clock).get(x.paymentId) has a 'payoutPaid' step, but paymentTrails(c, PARAMS.clock).get(x.paymentId) has 'payoutWithheld', and paymentView(c, x.paymentId, PARAMS) shows 'Payout withheld: <merchant> has failed' while the merchant's status is 'active'. The existing test (compact.test.ts 'builds every view ... without error') only checks that nothing throws."
+    },
+    {
+      "severity": "major",
+      "file": "src/save/serialise.ts",
+      "line": 53,
+      "criterion": null,
+      "claim": "Changed-contract consumer: export codes are built through serialiseSave (src/save/code.ts:140), which now compacts. P10 ('exporting a save code and importing it SHALL give the same state') no longer holds for any state at day 14 or later: the import returns compactState(state), and folded payments, batches, holds and decisions are missing. The P10 tests (tests/save/code.properties.test.ts:47, code.crafted.test.ts:160) compare with toStrictEqual, but their bot states stop before the fold horizon (tests/bot/player.ts:91-92, stopDay at most 17 or 25 with an early break), so they cannot detect it. The P7 test was updated for compaction; P10 was neither updated nor reconciled with R73 in the claim or notes.",
+      "repro": "s = playUntil(4, PARAMS, 40); r = await importCode(await exportCode(s)); expect(r.state).toStrictEqual(s) fails (r.state.payments.items.length is less than half of s.payments.items.length)."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "Reviewer-46 finding fixed: when every foldable batch keeps a payment or refund (folding is empty), no merchant line is trimmed away; such a batch stays whole until a later save has a batch to carry into (compact.ts foldBatches, `if (folding.length === 0) continue;`). tests/save/compact.allkept.test.ts covers the natural case (6 seeds at the first fold day, where the tutorial's day-1 payment keeps one merchant's line), a crafted 40-day game where every foldable batch is kept, and a game continued from such a save compacting to what the uninterrupted game does.",
+      "proof_cmd": "npx vitest run tests/save/compact.allkept.test.ts tests/save/compact.test.ts tests/save/compact.resave.test.ts tests/save/compact.ledger.test.ts",
+      "proof_output": "Test Files 4 passed (4); Tests 95 passed (95)"
+    },
+    {
+      "text": "Seeded sweep added and kept as a regression test (tests/save/compact.probe.test.ts): seeds 50500-50539 x 3 styles (unstaffed, approving every payment, staffed) x save days 14,15,16,18,22 x 6 random sets of escalations naming a payment in picked foldable batches (first set picks all), with batches randomly given to a settlement analyst. 3510 cases, 1446 with every foldable batch kept. Independent checks: per-merchant sums of all 11 line fields, the highest-seq payout posting per merchant, every ledger balance, every posting a line names still exists, idempotence, and after the escalations are gone the save compacts to the whole game's settlement.",
+      "proof_cmd": "npx vitest run tests/save/compact.probe.test.ts --silent=false (counts printed by a temporary console.log, since replaced by the asserts cases > 1000 and every-batch-kept > 400)",
+      "proof_output": "style {\"hire\":false}: 1200 cases, 490 with every foldable batch kept; style {\"hire\":false,\"approveAll\":true}: 1200 cases, 490 ...; style {\"hire\":true}: 1110 cases, 466 ...; Tests 3 passed (3)"
+    },
+    {
+      "text": "The sweep and the allkept test detect the bug: with the fix line commented out (temporary edit, restored), all 3 sweep styles fail at seed 50500 day 14 k 0 (merchant totals differ) and 5 of 9 allkept tests fail (e.g. expected ['m1'] to deeply equal ['m1','m2']).",
+      "proof_cmd": "comment out `if (folding.length === 0) continue;` in src/save/compact.ts; npx vitest run tests/save/compact.probe.test.ts tests/save/compact.allkept.test.ts; restore",
+      "proof_output": "Tests 8 failed | 4 passed (12); AssertionError: seed 50500 day 14 k 0 picks 1/1 staff false: expected Map{ 'm1' => [ 86, 66549, ...] } to deeply equal ...; after restore git diff src/ is empty"
+    },
+    {
+      "text": "R73 (180-day save under 512 KB) and P15 (balances unchanged, idempotent, continue equals uninterrupted) still pass across the whole unit tier, including compact.sweep (30 seeds x 4 styles to day 181), compact.code, compact.feed, core.properties and compact.twowriters (two real node processes saving compacted games into one file-backed store at gaps 0/40/400 ms).",
+      "proof_cmd": "npm run test:unit; npm run test:contracts",
+      "proof_output": "unit: Test Files 124 passed (124), Tests 1829 passed (1829); contracts: Test Files 1 passed (1), Tests 4 passed (4)"
+    },
+    {
+      "text": "Mechanical gates: lint and typecheck pass; the build reproduces the committed docs/play bundle exactly (no diff under docs/ after building).",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; git status --short",
+      "proof_output": "eslint . (no errors); tsc --noEmit (no errors); CSP ok index.html, notes/index.html, record/index.html; git status: only ?? tests/save/compact.probe.test.ts"
+    },
+    {
+      "text": "Rollback/migration: the save format, schema, migrations and state shape are untouched by T27, so a compacted save is an ordinary format-1 save that the previous build reads; rollback is a revert with no save repair. No new entry point (no server, nothing to authorise).",
+      "proof_cmd": "git diff --stat $(git merge-base HEAD main) HEAD -- src/save/schema src/save/validate.ts src/save/migrate.ts src/sim/state.ts",
+      "proof_output": "(empty: no changes)"
+    },
+    {
+      "text": "No symlink or node_modules copy left under .bridgie/ outside the worktree's own install.",
+      "proof_cmd": "find /home/user/float/.bridgie -type l -not -path '*/worktrees/*/node_modules/*'; find /home/user/float/.bridgie/runs -name node_modules",
+      "proof_output": "(both empty)"
+    }
+  ],
+  "files_changed": ["tests/save/compact.probe.test.ts"],
+  "dispositions": [
+    {
+      "finding": "reviewer-46: foldBatches loses settled merchant lines when every foldable batch keeps a payment or refund (compact.ts:224, last undefined)",
+      "disposition": "reproduced",
+      "evidence": "Reproduced by disabling the fix: compact.probe sweep fails at seed 50500 day 14 in all 3 styles and compact.allkept fails 5 tests. With the fix (commit ef51804) all 3510 sweep cases and all allkept tests pass."
+    }
+  ],
+  "notes": "test:e2e was not rerun by the hardener: the only source change since the last passing attempt is the 5-line foldBatches fix, which e2e games (all before day 14, the first fold day) do not reach; verify runs e2e. Prettier is not enforced repo-wide (272 files flagged by prettier --check), so it is not a gate; the new test file was formatted with prettier. A batch kept whole while nothing folds whole keeps its non-kept merchants' settlement postings and holds named, so saves around the first fold day are slightly larger than they would be with a carry; R73 size tests still pass with wide margin."
+}

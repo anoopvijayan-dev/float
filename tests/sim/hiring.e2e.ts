@@ -79,7 +79,7 @@ test('doing each core job unlocks hiring and prompts the first hire; the hiring 
   await expect(screen).toBeVisible();
   await expectFrozen(page);
 
-  // Each open role offers 2 or 3 candidates, each with skill, salary and capacity; the underwriter waits for applications.
+  // Each role offers 2 or 3 candidates, each with skill, salary and capacity.
   const analysts = screen.getByRole('region', { name: 'Payments analyst' });
   const candidates = analysts.getByRole('article');
   const n = await candidates.count();
@@ -89,7 +89,10 @@ test('doing each core job unlocks hiring and prompts the first hire; the hiring 
   await expect(first.getByRole('definition').nth(0)).toHaveText(/^Skill [1-5] of 5$/);
   await expect(first.getByRole('definition').nth(1)).toHaveText(/^£[\d,]+\.\d\d a pay period \(every 3 business days\)$/);
   await expect(first.getByRole('definition').nth(2)).toHaveText(/^\d+ items a business day$/);
-  await expect(screen.getByRole('region', { name: 'Underwriter' }).getByText('Opens with merchant applications: no queue to work yet.')).toBeVisible();
+  // The underwriter, for merchant applications, has candidates too (R47).
+  const underwriters = await screen.getByRole('region', { name: 'Underwriter' }).getByRole('article').count();
+  expect(underwriters).toBeGreaterThanOrEqual(2);
+  expect(underwriters).toBeLessThanOrEqual(3);
   const name = (await first.getByRole('heading').textContent()) ?? '';
   const hire = first.getByRole('button', { name: `Hire ${name} as payments analyst` });
   const box = await hire.boundingBox();

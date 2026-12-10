@@ -186,12 +186,15 @@ function books(): { state: GameState; review: BankReview } {
     { id: 'cb-3', reason: 'goodsNotReceived', debitPostingId: lateDebit, recovery: null, outcome: null },
   ] as unknown as Chargeback[];
   const payment = (id: string, amount: number) => ({ id, signals: { amount } }) as unknown as Payment;
-  const batch = (id: string, day: number, minute: number, paymentIds: string[]) => ({ id, day, minute, paymentIds }) as unknown as SettlementBatch;
+  const amounts: Record<string, number> = { 'pay-1': 1_250, 'pay-2': 3_400, 'pay-3': 18_000, 'pay-4': 999 };
+  // A batch's merchant line counts and sums the captures it settled: the report reads them from there.
+  const batch = (id: string, day: number, minute: number, paymentIds: string[]) =>
+    ({ id, day, minute, paymentIds, merchants: [{ merchantId: 'm1', captures: paymentIds.length, gross: paymentIds.reduce((n, p) => n + amounts[p], 0) }] }) as unknown as SettlementBatch;
   const assessment = (day: number, minute: number, required: number) => ({ day, minute, required }) as unknown as CollateralAssessment;
   s = {
     ...s,
     ledger,
-    payments: { ...s.payments, items: [payment('pay-1', 1_250), payment('pay-2', 3_400), payment('pay-3', 18_000), payment('pay-4', 999)] },
+    payments: { ...s.payments, items: Object.entries(amounts).map(([id, amount]) => payment(id, amount)) },
     settlement: { ...s.settlement, batches: [batch('b-1', 1, 960, ['pay-1', 'pay-2']), batch('b-2', 3, CUTOFF, ['pay-3']), batch('b-3', 4, 960, ['pay-4'])] },
     bank: { ...s.bank, assessments: [assessment(1, 960, 50_000), assessment(3, CUTOFF, 72_000), assessment(4, 960, 99_000)] },
     disputes: { ...s.disputes, items: chargebacks },

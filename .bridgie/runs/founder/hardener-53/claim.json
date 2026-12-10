@@ -1,0 +1,102 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Escalation (attempt 1) fixed and proven against the real previous build: this build writes save format 2 / state 2, and the actual code of the previous build commit 5074048 (params-11.state-1, its own strict schema, loadGame and createSaver) reads every save this build writes as 'newer', leaves both main slots and the meta record byte-identical, and plays in its separate slots (R70, design.md:276 'Bad build').",
+      "proof_cmd": "git archive 5074048 src tests/save/memory-storage.ts | tar -x -C /tmp/t29-old; node --experimental-strip-types .bridgie/runs/founder/hardener-53/probes/write-new.ts <worktree> 200 new.json; node --experimental-strip-types probes/read-old.ts /tmp/t29-old new.json",
+      "proof_output": "wrote 200 storages with build params-12.state-2; apps total 347 / old build params-11.state-1: 200 storages; outcomes {\"newer\":200}; main keys changed 0; separate-slot writes 400 (exit 0). Seed 20261208, 200 games with 0-11 days, onboarding on 85%/off 15%, 1-3 saves each."
+    },
+    {
+      "text": "The probe catches attempt 1's bug: the same 50 games written by a copy of this build with SAVE_VERSION patched back to 1 are read by the previous build as 'unreadable' (the R68 path that offers a new game), not 'newer'.",
+      "proof_cmd": "cp -r src tests /tmp/t29-bug; sed SAVE_VERSION=2 -> 1; write-new.ts /tmp/t29-bug 50 bug.json; read-old.ts /tmp/t29-old bug.json",
+      "proof_output": "old build params-11.state-1: 50 storages; outcomes {\"unreadable\":50}; main keys changed 0; separate-slot writes 0 (exit 1)"
+    },
+    {
+      "text": "Data: the migration is additive (format 1 to 2 changes only stateVersion; `onboarding` is optional and read lazily by onboardingOf). Proven forward over 150 real format-1 storages written by the previous build's own saver: each loads migratedFrom 1, the state equals the original with only stateVersion 2, loading writes nothing, the first save goes to the other slot and leaves the original, the game plays on 3 days balanced and receives applications.",
+      "proof_cmd": "node --experimental-strip-types probes/write-old.ts /tmp/t29-old 150 old.json && node --experimental-strip-types probes/read-new.ts <worktree> old.json",
+      "proof_output": "old params-11.state-1 wrote 150 / new params-12.state-2: 150/150 format-1 saves migrated exactly, original kept until next save, played on 3 days; applications after: 148 (seed 777)"
+    },
+    {
+      "text": "Data: reversible / repair path. Migration is forward-only by design (design.md Migration); the reverse is R70: a rollback build leaves format-2 saves untouched (claim 1), and re-deploying this build continues its own game from the main slots (tests/sim/onboarding.save.test.ts 'the build before it sees a newer save'). Save codes across versions: the previous build refuses a new code as 'unsupported version' (shown as 'comes from a different version'), and this build imports a previous-build code migrated to state 2.",
+      "proof_cmd": "node --experimental-strip-types probes/code.ts <worktree> /tmp/t29-old",
+      "proof_output": "old importCode on new code: {\"ok\":false,\"reason\":\"unsupported version\"} / new importCode on own code: true / new importCode on old code: true 2"
+    },
+    {
+      "text": "Data: backfill not applicable (no server data; an old game gets onboarding lazily, first application at its next open). PII: none added (applicant names are fictional, drawn from names.ts; nothing leaves the device).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts -t 'saved before onboarding'",
+      "proof_output": "part of: Test Files 34 passed (34), Tests 390 passed (390) for tests/sim/onboarding* tests/save tests/contracts"
+    },
+    {
+      "text": "GAP (R73, regression this change introduces): with the book growing to maxMerchants (8) — whenever the player takes on applications, and always with onboarding switched off since applications arrive pre-approved — a 180-business-day save is 2.3-2.9x the 512 KB limit. The existing R73 tests never approve an application, so their games stay at 2 merchants (~225 KB). Kept as a failing test with its seed.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.size.test.ts; node --experimental-strip-types probes/size.ts <worktree> 1,2,4; probes/size2.ts",
+      "proof_output": "AssertionError: 1248094 bytes, 238.1% of the limit: expected 1248094 to be less than 524288 (seed 1). Probe: seeds 1,2,4 risk<50 approvals 1,241,094 / 1,243,674 / 1,178,490 bytes; approve-all 1,526,563 / 1,513,077 / 1,380,659. Breakdown at 8 merchants (compacted JSON chars): ledger 733,071 (2,617 postings), payments 194,534 (460 kept), disputes 142,849 (194), appliedCommandIds 56,001 (7,000); at 2 merchants total 225,387."
+    },
+    {
+      "text": "Failure modes: idempotency. approve/declineApplication carry command ids (R21: a repeated id is ignored, unit test), a second decision on a decided application is rejected ('already approved/declined'), and the panel's double press applies once (dblclick in the onboarding e2e on phone and iPhone).",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.e2e.ts ...; npx vitest run tests/sim/onboarding.test.ts",
+      "proof_output": "onboarding.e2e.ts passed on desktop, phone, iphone-webkit (in 41 passed / 22 project-skipped run); 'applies a repeated command once (R21)' passes"
+    },
+    {
+      "text": "Failure modes: partial failure / external calls / retries. No external calls or retries (pure core, static site). A migration that throws or yields a schema-invalid body fails the whole read and the original stays (format-1 body already holding onboarding -> 'migration failed').",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.save.test.ts tests/save/migrate*.test.ts",
+      "proof_output": "passed within Test Files 34 passed (34)"
+    },
+    {
+      "text": "Security: input validated at the boundary. Seeded fuzz of the two new commands (hostile ids, prototype keys, extra keys, bad reserves, 5000-char ids, non-objects) never throws, never makes a merchant on a rejected command, and every accepted result passes the save schema; 2000 seeded mutations of the onboarding save subtree never throw and no unknown key is accepted. No authz layer exists by design (no server or accounts, design.md Security notes); the command handlers are the boundary and use hasOnlyKeys/applicationError/parseReserveSetting like the others. Text is set with textContent only.",
+      "proof_cmd": "node --experimental-strip-types probes/fuzz.ts <worktree>",
+      "proof_output": "fuzz seed 424242: 3000 commands, applied 20, rejected 2980, threw 0, bad-state 0 / schema mutations: 2000, accepted 13, refused 1987, threw 0 (no 'ACCEPTED unknown key' line; the 13 are valid-value replacements or removing the optional onboarding field)"
+    },
+    {
+      "text": "Security: no secrets, no new dependencies (package.json and lockfile untouched by the diff).",
+      "proof_cmd": "git diff 5074048 --stat -- package.json package-lock.json",
+      "proof_output": "(empty)"
+    },
+    {
+      "text": "Shared state, two writers, for real: two browser tabs racing saves under the new format (generation counter), and two tabs exchanging save codes. The one twice-written generation is the documented T26 residual (tests/e2e/tabs.spec.ts:340), not new to T29. In-process: every one of 24 interleavings of two tabs approving and declining one application leaves exactly one tab's whole game (onboarding.twotab.test.ts).",
+      "proof_cmd": "npx playwright test tests/e2e/tabs.spec.ts tests/save/code.twotab.e2e.ts --project=desktop",
+      "proof_output": "race: gap 25-75 ms: 159 attempts, 82 writes, 11 claims, 1 generations written twice, 0 writes out of turn ... 9 passed (17.7s)"
+    },
+    {
+      "text": "Operability: R81 flag-off proven in a real browser (gap closed by a new test). tests/sim/onboarding.flagoff.e2e.ts builds the site with onboarding off into its own .e2e-site folder per project and plays it: the station list says 'Off in this build: merchants arrive pre-approved.' with no Open button, key 4 on desktop opens nothing ('no work here yet'), and at day 2 a third merchant is on the books. The same test against the onboarding-on build fails, so it is not passing on hidden text.",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.flagoff.e2e.ts; (counter-check: same test pointed at /off/play/ --project=desktop)",
+      "proof_output": "3 passed (8.3s) on desktop, phone, iphone-webkit; counter-check: 1 failed: expect(locator).toBeVisible() ... getByText('Off in this build: merchants arrive pre-approved.') Expected: visible"
+    },
+    {
+      "text": "Operability: rollback paths: bad build = revert (claim 1, R70 proven against the real previous code); broken system = FLOAT_FLAG_ONBOARDING=off and redeploy, and a continued game's waiting applications are pre-approved (createRunEnd.restart unit test + flag-off e2e). Config: one existing build flag, no secrets.",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.test.ts -t 'build’s onboarding flag'",
+      "proof_output": "passes (in the 390 passed run)"
+    },
+    {
+      "text": "Browser tier for touched specs: onboarding.e2e, migrate.e2e, migrate.crossversion.e2e, fallback, hiring.e2e and desktop-3d pass on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.e2e.ts tests/save/migrate.e2e.ts tests/e2e/fallback.spec.ts tests/sim/hiring.e2e.ts tests/e2e/desktop-3d.spec.ts tests/save/migrate.crossversion.e2e.ts",
+      "proof_output": "22 skipped, 41 passed (5.6m) (the skips are project-gated tests)"
+    },
+    {
+      "text": "Observability: not applicable in the page (design: no telemetry, D28). The in-game equivalent: every arrival, approval, decline and withdrawal is a domain event, and every staff decision records its rule/fallback (P6). Build-time signal: the new size test fails the unit tier while R73 is broken.",
+      "proof_cmd": "grep -n \"applicationArrived\\|applicationApproved\\|applicationDeclined\\|applicationWithdrawn\" src/sim/onboarding.ts",
+      "proof_output": "OnboardingEvent union declares all four; onboarding.test.ts asserts each is emitted"
+    },
+    {
+      "text": "Performance: no queries; lists bounded by maxMerchants (8) and folded by compaction (the save-size bound is the R73 gap above). Hot path: the full unit tier still runs in normal time.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files 1 failed | 132 passed (133); Tests 1 failed | 1991 passed (1992) — the one failure is the R73 gap test"
+    },
+    {
+      "text": "Docs: the notes page lists every onboarding parameter (P12) at params version 12, the build is in sync with docs/ (rebuild produces no diff), lint and typecheck are clean, and contracts pass. No changelog file exists in this project; the build record page is generated by verify.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts && npm run build && git status --short",
+      "proof_output": "OK; Test Files 1 passed, Tests 4 passed; CSP ok index.html / notes / record; git status: only ?? tests/sim/onboarding.flagoff.e2e.ts and ?? tests/sim/onboarding.size.test.ts"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/onboarding.flagoff.e2e.ts",
+    "tests/sim/onboarding.size.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major: the change adds `onboarding` to every saved state but keeps STATE_VERSION and SAVE_VERSION at 1, so after a revert the previous build reads every save as corrupt (R68) and not as newer (R70) (src/save/schema/state.ts:430)",
+      "disposition": "not_reproduced",
+      "evidence": "Fixed in the current diff (SAVE_VERSION 2, STATE_VERSION 2, migration format 1->2). Using the previous build's actual source (git archive 5074048), its own loadGame reads 200/200 saves written by this build as 'newer', with 0 main-key changes and writes only to the separate slots. The same probe against a copy with SAVE_VERSION patched back to 1 gives 'unreadable' 50/50, so the original finding reproduces on the old code and not on the fix."
+    }
+  ],
+  "notes": "Needs the owner (design decision, not fixed in code): R73 breaks once merchants grow. A 180-business-day save at the 8-merchant cap is about 1.18-1.53 MB, 2.3-2.9x the 512 KB limit (seeds 1, 2, 4). The cause is kept detail that scales with merchants: payments inside their window, chargebacks kept whatever their age, one folded posting per merchant per day, and appliedCommandIds (7,000 by day 181, unbounded). It also happens with FLOAT_FLAG_ONBOARDING=off, because applications then arrive pre-approved up to the cap. So switching onboarding off does not avoid it. Options: lower maxMerchants (about 3 would fit, but then R44's 'until one person cannot clear a day' needs onePersonItemsPerDay retuned); a coarser fold for old days (per merchant per week, or all merchants per day), plus folding old chargebacks and old command ids; or a revised R73 budget. tests/sim/onboarding.size.test.ts (seed 1) fails until one of these is decided, so the unit tier is red on purpose. Smaller items: (1) Nothing guards against a future state-shape change that skips the format bump (attempt 1's bug class). The real-old-build probe in probes/ is the proof for this change; a lasting guard, such as a snapshot of the schema's key paths tied to SAVE_VERSION, belongs to the save-versioning area (T25). (2) The two-tab race's twice-written generation is the known T26 residual. (3) The probe scripts are in .bridgie/runs/founder/hardener-53/probes/ and run with node --experimental-strip-types; they need a checkout of 5074048 plus a node_modules link kept outside .bridgie."
+}

@@ -204,9 +204,12 @@ test('number keys and the station list move the player to a station and open its
   await page.getByRole('button', { name: 'Close Settlement' }).click();
   // The player is standing at settlement, looking at its screen.
   await expect(prompt(page)).toHaveText(inView('Settlement'));
-  // Merchant applications has no panel yet: the player goes there, and nothing opens.
+  // Merchant applications: the player goes there, and its panel opens (R42).
   await page.keyboard.press('4');
-  await expect(prompt(page)).toHaveText('Merchant applications: no work here yet.');
+  await expect(region('Merchant applications')).toBeVisible();
+  await expect(region('Settlement')).toBeHidden();
+  await page.getByRole('button', { name: 'Close Merchant applications' }).click();
+  await expect(prompt(page)).toHaveText(inView('Merchant applications'));
   // The station list: opening a station there also takes the player to it.
   await page.getByRole('button', { name: 'Open Disputes' }).click();
   await expect(region('Disputes')).toBeVisible();

@@ -49,11 +49,12 @@ test('the game saves when the page is hidden, and the next visit continues where
   await page.getByRole('button', { name: 'Start' }).click();
   await skipTutorial(page);
   await expect(time(page)).toHaveText(/^Day 1 · 09:(0[5-9]|1\d)$/, { timeout: 10_000 });
-  expect(await storedMeta(page)).toBeNull();
+  // Play starting saved the game, taking the save for this tab (R72).
+  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
 
   await setHidden(page, true);
   const saved = (await time(page).textContent()) as string;
-  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
+  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
 
   await page.reload();
   await expect(page.getByText(`Saved in this browser: Acme Pay, ${saved}`)).toBeVisible();
@@ -93,12 +94,13 @@ test('a current save that cannot be read loads the backup from the save before, 
   const first = ((await detail.textContent()) as string).slice(-14);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(time(page)).not.toHaveText(first, { timeout: 10_000 });
-  // And again: the second save, in the other slot; the first is now the backup.
+  // And again: the second save, in the other slot; the first is now the backup. (Play starting and
+  // the continue each saved too, taking the save for this tab (R72): generations 1 and 3.)
   await page.reload();
   const second = ((await detail.textContent()) as string).slice(-14);
   expect(second).not.toBe(first);
   const meta = await storedMeta(page);
-  expect(meta).toMatchObject({ version: 1, generation: 2, day: 1 });
+  expect(meta).toMatchObject({ version: 1, generation: 4, day: 1 });
   const current = meta.current as 'a' | 'b';
   const backup = current === 'a' ? 'b' : 'a';
   // Damage the current save, as a torn write would, while no game is playing.
@@ -106,6 +108,7 @@ test('a current save that cannot be read loads the backup from the save before, 
 
   await page.reload();
   await expect(page.getByText(`Saved in this browser: ${first}`)).toBeVisible();
+  const good = await page.evaluate((k) => localStorage.getItem(k), SLOT[backup]);
   await page.getByRole('button', { name: 'Continue' }).click();
   const notice = page.getByRole('status').filter({ has: page.getByRole('heading', { name: 'Loaded your backup save' }) });
   await expect(notice).toBeVisible();
@@ -113,10 +116,8 @@ test('a current save that cannot be read loads the backup from the save before, 
   await expect(time(page)).toHaveText(new RegExp(`^${first.slice(0, -2)}|^Day 1 · `));
   await notice.getByRole('button', { name: 'Got it' }).click();
   await expect(notice).toBeHidden();
-  // The next save goes into the damaged slot, keeping the good one as the backup.
-  const good = await page.evaluate((k) => localStorage.getItem(k), SLOT[backup]);
-  await setHidden(page, true);
-  expect(await storedMeta(page)).toMatchObject({ generation: 2, current });
+  // The continue's save went into the damaged slot, keeping the good one as the backup.
+  expect(await storedMeta(page)).toMatchObject({ generation: 5, current });
   expect(await page.evaluate((k) => localStorage.getItem(k), SLOT[backup])).toBe(good);
   expect(errors).toEqual([]);
 });

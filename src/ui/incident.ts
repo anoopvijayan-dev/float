@@ -7,6 +7,7 @@
 
 import type { Params } from '../params/params.ts';
 import { decisionOutlook, findMerchant } from '../sim/payments.ts';
+import { findApplication } from '../sim/onboarding.ts';
 import { coachError, incidentTotals, isBenched, moveTargets, openIncidents, type Incident, type IncidentCost, type IncidentResponseKind } from '../sim/staff/incidents.ts';
 import { MISTAKE_NAMES } from '../sim/staff/mistakes.ts';
 import { actionText, fallbackText, ruleSentence, type RuleStation } from '../sim/staff/rules.ts';
@@ -68,6 +69,18 @@ export function costText(state: GameState, cost: IncidentCost, params: Params): 
       return `${cost.chargebackId} on ${cost.paymentId}${at} was accepted though the merchant’s evidence would likely have won it: ${formatMoney(cost.amount)} lost.${fromCash}`;
     case 'deadlineMissed':
       return `${cost.chargebackId} on ${cost.paymentId}${at} was lost by default: deadline missed. ${formatMoney(cost.amount)} lost.${fromCash}`;
+    case 'soundDeclined': {
+      const d = state.work.decisions.find((x) => x.id === cost.decisionId);
+      const a = d === undefined ? undefined : findApplication(state, d.itemId);
+      const who = a === undefined ? 'The application' : `${a.id} from ${a.name}`;
+      return `${who} was sound: declining it forwent ${formatMoney(cost.amount)} of margin, a month of its expected volume. No money moved.`;
+    }
+    case 'unsoundApproved': {
+      const d = state.work.decisions.find((x) => x.id === cost.decisionId);
+      const a = d === undefined ? undefined : findApplication(state, d.itemId);
+      const from = a === undefined ? 'an application' : a.id;
+      return `${cost.chargebackId} on ${cost.paymentId}${at}, the merchant approved from ${from} though it was not sound: ${formatMoney(cost.amount)}, the amount and the chargeback fee, left your cash on ${formatGameTime(cost.day, cost.minute)}.${fromCash}`;
+    }
     case 'payoutsDelayed':
       return `Day ${cost.settlementDay}’s batch was left unrun, so ${formatMoney(cost.amount)} of payouts are paid a business day late and each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`;
   }
@@ -162,7 +175,7 @@ function incidentView(state: GameState, incident: Incident, params: Params): Inc
   if (open && member !== undefined) {
     responses.push({ response: 'editRule', label: `Edit ${member.name}’s rules`, disabled: null });
     responses.push({ response: 'coach', label: `Coach ${member.name} (${formatMoney(params.incidents.coachCostPence)}, skill +1 in ${count(params.incidents.coachDays, 'business day')})`, disabled: coachError(state, member, params) });
-    for (const station of moveTargets(member, params)) responses.push({ response: 'move', station, label: `Move ${member.name} to ${stationName(station)}`, disabled: null });
+    for (const station of moveTargets(state, member, params)) responses.push({ response: 'move', station, label: `Move ${member.name} to ${stationName(station)}`, disabled: null });
     responses.push({ response: 'takeBack', label: `Take ${stationName(params.staff.roles[member.role].station)} back from ${member.name}`, disabled: isBenched(state, member.id) ? 'You already took it back.' : null });
     responses.push({ response: 'hire', label: 'Hire more help', disabled: null });
     responses.push({ response: 'letGo', label: `Let ${member.name} go`, disabled: null });
@@ -218,6 +231,11 @@ export interface IncidentsPanel {
   update(state: GameState): void;
 }
 
+/** How long after a tap on a response a second tap counts as part of a double tap, in ms. */
+export const DOUBLE_TAP_MS = 500;
+/** How far, in CSS px each way, a second tap can land from the first and still be part of the double tap. */
+export const DOUBLE_TAP_SLOP_PX = 24;
+
 export function createIncidentsPanel(doc: Document, params: Params, actions: IncidentActions): IncidentsPanel {
   const element = doc.createElement('section');
   element.className = 'panel incidents';
@@ -231,6 +249,32 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
   const body = doc.createElement('div');
   element.append(heading, summary, body);
   // Each button makes its command once, when it is drawn, so a double tap applies once (R21).
+  // A response closes the incident and the panel draws again, so the second tap of a double tap can
+  // land on whatever has moved under the finger (a Follow button, another response). For a moment
+  // after a tap on a response, a further tap or click on the same spot, other than on that same button,
+  // is dropped; taps elsewhere and keys act as usual.
+  let pressed: { readonly button: HTMLElement; readonly until: number; readonly x: number; readonly y: number } | null = null;
+  doc.addEventListener(
+    'click',
+    (event) => {
+      if (pressed === null || event.detail === 0) return;
+      if (event.timeStamp >= pressed.until) {
+        pressed = null;
+        return;
+      }
+      if (event.target === pressed.button) return;
+      if (Math.abs(event.clientX - pressed.x) > DOUBLE_TAP_SLOP_PX || Math.abs(event.clientY - pressed.y) > DOUBLE_TAP_SLOP_PX) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+  /** Runs `act` for a tap on `button`, guarding the double tap's second tap. */
+  const onTap = (button: HTMLElement, act: () => void) =>
+    button.addEventListener('click', (event) => {
+      if (event.detail > 0) pressed = { button, until: event.timeStamp + DOUBLE_TAP_MS, x: event.clientX, y: event.clientY };
+      act();
+    });
 
   let open = false;
   let latest: GameState | null = null;
@@ -247,7 +291,7 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
       give.type = 'button';
       give.textContent = 'Give it back';
       const command = actions.command('giveQueueBack', { staffId: b.staffId });
-      give.addEventListener('click', () => actions.dispatch(command));
+      onTap(give, () => actions.dispatch(command));
       p.append(give);
       nodes.push(p);
     }
@@ -310,7 +354,7 @@ export function createIncidentsPanel(doc: Document, params: Params, actions: Inc
           }
           const payload = r.station === undefined ? { incidentId: view.id, response: r.response } : { incidentId: view.id, response: r.response, station: r.station };
           const command = actions.command('respondToIncident', payload);
-          button.addEventListener('click', () => {
+          onTap(button, () => {
             actions.dispatch(command);
             if (r.response === 'editRule') actions.openRules?.(view.staffId);
             if (r.response === 'hire') actions.openHiring?.();

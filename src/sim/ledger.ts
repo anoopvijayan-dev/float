@@ -148,3 +148,64 @@ export function trialBalance(ledger: LedgerState): bigint {
   for (const posting of ledger.postings) for (const line of posting.lines) total += BigInt(line.amount);
   return total;
 }
+
+/** A group postings are folded into: postings with the same key become one posting with this memo. */
+export interface FoldGroup {
+  readonly key: string;
+  readonly memo: string;
+}
+
+/**
+ * Folds postings into totals, for save compaction (R73). Every posting `groupOf` puts in a group
+ * (compaction groups a week's business days) becomes part of one posting: the net
+ * of the group's lines on each account, in account order, leaving out an account that nets to zero.
+ * The folded posting takes the place, id, seq and time of the group's last posting, so the ledger
+ * stays in seq order. Every balance is unchanged; folding a group in parts or all at once gives the
+ * same posting, and folding again changes nothing. A group that nets to nothing on every account, or
+ * whose net on an account would pass `maxLine` pence, is left as it is. Returns `ledger` itself when
+ * nothing folds; never changes it.
+ */
+export function foldPostings(ledger: LedgerState, groupOf: (posting: Posting) => FoldGroup | null, maxLine: number = Number.MAX_SAFE_INTEGER): LedgerState {
+  const groups = new Map<string, { memo: string; postings: Posting[] }>();
+  for (const posting of ledger.postings) {
+    const group = groupOf(posting);
+    if (group === null) continue;
+    const found = groups.get(group.key);
+    if (found === undefined) groups.set(group.key, { memo: group.memo, postings: [posting] });
+    else found.postings.push(posting);
+  }
+  // The folded posting of each group, by the id of the group's last posting; the others are dropped.
+  const folded = new Map<string, Posting>();
+  const dropped = new Set<string>();
+  for (const { memo, postings } of groups.values()) {
+    const lines = foldedLines(postings, maxLine);
+    if (lines === null) continue;
+    const last = postings[postings.length - 1];
+    const posting: Posting = { id: last.id, seq: last.seq, currency: ledger.currency, day: last.day, minute: last.minute, memo, lines };
+    validatePosting(posting);
+    folded.set(last.id, posting);
+    for (const p of postings) if (p !== last) dropped.add(p.id);
+  }
+  if (folded.size === 0) return ledger;
+  const postings: Posting[] = [];
+  for (const posting of ledger.postings) {
+    if (dropped.has(posting.id)) continue;
+    postings.push(folded.get(posting.id) ?? posting);
+  }
+  return { currency: ledger.currency, postings, nextSeq: ledger.nextSeq };
+}
+
+// The group's net on each account, in account order and leaving out zeros; null when there is none or
+// one passes `maxLine`.
+function foldedLines(postings: readonly Posting[], maxLine: number): PostingLine[] | null {
+  const totals = new Map<AccountId, bigint>();
+  for (const posting of postings) for (const line of posting.lines) totals.set(line.account, (totals.get(line.account) ?? 0n) + BigInt(line.amount));
+  const limit = BigInt(Math.min(maxLine, Number.MAX_SAFE_INTEGER));
+  const lines: PostingLine[] = [];
+  for (const account of [...totals.keys()].sort()) {
+    const net = totals.get(account) as bigint;
+    if (net > limit || -net > limit) return null;
+    if (net !== 0n) lines.push({ account, amount: Number(net) });
+  }
+  return lines.length === 0 ? null : lines;
+}

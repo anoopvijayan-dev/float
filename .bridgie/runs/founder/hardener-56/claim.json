@@ -1,0 +1,27 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "R21 iPhone double tap (the escalation's blocker): tests/sim/incidents.e2e.ts:53, which contains the line-92 double tap on 'Take Authorisation queue back', passes on desktop, phone and iphone-webkit with the incident.ts tap guard (DOUBLE_TAP_MS 500, DOUBLE_TAP_SLOP_PX 24). Repeated 3 times each on phone and iphone-webkit: all passed.",
+      "proof_cmd": "npx playwright test tests/sim/incidents.e2e.ts tests/ui/incident.double-tap.e2e.ts --reporter=line; npx playwright test tests/sim/incidents.e2e.ts:53 --project=iphone-webkit --project=phone --repeat-each=3",
+      "proof_output": "9 passed (6.5m); 6 passed (9.1m)"
+    },
+    {
+      "text": "Probe with real touch input, added as a test: on every enabled response of two incidents (15 buttons, with Follow buttons drawn under the finger after the response), two page.touchscreen.tap calls in quick succession, with the panel redrawn between them, dispatch exactly one respondToIncident and act on no other control (no follow, at most the response's own rules or hiring opener). It passes on phone and iphone-webkit and is skipped on desktop, which has no touch. Finding: without the game's viewport meta, WebKit dropped the touch taps entirely (as a double-tap zoom), so the test page uses index.html's viewport line, as the game does.",
+      "proof_cmd": "npx playwright test tests/ui/incident.double-tap.e2e.ts:213 --project=iphone-webkit --project=phone --reporter=line",
+      "proof_output": "2 passed (3.8s); before the viewport meta was added, iphone-webkit had 15 cases with 0 or 2 dispatches"
+    },
+    {
+      "text": "Mechanical, unit and contract tiers are green with the change.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit",
+      "proof_output": "eslint and tsc clean; Test Files 135 passed (135); Tests 2029 passed | 3 expected fail (2032). The 3 expected fails are the it.fails pins on fixed-reserve holds in onboarding.pack.sweep.test.ts, the known limitation the owner accepted."
+    },
+    {
+      "text": "Full behavioural tier: everything passes except the phone landscape stick-walk test (touch.spec.ts:240), which the owner's guidance names as an existing timing flake from before this change. Re-run: it passes 9 of 10 times. Gameplay was not changed for it.",
+      "proof_cmd": "npm run test:e2e; npx playwright test tests/e2e/touch.spec.ts:240 --project=phone --repeat-each=5",
+      "proof_output": "447 passed, 62 skipped, 1 failed ([phone] touch.spec.ts:240 landscape: prompt still 'Drag to look around...' rather than 'Authorisation queue: tap it to open it.'). Re-run on phone with --repeat-each=5 over both orientations: 9 passed, 1 failed. Earlier full-project run of touch.spec.ts:240: 4 passed, 2 skipped."
+    }
+  ],
+  "files_changed": ["tests/ui/incident.double-tap.e2e.ts"],
+  "notes": "1) tests/e2e/touch.spec.ts:240 (phone, landscape stick walk) still fails about 1 run in 10 under SwiftShader, so a verify run can still go red on it. It is outside this task's touches, and the owner asked for no gameplay change, so it is left alone. It needs an owner decision: give walkUntil a longer budget or retries, or quarantine the test. 2) The incident tap guard drops any second tap within 500 ms and 24 px of a response tap, except on the same button. A player who deliberately taps a control that has just moved under their finger within half a second needs one more tap. This is by design (R21). 3) The known limitation stays as accepted: fixed-reserve holds are not folded (it.fails pins)."
+}

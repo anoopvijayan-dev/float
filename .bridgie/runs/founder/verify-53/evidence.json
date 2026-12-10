@@ -1,0 +1,101 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "Applications arrive at the open (src/sim/onboarding.ts startOnboardingDay, wired in src/sim/core.ts startDay) and show business type with risk category, months trading, website/stock check, director check, expected monthly volume and average ticket (src/ui/panels/applications.ts applicationRow). The player approves with a reserve picked from params.reserves.choices (core.ts approveApplication handler -> parseReserveSetting -> onboarding.ts approveApplication; merchant firstPaymentDay = day+1) or declines (declineApplication). Double tap: the panel makes each command once per key, and P8 is pinned in onboarding.test.ts 'applies a repeated command once'. Runner proof: behavioural-7.log lines 69/240/410 show tests/sim/onboarding.e2e.ts:27 passing on desktop (decline with the D key), phone and iphone-webkit (approve with Rolling 5%, merchant on the books), and onboarding.flagoff.e2e.ts:41 passing on all three. The unit tier (specified-5, 135 files passed) includes onboarding.test.ts, which checks that no payment arrives on the approval day and that they arrive from the next day.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-53/behavioural-7.log"
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "Backlog at each station: src/ui/desk.ts sets backlogs.applications from applicationsBacklogText. stationsBacklog/backlogTotal (src/ui/stations.ts) include applications, and the board (src/ui/panels/board.ts) counts pending applications. Work grows with merchants: dailyWorkload/beyondOnePerson/workloadText (src/ui/stations.ts) are shown on the merchants panel. onboarding.work.test.ts plays a game approving every application up to maxMerchants=8 and asserts that payments actually arriving go from under onePersonItemsPerDay (30) on day 1 to over it by days 13-15. That test is in the passing unit tier. onboarding.e2e.ts checks the workload text in the browser on all three profiles (passed).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-53/specified-5.log"
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "The underwriter role is open while onboarding is on (src/sim/staff/roles.ts roleOpen/stationOpen). The slate draws 2-3 candidates with skill, salary and capacity (hiring.ts drawSlate via roleOpen). The hire works APPLICATIONS_WORK (src/sim/staff/stations/applications.ts) at capacity by rules over the panel's signals (rules.ts STATION_SIGNALS.applications) and is paid on payday. With onboarding switched off, the role is closed and any existing underwriter moves to the authorisation queue (setOnboardingEnabled). Proof: onboarding.underwriter.test.ts (hire, seat, capacity, rules, mistakes, incidents) and hiring.test.ts in the passing unit tier; hiring.e2e.ts:29 passed on desktop, phone and iphone-webkit with 2-3 underwriter candidates (log lines 68/239/409).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-53/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-53/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/touch.spec.ts",
+      "line": 240,
+      "criterion": null,
+      "claim": "The runner's behavioural tier is red on one test: [phone] touch.spec.ts:240 (landscape stick walk); the prompt never reached 'Authorisation queue: tap it to open it.' The owner's guidance names this as a timing flake that predates the change (it failed in reviewer-31). It is outside T29's touches and does not prove or disprove R42/R44/R47. The escalation's blocker is fixed: incidents.e2e.ts:53, which contains the line-92 double tap, and the new incident.double-tap.e2e.ts tests passed on all three projects in this run.",
+      "repro": "npx playwright test tests/e2e/touch.spec.ts:240 --project=phone --repeat-each=10 (the producer saw 9 of 10 pass). Needs an owner decision: a longer walkUntil budget or retries, or quarantining the test.",
+      "disposition": null
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/incident.ts",
+      "line": 257,
+      "criterion": null,
+      "claim": "The double-tap guard intercepts only 'click' events, in the capture phase on document. A control that acts on pointerdown, pointerup or touchend (for example a 3D canvas tap or the stick) and moves under the finger after a response re-render would not be guarded. No current test shows a failure; this is a coverage note for R21, not a confirmed defect.",
+      "repro": "Read lines 257-271: only doc.addEventListener('click', ...) is guarded. A handler bound to pointerup on an element that ends up under the response button after re-render would still fire on the second tap.",
+      "disposition": null
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "R57 through compaction: who ran each settlement batch stays on record wherever the feed can still name it. The carried batch takes the `by` of the last batch it carries, and a folded batch a staff member ran that a kept record names (reserve hold, collateral assessment, chargeback recovery) stays as that batch with no lines, its totals carried (src/save/compact.ts foldBatches). The feed for a STAFFED day-40 game whose batches were all run by the analyst reads the same before and after compaction. This test failed before the fix with 'a settlement you ran' in place of 'Lowri Gallowfield ran'. Balances, idempotence and the save round trip are unchanged.",
+      "proof_cmd": "npx vitest run tests/save/compact.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  72 passed (72)"
+    },
+    {
+      "text": "R73 still holds with the extra kept batches: the worst case, an approve-everything run to day 181 with every batch run by a settlement analyst, saves under 0.85 x 512 KB (seeds 1 and 4, in compact.test.ts). The whole unit tier passes.",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  121 passed (121)\n      Tests  1812 passed (1812)"
+    },
+    {
+      "text": "R88 cause fix for rotation.spec.ts:239 [desktop, 2D desk storm]. Cause: when a viewport is too tall for the page to scroll the player's place back to the top (753x1103 in the storm), the scroll stops short. The place keeper in src/ui/layout.ts then re-recorded that clamped position as the new place, so the next viewport restored it one card higher. Fix: restore keeps the player's place (and only updates its size), and the scroll echo of the keeper's own scroll is not recorded as a new place. A new deterministic test ('a viewport too tall to scroll the place back...') failed on all 3 projects before the fix (scrollTop off by 40) and now passes. Before the fix the storm test failed 7 of 30 on desktop; after it, it passed 80 of 80.",
+      "proof_cmd": "npx playwright test tests/e2e/rotation.spec.ts:239 --project desktop --repeat-each 40",
+      "proof_output": "80 passed (2.9m)"
+    },
+    {
+      "text": "Cause fix for a test flake I found during the full e2e run: touch.spec.ts 'shows a stick that walks' [iphone-webkit] also fails on unchanged HEAD (2 of 32 in a clean /tmp worktree). It held the stick while polling the prompt with toHaveText's backoff (up to ~1 s), so in slow software-rendered WebKit the player walked through a station's reach between two polls (log: 'Disputes' then the free prompt). walkUntil now pushes in 120 ms pulses and reads the prompt with the stick released and the player still, so it cannot pass a zone between reads. Nothing is skipped, retried or loosened: the same prompts are required in the same order.",
+      "proof_cmd": "npx playwright test tests/e2e/touch.spec.ts -g \"shows a stick that walks\" --project iphone-webkit --project phone --repeat-each 12",
+      "proof_output": "48 passed (4.2m)"
+    },
+    {
+      "text": "Full behavioural tier passes after npm run build.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "61 skipped\n  413 passed (26.4m)\nexit=0"
+    },
+    {
+      "text": "Lint and typecheck are clean.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "> eslint .\n(no errors; tsc reported 0 errors)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "src/ui/layout.ts",
+    "tests/save/compact.test.ts",
+    "tests/e2e/rotation.spec.ts",
+    "tests/e2e/touch.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CCcQNNat.js",
+    "docs/play/assets/index-C3PSuQEg.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "src/save/compact.ts:183 — Folding settlement batches drops who ran them: the carried batch is marked by 'player' and other folded batches disappear, so after Continue the event feed says a settlement 'you ran' for batches a settlement analyst ran (R57).",
+      "disposition": "reproduced",
+      "evidence": "Reproduced by the new test 'keeps the feed naming who ran each batch a kept hold, release or top-up came from (R57)', which compares feedEntries before and after compactState with every batch run by the analyst. Before the fix: 'hold-48:released ... (a settlement you ran)' against 'Lowri Gallowfield ran'. Fixed in foldBatches. The carried batch keeps last.by. A folded non-player batch that any kept record names stays as {...batch, paymentIds: [], merchants: []}, with its lines carried, and is chosen from collectText over the compacted state outside the batches and ledger. Also new: 'keeps who ran a folded batch that a kept record names...' (exact stub shape; folds the unnamed staff batch and the named player batch; totals, idempotence, save round trip) and the revised 'carries batches forward as run by whoever ran the last of them' (both sides: last by staff, and last by player). The old test pinning by: 'player' encoded the bug and was replaced. Size checked by the R73 worst case with every batch analyst-run. All 72 tests in compact.test.ts pass."
+    },
+    {
+      "finding": "tests/e2e/rotation.spec.ts:264 — 2D desk resize storm [desktop] intermittently ends with the card above the focused one at the top (R88).",
+      "disposition": "reproduced",
+      "evidence": "Reproduced 7 of 30 on desktop. Logged scroll and resize events showed the restore at 753x1103 clamped at the page end (y=2556 against 2656 before), and the keeper re-recorded that clamped place. Fixed in src/ui/layout.ts createPlaceKeeper: restore no longer overwrites the place, and note() ignores the echo of the keeper's own scroll. A new deterministic regression test in rotation.spec.ts, 'a viewport too tall to scroll the place back to the top keeps the place...', failed 9 of 9 across desktop, phone and iphone-webkit before the fix and now passes. Storm test: 80 of 80 on desktop. All of rotation.spec.ts: 72 of 72 with --repeat-each 4. No skip, retry or loosened expectation."
+    }
+  ],
+  "notes": "Built output in docs/play changed because layout.ts changed (npm run build). I left no symlink or node_modules under .bridgie/: the baseline check used a temporary git worktree at /tmp/t27base, which has been removed. The touch.spec.ts fix is outside the listed touches, but the guidance asks for a reliable e2e tier, and that flake is pre-existing (it fails on unchanged HEAD). The desktop-3d.spec.ts keyboard walkUntil uses the same hold-and-poll pattern. It has not failed in my runs, so I left it alone; it could get the same pulse treatment if it ever flakes."
+}

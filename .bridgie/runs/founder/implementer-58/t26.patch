@@ -1,0 +1,1195 @@
+diff --git a/src/app/autosave.ts b/src/app/autosave.ts
+index 89bb1e5..94f4e72 100644
+--- a/src/app/autosave.ts
++++ b/src/app/autosave.ts
+@@ -16,7 +16,8 @@ export function playedMs(state: GameState, params: Params): number {
+   return (state.clock.day - 1) * params.clock.realMsPerBusinessDay + state.clock.msIntoDay;
+ }
+ 
+-export type SaveReason = 'day end' | 'hidden' | 'interval';
++/** Why a save is made; 'start' is the save made as play starts, which takes the save over for this tab (R72). */
++export type SaveReason = 'start' | 'day end' | 'hidden' | 'interval';
+ 
+ export interface Autosave {
+   /** Starts saving the store's game (when play starts or a game is continued). Does not save at once. */
+diff --git a/src/main.ts b/src/main.ts
+index 173f1c3..d80f547 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -22,6 +22,7 @@ import { createInitialState } from './sim/state.ts';
+ import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
+ import { BUILD_ID } from './save/serialise.ts';
+ import { createSaver } from './save/slots.ts';
++import { createTabSaver } from './save/tabs.ts';
+ import { exportCode, importCode } from './save/code.ts';
+ import { firstReviewOpen } from './sim/story.ts';
+ import { tutorialPaused } from './sim/tutorial.ts';
+@@ -33,6 +34,7 @@ import { createIncidentNotice } from './ui/incident.ts';
+ import { createPauseMenu } from './ui/menu.ts';
+ import { createReport } from './ui/report.ts';
+ import { createSaveCodePanel, createTitleSaveCode } from './ui/save-code.ts';
++import { createSaveWarning } from './ui/save-warning.ts';
+ import { browserDevice, recordHref, shareText } from './ui/share.ts';
+ import { createSwitchNotice, createTimeNotice } from './ui/notice.ts';
+ import { createTitle, notesHref } from './ui/title.ts';
+@@ -143,7 +145,16 @@ async function boot(app: HTMLElement): Promise<void> {
+   const found = loadGame(storage);
+   const saved = gameOf(found);
+   const saver = storage === null ? null : createSaver(storage, BUILD_ID, saved.kind === 'current' || saved.kind === 'backup' ? saved.position : null, saveKeysFor(found));
+-  const autosave = createAutosave(store, PARAMS, (state) => saver?.save(state) ?? false);
++  // Every save goes through the tab saver: storage that is missing or full leaves the game in memory
++  // with a warning and the save code (R71), and when the same save is open in two tabs only the one
++  // the player made active last saves (R72). Play starting, a continue or a loaded code claims it.
++  const tabSaver = createTabSaver(storage, saver, saveKeysFor(found));
++  const autosave = createAutosave(store, PARAMS, (state, reason) => (reason === 'start' ? tabSaver.claim(state) : tabSaver.save(state)));
++  // Saves the game in play at once, taking the save over for this tab.
++  const claimSave = () => {
++    autosave.start();
++    autosave.saveNow('start');
++  };
+   const saveNotice = createSaveNotice(document, PARAMS);
+   const gameOver = createGameOver(document, runEnd);
+   store.subscribe((state, events) => {
+@@ -269,6 +280,17 @@ async function boot(app: HTMLElement): Promise<void> {
+       },
+     }),
+   });
++  // The warning when the game is not being saved: storage is off or full (R71), or another tab took
++  // the save over (R72). It offers the save code, and in the second case to save this tab instead.
++  const saveWarning = createSaveWarning(document, {
++    openSaveCode: () => menu.showSaveCode(),
++    saveHere: () => claimSave(),
++  });
++  tabSaver.onChange((status) => saveWarning.update(status));
++  // Another tab saved the same game: this one stops saving and says so at once (R72).
++  window.addEventListener('storage', (event) => {
++    if (event.storageArea === storage) tabSaver.storageChanged(event.key, event.newValue);
++  });
+   // Another tab changed the record: follow it, so this tab's next change does not undo theirs.
+   window.addEventListener('storage', (event) => {
+     if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
+@@ -341,7 +363,8 @@ async function boot(app: HTMLElement): Promise<void> {
+   loadCode = (state) => {
+     runEnd.restart(state);
+     company.textContent = state.companyName;
+-    saver?.save(state);
++    // From the title screen, play() saves it as play starts.
++    if (playing) claimSave();
+     menu.close();
+   };
+ 
+@@ -354,7 +377,7 @@ async function boot(app: HTMLElement): Promise<void> {
+     // Shown as text only, never as markup.
+     company.textContent = store.state.companyName;
+     desk.update(store.state);
+-    app.replaceChildren(bar, switchNotice.element, saveNotice.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
++    app.replaceChildren(bar, switchNotice.element, saveNotice.element, saveWarning.element, tutorial.element, hirePrompt.element, incidentNotice.element, notice.element, gameOver.element, report.element, desk.element, overlaySlot, menu.element);
+     // The HUD shows the settlement cutoff from the first frame of play, so the one-time notice on
+     // compressed time comes with it (R15). Panels that later show a window or deadline call it too.
+     notice.deadlineShown();
+@@ -367,7 +390,7 @@ async function boot(app: HTMLElement): Promise<void> {
+       else menu.show();
+     });
+     playing = true;
+-    autosave.start();
++    claimSave();
+     syncView();
+     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
+     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
+@@ -382,10 +405,15 @@ async function boot(app: HTMLElement): Promise<void> {
+     notesHref: notes,
+     onStart: play,
+     onContinue: () => {
+-      if (saved.kind !== 'current' && saved.kind !== 'backup') return;
+-      runEnd.restart(saved.state);
++      // The save as it is now, not as the page found it: another tab may have saved the same game
++      // since this title screen opened, and continuing takes the save over (R72).
++      const now = loadGame(storage);
++      const latest = saveKeysFor(now).meta === saveKeysFor(found).meta ? gameOf(now) : saved;
++      const game = latest.kind === 'current' || latest.kind === 'backup' ? latest : saved;
++      if (game.kind !== 'current' && game.kind !== 'backup') return;
++      runEnd.restart(game.state);
+       void play('');
+-      if (saved.kind === 'backup') saveNotice.showBackup(saved.state);
++      if (game.kind === 'backup') saveNotice.showBackup(game.state);
+     },
+   });
+   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+diff --git a/src/save/slots.ts b/src/save/slots.ts
+index 9dfe75e..b764b24 100644
+--- a/src/save/slots.ts
++++ b/src/save/slots.ts
+@@ -10,7 +10,7 @@
+ // a separate set of keys for its own format, which the newer build never reads as its own.
+ 
+ import type { GameState } from '../sim/state.ts';
+-import { statedVersion } from './migrate.ts';
++import { readStoredSave, statedVersion } from './migrate.ts';
+ import { SAVE_VERSION, readHeader, serialiseSave } from './serialise.ts';
+ import { META_KEY, SLOT_KEYS, otherSlot, readKey, writeKey, type SaveStorage, type SlotName } from './storage.ts';
+ 
+@@ -125,13 +125,44 @@ export function freshPosition(storage: SaveStorage, keys: SaveKeys = MAIN_KEYS):
+   return { slot: a <= b ? 'b' : 'a', generation: Math.max(a, b, m) };
+ }
+ 
++/** What a save did: written, refused because a newer build's save is in the slots (R70), or refused by storage (R71). */
++export type SaveResult = 'saved' | 'newer' | 'failed';
++
+ export interface Saver {
+   /** Writes `state` as the new current save. Returns whether it was saved; on failure the last good save stays current. */
+   save(state: GameState): boolean;
++  /** As save, saying why a save was not written. */
++  write(state: GameState): SaveResult;
++  /**
++   * Writes `state` as the new current save, taking the slots over from whatever saved in them since
++   * (another tab, R72): where to write is read from storage now, one generation above every one
++   * stored, into the slot that does not hold the save the meta record points at, which stays as the backup.
++   */
++  claim(state: GameState): SaveResult;
+   /** Where the last good save is, or null before the first. */
+   readonly last: SavePosition | null;
+ }
+ 
++/**
++ * Where the slots stand now: the save the meta record points at, at a generation at or above every
++ * one stored; with no readable meta record, as freshPosition. When the save it points at cannot be
++ * read and the other one can (the backup a continue loaded, R68), the readable one, so the next save
++ * goes over the damaged slot and the good save stays as the backup.
++ */
++export function currentPosition(storage: SaveStorage, keys: SaveKeys = MAIN_KEYS): SavePosition {
++  const fresh = freshPosition(storage, keys);
++  const raw = readKey(storage, keys.meta);
++  const meta = raw.ok ? parseMeta(raw.value) : null;
++  if (meta === null) return fresh;
++  const readable = (slot: SlotName) => {
++    const r = readKey(storage, keys[slot]);
++    return r.ok && readStoredSave(r.value).ok;
++  };
++  const other = otherSlot(meta.current);
++  const slot = !readable(meta.current) && readable(other) ? other : meta.current;
++  return { slot, generation: fresh.generation };
++}
++
+ /**
+  * Saves into the slots. `from` is where the last good save is (the one loaded, current or backup):
+  * each save goes to the other slot, so a good save is never overwritten by the next one. With
+@@ -149,21 +180,27 @@ export function createSaver(storage: SaveStorage, build: string, from: SavePosit
+   // a save that fails after its slot write (a torn save) is retried into the same slot, never the
+   // other one: as after a good save, a save that did not complete touches only one slot.
+   let fresh: SavePosition | null = null;
++  const raw = (key: string) => {
++    const r = readKey(storage, key);
++    return r.ok ? r.value : null;
++  };
++  const writeFrom = (state: GameState, before: SavePosition): SaveResult => {
++    if (newerStated(raw(keys.a), raw(keys.b), raw(keys.meta), version) !== undefined) return 'newer';
++    const slot = otherSlot(before.slot);
++    const generation = before.generation + 1;
++    if (!writeKey(storage, keys[slot], serialiseSave(state, { build, generation }))) return 'failed';
++    const meta: SaveMeta = { version: META_VERSION, build, generation, current: slot, day: state.clock.day };
++    if (!writeKey(storage, keys.meta, JSON.stringify(meta))) return 'failed';
++    last = { slot, generation };
++    return 'saved';
++  };
++  const write = (state: GameState): SaveResult => writeFrom(state, last ?? (fresh ??= freshPosition(storage, keys)));
+   return {
+-    save(state) {
+-      const raw = (key: string) => {
+-        const r = readKey(storage, key);
+-        return r.ok ? r.value : null;
+-      };
+-      if (newerStated(raw(keys.a), raw(keys.b), raw(keys.meta), version) !== undefined) return false;
+-      const before = last ?? (fresh ??= freshPosition(storage, keys));
+-      const slot = otherSlot(before.slot);
+-      const generation = before.generation + 1;
+-      if (!writeKey(storage, keys[slot], serialiseSave(state, { build, generation }))) return false;
+-      const meta: SaveMeta = { version: META_VERSION, build, generation, current: slot, day: state.clock.day };
+-      if (!writeKey(storage, keys.meta, JSON.stringify(meta))) return false;
+-      last = { slot, generation };
+-      return true;
++    save: (state) => write(state) === 'saved',
++    write,
++    claim(state) {
++      fresh = currentPosition(storage, keys);
++      return writeFrom(state, fresh);
+     },
+     get last() {
+       return last;
+diff --git a/src/save/tabs.ts b/src/save/tabs.ts
+new file mode 100644
+index 0000000..ed161e9
+--- /dev/null
++++ b/src/save/tabs.ts
+@@ -0,0 +1,97 @@
++// Saving when storage fails, and when the same save is open in two tabs (R71, R72; design: Failure
++// modes). Every save goes through here.
++//
++// Storage that is missing, refuses or is full never stops play: the game goes on in memory, and the
++// status says saving is unavailable so the player can be told that progress will not survive
++// closing the page and offered the save code (R71). A later save that goes through clears it.
++//
++// Two tabs are kept apart by the generation counter in the meta record. A tab takes the save over
++// (claims it) when the player makes it the active one: starting or continuing a game, loading a save
++// code, or choosing to save this tab's game instead. A claim writes one generation above every one
++// stored. Every other save first reads the meta record: if its generation is not the one this tab
++// last wrote, another tab has claimed the save since, so this tab writes nothing more, says so, and
++// stays stopped until the player claims again (R72). The browser's storage event tells a tab at once
++// when another one writes the meta record, so it says so before its next save comes round.
++
++import type { GameState } from '../sim/state.ts';
++import { MAIN_KEYS, parseMeta, type SaveKeys, type Saver } from './slots.ts';
++import { readKey, type SaveStorage } from './storage.ts';
++
++/**
++ * Where saving stands in this tab:
++ * - `idle`: nothing claimed yet (the title screen);
++ * - `saving`: this tab is the one that saves;
++ * - `unavailable`: storage is missing, refused or full, so play is in memory only (R71);
++ * - `other-tab`: another tab claimed the save more recently, so this one has stopped saving (R72);
++ * - `newer`: a newer build's save appeared in the slots, which is never written over (R70).
++ */
++export type SaveStatus = 'idle' | 'saving' | 'unavailable' | 'other-tab' | 'newer';
++
++export interface TabSaver {
++  readonly status: SaveStatus;
++  /** Takes the save over for this tab and saves `state` (see the top of this file). Returns whether it was saved. */
++  claim(state: GameState): boolean;
++  /** Saves `state` if this tab still holds the save. Returns whether it was saved. */
++  save(state: GameState): boolean;
++  /** Call with each storage event from another tab; returns whether it stopped this tab saving. */
++  storageChanged(key: string | null, newValue: string | null): boolean;
++  /** Called whenever the status changes. */
++  onChange(listener: (status: SaveStatus) => void): void;
++}
++
++/**
++ * `saver` is null when the browser gives no storage at all. `keys` are the slots `saver` writes, so
++ * the meta record read is the one it points at.
++ */
++export function createTabSaver(storage: SaveStorage | null, saver: Saver | null, keys: SaveKeys = MAIN_KEYS): TabSaver {
++  let status: SaveStatus = 'idle';
++  const listeners: ((status: SaveStatus) => void)[] = [];
++  const set = (next: SaveStatus) => {
++    if (next === status) return;
++    status = next;
++    for (const listener of listeners) listener(next);
++  };
++  const after = (result: 'saved' | 'newer' | 'failed'): boolean => {
++    set(result === 'saved' ? 'saving' : result === 'newer' ? 'newer' : 'unavailable');
++    return result === 'saved';
++  };
++  // Whether the meta record still points at the save this tab last wrote. A record that is gone
++  // (site data cleared) or unreadable as a record is no other tab's claim; the saver writes past it.
++  const stillMine = (): boolean | null => {
++    if (storage === null || saver === null) return null;
++    const raw = readKey(storage, keys.meta);
++    if (!raw.ok) return null;
++    const meta = parseMeta(raw.value);
++    return meta === null || meta.generation === saver.last?.generation;
++  };
++  return {
++    get status() {
++      return status;
++    },
++    claim(state) {
++      if (saver === null) return after('failed');
++      return after(saver.claim(state));
++    },
++    save(state) {
++      if (status === 'idle') return this.claim(state);
++      if (status === 'other-tab' || status === 'newer') return false;
++      if (saver === null) return after('failed');
++      const mine = stillMine();
++      if (mine === false) {
++        set('other-tab');
++        return false;
++      }
++      return after(saver.write(state));
++    },
++    storageChanged(key, newValue) {
++      if (key !== keys.meta || status !== 'saving' || saver === null) return false;
++      const meta = parseMeta(newValue);
++      if (meta === null || meta.generation === saver.last?.generation) return false;
++      set('other-tab');
++      return true;
++    },
++    onChange(listener) {
++      listeners.push(listener);
++    },
++  };
++}
+diff --git a/src/style.css b/src/style.css
+index 9268722..b059ac9 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -83,7 +83,7 @@ output { color: var(--amber); }
+ a { color: var(--amber); }
+ .notes-link { margin: 16px 0 0; }
+ .notes-link a, .notice a { display: inline-flex; align-items: center; min-height: 44px; }
+-.notice, .switch-notice, .save-notice, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice {
++.notice, .switch-notice, .save-notice, .save-warning, .unreadable-save, .newer-save, .tutorial, .hire-prompt, .incident-notice {
+   margin: 0 0 16px;
+   padding: 12px 16px;
+   background: #151a21;
+@@ -91,10 +91,10 @@ a { color: var(--amber); }
+   border-left: 4px solid var(--amber);
+   border-radius: 8px;
+ }
+-.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden] { display: none; }
+-.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .save-notice h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
+-.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .save-notice p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
+-.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .save-notice .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
++.notice[hidden], .switch-notice[hidden], .tutorial[hidden], .hire-prompt[hidden], .incident-notice[hidden], .save-notice[hidden], .save-warning[hidden] { display: none; }
++.notice h2, .switch-notice h2, .tutorial h2, .hire-prompt h2, .incident-notice h2, .save-notice h2, .save-warning h2, .unreadable-save h2, .newer-save h2 { margin: 0 0 8px; font-size: 18px; }
++.notice p, .switch-notice p, .tutorial p, .hire-prompt p, .incident-notice p, .save-notice p, .save-warning p, .unreadable-save p, .newer-save p { margin: 0; color: var(--text); }
++.notice .actions, .switch-notice .actions, .tutorial .actions, .hire-prompt .actions, .incident-notice .actions, .save-notice .actions, .save-warning .actions, .unreadable-save .actions { align-items: center; margin-top: 12px; }
+ .tutorial .kicker { margin: 0 0 4px; color: var(--muted); }
+ 
+ /* Station panels (R8): body text at least 16 CSS px on a phone. */
+diff --git a/src/ui/menu.ts b/src/ui/menu.ts
+index 68fd33a..fa18311 100644
+--- a/src/ui/menu.ts
++++ b/src/ui/menu.ts
+@@ -32,6 +32,8 @@ export interface PauseMenu {
+   readonly element: HTMLDialogElement;
+   readonly open: boolean;
+   show(): void;
++  /** Opens the menu straight at the save code view (the save warning's offer, R71, R72). */
++  showSaveCode(): void;
+   close(): void;
+ }
+ 
+@@ -121,6 +123,10 @@ export function createPauseMenu(doc: Document, options: PauseMenuOptions): Pause
+       options.onOpen();
+       showMenu();
+     },
++    showSaveCode() {
++      this.show();
++      showSaveCode();
++    },
+     close,
+   };
+ }
+diff --git a/src/ui/save-warning.ts b/src/ui/save-warning.ts
+new file mode 100644
+index 0000000..f5ea7fc
+--- /dev/null
++++ b/src/ui/save-warning.ts
+@@ -0,0 +1,80 @@
++// The warning in play when the game is not being saved (R71, R72). When browser storage is missing or
++// full, it says the game goes on but progress will not survive closing the page, and offers the save
++// code. When another tab has taken the save over, it says this tab has stopped saving, offers the
++// save code, and lets the player make this tab the one that saves instead. A polite, non-modal note,
++// as the backup notice: it never stops the game. Shown as text only.
++
++import type { SaveStatus } from '../save/tabs.ts';
++
++export const UNAVAILABLE_HEADING = 'Your progress is not being saved';
++export const UNAVAILABLE_TEXT =
++  'This browser is not letting the game save: its storage is turned off or full. You can keep playing, but progress will not survive closing this page. Copy a save code to keep it.';
++export const OTHER_TAB_HEADING = 'This game is saving in another tab';
++export const OTHER_TAB_TEXT =
++  'The same saved game is open in another tab, which was used more recently, so only that tab saves. This tab has stopped saving: progress here will not survive closing this page unless you copy a save code or save this tab instead.';
++export const SAVE_CODE_ACTION = 'Get a save code';
++export const SAVE_HERE_ACTION = 'Save this tab instead';
++export const DISMISS_ACTION = 'Got it';
++
++export interface SaveWarningOptions {
++  /** Opens the save code view (the pause menu's). */
++  readonly openSaveCode: () => void;
++  /** Makes this tab the one that saves again (R72). */
++  readonly saveHere: () => void;
++}
++
++export interface SaveWarning {
++  readonly element: HTMLElement;
++  /** Follows the saving status: shown for `unavailable` and `other-tab`, hidden otherwise. */
++  update(status: SaveStatus): void;
++}
++
++function button(doc: Document, label: string, onClick: () => void): HTMLButtonElement {
++  const b = doc.createElement('button');
++  b.type = 'button';
++  b.textContent = label;
++  b.addEventListener('click', onClick);
++  return b;
++}
++
++export function createSaveWarning(doc: Document, options: SaveWarningOptions): SaveWarning {
++  const element = doc.createElement('aside');
++  element.className = 'save-warning';
++  element.hidden = true;
++  element.setAttribute('role', 'status');
++  element.setAttribute('aria-labelledby', 'save-warning-heading');
++  const heading = doc.createElement('h2');
++  heading.id = 'save-warning-heading';
++  const body = doc.createElement('p');
++  const saveHere = button(doc, SAVE_HERE_ACTION, () => options.saveHere());
++  const actions = doc.createElement('div');
++  actions.className = 'actions';
++  actions.append(
++    button(doc, SAVE_CODE_ACTION, () => options.openSaveCode()),
++    saveHere,
++    button(doc, DISMISS_ACTION, () => {
++      element.hidden = true;
++    }),
++  );
++  element.append(heading, body, actions);
++  // The status last shown: a dismissed warning comes back only when the reason changes, not at every
++  // failed save.
++  let shown: SaveStatus = 'idle';
++  return {
++    element,
++    update(status) {
++      if (status !== 'unavailable' && status !== 'other-tab') {
++        element.hidden = true;
++        shown = status;
++        return;
++      }
++      if (status === shown) return;
++      shown = status;
++      const otherTab = status === 'other-tab';
++      heading.textContent = otherTab ? OTHER_TAB_HEADING : UNAVAILABLE_HEADING;
++      body.textContent = otherTab ? OTHER_TAB_TEXT : UNAVAILABLE_TEXT;
++      saveHere.hidden = !otherTab;
++      element.hidden = false;
++    },
++  };
++}
+diff --git a/tests/e2e/tabs.spec.ts b/tests/e2e/tabs.spec.ts
+new file mode 100644
+index 0000000..c10e220
+--- /dev/null
++++ b/tests/e2e/tabs.spec.ts
+@@ -0,0 +1,179 @@
++// Storage unavailable or full (R71) and the same save open in two tabs (R72), in a real browser.
++// Two pages in one browser context share its storage and see each other's storage events, as two
++// tabs do. Driven through roles and labels in the 2D desk, as the other save tests are.
++import { expect, test, type BrowserContext, type Page } from '@playwright/test';
++import { PARAMS } from '../../src/params/params.ts';
++import { exportCode } from '../../src/save/code.ts';
++import { createInitialState } from '../../src/sim/state.ts';
++import { hudValue } from '../app/hud-locator.ts';
++import { skipTutorial } from '../app/tutorial-skip.ts';
++
++const PREVIEW = '/off/play/';
++const SETTINGS = JSON.stringify({ version: 1, desk2d: true, reducedMotion: false, fov: 75, quality: 'auto', sound: false });
++const OTHER_TAB = 'This game is saving in another tab';
++const UNAVAILABLE = 'Your progress is not being saved';
++
++function watchErrors(page: Page): string[] {
++  const errors: string[] = [];
++  page.on('pageerror', (e) => errors.push(e.message));
++  page.on('console', (m) => {
++    if (m.type() === 'error') errors.push(m.text());
++  });
++  return errors;
++}
++
++/** A tab in `context`, on the title screen, with the 2D desk on. `fresh` clears what is saved first. */
++async function openTab(context: BrowserContext, fresh = false): Promise<Page> {
++  const page = await context.newPage();
++  await page.goto(PREVIEW);
++  if (fresh) {
++    await page.evaluate((settings) => {
++      localStorage.clear();
++      localStorage.setItem('float.founder.settings', settings);
++    }, SETTINGS);
++    await page.reload();
++  }
++  return page;
++}
++
++async function startNew(page: Page, name: string) {
++  await page.getByLabel('Company name (optional)').fill(name);
++  await page.getByRole('button', { name: 'Start' }).click();
++  await skipTutorial(page);
++}
++
++const company = (page: Page) => page.locator('header.bar .company');
++const warning = (page: Page) => page.locator('.save-warning');
++const code = (name: string, seed: number) => exportCode({ ...createInitialState(seed, PARAMS), companyName: name });
++
++/** What the next visit would continue, read from a new tab's title screen. */
++async function nextVisit(context: BrowserContext): Promise<string> {
++  const page = await openTab(context);
++  const text = (await page.locator('.continue-detail').textContent()) ?? '';
++  await page.close();
++  return text;
++}
++
++test('the tab used last is the one that saves; the other says so at once and stops saving (R72)', async ({ context }) => {
++  const a = await openTab(context, true);
++  const errorsA = watchErrors(a);
++  await startNew(a, 'Tab A');
++  await expect(warning(a)).toBeHidden();
++  // Play starting saved the game at once.
++  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
++
++  const b = await openTab(context);
++  const errorsB = watchErrors(b);
++  await b.getByText('Have a save code? Load it').click();
++  await b.getByLabel('Paste a save code').fill(await code('Code Co', 31));
++  await b.getByRole('button', { name: 'Load save code' }).click();
++  await expect(company(b)).toHaveText('Code Co');
++
++  // Tab A hears of it from the storage event, before its own next save comes round.
++  await expect(a.getByRole('heading', { name: OTHER_TAB })).toBeVisible();
++  await expect(a.getByText('This tab has stopped saving')).toBeVisible();
++  await expect(b.getByRole('heading', { name: OTHER_TAB })).toHaveCount(0);
++  const before = await a.evaluate(() => [localStorage.getItem('float.founder.save.meta'), localStorage.getItem('float.founder.save.a'), localStorage.getItem('float.founder.save.b')]);
++  // Tab A is hidden and would save: it writes nothing.
++  await a.evaluate(() => window.dispatchEvent(new Event('pagehide')));
++  const after = await a.evaluate(() => [localStorage.getItem('float.founder.save.meta'), localStorage.getItem('float.founder.save.a'), localStorage.getItem('float.founder.save.b')]);
++  expect(after).toEqual(before);
++  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Code Co, /);
++
++  // The player makes tab A the one that saves again; now tab B says so.
++  await a.getByRole('button', { name: 'Save this tab instead' }).click();
++  await expect(a.getByRole('heading', { name: OTHER_TAB })).toBeHidden();
++  await expect(b.getByRole('heading', { name: OTHER_TAB })).toBeVisible();
++  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
++  await b.evaluate(() => window.dispatchEvent(new Event('pagehide')));
++  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Tab A, /);
++
++  // The stopped tab still offers the save code.
++  await b.getByRole('button', { name: 'Get a save code' }).click();
++  await expect(b.getByRole('textbox', { name: 'Your save code' })).toHaveValue(/^FOUNDER-SAVE-1\./);
++  expect([...errorsA, ...errorsB]).toEqual([]);
++});
++
++test('Continue in a tab opened earlier picks up the save as it is now, not as the title screen found it (R72)', async ({ context }) => {
++  const a = await openTab(context, true);
++  await startNew(a, 'First Co');
++  // Tab B's title screen opens on First Co's save.
++  const b = await openTab(context);
++  await expect(b.locator('.continue-detail')).toHaveText(/First Co/);
++  // Meanwhile tab A loads another game, which it saves at once.
++  await a.getByRole('button', { name: 'Pause' }).click();
++  await a.getByRole('button', { name: 'Save code' }).click();
++  await a.getByLabel('Paste a save code').fill(await code('Later Co', 44));
++  await a.getByRole('button', { name: 'Load save code' }).click();
++  await expect(company(a)).toHaveText('Later Co');
++  expect(await nextVisit(context)).toMatch(/^Saved in this browser: Later Co, /);
++
++  await b.getByRole('button', { name: 'Continue' }).click();
++  await expect(company(b)).toHaveText('Later Co');
++  await expect(a.getByRole('heading', { name: OTHER_TAB })).toBeVisible();
++});
++
++test('storage that refuses saves: play goes on, the warning says progress will not survive closing the page, and offers the save code (R71)', async ({ context }) => {
++  const page = await openTab(context, true);
++  const errors = watchErrors(page);
++  // Settings are kept; every write of a save is refused, as a full quota does.
++  await page.addInitScript(() => {
++    const setItem = Storage.prototype.setItem;
++    Storage.prototype.setItem = function (key: string, value: string) {
++      if (key.startsWith('float.founder.save')) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
++      return setItem.call(this, key, value);
++    };
++  });
++  await page.reload();
++  await startNew(page, 'Full Co');
++  await expect(page.getByRole('heading', { name: UNAVAILABLE })).toBeVisible();
++  await expect(page.getByText('progress will not survive closing this page')).toBeVisible();
++  await expect(page.getByRole('button', { name: 'Save this tab instead' })).toBeHidden();
++  // The game is playable in memory: time runs and a station still works.
++  await expect(page.locator('header.bar .company')).toHaveText('Full Co');
++  const time = hudValue(page, 'Time');
++  const first = await time.textContent();
++  await expect.poll(async () => time.textContent(), { timeout: 10_000 }).not.toBe(first);
++  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
++  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('float.founder.save')))).toEqual([]);
++
++  // The offer: the save code, which carries the game somewhere it can be kept.
++  await page.getByRole('button', { name: 'Get a save code' }).click();
++  await expect(page.getByRole('textbox', { name: 'Your save code' })).toHaveValue(/^FOUNDER-SAVE-1\./);
++  await page.getByRole('button', { name: 'Back' }).click();
++  await page.getByRole('button', { name: 'Resume' }).click();
++
++  // Dismissed, it does not come back at every failed save.
++  await warning(page).getByRole('button', { name: 'Got it' }).click();
++  await expect(page.getByRole('heading', { name: UNAVAILABLE })).toBeHidden();
++  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
++  await expect(page.getByRole('heading', { name: UNAVAILABLE })).toBeHidden();
++  expect(errors).toEqual([]);
++});
++
++test('no storage at all (localStorage throws): the game starts and plays in memory with the warning (R71)', async ({ context }) => {
++  const page = await context.newPage();
++  const errors = watchErrors(page);
++  await page.addInitScript(() => {
++    Object.defineProperty(window, 'localStorage', {
++      configurable: true,
++      get() {
++        throw new DOMException('The operation is insecure.', 'SecurityError');
++      },
++    });
++    // No WebGL2 either, so the game opens on the 2D desk without its settings record.
++    const getContext = HTMLCanvasElement.prototype.getContext;
++    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
++      if (id === 'webgl2') return null;
++      return (getContext as (...a: unknown[]) => unknown).call(this, id, ...rest);
++    } as typeof getContext;
++  });
++  await page.goto(PREVIEW);
++  await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
++  await startNew(page, 'Private Co');
++  await expect(page.getByRole('heading', { name: UNAVAILABLE })).toBeVisible();
++  await expect(page.locator('header.bar .company')).toHaveText('Private Co');
++  await page.getByRole('button', { name: 'Get a save code' }).click();
++  await expect(page.getByRole('textbox', { name: 'Your save code' })).toHaveValue(/^FOUNDER-SAVE-1\./);
++  expect(errors).toEqual([]);
++});
+diff --git a/tests/save/code.twotab.e2e.ts b/tests/save/code.twotab.e2e.ts
+index 9550cd7..fadb7cf 100644
+--- a/tests/save/code.twotab.e2e.ts
++++ b/tests/save/code.twotab.e2e.ts
+@@ -1,15 +1,15 @@
+ // Two tabs and a save code (R66, R72): found by the T24 hardening run. Tab B loads a save code and
+ // saves it (generation 2, slot b); tab A, still playing its own game, then saves on pagehide into
+ // slot b under the same generation, so the next visit continues tab A's game and the loaded one is
+-// gone without a word. Two-tab coordination by the generation counter is T26's; this test states
+-// what R72 asks for (the latest active tab's game is the one kept) and is marked fixme until then.
++// gone without a word. T26's two-tab coordination by the generation counter fixes it: loading the
++// code claims the save for tab B, and tab A, no longer the latest active tab, stops saving (R72).
+ import { expect, test } from '@playwright/test';
+ import { PARAMS } from '../../src/params/params.ts';
+ import { exportCode } from '../../src/save/code.ts';
+ import { createInitialState } from '../../src/sim/state.ts';
+ import { skipTutorial } from '../app/tutorial-skip.ts';
+ 
+-test.fixme('a code loaded in one tab is not overwritten by another tab still playing (R72, T26)', async ({ context }) => {
++test('a code loaded in one tab is not overwritten by another tab still playing (R72, T26)', async ({ context }) => {
+   const a = await context.newPage();
+   await a.goto('/off/play/');
+   await a.evaluate(() => {
+diff --git a/tests/save/core.e2e.ts b/tests/save/core.e2e.ts
+index 06e7bd9..35277e8 100644
+--- a/tests/save/core.e2e.ts
++++ b/tests/save/core.e2e.ts
+@@ -49,11 +49,12 @@ test('the game saves when the page is hidden, and the next visit continues where
+   await page.getByRole('button', { name: 'Start' }).click();
+   await skipTutorial(page);
+   await expect(time(page)).toHaveText(/^Day 1 · 09:(0[5-9]|1\d)$/, { timeout: 10_000 });
+-  expect(await storedMeta(page)).toBeNull();
++  // Play starting saved the game, taking the save for this tab (R72).
++  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
+ 
+   await setHidden(page, true);
+   const saved = (await time(page).textContent()) as string;
+-  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
++  expect(await storedMeta(page)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
+ 
+   await page.reload();
+   await expect(page.getByText(`Saved in this browser: Acme Pay, ${saved}`)).toBeVisible();
+@@ -93,12 +94,13 @@ test('a current save that cannot be read loads the backup from the save before,
+   const first = ((await detail.textContent()) as string).slice(-14);
+   await page.getByRole('button', { name: 'Continue' }).click();
+   await expect(time(page)).not.toHaveText(first, { timeout: 10_000 });
+-  // And again: the second save, in the other slot; the first is now the backup.
++  // And again: the second save, in the other slot; the first is now the backup. (Play starting and
++  // the continue each saved too, taking the save for this tab (R72): generations 1 and 3.)
+   await page.reload();
+   const second = ((await detail.textContent()) as string).slice(-14);
+   expect(second).not.toBe(first);
+   const meta = await storedMeta(page);
+-  expect(meta).toMatchObject({ version: 1, generation: 2, day: 1 });
++  expect(meta).toMatchObject({ version: 1, generation: 4, day: 1 });
+   const current = meta.current as 'a' | 'b';
+   const backup = current === 'a' ? 'b' : 'a';
+   // Damage the current save, as a torn write would, while no game is playing.
+@@ -106,6 +108,7 @@ test('a current save that cannot be read loads the backup from the save before,
+ 
+   await page.reload();
+   await expect(page.getByText(`Saved in this browser: ${first}`)).toBeVisible();
++  const good = await page.evaluate((k) => localStorage.getItem(k), SLOT[backup]);
+   await page.getByRole('button', { name: 'Continue' }).click();
+   const notice = page.getByRole('status').filter({ has: page.getByRole('heading', { name: 'Loaded your backup save' }) });
+   await expect(notice).toBeVisible();
+@@ -113,10 +116,8 @@ test('a current save that cannot be read loads the backup from the save before,
+   await expect(time(page)).toHaveText(new RegExp(`^${first.slice(0, -2)}|^Day 1 · `));
+   await notice.getByRole('button', { name: 'Got it' }).click();
+   await expect(notice).toBeHidden();
+-  // The next save goes into the damaged slot, keeping the good one as the backup.
+-  const good = await page.evaluate((k) => localStorage.getItem(k), SLOT[backup]);
+-  await setHidden(page, true);
+-  expect(await storedMeta(page)).toMatchObject({ generation: 2, current });
++  // The continue's save went into the damaged slot, keeping the good one as the backup.
++  expect(await storedMeta(page)).toMatchObject({ generation: 5, current });
+   expect(await page.evaluate((k) => localStorage.getItem(k), SLOT[backup])).toBe(good);
+   expect(errors).toEqual([]);
+ });
+diff --git a/tests/save/migrate.e2e.ts b/tests/save/migrate.e2e.ts
+index 170b602..9544727 100644
+--- a/tests/save/migrate.e2e.ts
++++ b/tests/save/migrate.e2e.ts
+@@ -64,7 +64,8 @@ test('a save from a newer version is left untouched, said so, and a new game is
+   await setHidden(page, true);
+   const afterSave = await stored(page);
+   for (const key of Object.values(MAIN)) expect(afterSave[key]).toBe(newer[key]);
+-  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 1, current: 'a', day: 1 });
++  // Play starting saved (generation 1, R72), then hiding the page (generation 2).
++  expect(JSON.parse(afterSave[SEPARATE.meta] as string)).toMatchObject({ version: 1, generation: 2, current: 'b', day: 1 });
+   expect(afterSave[SEPARATE.a]).toMatch(/^\{"format":"float\.founder\.save","version":1,/);
+ 
+   // The next visit says so again, and continues the game saved separately.
+@@ -76,7 +77,10 @@ test('a save from a newer version is left untouched, said so, and a new game is
+   await setHidden(page, true);
+   const afterSecond = await stored(page);
+   for (const key of Object.values(MAIN)) expect(afterSecond[key]).toBe(newer[key]);
+-  expect(JSON.parse(afterSecond[SEPARATE.meta] as string)).toMatchObject({ generation: 2, current: 'b' });
++  // The continue saved (generation 3, slot a, R72); hiding the page saves again (4, slot b) only if
++  // a frame of play ran in between, since an unchanged game is not written twice.
++  const second = JSON.parse(afterSecond[SEPARATE.meta] as string);
++  expect([{ generation: 3, current: 'a' }, { generation: 4, current: 'b' }]).toContainEqual({ generation: second.generation, current: second.current });
+   expect(errors).toEqual([]);
+ });
+ 
+diff --git a/tests/save/storage.tabs.test.ts b/tests/save/storage.tabs.test.ts
+new file mode 100644
+index 0000000..63b9570
+--- /dev/null
++++ b/tests/save/storage.tabs.test.ts
+@@ -0,0 +1,259 @@
++// Two tabs on one save (R72): only the tab the player made active last saves. Each tab here is a
++// saver and a tab saver over one shared storage, as two tabs share the browser's. A claim (play
++// starting, a continue, a loaded code, "save this tab instead") writes one generation above every one
++// stored; any other save first checks that the meta record still points at this tab's last save,
++// and a tab that finds another's there stops saving and says so.
++import { describe, expect, it } from 'vitest';
++import { PARAMS } from '../../src/params/params.ts';
++import { loadGame } from '../../src/save/load.ts';
++import { SAVE_VERSION, readHeader, serialiseSave } from '../../src/save/serialise.ts';
++import { MAIN_KEYS, createSaver, currentPosition, separateKeys } from '../../src/save/slots.ts';
++import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
++import { createTabSaver, type SaveStatus } from '../../src/save/tabs.ts';
++import { tick } from '../../src/sim/core.ts';
++import { createInitialState, type GameState } from '../../src/sim/state.ts';
++import { MemoryStorage } from './memory-storage.ts';
++
++const BUILD = 'test-build';
++const DAY = PARAMS.clock.realMsPerBusinessDay;
++const start = createInitialState(21, PARAMS);
++const at = (days: number, ms = 0): GameState => tick(start, days * DAY + ms, PARAMS).state;
++const named = (name: string, days = 0): GameState => ({ ...at(days), companyName: name });
++
++/** A save as a newer build would write it (R70). */
++const newerSave = (raw: string) => raw.replace(`"version":${SAVE_VERSION},`, `"version":${SAVE_VERSION + 1},`);
++const meta = (s: MemoryStorage) => JSON.parse(s.items.get(META_KEY) ?? 'null');
++const slotGen = (s: MemoryStorage, slot: 'a' | 'b') => readHeader(s.items.get(SLOT_KEYS[slot]) ?? null)?.generation ?? null;
++
++function tab(s: MemoryStorage) {
++  const found = loadGame(s);
++  const saver = createSaver(s, BUILD, found.kind === 'current' || found.kind === 'backup' ? found.position : null);
++  const tabSaver = createTabSaver(s, saver);
++  const seen: SaveStatus[] = [];
++  tabSaver.onChange((status) => seen.push(status));
++  return { saver, tabSaver, seen };
++}
++
++const continued = (s: MemoryStorage) => {
++  const found = loadGame(s);
++  return found.kind === 'current' ? found.state.companyName : null;
++};
++
++describe('currentPosition', () => {
++  it('is the slot the meta record points at, at the highest generation stored', () => {
++    const s = new MemoryStorage();
++    expect(currentPosition(s)).toEqual({ slot: 'b', generation: 0 });
++    s.items.set(SLOT_KEYS.a, serialiseSave(start, { build: BUILD, generation: 7 }));
++    s.items.set(SLOT_KEYS.b, serialiseSave(start, { build: BUILD, generation: 8 }));
++    s.items.set(META_KEY, JSON.stringify({ version: 1, build: BUILD, generation: 7, current: 'a', day: 1 }));
++    // A save torn after its slot write (b, generation 8): the meta record still says a.
++    expect(currentPosition(s)).toEqual({ slot: 'a', generation: 8 });
++    s.items.set(META_KEY, JSON.stringify({ version: 1, build: BUILD, generation: 9, current: 'b', day: 1 }));
++    expect(currentPosition(s)).toEqual({ slot: 'b', generation: 9 });
++    // No readable meta record: as freshPosition.
++    s.items.set(META_KEY, 'not a record');
++    expect(currentPosition(s)).toEqual({ slot: 'b', generation: 8 });
++  });
++
++  it('when the save the meta record points at cannot be read and the other can, is the readable one, so a claim keeps it as the backup (R68)', () => {
++    const s = new MemoryStorage();
++    s.items.set(SLOT_KEYS.a, serialiseSave(start, { build: BUILD, generation: 3 }));
++    s.items.set(SLOT_KEYS.b, serialiseSave(start, { build: BUILD, generation: 4 }).slice(0, -20));
++    s.items.set(META_KEY, JSON.stringify({ version: 1, build: BUILD, generation: 4, current: 'b', day: 1 }));
++    expect(currentPosition(s)).toEqual({ slot: 'a', generation: 4 });
++    const good = s.items.get(SLOT_KEYS.a);
++    expect(createSaver(s, BUILD, { slot: 'a', generation: 3 }).claim(named('Backup'))).toBe('saved');
++    expect(s.items.get(SLOT_KEYS.a)).toBe(good);
++    expect(meta(s)).toMatchObject({ generation: 5, current: 'b' });
++    expect(continued(s)).toBe('Backup');
++    // Neither readable: the slot the record points at, as before.
++    s.items.set(SLOT_KEYS.a, 'damaged');
++    s.items.set(SLOT_KEYS.b, 'damaged');
++    expect(currentPosition(s)).toEqual({ slot: 'b', generation: 5 });
++  });
++});
++
++describe('Saver.claim', () => {
++  it('writes above every stored generation into the slot the meta record does not point at, whatever this saver last wrote', () => {
++    const s = new MemoryStorage();
++    const a = createSaver(s, BUILD, null);
++    const b = createSaver(s, BUILD, null);
++    expect(a.claim(named('A'))).toBe('saved');
++    expect(meta(s)).toMatchObject({ generation: 1, current: 'a' });
++    expect(b.claim(named('B'))).toBe('saved');
++    expect(meta(s)).toMatchObject({ generation: 2, current: 'b' });
++    expect(b.last).toEqual({ slot: 'b', generation: 2 });
++    // A's own position is behind; a claim does not use it.
++    expect(a.claim(named('A2'))).toBe('saved');
++    expect(meta(s)).toMatchObject({ generation: 3, current: 'a' });
++    expect(slotGen(s, 'b')).toBe(2);
++    expect(a.write(named('A3'))).toBe('saved');
++    expect(meta(s)).toMatchObject({ generation: 4, current: 'b' });
++  });
++
++  it('says why a save was not written: storage refused, or a newer build saved there', () => {
++    const s = new MemoryStorage();
++    const saver = createSaver(s, BUILD, null);
++    s.writesLeft = 0;
++    expect(saver.claim(at(0))).toBe('failed');
++    expect(saver.write(at(0))).toBe('failed');
++    s.writesLeft = null;
++    s.items.set(SLOT_KEYS.b, newerSave(serialiseSave(start, { build: BUILD, generation: 1 })));
++    expect(saver.write(at(0))).toBe('newer');
++    expect(saver.claim(at(0))).toBe('newer');
++    expect(s.writes).toEqual([]);
++  });
++});
++
++describe('createTabSaver: two tabs (R72)', () => {
++  it('the tab that claimed last is the only one that saves; the other stops, says so once, and writes nothing more', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    expect(a.tabSaver.status).toBe('idle');
++    expect(a.tabSaver.claim(named('Tab A'))).toBe(true);
++    expect(a.tabSaver.status).toBe('saving');
++    expect(a.tabSaver.save(named('Tab A', 1))).toBe(true);
++    expect(meta(s)).toMatchObject({ generation: 2 });
++
++    const b = tab(s);
++    expect(b.tabSaver.claim(named('Code Co'))).toBe(true);
++    expect(meta(s)).toMatchObject({ generation: 3 });
++
++    const writes = s.writes.length;
++    expect(a.tabSaver.save(named('Tab A', 2))).toBe(false);
++    expect(a.tabSaver.status).toBe('other-tab');
++    expect(a.seen).toEqual(['saving', 'other-tab']);
++    // Stopped: later saves write nothing, and the status is not raised again.
++    expect(a.tabSaver.save(named('Tab A', 3))).toBe(false);
++    expect(a.seen).toEqual(['saving', 'other-tab']);
++    expect(s.writes.length).toBe(writes);
++    expect(continued(s)).toBe('Code Co');
++
++    // B goes on saving.
++    expect(b.tabSaver.save(named('Code Co', 1))).toBe(true);
++    expect(meta(s)).toMatchObject({ generation: 4 });
++    expect(b.tabSaver.status).toBe('saving');
++  });
++
++  it('a stopped tab saves again only when the player claims it, and then the other tab stops', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    const b = tab(s);
++    a.tabSaver.claim(named('A'));
++    b.tabSaver.claim(named('B'));
++    expect(a.tabSaver.save(named('A', 1))).toBe(false);
++    expect(a.tabSaver.claim(named('A', 1))).toBe(true);
++    expect(a.tabSaver.status).toBe('saving');
++    expect(a.seen).toEqual(['saving', 'other-tab', 'saving']);
++    expect(continued(s)).toBe('A');
++    expect(b.tabSaver.save(named('B', 1))).toBe(false);
++    expect(b.tabSaver.status).toBe('other-tab');
++    // B's last save is kept as the backup, untouched by A's claim.
++    expect(meta(s)).toMatchObject({ generation: 3, current: 'a' });
++    expect(slotGen(s, 'b')).toBe(2);
++  });
++
++  it('a save with no claim yet is a claim', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    const b = tab(s);
++    a.tabSaver.claim(named('A'));
++    expect(b.tabSaver.save(named('B'))).toBe(true);
++    expect(b.tabSaver.status).toBe('saving');
++    expect(meta(s)).toMatchObject({ generation: 2 });
++  });
++
++  it('one tab alone saves at every save, alternating slots as before', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    a.tabSaver.claim(at(0));
++    for (let day = 1; day <= 5; day++) expect(a.tabSaver.save(at(day))).toBe(true);
++    expect(meta(s)).toMatchObject({ generation: 6, current: 'b', day: 6 });
++    expect(slotGen(s, 'a')).toBe(5);
++    expect(a.seen).toEqual(['saving']);
++  });
++
++  it('another tab saving is seen at once through the storage event, for the meta record only', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    const b = tab(s);
++    a.tabSaver.claim(named('A'));
++    // A's own write, an unrelated key and a cleared storage are not another tab's claim.
++    expect(a.tabSaver.storageChanged(META_KEY, s.items.get(META_KEY) ?? null)).toBe(false);
++    expect(a.tabSaver.storageChanged('float.founder.settings', '{}')).toBe(false);
++    expect(a.tabSaver.storageChanged(null, null)).toBe(false);
++    expect(a.tabSaver.storageChanged(META_KEY, null)).toBe(false);
++    expect(a.tabSaver.storageChanged(META_KEY, 'damaged')).toBe(false);
++    expect(a.tabSaver.status).toBe('saving');
++    b.tabSaver.claim(named('B'));
++    expect(a.tabSaver.storageChanged(META_KEY, s.items.get(META_KEY) ?? null)).toBe(true);
++    expect(a.tabSaver.status).toBe('other-tab');
++    expect(a.seen).toEqual(['saving', 'other-tab']);
++    // Already stopped: nothing more to say.
++    expect(a.tabSaver.storageChanged(META_KEY, s.items.get(META_KEY) ?? null)).toBe(false);
++  });
++
++  it('a storage event before this tab has claimed anything changes nothing', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    const b = tab(s);
++    b.tabSaver.claim(named('B'));
++    expect(a.tabSaver.storageChanged(META_KEY, s.items.get(META_KEY) ?? null)).toBe(false);
++    expect(a.tabSaver.status).toBe('idle');
++  });
++
++  it('a meta record cleared or damaged since this tab saved is no other tab: this tab saves on', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    a.tabSaver.claim(named('A'));
++    s.items.delete(META_KEY);
++    expect(a.tabSaver.save(named('A', 1))).toBe(true);
++    s.items.set(META_KEY, '{"broken"');
++    expect(a.tabSaver.save(named('A', 2))).toBe(true);
++    expect(a.tabSaver.status).toBe('saving');
++    expect(continued(s)).toBe('A');
++  });
++
++  it('a tab of an older build saving into the slots without claiming also stops this tab', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    a.tabSaver.claim(named('A'));
++    // An older build's saver writes one generation on from where it loaded.
++    const old = createSaver(s, 'old-build', { slot: 'a', generation: 1 });
++    expect(old.save(named('Old'))).toBe(true);
++    expect(a.tabSaver.save(named('A', 1))).toBe(false);
++    expect(a.tabSaver.status).toBe('other-tab');
++    expect(continued(s)).toBe('Old');
++  });
++
++  it('the separate slots of R70 are coordinated by their own meta record', () => {
++    const s = new MemoryStorage();
++    const keys = separateKeys(1);
++    const mk = () => {
++      const saver = createSaver(s, BUILD, null, keys);
++      return createTabSaver(s, saver, keys);
++    };
++    const a = mk();
++    const b = mk();
++    a.claim(named('A'));
++    b.claim(named('B'));
++    expect(s.items.has(MAIN_KEYS.meta)).toBe(false);
++    expect(a.storageChanged(MAIN_KEYS.meta, JSON.stringify({ version: 1, build: BUILD, generation: 50, current: 'a', day: 1 }))).toBe(false);
++    expect(a.save(named('A', 1))).toBe(false);
++    expect(a.status).toBe('other-tab');
++    expect(JSON.parse(s.items.get(keys.meta) ?? 'null')).toMatchObject({ generation: 2, current: 'b' });
++  });
++
++  it('a newer build saving into the slots stops this tab without a storage warning (R70)', () => {
++    const s = new MemoryStorage();
++    const a = tab(s);
++    a.tabSaver.claim(named('A'));
++    s.items.set(SLOT_KEYS.b, newerSave(s.items.get(SLOT_KEYS.a) as string));
++    expect(a.tabSaver.save(named('A', 1))).toBe(false);
++    expect(a.tabSaver.status).toBe('newer');
++    // Stopped for good in this page: a save no longer even looks.
++    s.items.delete(SLOT_KEYS.b);
++    expect(a.tabSaver.save(named('A', 2))).toBe(false);
++    expect(a.seen).toEqual(['saving', 'newer']);
++  });
++});
+diff --git a/tests/save/storage.unavailable.test.ts b/tests/save/storage.unavailable.test.ts
+new file mode 100644
+index 0000000..e94e5b2
+--- /dev/null
++++ b/tests/save/storage.unavailable.test.ts
+@@ -0,0 +1,176 @@
++// Storage unavailable or full (R71): the game goes on in memory, the status says saving is
++// unavailable, and the warning says progress will not survive closing the page and offers the save
++// code. A later save that goes through clears it. The warning is text only, and for a tab that
++// another took the save from (R72) it offers to save this tab instead.
++import { describe, expect, it } from 'vitest';
++import { createAutosave } from '../../src/app/autosave.ts';
++import { createStore } from '../../src/app/dispatch.ts';
++import { PARAMS } from '../../src/params/params.ts';
++import { loadGame } from '../../src/save/load.ts';
++import { createSaver } from '../../src/save/slots.ts';
++import { META_KEY } from '../../src/save/storage.ts';
++import { createTabSaver, type SaveStatus } from '../../src/save/tabs.ts';
++import { tick } from '../../src/sim/core.ts';
++import { createInitialState, type GameState } from '../../src/sim/state.ts';
++import {
++  DISMISS_ACTION,
++  OTHER_TAB_HEADING,
++  OTHER_TAB_TEXT,
++  SAVE_CODE_ACTION,
++  SAVE_HERE_ACTION,
++  UNAVAILABLE_HEADING,
++  UNAVAILABLE_TEXT,
++  createSaveWarning,
++} from '../../src/ui/save-warning.ts';
++import { FakeElement, fakeDocument } from './code.fake-dom.ts';
++import { MemoryStorage } from './memory-storage.ts';
++
++const BUILD = 'test-build';
++const DAY = PARAMS.clock.realMsPerBusinessDay;
++const start = createInitialState(33, PARAMS);
++const at = (days: number): GameState => tick(start, days * DAY, PARAMS).state;
++
++type Shown = FakeElement & { hidden: boolean };
++
++describe('createTabSaver: storage unavailable or full (R71)', () => {
++  it('no storage at all: every save is refused and the status says unavailable', () => {
++    const t = createTabSaver(null, null);
++    const seen: SaveStatus[] = [];
++    t.onChange((s) => seen.push(s));
++    expect(t.claim(at(0))).toBe(false);
++    expect(t.status).toBe('unavailable');
++    expect(t.save(at(1))).toBe(false);
++    expect(t.status).toBe('unavailable');
++    expect(seen).toEqual(['unavailable']);
++  });
++
++  it('storage that refuses every write: unavailable from the first save, and nothing is written', () => {
++    const s = new MemoryStorage();
++    s.writesLeft = 0;
++    const t = createTabSaver(s, createSaver(s, BUILD, null));
++    expect(t.claim(at(0))).toBe(false);
++    expect(t.status).toBe('unavailable');
++    expect(t.save(at(1))).toBe(false);
++    expect(s.items.size).toBe(0);
++  });
++
++  it('storage that refuses reads: unavailable, never mistaken for another tab', () => {
++    const s = new MemoryStorage();
++    const t = createTabSaver(s, createSaver(s, BUILD, null));
++    expect(t.claim(at(0))).toBe(true);
++    s.failReads = true;
++    s.writesLeft = 0;
++    expect(t.save(at(1))).toBe(false);
++    expect(t.status).toBe('unavailable');
++  });
++
++  it('storage that fills up mid-game: unavailable, the last good save stays current, and saving resumes when there is room', () => {
++    const s = new MemoryStorage();
++    const t = createTabSaver(s, createSaver(s, BUILD, null));
++    const seen: SaveStatus[] = [];
++    t.onChange((x) => seen.push(x));
++    expect(t.claim(at(0))).toBe(true);
++    expect(t.save(at(1))).toBe(true);
++    // Full: the slot write is refused.
++    s.writesLeft = 0;
++    expect(t.save(at(2))).toBe(false);
++    expect(t.status).toBe('unavailable');
++    const loaded = loadGame(s);
++    expect(loaded.kind).toBe('current');
++    if (loaded.kind === 'current') expect(loaded.state).toStrictEqual(at(1));
++    // Room again.
++    s.writesLeft = null;
++    expect(t.save(at(3))).toBe(true);
++    expect(t.status).toBe('saving');
++    expect(seen).toEqual(['saving', 'unavailable', 'saving']);
++    expect(JSON.parse(s.items.get(META_KEY) ?? 'null')).toMatchObject({ generation: 3, day: 4 });
++  });
++
++  it('play goes on in memory: the game advances and autosave keeps trying without throwing', () => {
++    const store = createStore(start, PARAMS);
++    const t = createTabSaver(null, null);
++    const autosave = createAutosave(store, PARAMS, (state, reason) => (reason === 'start' ? t.claim(state) : t.save(state)));
++    autosave.start();
++    expect(autosave.saveNow('start')).toBe(false);
++    store.advance(DAY * 2);
++    expect(store.state.clock.day).toBe(3);
++    expect(autosave.saveNow('hidden')).toBe(false);
++    expect(t.status).toBe('unavailable');
++  });
++});
++
++describe('createSaveWarning', () => {
++  function make() {
++    const calls: string[] = [];
++    const warning = createSaveWarning(fakeDocument(), {
++      openSaveCode: () => calls.push('code'),
++      saveHere: () => calls.push('here'),
++    });
++    const el = warning.element as unknown as Shown;
++    const buttons = () => el.find('button') as (FakeElement & { hidden?: boolean })[];
++    const press = (label: string) => buttons().find((b) => b.textContent === label)?.click();
++    return { warning, el, calls, buttons, press };
++  }
++
++  it('is hidden until saving fails, and a polite status that never takes focus', () => {
++    const { warning, el } = make();
++    expect(el.hidden).toBe(true);
++    expect(el.attributes.get('role')).toBe('status');
++    for (const status of ['idle', 'saving', 'newer'] as const) {
++      warning.update(status);
++      expect(el.hidden).toBe(true);
++    }
++  });
++
++  it('storage unavailable: says progress will not survive closing the page and offers the save code', () => {
++    const { warning, el, calls, buttons, press } = make();
++    warning.update('unavailable');
++    expect(el.hidden).toBe(false);
++    expect(el.allText()).toContain(UNAVAILABLE_HEADING);
++    expect(UNAVAILABLE_TEXT).toContain('progress will not survive closing this page');
++    expect(el.allText()).toContain(UNAVAILABLE_TEXT);
++    expect(buttons().find((b) => b.textContent === SAVE_HERE_ACTION)?.hidden).toBe(true);
++    press(SAVE_CODE_ACTION);
++    expect(calls).toEqual(['code']);
++  });
++
++  it('another tab: says this tab has stopped saving, offers the save code and saving this tab instead', () => {
++    const { warning, el, calls, buttons, press } = make();
++    warning.update('other-tab');
++    expect(el.hidden).toBe(false);
++    expect(el.allText()).toContain(OTHER_TAB_HEADING);
++    expect(el.allText()).toContain(OTHER_TAB_TEXT);
++    expect(OTHER_TAB_TEXT).toContain('This tab has stopped saving');
++    expect(buttons().find((b) => b.textContent === SAVE_HERE_ACTION)?.hidden).toBe(false);
++    press(SAVE_HERE_ACTION);
++    press(SAVE_CODE_ACTION);
++    expect(calls).toEqual(['here', 'code']);
++  });
++
++  it('dismissed, it stays away while the reason is the same, and comes back when it changes', () => {
++    const { warning, el, press } = make();
++    warning.update('unavailable');
++    press(DISMISS_ACTION);
++    expect(el.hidden).toBe(true);
++    warning.update('unavailable');
++    expect(el.hidden).toBe(true);
++    warning.update('other-tab');
++    expect(el.hidden).toBe(false);
++    expect(el.allText()).toContain(OTHER_TAB_HEADING);
++    // Saving again hides it; failing again after that shows it again.
++    warning.update('saving');
++    expect(el.hidden).toBe(true);
++    warning.update('other-tab');
++    expect(el.hidden).toBe(false);
++  });
++
++  it('sets no markup', () => {
++    const { warning, el } = make();
++    warning.update('unavailable');
++    warning.update('other-tab');
++    const all = [el, ...el.children.flatMap(function walk(c: FakeElement): FakeElement[] {
++      return [c, ...c.children.flatMap(walk)];
++    })];
++    expect(all.every((e) => e.markupWrites === 0)).toBe(true);
++  });
++});

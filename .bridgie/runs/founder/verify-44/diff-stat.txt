@@ -1,0 +1,17 @@
+ docs/play/assets/index-CSNw5dqG.js    | Bin 814215 -> 0 bytes
+ docs/play/assets/index-DK4Bo4As.js    | Bin 0 -> 819285 bytes
+ docs/play/index.html                  |   2 +-
+ docs/record/index.html                |   2 +-
+ src/save/compact.ts                   | 193 ++++++++++++++
+ src/save/serialise.ts                 |  12 +-
+ src/sim/ledger.ts                     |  62 +++++
+ src/sim/story.ts                      |  12 +-
+ tests/save/compact.ledger.test.ts     | 193 ++++++++++++++
+ tests/save/compact.play.ts            |  91 +++++++
+ tests/save/compact.sweep.test.ts      |  54 ++++
+ tests/save/compact.test.ts            | 460 ++++++++++++++++++++++++++++++++++
+ tests/save/compact.twowriters.test.ts |  76 ++++++
+ tests/save/compact.writer.ts          |  45 ++++
+ tests/save/core.properties.test.ts    |  14 +-
+ tests/sim/first-review.test.ts        |   7 +-
+ 16 files changed, 1204 insertions(+), 19 deletions(-)

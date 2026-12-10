@@ -3,7 +3,8 @@
 // reserve setting in words, the reserve held from it, and each hold as it is taken and released. A
 // failed merchant also shows what it is owed and is not being paid. The reserve of a trading
 // merchant can be changed here; the change applies from the next settlement batch, and money
-// already held keeps the terms it was held under.
+// already held keeps the terms it was held under. Above them, a day's work against what one person
+// can clear, which grows with every merchant taken on (R44).
 
 import type { Params, ReserveSetting } from '../../params/params.ts';
 import type { Command, CommandPayloads } from '../../sim/core.ts';
@@ -12,6 +13,7 @@ import { balance, merchantAccount } from '../../sim/ledger.ts';
 import { holdReleaseDay, holdWaitsForChargebacks, reserveChangeCount, reserveHeld, sameSetting } from '../../sim/reserves.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatMoney, formatPercent } from '../format.ts';
+import { workloadText } from '../stations.ts';
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -141,9 +143,11 @@ export function createMerchantsPanel(doc: Document, params: Params, options: Mer
   const hint = doc.createElement('p');
   hint.className = 'hint';
   hint.textContent = 'A reserve is the merchant’s money that you hold against its future chargebacks. A change applies from the next settlement batch.';
+  const workload = doc.createElement('p');
+  workload.className = 'workload';
   const listEl = doc.createElement('ul');
   listEl.className = 'merchant-list';
-  element.append(heading, hint, listEl);
+  element.append(heading, hint, workload, listEl);
 
   // A command per (merchant, changes so far, choice), made when first pressed, so a double press
   // applies once and a later change back to an earlier setting is a new command (R21).
@@ -251,6 +255,8 @@ export function createMerchantsPanel(doc: Document, params: Params, options: Mer
       element.hidden = !value;
     },
     update(state) {
+      const work = workloadText(state, params);
+      if (workload.textContent !== work) workload.textContent = work;
       if (!merchantInputsChanged(drawnFrom, state)) return;
       drawnFrom = state;
       for (const card of merchantCards(state, params)) {

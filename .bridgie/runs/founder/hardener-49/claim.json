@@ -1,0 +1,75 @@
+{
+  "task": "T27",
+  "claims": [
+    {
+      "text": "R88/P16: rotation.spec.ts:239 (desktop, 2D desk storm), the test that failed in every verify since T26, is now reliable. The fix is implementer-64's change to the cause in src/ui/layout.ts: the place keeper no longer treats its own clamped scroll as a new place. I re-ran it on its own on desktop with the storm tests and the 'too tall' regression test 40 times each, 4 workers: 120 of 120 passed. Nothing was skipped, retried or loosened.",
+      "proof_cmd": "npx playwright test tests/e2e/rotation.spec.ts --project desktop -g \"storm|too tall\" --repeat-each 40 --workers 4",
+      "proof_output": "120 passed (2.7m)\nexit=0"
+    },
+    {
+      "text": "Full behavioural tier, after the build and my changes: every project passes, including all 6 runs of rotation.spec.ts:239 (desktop, phone and iphone-webkit, in 3D and 2D).",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "61 skipped\n  413 passed (25.8m)\nexit=0"
+    },
+    {
+      "text": "R57 through compaction, found by a seeded sweep and fixed. The sweep is now tests/save/compact.feed.test.ts: seeds 482100-482124 x 4 play styles x save days 15/16/18/22/30/45, with batches given to a settlement analyst in 3 ways (every batch, every other batch, and every batch from the first hire). With implementer-64's code, the save changed what the feed says about a staff-run settlement batch at 942 of 988 save points (first probe, 2 modes). After Continue, the feed showed false text such as 'staff-1 ran the Day 2 batch: 0 captures settled, £1,157.24 to pay', where before the save it read '10 captures settled, £341.51'. These came from carried batches, stub batches and trimmed batches. Chargeback entries also lost who approved a folded payment: 'pay-25 was approved.' replaced 'approved by you on Day 3 · 10:20'. And a staff member's daily approvals entry shrank ('4 payments' became '1 payment', seed 482121 day 30). The fixes: (1) feed.ts counts a run from its merchant lines and names the approver from chargeback.approvedBy once the payment folds. (2) explain.ts no longer tells as a run a batch that names no payment and made no settlement posting: a carried total, a 'who ran it' stub, or an empty run. (3) compact.ts keeps a staff batch that holds a kept payment, or settled a kept refund, as itself with every line. Lines with nothing kept drop their settlement posting and hold but keep their payout posting. (4) compact.ts keeps all of a staff member's approvals for a day while any of them stays, along with the refunds of kept payments and the batch line those refunds settled in, so each kept payment's trail (R58) stays whole. The sweep test fails on the pre-fix code in all 4 styles and passes now.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.feed.test.ts  (then with src/save/compact.ts and src/ui/feed.ts swapped back to HEAD)",
+      "proof_output": "now: Tests  4 passed (4)\nat HEAD: × seeds 482100-482124 (all 4 styles) — AssertionError: seed 482100 day 15 every batch batch-2: expected { by: 'staff-1', day: 2, … } to deeply equal …  Tests 4 failed (4)"
+    },
+    {
+      "text": "R73 still holds with the R57 changes. I first tried keeping every staff batch with its lines, which put the analyst-runs-every-batch, approve-everything save at day 181 at 518-581 KB, so I rejected it. With batches that are only named kept as empty-line stubs, that case stays under 0.85 x 512 KB (seeds 1 and 4). The 30-seed x 4-style sweep keeps every day-181 save under 512 KB, and the existing size tests keep their bounds.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.test.ts tests/save/compact.sweep.test.ts",
+      "proof_output": "compact.test.ts: Tests 73 passed (incl. 'approving every payment, seed 1/4, with every batch run by a settlement analyst' < 0.85*LIMIT); sweep passes in the unit tier below"
+    },
+    {
+      "text": "P15 and idempotency (a data path, never N/A). Every balance is unchanged, every payment with an open window is kept as the same object, and compactState(compactState(s)) equals compactState(s). A game continued from a save compacts to the same state as the uninterrupted game, both at whole days (58, 121) and mid-day (compact.resave). The new tests add: an analyst batch holding a kept payment stays with every line and tells its run exactly; a refund on a kept payment stays; a stub keeps who ran it. Whole unit tier, run twice back to back:",
+      "proof_cmd": "npm run test:unit",
+      "proof_output": "Test Files  122 passed (122)\n      Tests  1817 passed (1817)   (run 1 and run 2)"
+    },
+    {
+      "text": "Two writers, run for real in two processes. compact.twowriters.test.ts failed once under the loaded unit tier (gap 400 ms: expected 'other-tab', got 'saving'). The cause was the test's own clock: it called the runs overlapping from the time before the second writer's claim was written, so a save that legitimately landed before that claim counted as stale. The writer now logs `done` after each save returns. The assertion checks the true property: a save that starts after the other writer's claim has been written must stop. That assertion is unchanged in strength. The residual race in between is T26's known one. Since the fix it passed 3 times alone and twice inside the full tier.",
+      "proof_cmd": "for i in 1 2 3; do npx vitest run --project unit tests/save/compact.twowriters.test.ts; done; npm run test:unit (x2)",
+      "proof_output": "Tests 3 passed (3) x3; unit tier 1817 passed x2"
+    },
+    {
+      "text": "Mechanical tiers: lint, typecheck, contracts and build all pass. The build reproduces docs/play (new bundle hash index-BNFPm8gF.js, since src changed).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:contracts && npm run build",
+      "proof_output": "lint=0 tc=0; contracts Tests 4 passed (4); build=0, CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    },
+    {
+      "text": "No symlink or node_modules copy anywhere under .bridgie outside the worktrees; my scratch probe files were deleted.",
+      "proof_cmd": "find /home/user/float/.bridgie -path /home/user/float/.bridgie/worktrees -prune -o \\( -type l -o -name node_modules \\) -print",
+      "proof_output": "(no output)"
+    },
+    {
+      "text": "Authz on new entry points: not applicable. This is a static game with no server, account or API (design: Security notes). Compaction adds no input or trust boundary: a compacted save still goes through readSave's full schema and trialRun, which the sweep checks at every save point.",
+      "proof_cmd": "npx vitest run --project unit tests/save/compact.sweep.test.ts",
+      "proof_output": "passes within the 122-file unit tier (readSave ok + trialRun null at every point)"
+    }
+  ],
+  "files_changed": [
+    "src/save/compact.ts",
+    "src/sim/explain.ts",
+    "src/ui/feed.ts",
+    "tests/save/compact.feed.test.ts",
+    "tests/save/compact.test.ts",
+    "tests/save/compact.twowriters.test.ts",
+    "tests/save/compact.writer.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BNFPm8gF.js",
+    "docs/play/assets/index-CCcQNNat.js (deleted, replaced by the rebuilt bundle)"
+  ],
+  "dispositions": [
+    {
+      "finding": "verify-45 behavioural:7: tests/e2e/rotation.spec.ts:239 [desktop, 2D desk storm] fails (atTop off by one card).",
+      "disposition": "reproduced",
+      "evidence": "implementer-64 reproduced it as 7 failures in 30 and fixed the cause in src/ui/layout.ts (the keeper re-recorded its own clamped scroll). I verified the fix without changing it: 120/120 on desktop with the storm and the too-tall tests, and the full e2e run has 413 passed and 0 failed."
+    },
+    {
+      "finding": "verify-45 R57 minor: folding settlement batches drops who ran them, so after Continue the feed says 'a settlement you ran' for an analyst's batch.",
+      "disposition": "reproduced",
+      "evidence": "implementer-64 fixed the naming (stubs, and the carried batch taking last.by). That fix brought in false run entries ('0 captures settled', or every carried total shown as one run) and kept the folded-payment approver loss. My seeded sweep (compact.feed.test.ts) caught both. Fixed as described in the claims; the sweep now passes, and it fails on HEAD."
+    }
+  ],
+  "notes": "1) A behaviour change outside compaction: the feed no longer shows a run entry for a staff-run batch that settled nothing (no payment and no settlement posting). Such a run moved no money; this is how a compacted 'who ran it' stub stays out of the feed. The owner should confirm this is fine. 2) Feed entries for records that compaction folds (released holds, paydays, approval days with nothing kept, and the run entry of an analyst batch that nothing kept names) disappear from the feed once they are 14 or more business days old, and older entries move into the 40-entry window. This is a loss, not false text, and is the existing compaction design. If the owner wants the feed after Continue to be identical, that needs design (e.g. a stored feed summary), and the size budget does not allow keeping every analyst batch whole (518-581 KB at day 181). 3) Rollback: compaction changes no save version, so an older build reads a compacted save. But the T26-era feed would tell a carried batch run by an analyst as one run, with wrong counts; this is cosmetic and touches no balances. 4) I did not sweep other storm seeds for rotation.spec.ts beyond the fixed seed 9001 (repeat-each 40). A multi-seed storm probe would be a cheap follow-up."
+}

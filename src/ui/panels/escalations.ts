@@ -4,6 +4,7 @@
 // decided. Delegating less means more here. Everything is shown as text only.
 
 import type { Params } from '../../params/params.ts';
+import { findApplication } from '../../sim/onboarding.ts';
 import { findMerchant } from '../../sim/payments.ts';
 import { fallbackText, ruleSentence } from '../../sim/staff/rules.ts';
 import { openEscalations, type Escalation } from '../../sim/staff/work.ts';
@@ -34,6 +35,7 @@ const IF_LEFT: { readonly [S in Escalation['station']]: string } = {
   authorisation: 'left, it is declined as abandoned',
   disputes: 'left unanswered, it is lost by default',
   settlement: 'left unrun, the day’s payouts slip a business day',
+  applications: 'left undecided, the applicant withdraws',
 };
 
 function itemTitle(state: GameState, e: Escalation): string {
@@ -44,6 +46,10 @@ function itemTitle(state: GameState, e: Escalation): string {
   if (e.station === 'disputes') {
     const c = state.disputes.items.find((x) => x.id === e.itemId);
     return c === undefined ? `Chargeback ${e.itemId}` : `Chargeback ${c.id}: ${formatMoney(c.amount)} on ${c.paymentId} for ${findMerchant(state, c.merchantId).name}`;
+  }
+  if (e.station === 'applications') {
+    const a = findApplication(state, e.itemId);
+    return a === undefined ? `Application ${e.itemId}` : `Application ${a.id}: ${a.name}`;
   }
   return `Settlement for Day ${e.day}`;
 }

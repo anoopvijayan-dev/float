@@ -1,8 +1,10 @@
-// The save format (T23): a header line and the state as JSON, with a checksum over the body. Every
-// way a stored save can fail to read gives its reason and never throws.
+// The save format (T23; packed from format 3, D40): a header line and the state as JSON, packed
+// (deflate-raw in URL-safe base64), with a checksum over the body as stored. Every way a stored save
+// can fail to read gives its reason and never throws.
 import { describe, expect, it } from 'vitest';
 import { PARAMS, PARAMS_VERSION } from '../../src/params/params.ts';
-import { BUILD_ID, MAX_SAVE_LENGTH, SAVE_FORMAT, SAVE_VERSION, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
+import { deflateRaw, packBody, toBase64Url, unpackBody } from '../../src/save/pack.ts';
+import { BUILD_ID, MAX_SAVE_LENGTH, MAX_UNPACKED_LENGTH, PACKED_FROM_VERSION, SAVE_FORMAT, SAVE_VERSION, bodyText, checksum, readHeader, readSave, serialiseSave } from '../../src/save/serialise.ts';
 import { tick } from '../../src/sim/core.ts';
 import { STATE_VERSION, createInitialState, type GameState } from '../../src/sim/state.ts';
 import { play } from '../bot/player.ts';
@@ -10,11 +12,14 @@ import { play } from '../bot/player.ts';
 const fresh = (seed = 7): GameState => createInitialState(seed, PARAMS);
 const stamp = { build: 'test-build', generation: 3 };
 
-/** A save whose header is `header` and whose body is `body`, with a correct checksum unless given. */
-function craft(body: string, header: Record<string, unknown> = {}): string {
-  const h = { format: SAVE_FORMAT, version: SAVE_VERSION, build: 'b', generation: 1, day: 1, checksum: checksum(body), ...header };
-  return `${JSON.stringify(h)}\n${body}`;
+/** A save whose header is `header` and whose body is `stored`, as stored, with a correct checksum unless given. */
+function craftStored(stored: string, header: Record<string, unknown> = {}): string {
+  const h = { format: SAVE_FORMAT, version: SAVE_VERSION, build: 'b', generation: 1, day: 1, checksum: checksum(stored), ...header };
+  return `${JSON.stringify(h)}\n${stored}`;
 }
+
+/** A save whose header is `header` and whose body is the JSON `body`, packed. */
+const craft = (body: string, header: Record<string, unknown> = {}): string => craftStored(packBody(body), header);
 
 describe('checksum', () => {
   it('is FNV-1a 32-bit as 8 hex digits', () => {
@@ -29,8 +34,12 @@ describe('serialiseSave and readSave', () => {
     const state = fresh();
     const raw = serialiseSave(state, stamp);
     const [line, body] = [raw.slice(0, raw.indexOf('\n')), raw.slice(raw.indexOf('\n') + 1)];
-    expect(JSON.parse(line)).toEqual({ format: 'float.founder.save', version: 1, build: 'test-build', generation: 3, day: 1, checksum: checksum(body) });
-    expect(body).toBe(JSON.stringify(state));
+    expect(JSON.parse(line)).toEqual({ format: 'float.founder.save', version: SAVE_VERSION, build: 'test-build', generation: 3, day: 1, checksum: checksum(body) });
+    // The body is the state's JSON packed: URL-safe base64, no newline, far shorter than the JSON.
+    expect(SAVE_VERSION).toBe(3);
+    expect(body).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(unpackBody(body, MAX_UNPACKED_LENGTH)).toBe(JSON.stringify(state));
+    expect(body.length * 2).toBeLessThan(JSON.stringify(state).length);
     const read = readSave(raw);
     expect(read).toEqual({ ok: true, header: JSON.parse(line), state });
     if (read.ok) expect(read.state).toStrictEqual(state);
@@ -70,7 +79,7 @@ describe('readSave refuses what it cannot read, with the reason', () => {
   it('longer than the limit, at the limit read as usual', () => {
     expect(readSave('x'.repeat(MAX_SAVE_LENGTH + 1))).toEqual({ ok: false, reason: 'too long', header: null });
     expect(readSave('x'.repeat(MAX_SAVE_LENGTH))).toEqual({ ok: false, reason: 'not a save', header: null });
-    const padded = craft(body.slice(0, -1) + ' '.repeat(MAX_SAVE_LENGTH) + '}');
+    const padded = craftStored('A'.repeat(MAX_SAVE_LENGTH));
     expect(readSave(padded).ok).toBe(false);
     expect(readSave(padded)).toMatchObject({ reason: 'too long' });
   });
@@ -92,15 +101,40 @@ describe('readSave refuses what it cannot read, with the reason', () => {
   });
 
   it('a version this build does not read', () => {
-    expect(readSave(craft(body, { version: SAVE_VERSION + 1 }))).toMatchObject({ ok: false, reason: 'unsupported version', header: { version: 2 } });
+    expect(readSave(craft(body, { version: SAVE_VERSION + 1 }))).toMatchObject({ ok: false, reason: 'unsupported version', header: { version: SAVE_VERSION + 1 } });
   });
 
   it('a body changed after it was written', () => {
     const torn = good.slice(0, -10);
     expect(readSave(torn)).toMatchObject({ ok: false, reason: 'checksum mismatch', header: { generation: 3 } });
-    const flipped = good.replace('"companyName":""', '"companyName":"x"');
+    const flipped = `${good.slice(0, -1)}${good.endsWith('A') ? 'B' : 'A'}`;
     expect(flipped).not.toBe(good);
     expect(readSave(flipped)).toMatchObject({ reason: 'checksum mismatch' });
+  });
+
+  it('a body that does not unpack: not base64, not deflate, cut short, or past the limit unpacked', () => {
+    expect(readSave(craftStored(JSON.stringify(state)))).toMatchObject({ reason: 'damaged body' });
+    expect(readSave(craftStored('A'))).toMatchObject({ reason: 'damaged body' });
+    expect(readSave(craftStored(toBase64Url(new TextEncoder().encode('not deflate at all'))))).toMatchObject({ reason: 'damaged body' });
+    const packed = packBody(JSON.stringify(state));
+    expect(readSave(craftStored(packed.slice(0, Math.floor(packed.length / 8) * 4)))).toMatchObject({ reason: 'damaged body' });
+    // Not UTF-8 once unpacked.
+    expect(readSave(craftStored(toBase64Url(deflateRaw(new Uint8Array([0xff, 0xfe, 0x7b])))))).toMatchObject({ reason: 'damaged body' });
+    // Unpacking stops at the limit: a body of exactly the limit unpacks, one byte more does not.
+    const spaces = (n: number) => toBase64Url(deflateRaw(new Uint8Array(n).fill(0x20)));
+    expect(unpackBody(spaces(MAX_UNPACKED_LENGTH), MAX_UNPACKED_LENGTH)?.length).toBe(MAX_UNPACKED_LENGTH);
+    expect(unpackBody(spaces(MAX_UNPACKED_LENGTH + 1), MAX_UNPACKED_LENGTH)).toBeNull();
+    expect(readSave(craftStored(spaces(MAX_UNPACKED_LENGTH + 1)))).toMatchObject({ reason: 'damaged body' });
+    // Its JSON once unpacked is padded with spaces to the limit: read on to the schema.
+    expect(readSave(craftStored(toBase64Url(deflateRaw(new TextEncoder().encode(JSON.stringify(state).padEnd(MAX_UNPACKED_LENGTH, ' '))))))).toMatchObject({ ok: true });
+  });
+
+  it('reads a body by its format: plain JSON before format 3, packed from it', () => {
+    expect(PACKED_FROM_VERSION).toBe(3);
+    expect(bodyText('{"a":1}', PACKED_FROM_VERSION - 1)).toBe('{"a":1}');
+    expect(bodyText('{"a":1}', PACKED_FROM_VERSION)).toBeNull();
+    expect(bodyText(packBody('{"a":1}'), PACKED_FROM_VERSION)).toBe('{"a":1}');
+    expect(bodyText(packBody('{"a":1}'), PACKED_FROM_VERSION - 1)).toBe(packBody('{"a":1}'));
   });
 
   it('a body that is not JSON, or carries prototype keys', () => {

@@ -1,0 +1,99 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "src/sim/onboarding.ts drawApplication (type with risk category via params.merchants.types, monthsTrading, websiteCheck, directorCheck, expectedMonthlyVolumePence, averageTicketPence), approveApplication (merchant firstPaymentDay = day+1, reserve as given) and declineApplication. Commands in src/sim/core.ts approveApplication/declineApplication validate keys, id, status and the reserve via parseReserveSetting, and go through the R21 id guard. Panel src/ui/panels/applications.ts shows every field as text, has a reserve picker starting on the type's standard reserve, Approve/Decline and A/D keys (SELECT focus excluded). With onboarding off, startOnboardingDay pre-approves with the starting reserve, and runEnd.restart (src/app/rewind.ts) pre-approves pending applications in continued and loaded games (main.ts:470,519). Proof: onboarding.e2e.ts:27 passed on desktop, phone and iphone-webkit (behavioural-7.log lines 69, 236, 402). The unit tier passed 131 files and 1977 tests (specified-5), including onboarding.test.ts, onboarding.work.test.ts and onboarding.sweep.test.ts.",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "The station list shows the applications backlog (desk.ts backlogs.applications with applicationsBacklogText). stationsBacklog/backlogTotal include applications, so the Stations control counts them. boardModel shows the applications backlog. src/ui/stations.ts dailyWorkload counts the payments of active merchants plus the batch, disputes and applications, against onboarding.onePersonItemsPerDay=30, shown on the merchants panel. Arrivals every 2 days, up to maxMerchants 8. onboarding.work.test.ts 'grows ... until one person cannot clear a day's work' checks that payments that actually arrived go from under 30 on day 1 to over 30 by days 13-15. It is in the passing unit tier, and the e2e checks the workload text on 3 projects.",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "src/sim/staff/roles.ts roleOpen makes the underwriter hireable while onboarding is on. unlockHiring draws a 2-3 candidate slate with skill, salary and capacity. stationOf maps the role to 'applications', which has a 3D placement (src/view3d/stations.ts:55), so StaffDesks seats the hire there. APPLICATIONS_WORK in src/sim/staff/stations/applications.ts works the queue through decideItem at capacity. Payroll pays them the same as any hire. Proof: onboarding.underwriter.test.ts (slate, station, payLines, 'works no more than its capacity'), hiring.test.ts and hiring.panel.test.ts in the passing unit tier, and hiring.e2e.ts:29, which checks the underwriter slate on 3 projects (behavioural-7.log lines 68, 235, 401).",
+      "result": "pass",
+      "artifact": "behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-49/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/save/schema/state.ts",
+      "line": 430,
+      "criterion": null,
+      "claim": "The change adds a top-level `onboarding` field to every saved state but keeps STATE_VERSION and SAVE_VERSION at 1. The previous build's strict schema refuses unknown keys, so after a revert of T29 it reads every save this build wrote as corrupt ('wrong shape'), not as a newer-version save. The R70 path (leave the save untouched and start a new game in a separate slot) never triggers. The old build falls to the R68 unreadable path and offers a new game, which overwrites the slots. This breaks design.md:276 ('Bad build: revert to the previous build commit. Saves written by the newer build are kept untouched (R70)'). The producer disclosed it but left it unfixed, and it is not an accepted known limitation.",
+      "repro": "Write a day-1 save with this build (createInitialState(...) then serialiseSave). Check out 5074048 src and call its readSave/loadGame on that text: it returns 'wrong shape' (the producer reproduced this in hardener-52/probe/read.ts). Start a new game there: the current and backup slots are overwritten and the preview player's progress is lost. Fix: bump SAVE_VERSION with a 1->2 migration and fixture, so the old build sees a newer version."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/staff/incidents.ts",
+      "line": 234,
+      "criterion": null,
+      "claim": "Only a mistaken decline of a sound application raises an incident (soundDeclined). Sometimes an underwriter approves an unsound applicant, by a 'your rule', slip or judgement decision. That decision is recorded with mistake set, but nothing ever traces the later fraud, chargebacks or failure losses of that merchant back to it. So the board's 'money lost by mistake kind' and the incidents panel never show the cost of the underwriter's costliest mistake.",
+      "repro": "In onboarding.underwriter.test.ts's setup, give staff-1 an approve-all fallback on an unsound application (EXACT params). The decision is recorded as mistake 'yourRule' and the merchant gets 3x rates. Play 20 days until its chargebacks arrive: state.incidents.items holds no incident for staff-1."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "seat": "hardener",
+      "task": "T26",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-12-07T12:33:58Z",
+      "duration_s": 3179,
+      "attempt": 45,
+      "exit_code": 0,
+      "tokens_in": 106,
+      "tokens_out": 51891,
+      "tokens_cache_read": 6419887,
+      "tokens_cache_write": 141639,
+      "tokens_total": 6613523,
+      "usd": 3.4553334000000007,
+      "sandbox": "none"
+    }
+  ]
+}

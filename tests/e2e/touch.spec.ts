@@ -9,6 +9,7 @@
 import { existsSync } from 'node:fs';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { hudValue } from '../app/hud-locator.ts';
+import { WALK_SPEED } from '../../src/view3d/camera.ts';
 import { GLIDE_MS } from '../../src/view3d/travel.ts';
 import { openFromList, stationsControl } from '../app/stations.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
@@ -154,17 +155,75 @@ async function centre(locator: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Pushes the stick `dx, dy` px from its centre and holds it until the prompt says `text`. */
+/**
+ * More pushes than any walk in the garage needs: one push walks at least one frame, about 3 cm at
+ * 60 fps, and the longest walk here is under 3 m.
+ */
+const MAX_PUSHES = 400;
+
+/**
+ * Pushes the stick `dx, dy` px from its centre in short pushes until the prompt says `text`. The
+ * prompt is read between pushes, with the stick let go and the player standing still.
+ *
+ * A push is measured in frames, not wall time: the stick is held across the next animation frame
+ * (the game's frame runs before the test's in it, so it sees the stick held) and let go. The game
+ * walks each frame by its length, capped at 100 ms, so one push walks at most 0.18 m (0.36 m if a
+ * second frame slips in before the stick is let go), at any frame rate. A push timed in wall time
+ * walked half a metre or more on a loaded machine (frames there are slow, software-rendered), far
+ * enough to cross a narrow stretch where a station is in view between two reads and walk on into
+ * the wall, where the prompt never changes. For the same reason the budget is a count of pushes,
+ * not a wall-clock limit that a slow machine uses up first.
+ */
 async function walkUntil(page: Page, f: Fingers, dx: number, dy: number, text: string) {
   const c = await centre(stick(page));
+  const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+  for (let push = 0; push < MAX_PUSHES && (await prompt(page).textContent()) !== text; push++) {
+    // Down on the centre, in the dead zone, so nothing walks until the thumb is pushed out.
+    await f.down(9, c.x, c.y);
+    try {
+      await f.move(9, c.x + dx, c.y + dy);
+      await frame();
+    } finally {
+      await f.up(9);
+    }
+    // A frame with the stick let go, so the player stands still when the prompt is read.
+    await frame();
+  }
+  await expect(prompt(page)).toHaveText(text, { timeout: 1 });
+}
+
+/**
+ * Holds the stick fully pushed `dx, dy` px until the player has walked at least `metres`, counted
+ * from the page's own frame times as the game counts them: each frame walks its length, which the
+ * game caps at 100 ms. Counting each at no more than 50 ms means the player walked at least this far
+ * at any frame rate, even if the game's cap is lowered. The first frame of the push is not
+ * counted either, for its length began before the thumb went down.
+ */
+async function walkFor(page: Page, f: Fingers, dx: number, dy: number, metres: number) {
+  const c = await centre(stick(page));
+  const ms = (metres / WALK_SPEED) * 1000;
   await f.down(9, c.x, c.y);
-  await f.move(9, c.x + dx / 2, c.y + dy / 2);
-  await f.move(9, c.x + dx, c.y + dy);
   try {
-    await expect(prompt(page)).toHaveText(text, { timeout: 15_000 });
+    await f.move(9, c.x + dx, c.y + dy);
+    await page.evaluate(
+      (ms) =>
+        new Promise<void>((resolve) => {
+          let last: number | null = null;
+          let walked = 0;
+          const tick = (now: number) => {
+            if (last !== null) walked += Math.min(50, now - last);
+            last = now;
+            if (walked >= ms) resolve();
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+      ms,
+    );
   } finally {
     await f.up(9);
   }
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
 }
 
 /** Points on the view that a finger reaches: the canvas is what is under them, not the HUD or the stick. */
@@ -236,6 +295,11 @@ for (const o of ORIENTATIONS) {
       // Pulled back, they walk back out of reach.
       await walkUntil(page, f, 0, 60, FREE);
       await walkUntil(page, f, 0, -60, inView('Authorisation queue'));
+      // Further in, nearer the back wall, the queue still in view. Just inside its reach, the stretch
+      // of the back wall it is in view from can be a few centimetres wide, too narrow for a fair walk
+      // back to it; half a metre further in, it is metres wide.
+      await walkFor(page, f, 0, -60, 0.5);
+      await expect(prompt(page)).toHaveText(inView('Authorisation queue'));
       // Pushed right along the back wall, Disputes comes into view; pushed left, the queue again.
       await walkUntil(page, f, 60, 0, inView('Disputes'));
       await walkUntil(page, f, -60, 0, inView('Authorisation queue'));

@@ -1,0 +1,56 @@
+{
+  "task": "T29",
+  "claims": [
+    {
+      "text": "Reproduced the R21 double-tap bug deterministically: with the incidents panel redrawn before the second tap (as on a phone), the second tap of a double tap on a response lands on whatever moved under it, usually a 'Follow pay-N in the ledger' button, which opens the Ledger. This is what failed incidents.e2e.ts:92 on iphone-webkit. The new sweep fails without the guard (DOUBLE_TAP_MS set to 0) on all projects.",
+      "proof_cmd": "(src/ui/incident.ts DOUBLE_TAP_MS temporarily 0) npx playwright test tests/ui/incident.double-tap.e2e.ts --project=iphone-webkit --reporter=list",
+      "proof_output": "✘ [iphone-webkit] › tests/ui/incident.double-tap.e2e.ts:48:1 › a double tap on any incident response changes the game once and acts on no other control (R21, R53)\n+   \"320px, start, “Move Other Person to Disputes”: dispatch cmd-3 respondToIncident, follow pay-2\",\n+   \"320px, center, “Hire more help”: dispatch cmd-7 respondToIncident, hiring, follow pay-3\","
+    },
+    {
+      "text": "Fix in src/ui/incident.ts: after a pointer tap on an incident response or 'Give it back', a further tap on the same spot (within DOUBLE_TAP_SLOP_PX = 24 CSS px each way) within DOUBLE_TAP_MS = 500 ms is dropped unless it hits the same button, so a double tap changes the game once and never acts on another control. Taps elsewhere, later taps and key presses (detail 0) act as usual. The sweep covers every response of two incidents, 3 sheet heights and 3 scroll alignments, and passes on desktop, phone and iphone-webkit. The boundary test pins 500 ms and 24 px: a tap 24 px away is dropped, one 25 px away acts, one after 600 ms acts, and Enter acts at once.",
+      "proof_cmd": "npx playwright test tests/ui/incident.double-tap.e2e.ts --reporter=list",
+      "proof_output": "✓ [desktop] ...:126:1 › after a response, only a second tap on the same spot within the moment is dropped; taps elsewhere, later taps and keys act (R21, R53)\n✓ [desktop] ...:48:1 › a double tap on any incident response changes the game once and acts on no other control (R21, R53)\n✓ [phone] ...:126:1\n✓ [phone] ...:48:1\n✓ [iphone-webkit] ...:126:1\n✓ [iphone-webkit] ...:48:1\n6 passed (14.5s)"
+    },
+    {
+      "text": "The game-level incidents test (incidents.e2e.ts, including the double tap on 'Take Authorisation queue back') passes on desktop, phone and iphone-webkit. The phone landscape stick-walk test (touch.spec.ts:240), treated as an existing flake, also passes when re-run.",
+      "proof_cmd": "npx playwright test tests/sim/incidents.e2e.ts tests/ui/incident.double-tap.e2e.ts tests/e2e/touch.spec.ts:240 --reporter=line",
+      "proof_output": "2 skipped\n13 passed (5.0m)\nEXIT 0"
+    },
+    {
+      "text": "The whole behavioural tier passes.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "61 skipped\n446 passed (28.3m)\nEXIT 0"
+    },
+    {
+      "text": "The unit, contracts, lint, typecheck and build tiers pass. The 3 expected failures are the it.fails pins in onboarding.pack.sweep.test.ts, left in place as the owner asked.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts; npm run lint; npm run typecheck; npm run build",
+      "proof_output": "Test Files  135 passed (135)\nTests  2029 passed | 3 expected fail (2032)\n--\nTest Files  1 passed (1)\nTests  4 passed (4)\n--\n> eslint .   (no problems)\n--\n> tsc --noEmit -p tsconfig.json   (no errors)\n--\nCSP ok  index.html / notes/index.html / record/index.html"
+    }
+  ],
+  "files_changed": [
+    "src/ui/incident.ts",
+    "tests/ui/incident.double-tap.e2e.ts",
+    "tests/ui/incident.double-tap.entry.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-B7cspyUt.js",
+    "docs/play/assets/index-TOh0bVzm.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "major src/ui/incident.ts:178: incidents.e2e.ts:92 failed on iphone-webkit; after the double tap on 'Take Authorisation queue back' the Ledger opened instead of Incidents. The first tap closes the incident and redraws, and the second tap lands on a control that moved under the finger (R21).",
+      "disposition": "reproduced",
+      "evidence": "Reproduced every time by tests/ui/incident.double-tap.e2e.ts, which redraws the panel before the second tap: the second tap hit 'Follow pay-N in the ledger' (the Ledger opener) or the hiring/rules openers. Fixed in createIncidentsPanel (src/ui/incident.ts) with a capture-phase guard on the document. After a pointer tap on a response or 'Give it back', a click within 500 ms and 24 px of that tap, on anything but the same button, is dropped. Both new tests pass on desktop, phone and iphone-webkit, and the sweep fails with the guard off. incidents.e2e.ts passes on all three projects, and so does the full npm run test:e2e (446 passed)."
+    },
+    {
+      "finding": "minor src/save/compact.ts:172: unreleased fixed-reserve holds are not folded past the fold horizon (pinned as it.fails in onboarding.pack.sweep.test.ts).",
+      "disposition": "reproduced",
+      "evidence": "Not changed in this attempt, per the owner's guidance (accepted known limitation, saves at 17-20% of 512 KB). The it.fails pins stay and show as the 3 expected failures in npm run test:unit."
+    },
+    {
+      "finding": "minor tests/e2e/touch.spec.ts:240: phone landscape stick walk timed out (also failed in reviewer-31).",
+      "disposition": "not_reproduced",
+      "evidence": "Re-run as the owner asked, with no gameplay change. It passed in the focused run (touch.spec.ts:240 on phone and iphone-webkit; skipped on desktop) and in the full npm run test:e2e (446 passed, 0 failed)."
+    }
+  ],
+  "notes": "The guard is UI-only and uses the browser's event timeStamp. The core is untouched, and R21's command-id dedupe still covers a second tap that lands on the same button. The first version dropped every click for 500 ms after a response, which swallowed the e2e test's quick 'Close Incidents' click. It is now limited to taps on the same spot (24 px), the usual definition of a double tap, so fast taps elsewhere still work. The docs/play changes are the build output that npm run build regenerated from the changed source."
+}

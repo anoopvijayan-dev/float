@@ -16,7 +16,8 @@ export function playedMs(state: GameState, params: Params): number {
   return (state.clock.day - 1) * params.clock.realMsPerBusinessDay + state.clock.msIntoDay;
 }
 
-export type SaveReason = 'day end' | 'hidden' | 'interval';
+/** Why a save is made; 'start' is the save made as play starts, which takes the save over for this tab (R72). */
+export type SaveReason = 'start' | 'day end' | 'hidden' | 'interval';
 
 export interface Autosave {
   /** Starts saving the store's game (when play starts or a game is continued). Does not save at once. */

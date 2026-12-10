@@ -1,0 +1,20 @@
+ docs/play/assets/index-BEoc0RH5.css    | Bin 21364 -> 0 bytes
+ docs/play/assets/index-BrUadVSs.css    | Bin 0 -> 21456 bytes
+ docs/play/assets/index-CSNw5dqG.js     | Bin 0 -> 814215 bytes
+ docs/play/assets/index-DFkiAFbm.js     | Bin 810927 -> 0 bytes
+ docs/play/index.html                   |   4 +-
+ src/app/autosave.ts                    |   3 +-
+ src/main.ts                            |  60 ++++-
+ src/save/slots.ts                      |  67 +++--
+ src/save/tabs.ts                       | 150 +++++++++++
+ src/style.css                          |  10 +-
+ src/ui/menu.ts                         |   6 +
+ src/ui/save-warning.ts                 |  80 ++++++
+ tests/e2e/tabs.spec.ts                 | 460 +++++++++++++++++++++++++++++++++
+ tests/save/code.twotab.e2e.ts          |   9 +-
+ tests/save/core.e2e.ts                 |  17 +-
+ tests/save/migrate.e2e.ts              |  43 ++-
+ tests/save/storage.sweep.test.ts       | 197 ++++++++++++++
+ tests/save/storage.tabs.test.ts        | 431 ++++++++++++++++++++++++++++++
+ tests/save/storage.unavailable.test.ts | 176 +++++++++++++
+ 19 files changed, 1665 insertions(+), 48 deletions(-)
