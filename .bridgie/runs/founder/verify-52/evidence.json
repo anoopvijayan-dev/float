@@ -1,0 +1,107 @@
+{
+  "task": "T29",
+  "criteria": [
+    {
+      "id": "R42",
+      "tier": "adversarial",
+      "check": "src/sim/onboarding.ts drawApplication/approveApplication (merchant firstPaymentDay = day+1, reserve as given)/declineApplication; core.ts approveApplication/declineApplication handlers validate payload, id, reserve; src/ui/panels/applications.ts shows type+risk, months trading, website and director checks, expected monthly volume, average ticket, reserve picker on the type's standard reserve. Unit tier specified-5 passed (135 files incl. onboarding.test.ts). behavioural-7.log:69,237,404 onboarding.e2e.ts:27 passed on desktop, phone, iphone-webkit (approve with reserve, decline by D key); :70,238,405 flag-off pre-approved arrivals passed.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R44",
+      "tier": "adversarial",
+      "check": "Per-station backlog: src/ui/stations.ts stationsBacklog adds applications; desk.ts applicationsBacklogText; board.ts backlogOf applications. Growth: stations.ts dailyWorkload/beyondOnePerson/workloadText on the merchants panel. onboarding.work.test.ts ('grows ... until one person cannot clear a day's work') is in the unit tier, which passed this time (specified-5: 135 files, 2029 passed, 3 expected fail). onboarding.e2e.ts checks 'Nothing waiting.', '1 waiting; first withdrawn Day 5 · 17:00.' and the day's work text on 3 projects (passed).",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R47",
+      "tier": "adversarial",
+      "check": "src/sim/staff/roles.ts roleOpen; hiring.ts drawSlate gives 2-3 underwriters; stations/applications.ts APPLICATIONS_WORK through work.ts STATION_WORK (daily capacity); rules.ts STATION_SIGNALS.applications; view3d/staff.ts StaffDesks seats any hire at its station. onboarding.underwriter.test.ts (slate, payroll, capacity, rules, incidents, off-flag move) is in the passing unit tier; hiring.e2e.ts:29 passed on 3 projects (behavioural-7.log:68,236,403). The minor finding from last time is fixed: main.ts:470,519 continue/load through runEnd.restart, which calls setOnboardingEnabled and moves underwriters when the build has onboarding off.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-52/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "src/ui/incident.ts",
+      "line": 178,
+      "criterion": null,
+      "claim": "The runner's behavioural tier (npm run test:e2e) failed with 2 tests. tests/sim/incidents.e2e.ts:92 failed on iphone-webkit (it passed in every earlier reviewer run). The error context shows the Ledger panel open instead of Incidents after the double tap on 'Take Authorisation queue back'. This change adds a 'Move … to Merchant applications' response before Take back (moveTargets now includes applications), which shifts the layout. The likely cause is that the first tap closes the incident and re-renders, and the second tap of the double tap lands on a ledger control that has moved under the finger. That breaks the 'a double tap changes the game once' expectation (R21) and the panel test.",
+      "repro": "npx playwright test tests/sim/incidents.e2e.ts --project=iphone-webkit; see .bridgie/worktrees/founder/T29/test-results/sim-incidents.e2e.ts-the-f-95285-st-and-a-response-closes-it-iphone-webkit/error-context.md (Ledger region open, no Incidents article)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/save/compact.ts",
+      "line": 172,
+      "criterion": null,
+      "claim": "The owner's 2026-12-10 guidance required folding unreleased fixed-reserve holds past the fold horizon so nothing grows without bound. This is not done: foldHolds still keeps every unreleased hold. The claim admits it and pins it as it.fails in tests/sim/onboarding.pack.sweep.test.ts. The count of kept fixed holds grows 58→68→110 (seed 5) and 76→96→120 (seed 7) at days 61/121/181. Saves are still at about 17-20% of 512 KB.",
+      "repro": "npx vitest run --project unit tests/sim/onboarding.pack.sweep.test.ts --silent=false | grep kept, ; the three 'unreleased fixed-reserve holds ... no more than at day 121' cases are expected failures."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/touch.spec.ts",
+      "line": 240,
+      "criterion": null,
+      "claim": "The behavioural tier also failed on [phone] touch.spec.ts:240 landscape stick walk (the prompt did not reach 'Authorisation queue: tap it to open it.' within 15 s). The same test failed in reviewer-31, so this is likely timing flakiness under software rendering, not this change. The behavioural row still has to pass for a pass verdict.",
+      "repro": "npx playwright test tests/e2e/touch.spec.ts:240 --project=phone"
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

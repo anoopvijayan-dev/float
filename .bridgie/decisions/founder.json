@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 41,
+  "next_id": 42,
   "decisions": [
     {
       "id": "D1",
@@ -1149,6 +1149,26 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D41",
+      "type": "unblock",
+      "task": "T29",
+      "raised_by": null,
+      "context": "Task T29 \"Merchant onboarding (non-core flag): applications with risk signals, approve with reserve setting or decline, next-day start, pre-approved arrivals when off; work volume growing with merchants and backlog per station; underwriter role and its rule signals\" is blocked after 4 attempts. Last verdict fail: behavioural:7 fail (npm run test:e2e); major: The runner's behavioural tier (npm run test:e2e) failed with 2 tests. tests/sim/incidents.e2e.ts:92 failed on iphone-webkit (it passed in every earlier reviewer run). The error context shows the Ledger panel open instead of Incidents after the double tap on 'Take Authorisation queue back'. This change adds a 'Move … to Merchant applications' response before Take back (moveTargets now includes applications), which shifts the layout. The likely cause is that the first tap closes the incident and re-renders, and the second tap of the double tap lands on a ledger control that has moved under the finger. That breaks the 'a double tap changes the game once' expectation (R21) and the panel test. at src/ui/incident.ts:178; reviewer verdict fail",
+      "options": [
+        "retry with guidance",
+        "take over manually",
+        "kill task"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-10T10:15:24.728Z"
     }
   ]
 }
