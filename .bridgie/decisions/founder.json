@@ -1189,13 +1189,20 @@
         "kill task"
       ],
       "allow_free_text": true,
-      "status": "pending",
-      "answer": null,
-      "free_text": null,
-      "decided_by": null,
-      "decided_at": null,
-      "effect": null,
-      "created_at": "2026-12-10T13:48:23.542Z"
+      "status": "answered",
+      "answer": "retry with guidance",
+      "free_text": "Owner's decision: keep T29's game code as built (the compressed save and the double-tap guard pass). Spend this attempt only on making tests/e2e/touch.spec.ts:240 ('landscape (R6) shows a stick that walks', phone project) robust. It passed 12 of 12 when run alone on T29's code (--repeat-each=6), but failed in the last two full npm run test:e2e runs (verify-52, verify-53), where the prompt never reached 'Authorisation queue: tap it to open it.' within 15 s under heavy load. Find why the walk stalls under load, for example frame-rate-dependent movement, a walk budget measured in wall time, or startup work T29 added, and fix the cause in the test's setup or waits so it is fair on a slow software-rendered machine. Do not weaken what it checks, do not skip, quarantine or add retries to it, and do not change gameplay. If the cause is in game code that T29 added (for example extra work per frame with more merchants), fix that instead, minimally. Prove it with the full behavioural tier passing, and with the test repeated under parallel load. The reviewer's note that the double-tap guard only intercepts click events is out of scope for this attempt; record it as a known limitation.",
+      "decided_by": "anoop",
+      "decided_at": "2026-12-10T16:32:58.702Z",
+      "effect": "task T29 gets one more attempt",
+      "created_at": "2026-12-10T13:48:23.542Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
     }
   ]
 }
