@@ -34,6 +34,7 @@ import { minuteOfDay } from './clock.ts';
 import { merchantAccount, post, type PostingLine } from './ledger.ts';
 import { BPS_PER_WHOLE, type Pence } from './money.ts';
 import type { Payment } from './payments.ts';
+import type { PrearbCase } from './prearb.ts';
 import { recoveryWaterfall, reserveHeld, useReserve } from './reserves.ts';
 import { chanceBps, createRng, nextBelow, nextIntBetween, type RngState } from './rng.ts';
 import { takeFromUnsettled, unsettledFunds } from './settlement.ts';
@@ -143,8 +144,13 @@ export interface Chargeback {
   readonly status: ChargebackStatus;
   readonly response: ChargebackResponse | null;
   readonly outcome: ChargebackOutcome | null;
-  /** Set when the chargeback is lost: how its amount and fee were recovered. */
+  /**
+   * Set when the chargeback is lost: how its amount and fee were recovered. A won chargeback is never
+   * recovered, so when its pre-arbitration case is lost, that loss's recovery is recorded here.
+   */
   readonly recovery: ChargebackRecovery | null;
+  /** The issuer's pre-arbitration case on a won fight (R29); absent when the issuer did not contest. */
+  readonly prearb?: PrearbCase;
 }
 
 export interface DisputesState {
@@ -384,6 +390,9 @@ function replace(state: GameState, chargeback: Chargeback): GameState {
   return { ...state, disputes: { ...state.disputes, items: state.disputes.items.map((c) => (c.id === chargeback.id ? chargeback : c)) } };
 }
 
+/** The state with chargeback `chargeback` in place of the one of its id. */
+export const replaceChargeback = replace;
+
 /**
  * Recovers a lost chargeback's amount and fee by the waterfall (R31): the merchant's unsettled funds
  * first, then its reserve, and only the rest from your cash. Cash paid the whole at arrival, so the
@@ -394,34 +403,52 @@ export function recoverChargeback(state: GameState, chargebackId: string, at: { 
   if (chargeback === undefined) throw new RangeError(`no chargeback ${chargebackId}`);
   if (chargeback.recovery !== null) throw new RangeError(`chargeback ${chargebackId} is already recovered`);
   if (chargeback.status !== 'accepted' && chargeback.status !== 'lost' && chargeback.status !== 'lostByDefault') throw new RangeError(`chargeback ${chargebackId} is not lost`);
+  const memo = `Recovery of ${chargebackId} from ${merchantName(state, chargeback.merchantId)}: unsettled funds, then reserve`;
+  const made = recoverLoss(state, chargeback, chargeback.amount, chargeback.fee, at, memo, params);
+  const { total, fromUnsettled, fromReserve, fromCash, postingId } = made.recovery;
+  events.push({ type: 'chargebackRecovered', chargebackId, merchantId: chargeback.merchantId, total, fromUnsettled, fromReserve, fromCash, postingId });
+  return made.state;
+}
+
+/**
+ * Recovers `amount` and `fee` that cash has already paid for chargeback `chargeback` by the waterfall
+ * (R31): the merchant's unsettled funds first, then its reserve, and only the rest from your cash.
+ * The merchant's part is moved off the loss and fee accounts, the cash part stays there, and the
+ * split is recorded as the chargeback's recovery.
+ */
+export function recoverLoss(
+  state: GameState,
+  chargeback: Chargeback,
+  amount: Pence,
+  fee: Pence,
+  at: { readonly day: number; readonly minute: number },
+  memo: string,
+  params: Params,
+): { state: GameState; recovery: ChargebackRecovery } {
+  if (chargeback.recovery !== null) throw new RangeError(`chargeback ${chargeback.id} is already recovered`);
   const merchantId = chargeback.merchantId;
-  const total = chargeback.amount + chargeback.fee;
+  const total = amount + fee;
   const funds = unsettledFunds(state, merchantId, params);
   const split = recoveryWaterfall(total, funds.total, Math.max(0, reserveHeld(state.ledger, merchantId)));
   const taken = takeFromUnsettled(state, merchantId, split.fromUnsettled, params);
-  let next = useReserve(taken.state, merchantId, split.fromReserve, chargebackId, at.day);
+  let next = useReserve(taken.state, merchantId, split.fromReserve, chargeback.id, at.day);
   const merchantPart = split.fromUnsettled + split.fromReserve;
   let postingId: string | null = null;
   if (merchantPart > 0) {
-    const fromAmount = Math.min(chargeback.amount, merchantPart);
+    const fromAmount = Math.min(amount, merchantPart);
     const lines: PostingLine[] = [
       { account: merchantAccount(merchantId, 'unsettled'), amount: split.fromUnsettled },
       { account: merchantAccount(merchantId, 'reserve'), amount: split.fromReserve },
       { account: 'chargebackLosses', amount: -fromAmount },
       { account: 'chargebackFees', amount: -(merchantPart - fromAmount) },
     ];
-    const made = post(next.ledger, {
-      ...at,
-      memo: `Recovery of ${chargebackId} from ${merchantName(state, merchantId)}: unsettled funds, then reserve`,
-      lines: lines.filter((l) => l.amount !== 0),
-    });
+    const made = post(next.ledger, { ...at, memo, lines: lines.filter((l) => l.amount !== 0) });
     next = { ...next, ledger: made.ledger };
     postingId = made.posting.id;
   }
   const recovery: ChargebackRecovery = { total, ...split, fromPayouts: taken.fromPayouts, fromNextBatch: taken.fromNextBatch, batchId: null, ...at, postingId };
-  const current = next.disputes.items.find((c) => c.id === chargebackId) as Chargeback;
-  events.push({ type: 'chargebackRecovered', chargebackId, merchantId, total, ...split, postingId });
-  return replace(next, { ...current, recovery });
+  const current = next.disputes.items.find((c) => c.id === chargeback.id) as Chargeback;
+  return { state: replace(next, { ...current, recovery }), recovery };
 }
 
 /** Accepts a chargeback for `by`, who holds it from then on: the amount and fee already debited stay lost. Check `responseError` first. */

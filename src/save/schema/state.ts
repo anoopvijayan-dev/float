@@ -164,6 +164,8 @@ const reserves = obj({
   nextHoldSeq: int(1),
 });
 
+const chargebackResponse = obj({ action: lit('accept', 'fight'), by: holder, day, minute, evidence: arr(evidence), winBps: bps, resolveDay: nullable(day) });
+
 const disputes = obj({
   rng,
   scheduled: arr(obj({ paymentId: id, reason, approvedDay: day, arrivalDay: day })),
@@ -182,7 +184,7 @@ const disputes = obj({
       debitPostingId: id,
       available: arr(evidence),
       status: lit('open', 'fighting', 'accepted', 'won', 'lost', 'lostByDefault'),
-      response: nullable(obj({ action: lit('accept', 'fight'), by: holder, day, minute, evidence: arr(evidence), winBps: bps, resolveDay: nullable(day) })),
+      response: nullable(chargebackResponse),
       outcome: nullable(obj({ result: lit('accepted', 'won', 'lost', 'lostByDefault'), day, minute, text, heldBy: holder, returnPostingId: nullable(id) })),
       recovery: nullable(
         obj({
@@ -196,6 +198,20 @@ const disputes = obj({
           day,
           minute,
           postingId: nullable(id),
+        }),
+      ),
+      // Absent unless the issuer contested the won fight (R29), and in a game saved before format 5.
+      prearb: optional(
+        obj({
+          id,
+          openedDay: day,
+          deadlineDay: day,
+          amount,
+          fee: amount,
+          heldBy: holder,
+          status: lit('open', 'fighting', 'accepted', 'won', 'lost', 'lostByDefault', 'withdrawn'),
+          response: nullable(chargebackResponse),
+          outcome: nullable(obj({ result: lit('accepted', 'won', 'lost', 'lostByDefault', 'withdrawn'), day, minute, text, heldBy: holder, charged: pence, postingId: nullable(id) })),
         }),
       ),
     }),
@@ -456,6 +472,8 @@ export const GAME_STATE_SCHEMA = obj({
   onboarding: optional(onboarding),
   // Absent in a game first saved before format 4, before reconciliation breaks existed (R34, P9).
   recon: optional(recon),
+  // Absent in a game first saved before format 5, before pre-arbitration existed (R29, P9).
+  prearb: optional(obj({ rng, enabled: bool, nextSeq: int(1) })),
   story,
   // Absent until a save folds a chargeback (R73: compact.ts).
   folded: optional(obj({ chargebacksThroughDay: int(0), chargebackLosses: keyed(CHARGEBACK_REASONS, pence) })),

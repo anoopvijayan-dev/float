@@ -199,6 +199,11 @@ describe('parameter table (P12)', () => {
       'Reconciliation break: amount mismatch': '1.00% of captures show for less in the network’s report than in your ledger',
       'How short an amount mismatch is': '5.00% to 30.00% of the capture, at least a penny',
       'A payout held by a break': 'the merchant loses 5 satisfaction points at each open its payout stays held',
+      'Pre-arbitration: how often a win is contested': '25.00% of won fights come back as a pre-arbitration case',
+      'Pre-arbitration response deadline': 'the cutoff 2 business days after the case opens',
+      'Pre-arbitration fee': '£50.00, charged with the amount when a case is fought and lost or lost by default; accepting costs the amount alone',
+      'Time for a pre-arbitration fight to resolve': '2 to 4 business days after you fight it once more',
+      'Pre-arbitration win chance': '60.00% of what the same evidence wins a first fight',
     });
   });
 
@@ -324,6 +329,11 @@ describe('parameter table (P12)', () => {
       'recon.mismatchBps',
       'recon.mismatchShare',
       'recon.heldPayoutPenalty',
+      'prearb.contestBps',
+      'prearb.responseDays',
+      'prearb.feePence',
+      'prearb.resolveDays',
+      'prearb.winShareBps',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -353,7 +363,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 13.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 14.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

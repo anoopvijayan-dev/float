@@ -13,7 +13,7 @@ import type { Pence } from '../../sim/money.ts';
 import { findMerchant, type Payment } from '../../sim/payments.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatGameTime, formatMoney } from '../format.ts';
-import { holderText, recoveryText } from './disputes.ts';
+import { holderText, prearbOutcomeText, prearbResultWords, recoveryText } from './disputes.ts';
 import { breakText } from './settlement.ts';
 
 /** How many postings the account view lists, newest first. */
@@ -239,6 +239,21 @@ function stepText(state: GameState, step: TrailStep, payment: Payment, params: P
     }
     case 'recovered':
       return { title: 'Recovery', when: at, text: recoveryText(step.chargeback, merchant(step.chargeback.merchantId)) };
+    case 'prearbOpened': {
+      const pa = step.prearb;
+      return {
+        title: `Pre-arbitration ${pa.id}`,
+        when: at,
+        text: `The issuer contested the won chargeback. ${formatMoney(pa.amount)} and a ${formatMoney(pa.fee)} fee at stake; response deadline ${formatGameTime(pa.deadlineDay, params.clock.cutoffMinute)}.`,
+      };
+    }
+    case 'prearbFought': {
+      const r = step.response;
+      const evidence = r.evidence.length === 0 ? 'no evidence' : r.evidence.map((k) => inSentence(EVIDENCE_LABELS[k])).join(', ');
+      return { title: 'Pre-arbitration fought', when: at, text: `Fought once more by ${holderText(r.by, state)} with ${evidence}. The final result comes on Day ${r.resolveDay ?? step.day}.` };
+    }
+    case 'prearbResolved':
+      return { title: `Pre-arbitration ${prearbResultWords(step.outcome)}`, when: at, text: prearbOutcomeText(step.chargeback, step.outcome, state) };
   }
 }
 

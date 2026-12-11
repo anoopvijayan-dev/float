@@ -27,8 +27,8 @@ const run = (s: GameState, type: Command['type'], payload: unknown) => {
 
 /** A new game, the tutorial on and a company name typed, a few minutes in. */
 function newGame(): GameState {
-  // From format 4, with reconciliation breaks on, as the shell's default build has them (R34).
-  let s = createInitialState(101, P, { tutorial: true, reconciliationBreaks: true });
+  // From format 4, with reconciliation breaks on, and from format 5 pre-arbitration, as the shell's default build has them (R34, R29).
+  let s = createInitialState(101, P, { tutorial: true, reconciliationBreaks: true, preArbitration: true });
   s = run(s, 'setCompanyName', { name: 'Fixture Pay' });
   s = run(s, 'dismissTutorialPrompt', { step: 'welcome' });
   for (let i = 0; i < 300; i++) s = tick(s, 1_000, P).state;
@@ -45,7 +45,7 @@ const RULES: RuleSet = {
 
 /** Every core job done by hand until hiring unlocks, a payments analyst hired with two rules, two days and two hours on. */
 function hiredWithRules(): GameState {
-  let s = createInitialState(202, P, { reconciliationBreaks: true });
+  let s = createInitialState(202, P, { reconciliationBreaks: true, preArbitration: true });
   while (s.staff.unlocked === null) {
     for (const q of s.payments.items.filter((x) => x.status === 'pending')) s = run(s, 'approvePayment', { paymentId: q.id });
     for (const c of s.disputes.items.filter((x) => x.status === 'open')) s = run(s, 'acceptChargeback', { chargebackId: c.id });

@@ -1,7 +1,7 @@
 // Cause records (R57, R58). Every posting the game makes is already named by the record that made
 // it: a payment's capture, a settlement batch's merchant line, a reserve hold and its release, a
 // payout, a refund, a chargeback with its recovery or its win, a collateral top-up, a fine, a founder
-// loan, a payroll, and a reconciliation break paid over (R34). This
+// loan, a payroll, a reconciliation break paid over (R34), and a pre-arbitration case lost (R29). This
 // module reads those records, never a second store, so what it says always agrees with the ledger.
 //
 // It answers three questions for the ledger view and the event feed:
@@ -18,6 +18,7 @@ import type { Chargeback, ChargebackOutcome, ChargebackRecovery, ChargebackRespo
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS, balances, merchantAccount, type AccountId, type LedgerState, type MerchantAccountKind, type Posting } from './ledger.ts';
 import type { Pence } from './money.ts';
 import type { Payment, PaymentDecision } from './payments.ts';
+import type { PrearbCase, PrearbOutcome } from './prearb.ts';
 import { reconOf, type ReconBreak } from './recon.ts';
 import type { Refund } from './refunds.ts';
 import type { ReserveHold } from './reserves.ts';
@@ -58,6 +59,11 @@ export type TrailStep = At &
     | { readonly stage: 'fought'; readonly chargeback: Chargeback; readonly response: ChargebackResponse; readonly postingId: null }
     | { readonly stage: 'chargebackResolved'; readonly chargeback: Chargeback; readonly outcome: ChargebackOutcome; readonly postingId: string | null }
     | { readonly stage: 'recovered'; readonly chargeback: Chargeback; readonly recovery: ChargebackRecovery; readonly postingId: string | null }
+    /** The issuer contested the won fight: a pre-arbitration case opened (R29). */
+    | { readonly stage: 'prearbOpened'; readonly chargeback: Chargeback; readonly prearb: PrearbCase; readonly postingId: null }
+    | { readonly stage: 'prearbFought'; readonly chargeback: Chargeback; readonly response: ChargebackResponse; readonly postingId: null }
+    /** The case's final outcome, and the posting that charged a loss. */
+    | { readonly stage: 'prearbResolved'; readonly chargeback: Chargeback; readonly outcome: PrearbOutcome; readonly postingId: string | null }
   );
 
 export type TrailStage = TrailStep['stage'];
@@ -150,6 +156,13 @@ export function paymentTrails(state: GameState, clock: ClockParams): Map<string,
       add(p, { stage: 'chargebackResolved', chargeback, outcome, day: outcome.day, minute: outcome.minute, postingId: outcome.returnPostingId }, key ?? LAST);
     }
     if (recovery !== null) add(p, { stage: 'recovered', chargeback, recovery, day: recovery.day, minute: recovery.minute, postingId: recovery.postingId });
+    const pa = chargeback.prearb;
+    if (pa === undefined) continue;
+    // A case opens at the open of the day the fight was won, just after the win.
+    const wonSeq = seq(outcome?.returnPostingId ?? null);
+    add(p, { stage: 'prearbOpened', chargeback, prearb: pa, day: pa.openedDay, minute: clock.openMinute, postingId: null }, wonSeq === undefined ? LAST : wonSeq + 0.5);
+    if (pa.response?.action === 'fight') add(p, { stage: 'prearbFought', chargeback, response: pa.response, day: pa.response.day, minute: pa.response.minute, postingId: null });
+    if (pa.outcome !== null) add(p, { stage: 'prearbResolved', chargeback, outcome: pa.outcome, day: pa.outcome.day, minute: pa.outcome.minute, postingId: pa.outcome.postingId });
   }
 
   for (const reconBreak of reconOf(state).breaks) {
@@ -272,6 +285,10 @@ export type MoneyCause = At & {
     | { readonly kind: 'chargebackArrived'; readonly chargeback: Chargeback }
     | { readonly kind: 'chargebackWon'; readonly chargeback: Chargeback }
     | { readonly kind: 'chargebackRecovered'; readonly chargeback: Chargeback; readonly recovery: ChargebackRecovery }
+    /** The issuer contested a won fight: nothing moved yet, but the amount and a larger fee are at stake (R29). */
+    | { readonly kind: 'prearbOpened'; readonly chargeback: Chargeback; readonly prearb: PrearbCase }
+    /** A pre-arbitration case lost: the amount, and the fee unless accepted, left your cash. */
+    | { readonly kind: 'prearbCharged'; readonly chargeback: Chargeback; readonly prearb: PrearbCase; readonly outcome: PrearbOutcome }
     | { readonly kind: 'reserveHeld'; readonly hold: ReserveHold }
     | { readonly kind: 'reserveReleased'; readonly hold: ReserveHold }
     | { readonly kind: 'refundMade'; readonly refund: Refund }
@@ -317,6 +334,12 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
     if (c.recovery !== null) {
       const recovery = c.recovery;
       add({ kind: 'chargebackRecovered', key: `${c.id}:recovered`, day: recovery.day, minute: recovery.minute, posting: posting(recovery.postingId), paymentId: c.paymentId, chargeback: c, recovery });
+    }
+    const pa = c.prearb;
+    if (pa !== undefined) {
+      add({ kind: 'prearbOpened', key: `${pa.id}:opened`, day: pa.openedDay, minute: clock.openMinute, posting: null, paymentId: c.paymentId, chargeback: c, prearb: pa });
+      const charged = posting(pa.outcome?.postingId ?? null);
+      if (charged !== null && pa.outcome !== null) add({ kind: 'prearbCharged', key: `${pa.id}:charged`, ...at(charged), posting: charged, paymentId: c.paymentId, chargeback: c, prearb: pa, outcome: pa.outcome });
     }
   }
   for (const hold of state.reserves.holds) {

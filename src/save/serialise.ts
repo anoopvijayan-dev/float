@@ -17,7 +17,7 @@ import { parseBody, validateState } from './validate.ts';
 
 export const SAVE_FORMAT = 'float.founder.save';
 /** The save format's version. A later format migrates from every released one (R69). */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** The first format whose body is packed (pack.ts) rather than plain JSON. */
 export const PACKED_FROM_VERSION = 3;
 /** The build that writes a save: the parameter and state versions it plays under. */

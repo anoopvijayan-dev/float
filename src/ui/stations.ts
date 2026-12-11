@@ -8,6 +8,7 @@
 import { openBreaks } from '../sim/recon.ts';
 import type { Params } from '../params/params.ts';
 import { disputesQueue } from '../sim/disputes.ts';
+import { prearbQueue } from '../sim/prearb.ts';
 import { pendingApplications } from '../sim/onboarding.ts';
 import { authorisationQueue } from '../sim/payments.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
@@ -33,7 +34,7 @@ export const STATIONS: readonly Station[] = Object.freeze([
 export interface StationsBacklog {
   /** Payments pending or held for review. */
   readonly authorisation: number;
-  /** Chargebacks waiting for a response. */
+  /** Chargebacks, and pre-arbitration cases, waiting for a response. */
   readonly disputes: number;
   /** Today's settlement batch: 1 while it is due (not run today, with captures waiting or handed back to you), else 0; plus each reconciliation break open (R34). */
   readonly settlement: number;
@@ -54,7 +55,7 @@ export function stationsBacklog(state: GameState): StationsBacklog {
   const due = notRun && (unsettledCaptures(state).length > 0 || openEscalations(state).some((e) => e.station === 'settlement'));
   return {
     authorisation: authorisationQueue(state).length,
-    disputes: disputesQueue(state).length,
+    disputes: disputesQueue(state).length + prearbQueue(state).length,
     settlement: (due ? 1 : 0) + openBreaks(state).length,
     applications: pendingApplications(state).length,
     incidents: openIncidents(state).length,
@@ -74,7 +75,7 @@ export function dailyWorkload(state: GameState, params: Params): number {
   const tomorrow = state.clock.day + 1;
   let payments = 0;
   for (const m of state.merchants) if (m.status === 'active' && m.firstPaymentDay <= tomorrow) payments += params.merchants.types[m.type].paymentsPerDay;
-  return payments + 1 + disputesQueue(state).length + pendingApplications(state).length;
+  return payments + 1 + disputesQueue(state).length + prearbQueue(state).length + pendingApplications(state).length;
 }
 
 /** Whether a day's work is more than one person can clear. */

@@ -11,6 +11,7 @@ import { startMerchantsDay, type MerchantEvent } from './merchants.ts';
 import { applicationError, approveApplication, declineApplication, endOnboardingDay, startOnboardingDay, type OnboardingEvent } from './onboarding.ts';
 import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
+import { acceptPrearb, contestWins, endPrearbDay, fightPrearb, findPrearb, prearbError, resolvePrearbFights, type PrearbEvent } from './prearb.ts';
 import { breakError, resolveBreaks } from './recon.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
@@ -51,6 +52,10 @@ export type CommandPayloads = {
   setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
   acceptChargeback: { readonly chargebackId: string };
   fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
+  /** Accept a pre-arbitration case: the amount leaves cash again, with no fee (R29). */
+  acceptPrearb: { readonly caseId: string };
+  /** Fight a pre-arbitration case once more, for good: a loss costs the amount and the larger fee (R29). */
+  fightPrearb: { readonly caseId: string; readonly evidence: readonly EvidenceKind[] };
   dismissTutorialPrompt: { readonly step: TutorialPrompt };
   skipTutorial: Readonly<Record<string, never>>;
   hire: { readonly candidateId: string };
@@ -78,6 +83,7 @@ export type SimEvent =
   | PaymentEvent
   | SettlementEvent
   | DisputeEvent
+  | PrearbEvent
   | RefundEvent
   | MerchantEvent
   | OnboardingEvent
@@ -189,6 +195,21 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const evidence = parseEvidence(payload.evidence, chargeback);
     if (typeof evidence === 'string') throw new Rejection(evidence);
     return fightChargeback(state, chargeback.id, evidence, params, 'player');
+  },
+  acceptPrearb(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['caseId'])) throw new Rejection('accepting takes a case id');
+    const error = prearbError(state, payload.caseId);
+    if (error !== null) throw new Rejection(error);
+    return acceptPrearb(state, payload.caseId as string, params, 'player');
+  },
+  fightPrearb(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['caseId', 'evidence'])) throw new Rejection('fighting takes a case id and evidence');
+    const error = prearbError(state, payload.caseId);
+    if (error !== null) throw new Rejection(error);
+    const chargeback = findPrearb(state, payload.caseId as string) as Chargeback;
+    const evidence = parseEvidence(payload.evidence, chargeback);
+    if (typeof evidence === 'string') throw new Rejection(evidence);
+    return fightPrearb(state, payload.caseId as string, evidence, params, 'player');
   },
   dismissTutorialPrompt(state, payload) {
     if (!isPlainObject(payload)) throw new Rejection('step must be a tutorial prompt');
@@ -321,9 +342,12 @@ export function applyCommand(state: GameState, command: Command, params: Params)
 function endDay(state: GameState, day: number, params: Params): StepResult {
   const payments = endPaymentsDay(state, day, params);
   const settlement = endSettlementDay(payments.state, day, params);
-  const disputes = endDisputesDay(settlement.state, day, params);
+  const chargebacks = endDisputesDay(settlement.state, day, params);
+  // A pre-arbitration case unanswered at its deadline is lost by default too (R29, R30).
+  const prearb = endPrearbDay(chargebacks.state, day, params);
+  const disputes = { state: prearb.state, events: [...chargebacks.events, ...prearb.events] };
   const lapsed = endOnboardingDay(disputes.state, day);
-  // A chargeback lost by default in a staff member's hands is a missed deadline, a slip (R50, R51).
+  // A chargeback or case lost by default in a staff member's hands is a missed deadline, a slip (R50, R51).
   const missed = noteMissedDeadlines(lapsed.state, disputes.events);
   // Payday comes before the review; a payroll cash cannot cover ends the run, and then no review is held.
   const payroll = runPayroll(missed.state, day, params);
@@ -346,7 +370,12 @@ function startDay(state: GameState, day: number, params: Params): StepResult {
   const payouts = payDuePayouts(applied.state, day, params);
   const releases = releaseDueHolds(payouts.state, day, params);
   const refunds = makeDueRefunds(releases.state, day, params);
-  const fights = resolveFights(refunds.state, day, params);
+  // Pre-arbitration fights due resolve for good; then chargeback fights, and the issuer may contest each won (R29).
+  const cases = resolvePrearbFights(refunds.state, day, params);
+  const resolved = resolveFights(cases.state, day, params);
+  const won = resolved.events.flatMap((e) => (e.type === 'chargebackWon' ? [e.chargebackId] : []));
+  const contested = contestWins(resolved.state, won, day, params);
+  const fights = { state: contested.state, events: [...cases.events, ...resolved.events, ...contested.events] };
   // A disputes analyst first hire with nothing to get wrong today is given a chargeback they can (R52).
   const chargebacks = arriveChargebacks(stageFirstMistakeChargeback(fights.state, day, params), day, params);
   return {

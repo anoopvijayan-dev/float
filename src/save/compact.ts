@@ -141,7 +141,8 @@ function foldChargebacks(state: GameState, keptPayments: ReadonlySet<string>, ol
   const named = new Set<string>();
   collectText({ ...state, disputes: { ...state.disputes, items: null }, ledger: null }, named);
   const shown = new Set(items.filter((c) => c.outcome !== null).slice(-KEEP_LAST_CHARGEBACKS));
-  const postingsOf = (c: Chargeback) => [c.debitPostingId, c.recovery?.postingId ?? null, c.outcome?.returnPostingId ?? null].filter((id): id is string => id !== null);
+  const postingsOf = (c: Chargeback) =>
+    [c.debitPostingId, c.recovery?.postingId ?? null, c.outcome?.returnPostingId ?? null, c.prearb?.outcome?.postingId ?? null].filter((id): id is string => id !== null);
   const folds = new Set(
     items.filter((c) => chargebackDone(c, old) && !keptPayments.has(c.paymentId) && !shown.has(c) && !named.has(c.id) && postingsOf(c).every((id) => !named.has(id))),
   );
@@ -247,6 +248,8 @@ function foldBreaks(state: GameState, old: (day: number) => boolean): GameState[
 /** Whether nothing more can happen to chargeback `c`, all of it on folded days. */
 export function chargebackDone(c: Chargeback, old: (day: number) => boolean): boolean {
   if (c.outcome === null || !old(c.arrivedDay) || !old(c.outcome.day)) return false;
+  // A pre-arbitration case on it must be decided, on a folded day, too (R29).
+  if (c.prearb !== undefined && (c.prearb.outcome === null || !old(c.prearb.outcome.day))) return false;
   const r = c.recovery;
   return r === null || (old(r.day) && (r.fromNextBatch === 0 || r.batchId !== null));
 }

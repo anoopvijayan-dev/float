@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 13;
+export const PARAMS_VERSION = 14;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -334,6 +334,20 @@ export interface ReconParams {
   readonly heldPayoutPenalty: number;
 }
 
+/** Pre-arbitration (R29): the issuer contesting a chargeback the merchant's evidence won. */
+export interface PrearbParams {
+  /** The chance the issuer contests a won fight again, opening a pre-arbitration case. */
+  readonly contestBps: number;
+  /** The case's response deadline is the cutoff this many business days after it opens. */
+  readonly responseDays: number;
+  /** The larger fee at stake: charged with the amount when the case is fought and lost, or lost by default; not when it is accepted. */
+  readonly feePence: number;
+  /** Business days from fighting the case to its final result. */
+  readonly resolveDays: DayRange;
+  /** A pre-arbitration fight wins this share of what the same evidence won the first fight with: the issuer has answered it once. */
+  readonly winShareBps: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -350,6 +364,7 @@ export interface Params {
   readonly incidents: IncidentParams;
   readonly onboarding: OnboardingParams;
   readonly recon: ReconParams;
+  readonly prearb: PrearbParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -557,5 +572,14 @@ export const PARAMS: Params = deepFreeze({
     mismatchBps: 100,
     mismatchShare: { minBps: 500, maxBps: 3_000 },
     heldPayoutPenalty: 5,
+  },
+  prearb: {
+    // About one won fight in four comes back as a pre-arbitration case.
+    contestBps: 2_500,
+    responseDays: 2,
+    // Two and a half times the £20.00 chargeback fee.
+    feePence: 5_000,
+    resolveDays: { min: 2, max: 4 },
+    winShareBps: 6_000,
   },
 });
