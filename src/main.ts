@@ -2,6 +2,7 @@ import './style.css';
 import './ui/styles/touch.css';
 import './ui/styles/compact.css';
 import './ui/styles/sound.css';
+import './ui/styles/glossary.css';
 import { createAutosave } from './app/autosave.ts';
 import { browserOf, errorText, markResume, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
