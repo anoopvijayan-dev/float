@@ -1,0 +1,77 @@
+{
+  "task": "T34",
+  "criteria": [
+    {
+      "id": "R81",
+      "tier": "adversarial",
+      "check": "Every non-core system can be switched off by build config: src/params/flags.ts:7 NON_CORE_SYSTEMS (onboarding, reconciliationBreaks, preArbitration, officeMove, sound); resolved at build in scripts/build.ts:316 via resolveFlags, injected by vite.config.ts:37. The core path has no flag, and an unknown or core name is refused (flags.ts:48-49; tests/bot/flags.config.test.ts it.each(CORE_PATH)). Every path a game takes in the shell goes through src/app/flags.ts: new game main.ts:154 newGameOptions; rewind's new game rewind.ts:114; continued save main.ts:559 and loaded save code main.ts:508-509 -> runEnd.restart -> withBuildFlags (rewind.ts:122), keeping the earlier set*Enabled order (onboarding.ts:304, recon.ts:238, prearb.ts:317, milestone.ts:106). Playable end to end: tests/bot/flags.matrix.test.ts plays 7 builds (all on, each off alone, all off) x 40 seeds to day 20, asserting no refused command, a zero trial balance, every core-path step, the R40/R41 ending rule, and each non-core system present only when on. Older saves: tests/save/flags.matrix.test.ts loads every released fixture v1-v6 (tests/save/fixtures) plus saves with open work in each system, under all 7 builds, checks the P9 fields, plays 3 days, then saves and reloads. tests/bot/flags.sweep.test.ts checks idempotence, purity and that no money moves across all 16 combinations of the four game flags. Runner proof: specified-5.log shows 155 test files passed (151 at T33 + these 4; vitest.config.ts:9 includes tests/**/*.test.ts). The e2e log shows the onboarding-off build (lines 80, 267, 453) and the sound-off build (line 48, desktop) passing; motion.spec head-bob tests pass on desktop at lines 159-161 (skipped on phone and iphone-webkit), and the run ends 485 passed, 0 failed.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-61/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-61/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/bot/flags.matrix.test.ts",
+      "line": 35,
+      "criterion": "R81",
+      "claim": "'Playable end to end' for builds with reconciliationBreaks off, preArbitration off, officeMove off and all off is proven only at the simulation level (the bot calls applyCommand/tick). The built shell (panels, station list, notice slot, office view) is run as a built game only with onboarding off (tests/sim/onboarding.flagoff.e2e.ts) and sound off (tests/e2e/sound.spec.ts:315). A UI fault that appears only when those systems are disabled would not be caught.",
+      "repro": "Build with FLOAT_FLAG_RECONCILIATION_BREAKS=off FLOAT_FLAG_PRE_ARBITRATION=off FLOAT_FLAG_OFFICE_MOVE=off FLOAT_FLAG_ONBOARDING=off FLOAT_FLAG_SOUND=off and grep behavioural-7.log: no e2e test runs against that build or against the single recon, prearb or office flag-off builds. Proof would be the e2e flag-off pattern from onboarding.flagoff.e2e.ts run against each of those builds."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
