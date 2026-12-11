@@ -1,0 +1,93 @@
+{
+  "task": "T31",
+  "criteria": [
+    {
+      "id": "R29",
+      "tier": "adversarial",
+      "check": "The contest only happens on a win, at the parameter rate. startDay (src/sim/core.ts) collects chargebackWon events from resolveFights and passes them to contestWins (src/sim/prearb.ts). That function draws chanceBps(params.prearb.contestBps) from its own seeded stream, only while enabled. The case has its own deadline: deadlineDay = day + params.prearb.responseDays. It carries a larger fee: params.prearb.feePence is 5000 against a chargeback fee of 2000, and prearbParamsErrors enforces fee > chargeback fee. Accept: acceptPrearb charges the amount with no fee, then recoverLoss splits it by the waterfall. Fight once more: fightPrearb, then resolvePrearbFights, a single draw at winShareBps of the first-fight chance; a loss charges amount + fee through chargeLoss and the waterfall. Final: prearbError refuses any second response unless the status is 'open', contestWins throws when a case already exists, and nothing ever re-opens a case. Lost by default (R30): endPrearbDay records heldBy and LOST_BY_DEFAULT_TEXT. Staff work cases: DISPUTES_WORK in src/sim/staff/stations/disputes.ts handles the queue, signals, rightCall/costly, accept, fight and escalate; assignChargebacks assigns cases; noteMissedDeadlines and the incidents prearbRecovered case raise the incidents. Player UI: the disputes panel draws a 'Pre-arbitration cases to answer' section with acceptPrearb and fightPrearb commands, one id per press. Flag (R81): main.ts/rewind.ts pass flags.preArbitration and setPrearbEnabled withdraws live cases. Save: schema adds an optional prearb, migration 4->5, and chargebackDone/postingsOf in compaction. Runner proof: the unit tier passed 143 files, 4 more than T30's 139 (prearb.test, .sweep, .compact, .rollback). behavioural-7.log lines 73-74, 247-248 and 421-423 show prearb.e2e.ts:39 (accept once on double press) and :84 (two tabs) passing on desktop, phone and iphone-webkit.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-56/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-56/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/ui/sheets.e2e.ts",
+      "line": 186,
+      "criterion": null,
+      "claim": "The claim says the full e2e suite passes. The runner's behavioural tier failed: sheets.e2e.ts:159 on iphone-webkit expected 'Stations 0 waiting' and got 'Stations 1 waiting' after settlement ran. The failure is on day 1 with no chargebacks, so prearbQueue is empty and T31's new count in stationsBacklog (src/ui/stations.ts:58) adds nothing. The extra 1 matches an open reconciliation break, which counts in the settlement backlog (stations.ts:59; the T30 flag is on by default with a random seed). That makes the test seed-flaky, a problem that predates this diff. Still, the gate claim is not proven by the runner.",
+      "repro": "Read behavioural-7.log lines 528-559. To reproduce, rerun `npx playwright test tests/ui/sheets.e2e.ts:159 --project=iphone-webkit --repeat-each=30`. A run whose day-1 settlement finds a break shows +1. Fix the test by also reading the Settlement line's backlog."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/staff/incidents.ts",
+      "line": 332,
+      "criterion": "R29",
+      "claim": "An incident from a pre-arbitration case is worded as though the chargeback itself was lost. The cost's chargebackId is set to the chargeback id (c.id), and costText in src/ui/incident.ts:69-71 then prints '<cb-id> on <payment> was lost by default: deadline missed' or '... was accepted though the merchant's evidence would likely have won it'. The incident should name the case pa-N, and it should say the chargeback was won. R53 asks the incident to trace the cost to the decision, and the decision here was on pa-N. The producer noted this gap but did not fix it.",
+      "repro": "In prearb.test.ts, run 'an overloaded analyst who never reaches a case...' (a disputes analyst with capacity 0 holds pa-1 past day 7). Render the incident: the text reads 'cb-1 on pay-t1 was lost by default', but cb-1 has status 'won' and it was pa-1 that was lost (£230)."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/save/compact.play.ts",
+      "line": null,
+      "criterion": null,
+      "claim": "The R73 180-day size check (under 512 KB) has not been re-run with pre-arbitration on, which is the shipped default (flags.ts preArbitration: true). Each case adds records to chargebacks that compaction now keeps longer (chargebackDone waits for the case's outcome). The producer says this is unmeasured.",
+      "repro": "Run the compact.test.ts R73 180-day block with createInitialState(..., { preArbitration: true }) and compare the save size with the previous margin."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
