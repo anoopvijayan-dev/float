@@ -137,12 +137,18 @@ const GAIN = Object.freeze({ ambient: 0.5, alert: 0.9, till: 0.8 });
  * the sound on, and if the browser still holds it (a remembered choice on a fresh page, before any
  * tap) it is resumed at the player's next tap, click or key. Silent suspends the context, so nothing
  * plays and nothing runs. Each file is fetched once, from this origin, and a failure to fetch or
- * decode leaves that sound out rather than stopping the game.
+ * decode leaves that sound out rather than stopping the game, as does a browser that refuses the context.
  */
 export function createWebAudioBackend(win: Window & typeof globalThis, urls: typeof AUDIO_URLS = AUDIO_URLS): AudioBackend | null {
   const Context = win.AudioContext ?? (win as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (Context === undefined) return null;
-  const ctx = new Context();
+  let ctx: AudioContext;
+  try {
+    ctx = new Context();
+  } catch {
+    // Refused (too many contexts, or audio blocked by policy): the game plays on silent.
+    return null;
+  }
   let audible = false;
   const buffers = new Map<keyof typeof urls, AudioBuffer>();
   const load = async (name: keyof typeof urls) => {

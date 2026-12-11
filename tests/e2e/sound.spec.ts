@@ -332,3 +332,68 @@ test.describe('a build with sound switched off (R81: FLOAT_FLAG_SOUND=off)', () 
     expect(errors).toEqual([]);
   });
 });
+
+test('two tabs on one device follow each other: a choice in one shows in the other, and 20 rounds of both tapping at once never leave them disagreeing (R14, R72)', async ({ context }, info) => {
+  test.skip(info.project.name !== 'desktop', 'storage events are the same on every profile');
+  test.setTimeout(120_000);
+  const a = await context.newPage();
+  const b = await context.newPage();
+  const errors = [...watchErrors(a), ...watchErrors(b)];
+  await fresh(a);
+  await b.goto(PREVIEW);
+  await titleSound(a).click();
+  await expect(titleSound(b)).toHaveAttribute('aria-pressed', 'true');
+  await titleSound(b).click();
+  await expect(titleSound(a)).toHaveAttribute('aria-pressed', 'false');
+  expect(await stored(a)).toMatchObject({ sound: false });
+  // Both tap at the same moment, 20 times: the two controls and the stored record always agree.
+  const pressed = (p: Page) => titleSound(p).getAttribute('aria-pressed');
+  const tapAt = (p: Page, at: number) =>
+    p.evaluate(
+      (at) =>
+        new Promise<void>((done) =>
+          setTimeout(() => {
+            (document.querySelector('.title .sound-control') as HTMLButtonElement).click();
+            done();
+          }, at - Date.now()),
+        ),
+      at,
+    );
+  const agree = async () => {
+    const s = String((await stored(a))?.sound);
+    return [await pressed(a), await pressed(b)].every((x) => x === s);
+  };
+  for (let round = 0; round < 20; round++) {
+    const at = Date.now() + 150;
+    await Promise.all([tapAt(a, at), tapAt(b, at)]);
+    await expect.poll(agree, { message: `round ${round}` }).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a browser that refuses an AudioContext: the Sound tap is kept, nothing crashes, and play goes on silent (R14, R83)', async ({ page, isMobile }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const refuse = class {
+      constructor() {
+        throw new DOMException('The number of hardware contexts provided (6) is greater than or equal to the maximum bound (6).', 'NotSupportedError');
+      }
+    };
+    (window as unknown as { AudioContext: unknown }).AudioContext = refuse;
+    (window as unknown as { webkitAudioContext: unknown }).webkitAudioContext = refuse;
+  });
+  await fresh(page);
+  if (isMobile) await titleSound(page).tap();
+  else await titleSound(page).click();
+  await expect(titleSound(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await stored(page)).toMatchObject({ sound: true });
+  await press(page, isMobile, 'Start');
+  await skipTutorial(page, isMobile ? 'tap' : 'click');
+  await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /went wrong/i })).toHaveCount(0);
+  await expandStatus(page);
+  if (isMobile) await statusSound(page).tap();
+  else await statusSound(page).click();
+  await expect(statusSound(page)).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
