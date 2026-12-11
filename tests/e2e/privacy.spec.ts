@@ -136,6 +136,22 @@ test.describe('every page of the site (R74)', () => {
     });
   }
 
+  // The notes page is generated from params and the record page from .bridgie files the source audit
+  // does not read, and the record grows with every task; so their built text is checked for R76 too.
+  for (const path of ['/off/notes/', '/off/record/', '/on/notes/', '/on/record/', '/off/', '/on/holding/']) {
+    test(`${path} names no real payments company and shows no card-length number (R76)`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const text = await page.locator('body').innerText();
+      expect(text.length).toBeGreaterThan(200);
+      expect(realNamesIn(text)).toEqual([]);
+      expect(cardNumberLikeRuns(text)).toEqual([]);
+      const title = await page.title();
+      const meta = await page.locator('meta[content]').evaluateAll((els) => els.map((e) => e.getAttribute('content') ?? '').join('\n'));
+      expect(realNamesIn(`${title}\n${meta}`)).toEqual([]);
+    });
+  }
+
   test('the watch catches a cookie, a beacon and a request to another origin, so a clean page means something', async ({ browser }) => {
     // The site's CSP stops a request to another origin before it leaves the page, so the watch is
     // proved with the CSP bypassed, and the outside request answered locally.
