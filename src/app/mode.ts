@@ -4,11 +4,12 @@
 // desk plays otherwise, and says why whenever the switch was not the player's own choice.
 
 /** Why the game is on the 2D desk when the player did not choose it. */
-export type Fallback = 'no-webgl2' | 'context-lost';
+export type Fallback = 'no-webgl2' | 'context-lost' | 'load-failed';
 
 export const FALLBACK_REASONS: { readonly [F in Fallback]: string } = {
   'no-webgl2': 'This browser cannot show the 3D garage (it has no WebGL2), so you are playing at the 2D desk. Same game, same save: every station is here.',
   'context-lost': 'The 3D view stopped and did not come back within 3 seconds, so you are now playing at the 2D desk. Same game, same save: nothing was lost.',
+  'load-failed': 'The 3D garage could not be downloaded (the connection dropped), so you are playing at the 2D desk. Same game, same save: every station is here.',
 };
 
 export interface ModeInputs {

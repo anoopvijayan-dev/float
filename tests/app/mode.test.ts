@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { FALLBACK_REASONS, displayMode, type Fallback } from '../../src/app/mode.ts';
 
-const FALLBACKS: readonly (Fallback | null)[] = [null, 'no-webgl2', 'context-lost'];
+const FALLBACKS: readonly (Fallback | null)[] = [null, 'no-webgl2', 'context-lost', 'load-failed'];
 
 describe('display mode', () => {
   it('plays in 3D only with 2D desk mode off and no fallback', () => {
@@ -21,6 +21,13 @@ describe('display mode', () => {
 
   it('is the 2D desk, and says why, when the context was lost and not restored', () => {
     expect(displayMode({ desk2d: false, fallback: 'context-lost' })).toEqual({ scene: '2d', reason: FALLBACK_REASONS['context-lost'] });
+  });
+
+  it("is the 2D desk, and says why, when the 3D garage's code could not be downloaded (R3, R9)", () => {
+    expect(displayMode({ desk2d: false, fallback: 'load-failed' })).toEqual({ scene: '2d', reason: FALLBACK_REASONS['load-failed'] });
+    expect(FALLBACK_REASONS['load-failed']).toBe(
+      'The 3D garage could not be downloaded (the connection dropped), so you are playing at the 2D desk. Same game, same save: every station is here.',
+    );
   });
 
   it('gives each reason in words the player reads, saying the game and its save carry on', () => {
