@@ -1189,8 +1189,8 @@
         "src/ui/panel-base.ts",
         "tests/ui/glossary.test.ts"
       ],
-      "status": "failed",
-      "attempts": 1,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T35",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-62/evidence.json",
