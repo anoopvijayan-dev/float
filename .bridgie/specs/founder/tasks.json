@@ -1189,12 +1189,19 @@
         "src/ui/panel-base.ts",
         "tests/ui/glossary.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 3,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T35",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-63/evidence.json",
-      "escalation": "attempt 2 of 3 fail: behavioural:7 fail (npm run test:e2e)"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-64/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T18:28:17.064Z"
+      }
     },
     {
       "id": "T36",

@@ -1,0 +1,85 @@
+{
+  "task": "T35",
+  "criteria": [
+    {
+      "id": "R60",
+      "tier": "adversarial",
+      "check": "Every panel made through src/ui/panel-base.ts toggleButton attaches the page's single glossary (panel-base.ts:88); desk.ts now imports that toggleButton for every station panel and the merchants, feed, hiring, rules, escalations, incidents, board and staff panels (desk.ts:25,238-311), and the full status attaches it too (hud.ts:421), leaving the slim bar plain so R84's one-control bar is kept. Terms are found whole and case-insensitively, longest first (glossary.ts findTerms), and wrapped in place, with controls and headings skipped (GLOSSARY_SKIP). Definitions come from src/params/glossary.ts: one sentence each, no figures (P12-safe), UK English, and consistent with R23/R28/R36/R39. Hover (mouse only), tap/click (pinned) and focus show the tip beside the term over the panel (glossary.ts:369-396, tipPlacement kept below the slim bar). The tip has pointer-events:none (glossary.css), and nothing shows it on its own: it is shown only from pointerover, click or focusin. Esc is taken in the capture phase and preventDefaulted only when a tip shows, and the game's pause handler skips defaultPrevented events (main.ts:537). The 3D keyboard and auth shortcuts are unaffected (keyboard-mouse.ts:135, auth.ts:202). Runner proof: behavioural-7.log lines 108-123 (desktop), 311-326 (phone) and 513-528 (iphone-webkit) show glossary.e2e.ts (7), glossary.game.e2e.ts:12 and :70 (in-game auth queue and full status, clock running while the tip shows, no dialog) and glossary.sweep.e2e.ts passing; the run ends 530 passed, 0 failed. The unit tier passed 156 files (151 at T33, 155 at T34, plus glossary.test.ts). The attempt-2 failure motion.spec.ts:222 passes on desktop at line 177; the fix is test-only (tests/e2e/motion.spec.ts resume waits for the clock).",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-64/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-64/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/glossary.ts",
+      "line": 262,
+      "criterion": "R60",
+      "claim": "A term is marked only once per panel (mark() seeds `marked` from every visible mark in the panel), so in a list panel the same term on every card after the first offers no definition. The test pins this (glossary.game.e2e.ts:36 expects a count of 1 for three-d-secure). R60 reads 'WHEN a payments term appears in a panel'; the definition is still reachable in the same panel, but not where the player is looking.",
+      "repro": "Start a game, open the Authorisation queue and wait for two or more payments. Scroll to the second card and tap or hover its '3-D Secure' label: it has no .term class and no tip shows. Only the first card's label is marked (panel.locator('[data-term=\"three-d-secure\"]') has count 1)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/glossary.ts",
+      "line": 205,
+      "criterion": "R60",
+      "claim": "The tip appends itself to document.body and sets its own fixed position, outside the layout unit. design.md:61 says features hand content to the layout unit by kind and never position themselves. No clear-area breach was found, because the tip only shows over a panel the player opened and goes away when that panel closes, but it is placed outside the slot model P16 relies on.",
+      "repro": "Read glossary.ts show(): `if (!tip.isConnected) doc.body.append(tip)` and place() setting tip.style.left/top. Compare design.md:61 ('Features hand it content by kind and never position themselves')."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
