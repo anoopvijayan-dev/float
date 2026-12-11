@@ -132,7 +132,7 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
   // A new game starts with the tutorial (R61).
-  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding }), PARAMS);
+  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks }), PARAMS);
   // The game in play's own seed: a continued or loaded game brings its own.
   seedNow = () => store.state.seed;
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
@@ -184,7 +184,7 @@ async function boot(app: HTMLElement): Promise<void> {
     onRulesBuilder: (open) => onRulesBuilder(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
-  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding });
+  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks });
   // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
   // An older save is migrated in memory and its original kept until the next save (R69). A newer
   // build's save is left untouched, and this build plays and saves in its separate slots (R70).

@@ -9,7 +9,9 @@
 // first released format; format 2 added merchant onboarding (R42), so a build from before it reads
 // a format 2 save as newer and leaves it be (R70) rather than as damaged. Format 3 packs the body
 // (pack.ts; R73, D40): the state inside is the same as format 2's, so its migration changes nothing
-// in it, and the body is unpacked before any migration runs. A migration takes the body of
+// in it, and the body is unpacked before any migration runs. Format 4 added reconciliation breaks
+// (R34): a format 3 game has none and keeps none, read as breaks off until the build's flag switches
+// them on (recon.ts). A migration takes the body of
 // one version as plain parsed JSON and returns the body of the next; it may throw, and a migration
 // that throws, or a body that does not then match the running build's schema, fails the read as a
 // whole, so a half-migrated game is never loaded.
@@ -52,8 +54,23 @@ const packBodies: Migration = {
   },
 };
 
+/**
+ * Format 3 to 4: reconciliation breaks added `recon` to the state, and the fields that record them
+ * (a held payout, a decision run over a break, an incident paid over one). A format 3 game has none
+ * of them and keeps none: the game reads the absent `recon` as breaks off with none found yet
+ * (reconOf), so only the state version changes.
+ */
+const addRecon: Migration = {
+  from: 3,
+  migrate: (body) => {
+    if (!isRecord(body) || body.stateVersion !== 2) throw new Error('not a format 3 game state');
+    if (Object.hasOwn(body, 'recon')) throw new Error('format 3 has no reconciliation');
+    return { ...body, stateVersion: 3 };
+  },
+};
+
 /** The migrations from each released format to the next, oldest first. */
-export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding, packBodies]);
+export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding, packBodies, addRecon]);
 
 /** The format a build writes, and how it reads every older one. */
 export interface Versioning {

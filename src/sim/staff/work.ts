@@ -57,6 +57,13 @@ export interface StationWork {
   /** When the item must be dealt with by. */
   deadline(state: GameState, itemId: string, params: Params): { readonly day: number; readonly minute: number };
   apply(state: GameState, itemId: string, done: DoneAction, member: StaffMember, params: Params): WorkApplied;
+  /** What misapplying `action` on this item does, when it depends on the state; `misapplied` otherwise. */
+  slip?(state: GameState, itemId: string, action: StationAction): DoneAction | null;
+}
+
+/** What misapplying `action` on the item does at this station now. */
+function slipOf(work: StationWork, state: GameState, itemId: string, action: StationAction): DoneAction | null {
+  return work.slip === undefined ? misapplied(work.station, action) : work.slip(state, itemId, action);
 }
 
 export const STATION_WORK: { readonly [S in RuleStation]: StationWork } = { authorisation: AUTH_WORK, disputes: DISPUTES_WORK, settlement: SETTLEMENT_WORK, applications: APPLICATIONS_WORK };
@@ -239,7 +246,7 @@ export function decideItem(given: GameState, member: StaffMember, station: RuleS
     else {
       const draw = chanceBps(rng, errorBps);
       rng = draw.rng;
-      const wrong = misapplied(station, right);
+      const wrong = slipOf(work, state, itemId, right);
       done = draw.value && wrong !== null ? wrong : right;
     }
     if (done !== right) mistake = 'judgement';
@@ -251,7 +258,7 @@ export function decideItem(given: GameState, member: StaffMember, station: RuleS
     else {
       const draw = chanceBps(rng, errorBps);
       rng = draw.rng;
-      const wrong = misapplied(station, evaluation.action);
+      const wrong = slipOf(work, state, itemId, evaluation.action);
       done = draw.value && wrong !== null ? wrong : evaluation.action;
     }
     if (done !== evaluation.action) mistake = 'slip';

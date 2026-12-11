@@ -751,5 +751,256 @@
     ],
     "rules": [],
     "companyName": ""
+  },
+  "v4-new-game.save": {
+    "build": "params-13.state-3",
+    "day": 1,
+    "clock": {
+      "day": 1,
+      "msIntoDay": 4259
+    },
+    "balances": {
+      "cash": 500000,
+      "founderCapital": -500000
+    },
+    "merchants": [
+      {
+        "id": "m1",
+        "name": "Marlow Tea Rooms",
+        "type": "cafe",
+        "monthsTrading": 10,
+        "firstPaymentDay": 1,
+        "satisfaction": 80,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "fixed",
+          "targetPence": 25000
+        },
+        "profile": {
+          "fraudBps": 91,
+          "disputeBps": 23,
+          "refundBps": 121,
+          "failureBps": 9
+        }
+      },
+      {
+        "id": "m2",
+        "name": "Cobbleway Gadget Depot",
+        "type": "electronics",
+        "monthsTrading": 43,
+        "firstPaymentDay": 1,
+        "satisfaction": 80,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "rolling",
+          "bps": 1000
+        },
+        "profile": {
+          "fraudBps": 626,
+          "disputeBps": 79,
+          "refundBps": 475,
+          "failureBps": 18
+        }
+      }
+    ],
+    "staff": [],
+    "rules": [],
+    "companyName": "Fixture Pay"
+  },
+  "v4-hired-with-rules.save": {
+    "build": "params-13.state-3",
+    "day": 6,
+    "clock": {
+      "day": 6,
+      "msIntoDay": 30000
+    },
+    "balances": {
+      "cash": 506767,
+      "chargebackFees": 4000,
+      "chargebackLosses": 75592,
+      "collateral": 50000,
+      "founderCapital": -500000,
+      "margin": -5119,
+      "merchant:m1:reserve": -1759,
+      "merchant:m1:unsettled": -7316,
+      "merchant:m2:reserve": -32953,
+      "merchant:m2:unsettled": -285333,
+      "networkSettlement": 196121
+    },
+    "merchants": [
+      {
+        "id": "m1",
+        "name": "Bramble Espresso Bar",
+        "type": "cafe",
+        "monthsTrading": 22,
+        "firstPaymentDay": 1,
+        "satisfaction": 55,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "fixed",
+          "targetPence": 25000
+        },
+        "profile": {
+          "fraudBps": 65,
+          "disputeBps": 30,
+          "refundBps": 119,
+          "failureBps": 15
+        }
+      },
+      {
+        "id": "m2",
+        "name": "Bramble Tech Outlet",
+        "type": "electronics",
+        "monthsTrading": 7,
+        "firstPaymentDay": 1,
+        "satisfaction": 35,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "rolling",
+          "bps": 1000
+        },
+        "profile": {
+          "fraudBps": 937,
+          "disputeBps": 65,
+          "refundBps": 252,
+          "failureBps": 29
+        }
+      }
+    ],
+    "staff": [
+      {
+        "id": "staff-1",
+        "role": "paymentsAnalyst",
+        "name": "Niamh Brindlow",
+        "skill": 4,
+        "salaryPence": 85687,
+        "capacity": 50,
+        "hiredDay": 4,
+        "hiredMinute": 540
+      }
+    ],
+    "rules": [
+      {
+        "staffId": "staff-1",
+        "ruleSet": {
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "signal": "crossBorder",
+                  "comparison": "eq",
+                  "value": "yes"
+                }
+              ],
+              "action": "decline"
+            },
+            {
+              "conditions": [
+                {
+                  "signal": "riskScore",
+                  "comparison": "ge",
+                  "value": 70
+                }
+              ],
+              "action": "escalate"
+            }
+          ],
+          "fallback": {
+            "action": "approve"
+          }
+        },
+        "day": 4,
+        "minute": 540
+      }
+    ],
+    "companyName": ""
+  },
+  "v4-diligent-first-review.save": {
+    "build": "params-13.state-3",
+    "day": 6,
+    "clock": {
+      "day": 6,
+      "msIntoDay": 0
+    },
+    "balances": {
+      "cash": 419895,
+      "chargebackFees": 6000,
+      "chargebackLosses": 37382,
+      "collateral": 50000,
+      "founderCapital": -500000,
+      "margin": -7554,
+      "merchant:m1:reserve": -2913,
+      "merchant:m1:unsettled": -571,
+      "merchant:m2:reserve": -48565,
+      "merchant:m2:unsettled": 0,
+      "networkSettlement": 571,
+      "salaries": 45755
+    },
+    "merchants": [
+      {
+        "id": "m1",
+        "name": "Tallowby Tea Rooms",
+        "type": "cafe",
+        "monthsTrading": 47,
+        "firstPaymentDay": 1,
+        "satisfaction": 60,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "fixed",
+          "targetPence": 25000
+        },
+        "profile": {
+          "fraudBps": 92,
+          "disputeBps": 24,
+          "refundBps": 124,
+          "failureBps": 20
+        }
+      },
+      {
+        "id": "m2",
+        "name": "Quillon Circuit Store",
+        "type": "electronics",
+        "monthsTrading": 28,
+        "firstPaymentDay": 1,
+        "satisfaction": 65,
+        "status": "active",
+        "leftDay": null,
+        "failedDay": null,
+        "reserve": {
+          "kind": "rolling",
+          "bps": 1000
+        },
+        "profile": {
+          "fraudBps": 453,
+          "disputeBps": 92,
+          "refundBps": 208,
+          "failureBps": 19
+        }
+      }
+    ],
+    "staff": [
+      {
+        "id": "staff-1",
+        "role": "paymentsAnalyst",
+        "name": "Ada Ivelton",
+        "skill": 3,
+        "salaryPence": 68633,
+        "capacity": 40,
+        "hiredDay": 2,
+        "hiredMinute": 540
+      }
+    ],
+    "rules": [],
+    "companyName": ""
   }
 }

@@ -15,7 +15,9 @@
 //   expected volume would have earned is forgone (soundDeclined);
 // - an unsound merchant an underwriter approved by mistake has a payment charged back: the amount
 //   and the fee leave cash, as for chargedBack, and are traced to the approval (unsoundApproved). A
-//   payment a staff member also approved by mistake is traced to that approval instead.
+//   payment a staff member also approved by mistake is traced to that approval instead;
+// - a settlement analyst ran the day's batch over a reconciliation break still open, by mistake: the
+//   break's amount is written off from cash (paidOverBreak, R34).
 // Costs are read from the events each step makes, so they agree with the ledger. While an incident
 // is open, further costs from the same staff member and the same cause (the same rule, or another
 // slip or judgement call) join it rather than raising another.
@@ -39,7 +41,7 @@ import type { MistakeKind } from './mistakes.ts';
 import { RULE_STATIONS, type Fallback, type Rule, type RuleSource, type RuleStation } from './rules.ts';
 import type { StaffDecision, WorkEvent } from './work.ts';
 
-export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed', 'soundDeclined', 'unsoundApproved'] as const;
+export const INCIDENT_CAUSES = ['chargedBack', 'falseDecline', 'chargebackAccepted', 'deadlineMissed', 'payoutsDelayed', 'soundDeclined', 'unsoundApproved', 'paidOverBreak'] as const;
 
 export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
@@ -54,6 +56,7 @@ export const COST_KIND: { readonly [C in IncidentCause]: CostKind } = Object.fre
   payoutsDelayed: 'delayed',
   soundDeclined: 'forgone',
   unsoundApproved: 'lost',
+  paidOverBreak: 'lost',
 });
 
 /** One cost an incident traces. */
@@ -307,6 +310,16 @@ export function noteIncidents(state: GameState, events: readonly Source[], param
           if (decision === undefined || decision.done !== 'accept' || decision.mistake === null) break;
           next = addCost(next, decision.staffId, 'disputes', decision.mistake, decision, { ...base, cause: 'chargebackAccepted', decisionId: decision.id }, raised);
         }
+        break;
+      }
+      case 'breakPaidOver': {
+        const b = e as Extract<SettlementEvent, { type: 'breakPaidOver' }>;
+        if (!isStaff(b.by)) break;
+        const at = atOf(postings.get(b.postingId), now);
+        const decision = [...next.work.decisions].reverse().find((d) => d.station === 'settlement' && d.staffId === b.by && d.day === at.day && d.done === 'runOverBreak');
+        if (decision === undefined || decision.mistake === null) break;
+        const cost: IncidentCost = { cause: 'paidOverBreak', decisionId: decision.id, paymentId: b.paymentId, chargebackId: null, settlementDay: at.day, ...at, amount: b.amount, fromCash: b.amount, postingIds: [b.postingId] };
+        next = addCost(next, decision.staffId, 'settlement', decision.mistake, decision, cost, raised);
         break;
       }
       case 'payoutsDelayed': {

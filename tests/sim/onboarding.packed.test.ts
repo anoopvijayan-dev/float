@@ -15,7 +15,7 @@ import { BUILD_ID, MAX_UNPACKED_LENGTH, SAVE_VERSION, checksum, readHeader, seri
 import { createSaver, separateKeys } from '../../src/save/slots.ts';
 import { META_KEY, SLOT_KEYS } from '../../src/save/storage.ts';
 import { tick } from '../../src/sim/core.ts';
-import { createInitialState } from '../../src/sim/state.ts';
+import { STATE_VERSION, createInitialState } from '../../src/sim/state.ts';
 import { play } from '../bot/player.ts';
 import { MemoryStorage } from '../save/memory-storage.ts';
 
@@ -24,6 +24,8 @@ const fixture = (name: string) => readFileSync(join(FIXTURES, name), 'utf8');
 /** The build before packing: format 2, migrating format 1. */
 const FORMAT_2: Versioning = { version: 2, chain: [MIGRATIONS[0]] };
 const FORMAT_1: Versioning = { version: 1, chain: [] };
+/** The build before reconciliation breaks: format 3, migrating formats 1 and 2. */
+const FORMAT_3: Versioning = { version: 3, chain: [MIGRATIONS[0], MIGRATIONS[1]] };
 
 describe('save format 3 stores the body packed', () => {
   it('writes a plain JSON header and a packed body, which unpacks to the state', () => {
@@ -32,7 +34,7 @@ describe('save format 3 stores the body packed', () => {
     const at = raw.indexOf('\n');
     const header = JSON.parse(raw.slice(0, at)) as Record<string, unknown>;
     const body = raw.slice(at + 1);
-    expect(header).toMatchObject({ format: 'float.founder.save', version: 3, checksum: checksum(body) });
+    expect(header).toMatchObject({ format: 'float.founder.save', version: SAVE_VERSION, checksum: checksum(body) });
     expect(body).toMatch(/^[A-Za-z0-9_-]+$/);
     const json = unpackBody(body, MAX_UNPACKED_LENGTH) as string;
     expect(readStoredSave(raw)).toMatchObject({ ok: true, migratedFrom: null });
@@ -47,7 +49,8 @@ describe('save format 3 stores the body packed', () => {
       expect(read.ok, name).toBe(true);
       if (!read.ok) continue;
       expect(read.migratedFrom).toBe(2);
-      expect(read.state).toEqual(JSON.parse(raw.slice(raw.indexOf('\n') + 1)));
+      // Only the state version moves on, to the running one's, as later formats migrate it (R69).
+      expect(read.state).toEqual({ ...JSON.parse(raw.slice(raw.indexOf('\n') + 1)), stateVersion: STATE_VERSION });
     }
     const step = MIGRATIONS[1];
     expect(step.from).toBe(2);
@@ -73,15 +76,16 @@ describe('save format 3 stores the body packed', () => {
     const saver = createSaver(s, BUILD_ID, loaded.position);
     expect(saver.save(loaded.state)).toBe(true);
     expect(s.items.get(SLOT_KEYS.a)).toBe(raw);
-    expect(readHeader(s.items.get(SLOT_KEYS.b) ?? null)?.version).toBe(3);
+    expect(readHeader(s.items.get(SLOT_KEYS.b) ?? null)?.version).toBe(SAVE_VERSION);
     expect(loadGame(s)).toMatchObject({ kind: 'current', migratedFrom: null, state: loaded.state });
   });
 
   for (const [label, versioning] of [
+    ['format 3', FORMAT_3],
     ['format 2', FORMAT_2],
     ['format 1', FORMAT_1],
   ] as const) {
-    it(`a ${label} build sees a format 3 save as newer, not damaged, and leaves both slots and the meta record untouched (R70)`, () => {
+    it(`a ${label} build sees a save of the running format as newer, not damaged, and leaves both slots and the meta record untouched (R70)`, () => {
       const state = tick(createInitialState(9, PARAMS), PARAMS.clock.realMsPerBusinessDay + 5_000, PARAMS).state;
       const s = new MemoryStorage();
       const saver = createSaver(s, BUILD_ID, null);

@@ -9,6 +9,7 @@ import { createStartingMerchants, type Merchant } from './merchants.ts';
 import type { Pence } from './money.ts';
 import { createOnboarding, type OnboardingState } from './onboarding.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
+import { createRecon, type ReconState } from './recon.ts';
 import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
 import { createRng, type RngState } from './rng.ts';
@@ -21,7 +22,7 @@ import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 export interface GameState {
   readonly stateVersion: number;
@@ -61,6 +62,11 @@ export interface GameState {
    * is off (R42, R81). Absent in a game saved before onboarding existed: read it with `onboardingOf`.
    */
   readonly onboarding?: OnboardingState;
+  /**
+   * The network's settlement reports compared with the ledger, and every break found (R34, R81).
+   * Absent in a game saved before reconciliation breaks existed: read it with `reconOf`.
+   */
+  readonly recon?: ReconState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
   /**
@@ -87,6 +93,8 @@ export interface NewGameOptions {
   readonly tutorial?: boolean;
   /** Whether merchants apply for the player to decide (R42), or arrive pre-approved (R81). The shell passes its build flag; on unless said. */
   readonly onboarding?: boolean;
+  /** Whether settlement compares the network's report with the ledger and finds breaks (R34, R81). The shell passes its build flag; tests of other systems need not. */
+  readonly reconciliationBreaks?: boolean;
 }
 
 /**
@@ -126,6 +134,7 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     work: createWork(seed),
     incidents: EMPTY_INCIDENTS,
     onboarding: createOnboarding(seed, options.onboarding !== false, params),
+    recon: createRecon(seed, options.reconciliationBreaks === true),
     story: STORY_START,
     appliedCommandIds: [],
     companyName: '',

@@ -12,6 +12,7 @@ import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
 import { disputesQueue } from '../sim/disputes.ts';
 import { authorisationQueue } from '../sim/payments.ts';
+import { openBreaks } from '../sim/recon.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { createFeedPanel } from './feed.ts';
@@ -82,8 +83,10 @@ export function backlogText(waiting: number): string {
 export function settlementBacklogText(state: GameState): string {
   const waiting = unsettledCaptures(state).length;
   const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
-  if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
-  return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+  const open = openBreaks(state).length;
+  const breaks = open === 0 ? '' : ` ${open} reconciliation break${open === 1 ? '' : 's'} open.`;
+  if (state.settlement.lastRunDay === state.clock.day) return (waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`) + breaks;
+  return (waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`) + breaks;
 }
 
 /** How many incidents wait for a response. */
