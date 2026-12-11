@@ -21,6 +21,7 @@ import {
   type Settings,
 } from './app/settings-store.ts';
 import { flags } from './params/flags.ts';
+import { newGameOptions } from './app/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
 import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
@@ -150,7 +151,7 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
   // A new game starts with the tutorial (R61).
-  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration, officeMove: flags.officeMove }), PARAMS);
+  const store = createStore(createInitialState(seed, PARAMS, newGameOptions(flags)), PARAMS);
   // The game in play's own seed: a continued or loaded game brings its own.
   seedNow = () => store.state.seed;
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);

@@ -7,12 +7,9 @@
 
 import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
-import { setOnboardingEnabled } from '../sim/onboarding.ts';
-import { setPrearbEnabled } from '../sim/prearb.ts';
-import { setOfficeEnabled } from '../sim/staff/milestone.ts';
-import { setReconEnabled } from '../sim/recon.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
+import { newGameOptions, withBuildFlags, type GameFlags } from './flags.ts';
 
 /** How many day starts are kept: enough for the previous business day of a run ending on any day. */
 export const KEPT_DAY_STARTS = 3;
@@ -102,6 +99,7 @@ export interface RunEndControls {
  * draw the end of the run, so they see the day start of the state they draw.
  */
 export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): RunEndControls {
+  const flags: GameFlags = { onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true, officeMove: deps.officeMove === true };
   const starts = createDayStarts(store.state);
   store.subscribe((state) => starts.record(state));
   return {
@@ -113,21 +111,15 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true, officeMove: deps.officeMove === true });
+      let next = createInitialState(deps.newSeed(), params, newGameOptions(flags));
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
       store.replace(next);
     },
     restart(given) {
-      // A saved game plays on with this build's onboarding flag: switched off, its applications are pre-approved.
-      // And with its reconciliation flag: switched off, its open breaks are resolved so no payout stays held.
-      const onboarded = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
-      const reconciled = setReconEnabled(onboarded, deps.reconciliationBreaks === true, params).state;
-      // And with its pre-arbitration flag: switched off, its open cases are withdrawn and the first wins stand.
-      const contested = setPrearbEnabled(reconciled, deps.preArbitration === true, params).state;
-      // And with its office flag: switched off, a game in the office plays on in the garage (R81).
-      const next = setOfficeEnabled(contested, deps.officeMove === true, params).state;
+      // A saved game plays on with this build's flags (R81): a system switched off lets go of what it holds.
+      const next = withBuildFlags(given, flags, params).state;
       starts.reset(next);
       store.replace(next);
     },
