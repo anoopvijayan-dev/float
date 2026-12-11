@@ -1189,12 +1189,12 @@
         "src/ui/panel-base.ts",
         "tests/ui/glossary.test.ts"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T35",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-62/evidence.json",
+      "escalation": "attempt 1 of 3 fail: specified:5 fail (npm run test:unit); major: The claim's regression gate ('Test Files 156 passed (156)') and the unit-tier claims (glossary.test.ts: the lookalike-letter fix, the 3000-case independent-scan sweep, the one-line and no-figures checks on definitions) are not proven by the runner: specified-5 (npm run test:unit) failed with 1 failed | 155 passed. The failing test is the two-writer save race (T26 residual), which T35 does not touch (no change under src/save, src/sim or src/app). The log lists only the failure, so it does not confirm that glossary.test.ts ran and passed. at tests/save/compact.twowriters.test.ts:74; reviewer verdict not_proven"
     },
     {
       "id": "T36",

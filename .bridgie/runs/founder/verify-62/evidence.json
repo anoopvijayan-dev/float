@@ -1,0 +1,93 @@
+{
+  "task": "T35",
+  "criteria": [
+    {
+      "id": "R60",
+      "tier": "adversarial",
+      "check": "Any panel: every work panel in the game (station panels authorisation/disputes/settlement/applications/ledger, merchants, feed, hiring, rules, escalations, incidents, board, staff) is created through toggleButton (src/ui/desk.ts:238,255,262,270,277,285,293,302,311), which now calls glossaryFor(doc).attach(panel.element) (src/ui/panel-base.ts:79). Payments terms are found by whole-word, case-insensitive, longest-first matching (src/ui/glossary.ts findTerms) against src/params/glossary.ts. Each is marked once where the player can see it, with the text unchanged and controls and headings skipped (GLOSSARY_SKIP). One-line definition on tap or hover without leaving the panel: pointerover (mouse only), click (tap or click, pinned) and focusin show the tip. The tip is position:fixed beside the term (tipPlacement) and has pointer-events:none (src/ui/styles/glossary.css). It never moves focus or sends a command. Nothing shows unasked: show() is reached only from pointerover, click and focusin. Panel redraws go through the MutationObserver, which only marks text or hides the tip. The capture-phase Esc handler preventDefaults only while a tip shows, and src/main.ts:537 returns on defaultPrevented, so Esc does not also pause. Panels that delegate clicks (ledger.ts:480, feed.ts:285) resolve closest('button'), so a tap on a term triggers no action. auth.ts:197 card click only selects the card, and no panel code indexes children or Text nodes that marking would move. Runner proof: behavioural-7.log lines 108-113, 309-314 and 509-515 show glossary.e2e.ts (6 tests) and glossary.game.e2e.ts passing on desktop, phone and iphone-webkit. The game test opens the real Authorisation queue, checks that no tip shows while payments arrive, then hovers or taps the 3-D Secure term and confirms the definition shows over the open panel, the clock advances, no dialog opens, and Approve still acts and dismisses the tip. The sweep tests (lines 115-121, 316-322, 516-520+) also pass.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-62/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-62/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tests/save/compact.twowriters.test.ts",
+      "line": 74,
+      "criterion": "R60",
+      "claim": "The claim's regression gate ('Test Files 156 passed (156)') and the unit-tier claims (glossary.test.ts: the lookalike-letter fix, the 3000-case independent-scan sweep, the one-line and no-figures checks on definitions) are not proven by the runner: specified-5 (npm run test:unit) failed with 1 failed | 155 passed. The failing test is the two-writer save race (T26 residual), which T35 does not touch (no change under src/save, src/sim or src/app). The log lists only the failure, so it does not confirm that glossary.test.ts ran and passed.",
+      "repro": "Read /home/user/float/.bridgie/runs/founder/reviewer-62/specified-5.log: 'FAIL |unit| tests/save/compact.twowriters.test.ts > ... (second writer 400 ms later) AssertionError: expected 'saving' to be 'other-tab''; 'Test Files 1 failed | 155 passed (156)'. To prove the claims, re-run `npm run test:unit` until it passes (or `npx vitest run --project unit tests/ui/glossary.test.ts` and the full tier)."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/glossary.ts",
+      "line": 45,
+      "criterion": "R60",
+      "claim": "The term pattern is built at runtime with regex lookbehind ((?<![\\p{L}\\p{N}])), which Safari/WKWebView only supports from iOS 16.4. The rest of the bundle needs only about iOS 15.4 (es2022 target; .at()/structuredClone are used in src). On iOS 15.4-16.3, including LinkedIn's in-app browser (R2), new RegExp throws a SyntaxError the first time a panel is opened and marked, inside the MutationObserver callback. That reaches the unhandled-error watcher and the crash screen (R83), so an optional aid makes every panel unusable.",
+      "repro": "In Safari on iOS 16.3 (or any engine without lookbehind), open /off/play/, Start, and open the Authorisation queue. The panel unhides, the observer runs mark() -> findTerms -> patternFor -> new RegExp('(?<![\\\\p{L}\\\\p{N}])...', 'giu') -> SyntaxError 'invalid group specifier name', and the crash screen shows. Matching without lookbehind (check the preceding code point in code, as findTerms already does for the lookalike case) avoids it."
+    },
+    {
+      "severity": "minor",
+      "file": "src/ui/styles/glossary.css",
+      "line": 8,
+      "criterion": "R60",
+      "claim": "The tip positions itself (position:fixed, z-index 7) instead of going through the layout unit, as design.md:61/321 requires for T35's content. tipPlacement keeps only an 8 px viewport margin, not the slim bar's 56 px. In the compact layout the tip (z 7) can therefore be drawn over the slim bar (z 6, src/style.css:325), hiding the day/time and cash that R84 says stay in view while a panel is open. The P16 sweep never includes an open tip, as the producer's note (2) admits.",
+      "repro": "Compact landscape viewport 640x280. Open a panel with a term about 140 px from the top whose definition wraps to about 120 px (for example 'chargeback'). tipPlacement: below 166+120 > 272 fails, above 140-6-120 = 14 >= 8, so top = 14 and the tip spans y 14-134 over the slim bar at y 0-56."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
