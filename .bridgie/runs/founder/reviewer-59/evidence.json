@@ -1,0 +1,36 @@
+{
+  "task": "T33",
+  "criteria": [
+    {
+      "id": "R14",
+      "tier": "adversarial",
+      "check": "Muted at start: settings default sound:false (src/app/settings-store.ts:39), createSound starts on = enabled && stored (src/app/sound.ts:71), and no AudioContext is created or file fetched while muted (sync() returns before options.backend() when !on, sound.ts:79-81). One tap or click: createSoundControl is a single <button> whose click calls sound.toggle() (src/ui/sound-control.ts:33), on the title screen (src/main.ts:570-577) and at the head of the full status (src/ui/hud.ts:317-322, via desk.ts:189). Remembered per device: remember() writes the settings record through changeSetting/saveSettings to localStorage (src/main.ts:138-141), it is read back at boot (main.ts:124-136), and the storage event keeps other tabs in step without re-writing (main.ts:420-425, sound.follow). Self-hosted audio: public/audio/*.wav imported with ?url and built into docs/play/assets with hashed names (sound.ts:11-13, build log). Sound flag off gives no control and ignores the stored choice (sound.ts:93, main.ts:143). Runner proof: behavioural-7.log lines 40-49, 228-237, 414-423 show sound.spec.ts passing: muted start with no audio requests and no context (desktop, phone, iphone-webkit), one tap on the title and on the status control turning it on and off with the record written, the choice kept across a reload either way, same-origin 200 audio/wav files, pause/hidden silencing, the till cue on settlement (desktop), compact layout keeping the control inside the full status with a 44 px target (phone, iphone-webkit), the flag-off build (desktop), two tabs (desktop), and a refused AudioContext playing on silent. Unit tier passed 151 files including tests/app/sound.test.ts.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-59/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/app/sound.ts",
+      "line": 192,
+      "criterion": "R14",
+      "claim": "cue() checks only the backend's `audible` flag, not whether the context is running. When the context is audible but still suspended because the browser refused resume() outside a gesture (the case the gesture listener at sound.ts:175-183 exists for: a remembered 'on' on a fresh page, e.g. iOS Safari after Continue), each cue batch creates and start()s a buffer source on the suspended context. Every one queued that way fires together when the next tap resumes the context, so the player can hear a burst of stacked alerts and tills. cuesFor dedupes only within one batch.",
+      "repro": "With sound stored on, reload in a browser that rejects AudioContext.resume() without user activation (iOS Safari). Press Continue in a way that creates the context outside the gesture (3D path: setLive(true) runs from the rAF-released 'title' hold), then let several chargebacks or settlements happen before the first tap. On that first tap all the queued cues start at once. Fix: skip voice() in cue() unless ctx.state === 'running'."
+    },
+    {
+      "severity": "minor",
+      "file": "src/app/sound.ts",
+      "line": 21,
+      "criterion": "R14",
+      "claim": "The runEnded alert is mapped (CUE_FOR) but is very likely cut off at once. sound.play(events) runs in the store subscriber (main.ts:248), and the run-end screen then holds the pause, so worldLive goes false, setLive(false) runs and ctx.suspend() stops the cue it just started. No test covers the runEnded cue: the unit tests use a fake backend, and no e2e test reaches a run end with sound on.",
+      "repro": "Turn sound on, play until cash cannot cover a debit after the first hire (R40). The alert starts and the end-of-run hold suspends the context within the same task, so it is silent or clipped. Not required by R14's text, so the row is not failed."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
