@@ -125,14 +125,49 @@ async function travel(page: Page) {
   return { moved: !after.equals(before), views };
 }
 
-/** Walks forward a moment and counts the views shown in the half second after the key comes up. */
+/**
+ * Walks forward a moment and counts the views from the last walking view on: that view, and every
+ * view shown in the half second after the key comes up. Counting starts before the key goes down and
+ * keeps the samples in order, noting the index the key came up at, so how many walking frames happen
+ * to be drawn (more or fewer on a loaded machine) does not change the count. The walk is 200 ms,
+ * about 0.36 m: well short of the desk the player starts facing, so walking never stops at it before
+ * the key comes up, and near the deepest dip of the first step, so the bob is plain to see.
+ */
 async function afterWalking(page: Page) {
+  await page.evaluate(() => {
+    const source = document.querySelector('canvas.view3d') as HTMLCanvasElement;
+    const small = document.createElement('canvas');
+    small.width = 320;
+    small.height = 180;
+    const g = small.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    const w = window as unknown as { __settle: { samples: number[]; upAt: number; stop: boolean } };
+    const state = { samples: [] as number[], upAt: -1, stop: false };
+    w.__settle = state;
+    window.addEventListener('keyup', () => { state.upAt = state.samples.length; }, { capture: true, once: true });
+    const tick = () => {
+      g.drawImage(source, 0, 0, 320, 180);
+      const d = g.getImageData(0, 0, 320, 180).data;
+      let h = 2166136261;
+      let uniform = true;
+      for (let i = 0; i < d.length; i++) {
+        h = Math.imul(h ^ d[i], 16777619);
+        if (d[i] !== d[i & 3]) uniform = false;
+      }
+      if (!uniform) state.samples.push(h >>> 0);
+      if (!state.stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await page.keyboard.down('w');
-  await page.waitForTimeout(500);
-  await startCounting(page);
+  await page.waitForTimeout(200);
   await page.keyboard.up('w');
   await page.waitForTimeout(500);
-  return stopCounting(page);
+  return page.evaluate(() => {
+    const { __settle: state } = window as unknown as { __settle: { samples: number[]; upAt: number; stop: boolean } };
+    state.stop = true;
+    if (state.upAt < 1) throw new Error(`no walking view was sampled before the key came up (upAt ${state.upAt})`);
+    return new Set(state.samples.slice(state.upAt - 1)).size;
+  });
 }
 
 test.describe('glide or cut to a station, and head bob (R7, R11)', () => {
@@ -163,7 +198,7 @@ test.describe('glide or cut to a station, and head bob (R7, R11)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     const settling = await afterWalking(page);
     const { moved, views } = await travel(page);
-    expect(settling).toBeLessThanOrEqual(1);
+    expect(settling).toBe(1);
     expect(moved).toBe(true);
     expect(views).toBeLessThanOrEqual(2);
     expect(views).toBeGreaterThanOrEqual(1);
@@ -180,7 +215,7 @@ test.describe('glide or cut to a station, and head bob (R7, R11)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     const settling = await afterWalking(page);
     const { moved, views } = await travel(page);
-    expect(settling).toBeLessThanOrEqual(1);
+    expect(settling).toBe(1);
     expect(moved).toBe(true);
     expect(views).toBeLessThanOrEqual(2);
     expect(views).toBeGreaterThanOrEqual(1);
