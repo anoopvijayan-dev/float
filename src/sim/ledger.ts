@@ -15,6 +15,7 @@ export const FIXED_ACCOUNTS = [
   'interchangeAndSchemeFees',
   'chargebackFees',
   'chargebackLosses',
+  'reconciliationLosses',
   'fines',
   'salaries',
   'coaching',

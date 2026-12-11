@@ -1,7 +1,7 @@
 // Cause records (R57, R58). Every posting the game makes is already named by the record that made
 // it: a payment's capture, a settlement batch's merchant line, a reserve hold and its release, a
 // payout, a refund, a chargeback with its recovery or its win, a collateral top-up, a fine, a founder
-// loan and a payroll. This
+// loan, a payroll, and a reconciliation break paid over (R34). This
 // module reads those records, never a second store, so what it says always agrees with the ledger.
 //
 // It answers three questions for the ledger view and the event feed:
@@ -18,9 +18,10 @@ import type { Chargeback, ChargebackOutcome, ChargebackRecovery, ChargebackRespo
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS, balances, merchantAccount, type AccountId, type LedgerState, type MerchantAccountKind, type Posting } from './ledger.ts';
 import type { Pence } from './money.ts';
 import type { Payment, PaymentDecision } from './payments.ts';
+import { reconOf, type ReconBreak } from './recon.ts';
 import type { Refund } from './refunds.ts';
 import type { ReserveHold } from './reserves.ts';
-import type { MissedCutoff, SettledMerchant, SettlementBatch } from './settlement.ts';
+import { isHeld, type MissedCutoff, type SettledMerchant, type SettlementBatch } from './settlement.ts';
 import type { StaffHolder } from './disputes.ts';
 import type { Incident, IncidentCost } from './staff/incidents.ts';
 import type { Payday } from './staff/payroll.ts';
@@ -45,6 +46,12 @@ export type TrailStep = At &
     | { readonly stage: 'payoutPaid'; readonly batch: SettlementBatch; readonly line: SettledMerchant; readonly postingId: string }
     | { readonly stage: 'payoutDue'; readonly batch: SettlementBatch; readonly line: SettledMerchant; readonly postingId: null }
     | { readonly stage: 'payoutWithheld'; readonly batch: SettlementBatch; readonly line: SettledMerchant; readonly postingId: null }
+    /** An open reconciliation break held the payout at its payout day (R34). */
+    | { readonly stage: 'payoutHeld'; readonly batch: SettlementBatch; readonly line: SettledMerchant; readonly postingId: null }
+    /** The network's report disagreed with the ledger on this capture (R34). */
+    | { readonly stage: 'breakFound'; readonly reconBreak: ReconBreak; readonly postingId: null }
+    /** The break was resolved (no posting), or paid over and its amount written off (its posting). */
+    | { readonly stage: 'breakClosed'; readonly reconBreak: ReconBreak; readonly postingId: string | null }
     | { readonly stage: 'refunded'; readonly refund: Refund; readonly postingId: string }
     | { readonly stage: 'refundSettled'; readonly refund: Refund; readonly batch: SettlementBatch; readonly line: SettledMerchant; readonly postingId: string | null }
     | { readonly stage: 'chargeback'; readonly chargeback: Chargeback; readonly postingId: string }
@@ -145,6 +152,12 @@ export function paymentTrails(state: GameState, clock: ClockParams): Map<string,
     if (recovery !== null) add(p, { stage: 'recovered', chargeback, recovery, day: recovery.day, minute: recovery.minute, postingId: recovery.postingId });
   }
 
+  for (const reconBreak of reconOf(state).breaks) {
+    add(reconBreak.paymentId, { stage: 'breakFound', reconBreak, day: reconBreak.day, minute: reconBreak.minute, postingId: null });
+    const closed = reconBreak.closed;
+    if (closed !== null) add(reconBreak.paymentId, { stage: 'breakClosed', reconBreak, day: closed.day, minute: closed.minute, postingId: closed.postingId });
+  }
+
   const trails = new Map<string, TrailStep[]>();
   for (const [paymentId, steps] of keyed) {
     steps.sort((a, b) => a.step.day - b.step.day || a.step.minute - b.step.minute || a.key - b.key || a.n - b.n);
@@ -157,10 +170,11 @@ export function paymentTrails(state: GameState, clock: ClockParams): Map<string,
 }
 
 function paidStep(batch: SettlementBatch, line: SettledMerchant, find: (id: string) => Posting, add: (step: TrailStep) => void): void {
+  if (line.held !== undefined) add({ stage: 'payoutHeld', batch, line, day: line.held.day, minute: FIRST, postingId: null });
   if (line.payoutPostingId !== null) {
     const paid = find(line.payoutPostingId);
     add({ stage: 'payoutPaid', batch, line, day: paid.day, minute: paid.minute, postingId: line.payoutPostingId });
-  } else if (batch.paidDay === null) {
+  } else if (batch.paidDay === null || isHeld(line)) {
     if (line.payout - line.recovered > 0) add({ stage: 'payoutDue', batch, line, day: batch.payoutDay, minute: LAST, postingId: null });
   } else if (line.payout - line.recovered > 0) {
     add({ stage: 'payoutWithheld', batch, line, day: batch.paidDay, minute: LAST, postingId: null });
@@ -264,6 +278,10 @@ export type MoneyCause = At & {
     | { readonly kind: 'collateralToppedUp'; readonly assessment: CollateralAssessment }
     | { readonly kind: 'fined'; readonly review: BankReview }
     | { readonly kind: 'payoutsDelayed'; readonly missed: MissedCutoff }
+    /** A merchant's payout an open reconciliation break held at its payout day (R34). */
+    | { readonly kind: 'payoutHeld'; readonly batch: SettlementBatch; readonly line: SettledMerchant }
+    /** A reconciliation break run over unresolved, its amount written off from cash (R34). */
+    | { readonly kind: 'breakWrittenOff'; readonly reconBreak: ReconBreak }
     | { readonly kind: 'founderLoan'; readonly loan: FounderLoan }
     | { readonly kind: 'payroll'; readonly payday: Payday }
     /** A staff decision that cost money, as its incident traces it (R53). */
@@ -329,6 +347,16 @@ export function moneyCauses(state: GameState, clock: ClockParams): MoneyCause[] 
   }
   for (const missed of state.settlement.missed) {
     add({ kind: 'payoutsDelayed', key: `day-${missed.day}:delayed`, day: missed.day, minute: clock.cutoffMinute, posting: null, paymentId: null, missed });
+  }
+  for (const batch of state.settlement.batches) {
+    for (const line of batch.merchants) {
+      if (line.held === undefined) continue;
+      add({ kind: 'payoutHeld', key: `${batch.id}:${line.merchantId}:held`, day: line.held.day, minute: clock.openMinute, posting: null, paymentId: null, batch, line });
+    }
+  }
+  for (const reconBreak of reconOf(state).breaks) {
+    const written = posting(reconBreak.closed?.postingId ?? null);
+    if (written !== null) add({ kind: 'breakWrittenOff', key: `${reconBreak.id}:writtenOff`, ...at(written), posting: written, paymentId: reconBreak.paymentId, reconBreak });
   }
   for (const incident of state.incidents.items) {
     for (const [n, cost] of incident.costs.entries()) {

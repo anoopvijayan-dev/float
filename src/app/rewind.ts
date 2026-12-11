@@ -8,6 +8,7 @@
 import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
 import { setOnboardingEnabled } from '../sim/onboarding.ts';
+import { setReconEnabled } from '../sim/recon.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
 
@@ -74,6 +75,8 @@ export interface RunEndDeps {
   readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
   /** Whether this build has onboarding on (R81); on unless said. A continued game takes it too. */
   readonly onboarding?: boolean;
+  /** Whether this build has reconciliation breaks on (R34, R81); off unless said. A continued game takes it too. */
+  readonly reconciliationBreaks?: boolean;
 }
 
 export interface RunEndControls {
@@ -104,7 +107,7 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false });
+      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true });
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
@@ -112,7 +115,9 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     restart(given) {
       // A saved game plays on with this build's onboarding flag: switched off, its applications are pre-approved.
-      const next = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
+      // And with its reconciliation flag: switched off, its open breaks are resolved so no payout stays held.
+      const onboarded = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
+      const next = setReconEnabled(onboarded, deps.reconciliationBreaks === true, params).state;
       starts.reset(next);
       store.replace(next);
     },

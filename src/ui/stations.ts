@@ -5,6 +5,7 @@
 // the merchants panel a day's work against what one person can clear, which grows with the
 // merchants taken on (R44).
 
+import { openBreaks } from '../sim/recon.ts';
 import type { Params } from '../params/params.ts';
 import { disputesQueue } from '../sim/disputes.ts';
 import { pendingApplications } from '../sim/onboarding.ts';
@@ -34,7 +35,7 @@ export interface StationsBacklog {
   readonly authorisation: number;
   /** Chargebacks waiting for a response. */
   readonly disputes: number;
-  /** Today's settlement batch: 1 while it is due (not run today, with captures waiting or handed back to you), else 0. */
+  /** Today's settlement batch: 1 while it is due (not run today, with captures waiting or handed back to you), else 0; plus each reconciliation break open (R34). */
   readonly settlement: number;
   /** Merchant applications waiting for a decision. */
   readonly applications: number;
@@ -54,7 +55,7 @@ export function stationsBacklog(state: GameState): StationsBacklog {
   return {
     authorisation: authorisationQueue(state).length,
     disputes: disputesQueue(state).length,
-    settlement: due ? 1 : 0,
+    settlement: (due ? 1 : 0) + openBreaks(state).length,
     applications: pendingApplications(state).length,
     incidents: openIncidents(state).length,
   };

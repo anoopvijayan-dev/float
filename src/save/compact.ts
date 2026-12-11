@@ -28,6 +28,8 @@
 // - a merchant application decided or withdrawn on a folded day folds away, unless a kept staff
 //   decision or escalation names it: the merchant it made keeps everything the game reads again;
 // - a payday folds away;
+// - a reconciliation break resolved on a folded day, found on one too, folds away; one paid over
+//   stays, with the posting that wrote it off (R34);
 // - a collateral assessment folds away unless it is the latest or it took a top-up;
 // - a chargeback settled for good folds away once its payment has, unless it is one of the latest
 //   the disputes panel lists or a kept record names it; what it cost by reason is carried in
@@ -82,6 +84,7 @@ export function compactState(state: GameState, params: Params): GameState {
   const reviews = foldReviews(state, old);
   const decisions = foldDecisions(state, keptPayments, old);
   const onboarding = foldApplications(state, decisions, old);
+  const recon = foldBreaks(state, old);
 
   const rest: GameState = {
     ...state,
@@ -92,6 +95,7 @@ export function compactState(state: GameState, params: Params): GameState {
     bank: assessments.length === state.bank.assessments.length && reviews === state.bank.reviews ? state.bank : { ...state.bank, assessments, reviews },
     work: decisions === state.work.decisions ? state.work : { ...state.work, decisions },
     ...(onboarding === state.onboarding ? {} : { onboarding }),
+    ...(recon === state.recon ? {} : { recon }),
   };
   const withChargebacks = foldChargebacks(rest, keptPayments, old, through);
   // What every kept record outside the batches names: a staff member's batch named here stays (R57).
@@ -230,6 +234,14 @@ function foldPayments(state: GameState, refunds: readonly Refund[], old: (day: n
     return !folds(p) || (group !== null && keptDays.has(group));
   });
   return kept.length === state.payments.items.length ? state.payments.items : kept;
+}
+
+/** The reconciliation breaks that stay: every one open, paid over, or found or resolved after the fold horizon. */
+function foldBreaks(state: GameState, old: (day: number) => boolean): GameState['recon'] {
+  const recon = state.recon;
+  if (recon === undefined) return recon;
+  const breaks = recon.breaks.filter((b) => b.status !== 'resolved' || b.closed === null || !old(b.day) || !old(b.closed.day));
+  return breaks.length === recon.breaks.length ? recon : { ...recon, breaks };
 }
 
 /** Whether nothing more can happen to chargeback `c`, all of it on folded days. */

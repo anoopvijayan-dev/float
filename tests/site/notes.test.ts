@@ -194,6 +194,11 @@ describe('parameter table (P12)', () => {
       'Director check flagged': 'sound applicants 5.00%, unsound 40.00%',
       'Expected monthly volume': 'the type’s payments a business day times its average ticket times 21 business days; a sound applicant declined by an underwriter forgoes a month of its margin',
       'What one person clears in a day': 'about 30 items: payments, chargebacks, applications and a batch; the station list shows the day’s work against it',
+      'Reconciliation break: duplicate capture': '0.80% of captures show twice in the card network’s settlement report',
+      'Reconciliation break: missing capture': '0.60% of captures are not in the network’s report at all',
+      'Reconciliation break: amount mismatch': '1.00% of captures show for less in the network’s report than in your ledger',
+      'How short an amount mismatch is': '5.00% to 30.00% of the capture, at least a penny',
+      'A payout held by a break': 'the merchant loses 5 satisfaction points at each open its payout stays held',
     });
   });
 
@@ -314,6 +319,11 @@ describe('parameter table (P12)', () => {
       'onboarding.directorFlagged',
       'onboarding.businessDaysPerMonth',
       'onboarding.onePersonItemsPerDay',
+      'recon.duplicateBps',
+      'recon.missingBps',
+      'recon.mismatchBps',
+      'recon.mismatchShare',
+      'recon.heldPayoutPenalty',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -343,7 +353,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 12.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 13.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

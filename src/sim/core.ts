@@ -11,6 +11,7 @@ import { startMerchantsDay, type MerchantEvent } from './merchants.ts';
 import { applicationError, approveApplication, declineApplication, endOnboardingDay, startOnboardingDay, type OnboardingEvent } from './onboarding.ts';
 import { makeDueRefunds, scheduleRefund, type RefundEvent } from './refunds.ts';
 import { arrivePayments, decidePayment, decisionError, endPaymentsDay, scheduleDay, withdrawPayments, type PaymentAction, type PaymentEvent } from './payments.ts';
+import { breakError, resolveBreaks } from './recon.ts';
 import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError } from './reserves.ts';
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
 import { dismissHirePrompt, hire, hireError, noteJob, unlockAtDayEnd, type CoreJob, type StaffEvent } from './staff/hiring.ts';
@@ -45,6 +46,8 @@ export type CommandPayloads = {
   declinePayment: { readonly paymentId: string };
   holdPayment: { readonly paymentId: string };
   runSettlement: Readonly<Record<string, never>>;
+  /** Resolve a reconciliation break with the network: the payout it holds is paid at the next open (R34). */
+  resolveBreak: { readonly breakId: string };
   setReserve: { readonly merchantId: string; readonly reserve: ReserveSetting };
   acceptChargeback: { readonly chargebackId: string };
   fightChargeback: { readonly chargebackId: string; readonly evidence: readonly EvidenceKind[] };
@@ -157,6 +160,12 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const at = { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) };
     const collateral = settleCollateral(settled.state, batch.id, at, params);
     return { state: collateral.state, events: [...settled.events, ...collateral.events] };
+  },
+  resolveBreak(state, payload, params) {
+    if (!isPlainObject(payload) || !hasOnlyKeys(payload, ['breakId'])) throw new Rejection('resolving takes a break id');
+    const error = breakError(state, payload.breakId);
+    if (error !== null) throw new Rejection(error);
+    return resolveBreaks(state, 'player', params, [payload.breakId as string]);
   },
   setReserve(state, payload, params) {
     if (!isPlainObject(payload)) throw new Rejection('merchant id must be text');

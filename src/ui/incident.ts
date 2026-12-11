@@ -27,7 +27,7 @@ const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}
 export const endSentence = (text: string) => (text.endsWith('.”') ? text : `${text}.`);
 
 /** What the staff member did, in words. */
-const DONE_WORDS: Readonly<Record<string, string>> = { approve: 'approved it', decline: 'declined it', accept: 'accepted it', fight: 'fought it', run: 'ran it', skip: 'left it unrun', escalate: 'escalated it' };
+const DONE_WORDS: Readonly<Record<string, string>> = { approve: 'approved it', decline: 'declined it', accept: 'accepted it', fight: 'fought it', run: 'ran it', skip: 'left it unrun', runOverBreak: 'ran it over an unresolved reconciliation break', escalate: 'escalated it' };
 
 /** The rule or fallback behind the incident, as the sentence it was when it decided. */
 export function incidentRuleText(incident: Pick<Incident, 'source' | 'rule' | 'fallback' | 'station'>): string | null {
@@ -81,6 +81,8 @@ export function costText(state: GameState, cost: IncidentCost, params: Params): 
       const from = a === undefined ? 'an application' : a.id;
       return `${cost.chargebackId} on ${cost.paymentId}${at}, the merchant approved from ${from} though it was not sound: ${formatMoney(cost.amount)}, the amount and the chargeback fee, left your cash on ${formatGameTime(cost.day, cost.minute)}.${fromCash}`;
     }
+    case 'paidOverBreak':
+      return `Day ${cost.settlementDay}’s batch was run over an unresolved reconciliation break on ${cost.paymentId}${at}: the payout was released on the ledger’s figure, so the ${formatMoney(cost.amount)} difference the network’s report shows was written off from your cash on ${formatGameTime(cost.day, cost.minute)}.${fromCash}`;
     case 'payoutsDelayed':
       return `Day ${cost.settlementDay}’s batch was left unrun, so ${formatMoney(cost.amount)} of payouts are paid a business day late and each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`;
   }

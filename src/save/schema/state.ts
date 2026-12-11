@@ -7,9 +7,10 @@
 import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, PARAMS, RATIO_BANDS, STAFF_ROLES } from '../../params/params.ts';
 import { MAX_COMPANY_NAME_LENGTH } from '../../sim/core.ts';
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS } from '../../sim/ledger.ts';
+import { BREAK_KINDS } from '../../sim/recon.ts';
 import { CORE_JOBS } from '../../sim/staff/hiring.ts';
 import { INCIDENT_CAUSES, RESPONSES } from '../../sim/staff/incidents.ts';
-import { MISTAKE_KINDS } from '../../sim/staff/mistakes.ts';
+import { MISTAKE_KINDS, SLIP_ACTIONS } from '../../sim/staff/mistakes.ts';
 import { NUMBER_COMPARISONS, RULE_STATIONS, STATION_ACTIONS } from '../../sim/staff/rules.ts';
 import { STATE_VERSION, type GameState } from '../../sim/state.ts';
 import { TUTORIAL_STEPS } from '../../sim/tutorial.ts';
@@ -123,7 +124,17 @@ const settlement = obj({
       minute,
       by: holder,
       paymentIds: arr(id),
-      merchants: arr(obj({ ...merchantSettlement, recovered: pence, postingId: nullable(id), holdId: nullable(id), payoutPostingId: nullable(id) })),
+      merchants: arr(
+        obj({
+          ...merchantSettlement,
+          recovered: pence,
+          postingId: nullable(id),
+          holdId: nullable(id),
+          payoutPostingId: nullable(id),
+          // Absent unless a reconciliation break held the payout (R34).
+          held: optional(obj({ day, releasedDay: nullable(day) })),
+        }),
+      ),
       payoutDay: day,
       paidDay: nullable(day),
     }),
@@ -299,7 +310,7 @@ const work = obj({
       rule: nullable(rule),
       fallback: nullable(fallback),
       intended: fallbackAction,
-      done: either(stationAction, lit('skip')),
+      done: either(stationAction, lit(...SLIP_ACTIONS)),
       mistake: nullable(lit(...MISTAKE_KINDS)),
       errorBps: bps,
       queue: count,
@@ -370,6 +381,21 @@ const application = obj({
 });
 const onboarding = obj({ rng, enabled: bool, applications: arr(application), nextDay: day, nextId: int(1) });
 
+const reconBreak = obj({
+  id,
+  batchId: id,
+  merchantId: id,
+  paymentId: id,
+  kind: lit(...BREAK_KINDS),
+  ledgerAmount: amount,
+  reportAmount: amount,
+  day,
+  minute,
+  status: lit('open', 'resolved', 'paidOver'),
+  closed: nullable(obj({ day, minute, by: either(holder, lit('flagOff')), postingId: nullable(id) })),
+});
+const recon = obj({ rng, enabled: bool, breaks: arr(reconBreak), nextId: int(1) });
+
 const story = obj({
   firstMistake: nullable(
     obj({ staffId: staffHolder, hiredDay: day, status: lit('waiting', 'forced', 'met'), decisionId: nullable(id), incidentId: nullable(id), incidentDay: nullable(day) }),
@@ -428,6 +454,8 @@ export const GAME_STATE_SCHEMA = obj({
   incidents,
   // Absent in a game first saved in format 1, before onboarding existed: migrated as is (R69, P9).
   onboarding: optional(onboarding),
+  // Absent in a game first saved before format 4, before reconciliation breaks existed (R34, P9).
+  recon: optional(recon),
   story,
   // Absent until a save folds a chargeback (R73: compact.ts).
   folded: optional(obj({ chargebacksThroughDay: int(0), chargebackLosses: keyed(CHARGEBACK_REASONS, pence) })),

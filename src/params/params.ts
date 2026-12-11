@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 12;
+export const PARAMS_VERSION = 13;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -320,6 +320,20 @@ export interface OnboardingParams {
   readonly onePersonItemsPerDay: number;
 }
 
+/** Reconciliation breaks (R34): how often the network's settlement report disagrees with the ledger on a capture. */
+export interface ReconParams {
+  /** The chance a capture shows twice in the network's report: a duplicate capture. */
+  readonly duplicateBps: number;
+  /** The chance a capture is not in the network's report at all: a missing capture. */
+  readonly missingBps: number;
+  /** The chance the network's report shows a capture for less than the ledger: an amount mismatch. */
+  readonly mismatchBps: number;
+  /** An amount mismatch is short by this share of the capture, drawn from `minBps` to `maxBps`, at least a penny. */
+  readonly mismatchShare: { readonly minBps: number; readonly maxBps: number };
+  /** Satisfaction a merchant loses at each open its payout is held by an unresolved break (R43). */
+  readonly heldPayoutPenalty: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -335,6 +349,7 @@ export interface Params {
   readonly work: WorkParams;
   readonly incidents: IncidentParams;
   readonly onboarding: OnboardingParams;
+  readonly recon: ReconParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -534,5 +549,13 @@ export const PARAMS: Params = deepFreeze({
     businessDaysPerMonth: 21,
     // About 4 real seconds an item in a 2-minute business day.
     onePersonItemsPerDay: 30,
+  },
+  recon: {
+    // About 2.4% of captures break: with three merchants, a break every two or three business days.
+    duplicateBps: 80,
+    missingBps: 60,
+    mismatchBps: 100,
+    mismatchShare: { minBps: 500, maxBps: 3_000 },
+    heldPayoutPenalty: 5,
   },
 });

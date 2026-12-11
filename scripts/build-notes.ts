@@ -194,6 +194,40 @@ const ONBOARDING_NOTES: Readonly<Record<string, ParamNote>> = {
   },
 };
 
+/** The reconciliation notes (R34), added to NOTES below. */
+const RECON_NOTES: Readonly<Record<string, ParamNote>> = {
+  'recon.duplicateBps': {
+    name: 'Reconciliation break: duplicate capture',
+    show: (v) => `${formatBps(v, 'recon.duplicateBps')} of captures show twice in the card network’s settlement report`,
+    standsFor: 'Settlement reconciliation: matching the network’s settlement report line by line against your own ledger, and investigating every break before money goes out.',
+    simplified: 'Breaks are drawn per capture at a flat rate; resolving one is a single step that always succeeds and costs nothing. With reconciliation breaks switched off by build flag, no report disagrees with the ledger.',
+  },
+  'recon.missingBps': {
+    name: 'Reconciliation break: missing capture',
+    show: (v) => `${formatBps(v, 'recon.missingBps')} of captures are not in the network’s report at all`,
+    standsFor: 'A capture the network has no record of, so it will not fund it.',
+    simplified: 'Only one network and one report a batch; no late-arriving report lines.',
+  },
+  'recon.mismatchBps': {
+    name: 'Reconciliation break: amount mismatch',
+    show: (v) => `${formatBps(v, 'recon.mismatchBps')} of captures show for less in the network’s report than in your ledger`,
+    standsFor: 'A capture the network recorded at a different amount.',
+    simplified: 'The report is only ever short, never over; there are no currency or fee-rounding differences.',
+  },
+  'recon.mismatchShare': {
+    name: 'How short an amount mismatch is',
+    show: (v) => `${rateRange(v, 'recon.mismatchShare')} of the capture, at least a penny`,
+    standsFor: 'The size of the difference an analyst has to explain.',
+    simplified: 'A break holds the merchant’s payout until resolved; a settlement analyst who slips runs settlement over it, and its whole difference is written off from your cash to reconciliation losses.',
+  },
+  'recon.heldPayoutPenalty': {
+    name: 'A payout held by a break',
+    show: (v) => `the merchant loses ${count(whole(v, 'recon.heldPayoutPenalty'), 'satisfaction point')} at each open its payout stays held`,
+    standsFor: 'A merchant chasing money that should have arrived.',
+    simplified: 'The payout is paid at the first open after its break is resolved, with no interest or partial release.',
+  },
+};
+
 /**
  * One note per simulation parameter, in the order the page lists them. A note on a group (such as a
  * merchant type) covers every value inside it and shows them together.
@@ -667,6 +701,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
   },
   ...ONBOARDING_NOTES,
+  ...RECON_NOTES,
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };
