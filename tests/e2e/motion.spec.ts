@@ -131,7 +131,10 @@ async function travel(page: Page) {
  * keeps the samples in order, noting the index the key came up at, so how many walking frames happen
  * to be drawn (more or fewer on a loaded machine) does not change the count. The walk is 200 ms,
  * about 0.36 m: well short of the desk the player starts facing, so walking never stops at it before
- * the key comes up, and near the deepest dip of the first step, so the bob is plain to see.
+ * the key comes up, and near the deepest dip of the first step, so the bob is plain to see. On a
+ * loaded machine 200 ms can pass with no walking frame drawn (the renderer busy), so the key is held
+ * until at least one view drawn after it went down has been sampled: the count then always starts on
+ * a walking view.
  */
 async function afterWalking(page: Page) {
   await page.evaluate(() => {
@@ -140,9 +143,10 @@ async function afterWalking(page: Page) {
     small.width = 320;
     small.height = 180;
     const g = small.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
-    const w = window as unknown as { __settle: { samples: number[]; upAt: number; stop: boolean } };
-    const state = { samples: [] as number[], upAt: -1, stop: false };
+    const w = window as unknown as { __settle: { samples: number[]; downAt: number; upAt: number; stop: boolean } };
+    const state = { samples: [] as number[], downAt: -1, upAt: -1, stop: false };
     w.__settle = state;
+    window.addEventListener('keydown', () => { state.downAt = state.samples.length; }, { capture: true, once: true });
     window.addEventListener('keyup', () => { state.upAt = state.samples.length; }, { capture: true, once: true });
     const tick = () => {
       g.drawImage(source, 0, 0, 320, 180);
@@ -160,12 +164,16 @@ async function afterWalking(page: Page) {
   });
   await page.keyboard.down('w');
   await page.waitForTimeout(200);
+  await page.waitForFunction(() => {
+    const { __settle: state } = window as unknown as { __settle: { samples: number[]; downAt: number } };
+    return state.downAt >= 0 && state.samples.length > state.downAt;
+  }, undefined, { polling: 'raf', timeout: 5_000 });
   await page.keyboard.up('w');
   await page.waitForTimeout(500);
   return page.evaluate(() => {
-    const { __settle: state } = window as unknown as { __settle: { samples: number[]; upAt: number; stop: boolean } };
+    const { __settle: state } = window as unknown as { __settle: { samples: number[]; downAt: number; upAt: number; stop: boolean } };
     state.stop = true;
-    if (state.upAt < 1) throw new Error(`no walking view was sampled before the key came up (upAt ${state.upAt})`);
+    if (state.upAt <= state.downAt) throw new Error(`no walking view was sampled before the key came up (upAt ${state.upAt})`);
     return new Set(state.samples.slice(state.upAt - 1)).size;
   });
 }
