@@ -6,11 +6,17 @@
 // Every lost chargeback shows how it was recovered: from the merchant's unsettled funds, its
 // reserve and your cash (R31). Refunds the merchants made are listed with how a refund differs from
 // a chargeback (R26).
+//
+// When the issuer contests a won fight, its pre-arbitration case (R29) shows in its own list with
+// its response deadline and what is at stake: accepting it costs the amount again, with no fee; a
+// final fight lost, or no answer by the deadline, costs the amount and the larger fee. The player
+// accepts it or fights it once more, and the outcome is final.
 
 import { type EvidenceKind, type Params } from '../../params/params.ts';
 import type { Command, CommandPayloads } from '../../sim/core.ts';
 import { disputesQueue, EVIDENCE_LABELS, inSentence, REASON_LABELS, winChanceBps, type Chargeback, type Holder } from '../../sim/disputes.ts';
 import { findMerchant } from '../../sim/payments.ts';
+import { prearbOf, prearbQueue, prearbWinBps, type PrearbCase, type PrearbOutcome } from '../../sim/prearb.ts';
 import { REFUND_VS_CHARGEBACK_TEXT } from '../../sim/refunds.ts';
 import type { GameState } from '../../sim/state.ts';
 import { formatGameTime, formatMoney, formatPercent } from '../format.ts';
@@ -53,10 +59,25 @@ export interface RefundsModel {
   readonly items: readonly string[];
 }
 
+export interface PrearbRow {
+  readonly caseId: string;
+  readonly chargebackId: string;
+  readonly title: string;
+  readonly fields: readonly { readonly label: string; readonly value: string }[];
+  readonly evidence: readonly DisputeEvidence[];
+  /** Said when the merchant can supply nothing: the case can only be accepted. */
+  readonly noEvidence: string;
+}
+
 export interface DisputesModel {
   readonly open: readonly DisputeRow[];
   readonly fighting: readonly string[];
   readonly resolved: readonly string[];
+  /** Pre-arbitration cases waiting for a response (R29). */
+  readonly prearb: readonly PrearbRow[];
+  /** Pre-arbitration fights waiting for their final result, and final outcomes, newest first. */
+  readonly prearbFighting: readonly string[];
+  readonly prearbResolved: readonly string[];
 }
 
 /** "Win chance 65.00% with the evidence chosen." */
@@ -127,6 +148,66 @@ function outcomeText(state: GameState, c: Chargeback): string {
   }
 }
 
+/** "Win chance 39.00% with the evidence chosen." for a final fight on a case. */
+export function prearbWinChanceText(chargeback: Pick<Chargeback, 'reason'>, evidence: readonly EvidenceKind[], params: Params): string {
+  if (evidence.length === 0) return `Choose evidence to fight once more. With none, a final fight would win ${formatPercent(prearbWinBps(chargeback.reason, [], params))} of the time.`;
+  return `Win chance ${formatPercent(prearbWinBps(chargeback.reason, evidence, params))} with the evidence chosen. This outcome is final.`;
+}
+
+export function prearbRow(state: GameState, chargeback: Chargeback, params: Params): PrearbRow {
+  const merchant = findMerchant(state, chargeback.merchantId);
+  const pa = chargeback.prearb as PrearbCase;
+  const won = chargeback.outcome;
+  const at = formatGameTime(pa.deadlineDay, params.clock.cutoffMinute);
+  const left = pa.deadlineDay - state.clock.day;
+  const share = params.prearb.winShareBps;
+  return {
+    caseId: pa.id,
+    chargebackId: chargeback.id,
+    title: `${formatMoney(pa.amount)} at ${merchant.name}: ${REASON_LABELS[chargeback.reason]}`,
+    fields: [
+      { label: 'Reason', value: REASON_LABELS[chargeback.reason] },
+      { label: 'Chargeback', value: `${chargeback.id} on ${chargeback.paymentId}, won${won === null ? '' : ` on ${formatGameTime(won.day, won.minute)}`}; the issuer has contested it again` },
+      {
+        label: 'At stake',
+        value:
+          `Accept: ${formatMoney(pa.amount)} leaves your cash again, with no fee. Fight once more and lose: ${formatMoney(pa.amount)} and a ${formatMoney(pa.fee)} pre-arbitration fee. ` +
+          `A final win costs nothing more. Whatever is lost is recovered from ${merchant.name}’s unsettled funds first, then its reserve, and only the rest from your cash.`,
+      },
+      { label: 'Response deadline', value: `${at} (${left === 0 ? 'today' : `in ${count(left, 'business day')}`}). Unanswered by then, it is lost by default, fee and all.` },
+      { label: 'Held by', value: capitalise(holderText(pa.heldBy, state)) },
+    ],
+    evidence: chargeback.available.map((kind) => ({
+      kind,
+      label: EVIDENCE_LABELS[kind],
+      answers: `+${formatPercent(Math.floor((params.disputes.answerBps[chargeback.reason][kind] * share) / 10_000))} win chance against ${inSentence(REASON_LABELS[chargeback.reason])}`,
+    })),
+    noEvidence: chargeback.available.length === 0 ? `${merchant.name} can supply no evidence for this one, so it can only be accepted.` : '',
+  };
+}
+
+/** "won", "lost", "accepted", "lost by default" or "withdrawn": a case's final result in a few words. */
+export function prearbResultWords(o: PrearbOutcome): string {
+  return o.result === 'lostByDefault' ? 'lost by default' : o.result;
+}
+
+/** A case's final outcome in a sentence, with what it cost. */
+export function prearbOutcomeText(c: Chargeback, o: PrearbOutcome, state: GameState): string {
+  const at = formatGameTime(o.day, o.minute);
+  switch (o.result) {
+    case 'won':
+      return `Final fight won on ${at}: the first win stands and nothing more is paid.`;
+    case 'withdrawn':
+      return `Withdrawn on ${at}: pre-arbitration is switched off in this build, so the first win stands.`;
+    case 'accepted':
+      return `Accepted by ${holderText(o.heldBy, state)} on ${at}: ${formatMoney(o.charged)} left your cash again, with no fee. ${recoveryText(c, findMerchant(state, c.merchantId).name)}`;
+    case 'lost':
+      return `Final fight lost on ${at}: ${formatMoney(o.charged)} left your cash, the amount and the pre-arbitration fee. ${recoveryText(c, findMerchant(state, c.merchantId).name)}`;
+    case 'lostByDefault':
+      return `${capitalise(o.text)}, held by ${holderText(o.heldBy, state)}, at ${at}: ${formatMoney(o.charged)} left your cash, the amount and the pre-arbitration fee. ${recoveryText(c, findMerchant(state, c.merchantId).name)}`;
+  }
+}
+
 export function disputesModel(state: GameState, params: Params): DisputesModel {
   const items = state.disputes.items;
   const fighting = items
@@ -144,7 +225,27 @@ export function disputesModel(state: GameState, params: Params): DisputesModel {
     .slice(-DISPUTE_HISTORY_SHOWN)
     .reverse()
     .map((c) => outcomeText(state, c));
-  return { open: disputesQueue(state).map((c) => disputeRow(state, c, params)), fighting, resolved };
+  const cases = items.filter((c) => c.prearb !== undefined);
+  const prearbFighting = cases
+    .filter((c) => c.prearb?.status === 'fighting')
+    .slice(-DISPUTE_HISTORY_SHOWN)
+    .reverse()
+    .map((c) => {
+      const pa = c.prearb as PrearbCase;
+      const r = pa.response;
+      if (r === null || r.resolveDay === null) return pa.id;
+      const evidence = r.evidence.length === 0 ? 'no evidence' : r.evidence.map((k) => inSentence(EVIDENCE_LABELS[k])).join(', ');
+      return `${pa.id} on ${c.id}, ${formatMoney(pa.amount)} (${REASON_LABELS[c.reason]}): fought once more with ${evidence}; win chance ${formatPercent(r.winBps)}; final result on ${formatGameTime(r.resolveDay, params.clock.openMinute)}.`;
+    });
+  const prearbResolved = cases
+    .filter((c) => c.prearb?.outcome != null)
+    .slice(-DISPUTE_HISTORY_SHOWN)
+    .reverse()
+    .map((c) => {
+      const pa = c.prearb as PrearbCase;
+      return `${pa.id} on ${c.id}, ${formatMoney(pa.amount)} at ${findMerchant(state, c.merchantId).name} (${REASON_LABELS[c.reason]}): ${prearbOutcomeText(c, pa.outcome as PrearbOutcome, state)}`;
+    });
+  return { open: disputesQueue(state).map((c) => disputeRow(state, c, params)), fighting, resolved, prearb: prearbQueue(state).map((c) => prearbRow(state, c, params)), prearbFighting, prearbResolved };
 }
 
 /** The refunds the merchants made, newest first, with how a refund differs from a chargeback (R26). */
@@ -161,11 +262,11 @@ export function refundsModel(state: GameState): RefundsModel {
 }
 
 /** Whether the panel may differ from the one drawn from `drawn`. */
-export function disputesInputsChanged(drawn: Pick<GameState, 'disputes' | 'merchants' | 'clock' | 'refunds'> | null, state: GameState): boolean {
-  return drawn === null || drawn.disputes !== state.disputes || drawn.refunds !== state.refunds || drawn.merchants !== state.merchants || drawn.clock.day !== state.clock.day;
+export function disputesInputsChanged(drawn: Pick<GameState, 'disputes' | 'merchants' | 'clock' | 'refunds' | 'prearb'> | null, state: GameState): boolean {
+  return drawn === null || drawn.disputes !== state.disputes || drawn.prearb !== state.prearb || drawn.refunds !== state.refunds || drawn.merchants !== state.merchants || drawn.clock.day !== state.clock.day;
 }
 
-type ResponseType = 'acceptChargeback' | 'fightChargeback';
+type ResponseType = 'acceptChargeback' | 'fightChargeback' | 'acceptPrearb' | 'fightPrearb';
 
 export interface DisputesPanelOptions {
   readonly command: <T extends ResponseType>(type: T, payload: CommandPayloads[T]) => Command;
@@ -219,12 +320,21 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
   const queue = section(doc, 'Chargebacks to answer');
   const fighting = section(doc, 'Fights waiting for a result');
   const resolved = section(doc, 'Outcomes');
+  // Pre-arbitration shows only in a build that has it, or in a game that already has cases (R81).
+  const cases = section(doc, 'Pre-arbitration cases to answer');
+  const caseNote = doc.createElement('p');
+  caseNote.className = 'hint';
+  caseNote.textContent = 'The issuer has contested a chargeback you won. Accept it, or fight it once more; this outcome is final.';
+  const caseList = doc.createElement('div');
+  cases.body.append(caseNote, caseList);
+  const caseFights = section(doc, 'Pre-arbitration fights waiting for a final result');
+  const caseOutcomes = section(doc, 'Pre-arbitration outcomes');
   const refunds = section(doc, 'Refunds');
   const refundsNote = doc.createElement('p');
   refundsNote.className = 'hint';
   const refundsList = doc.createElement('div');
   refunds.body.append(refundsNote, refundsList);
-  element.append(heading, hint, queue.element, fighting.element, resolved.element, refunds.element);
+  element.append(heading, hint, queue.element, cases.element, fighting.element, caseFights.element, resolved.element, caseOutcomes.element, refunds.element);
 
   // A response makes its command once, when first pressed, so a double press carries one id (R21).
   const commands = new Map<string, Command>();
@@ -239,10 +349,13 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
   // The evidence ticked for each chargeback survives a redraw.
   const chosen = new Map<string, Set<EvidenceKind>>();
 
-  const draw = (row: DisputeRow, chargeback: Chargeback) => {
+  // A chargeback, or a pre-arbitration case (keyed by its case id), drawn the same way with its own commands.
+  const draw = (row: DisputeRow | PrearbRow, chargeback: Chargeback) => {
+    const isCase = 'caseId' in row;
+    const key = isCase ? row.caseId : row.chargebackId;
     const article = doc.createElement('article');
-    article.className = 'chargeback';
-    article.setAttribute('aria-label', `Chargeback of ${row.title}`);
+    article.className = isCase ? 'chargeback prearb' : 'chargeback';
+    article.setAttribute('aria-label', `${isCase ? 'Pre-arbitration case' : 'Chargeback'} of ${row.title}`);
     const title = doc.createElement('h4');
     title.textContent = row.title;
     const fields = doc.createElement('dl');
@@ -253,8 +366,8 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
       dd.textContent = field.value;
       fields.append(dt, dd);
     }
-    const picked = chosen.get(row.chargebackId) ?? new Set<EvidenceKind>();
-    chosen.set(row.chargebackId, picked);
+    const picked = chosen.get(key) ?? new Set<EvidenceKind>();
+    chosen.set(key, picked);
     const ordered = () => row.evidence.map((e) => e.kind).filter((k) => picked.has(k));
     const chance = doc.createElement('p');
     chance.className = 'outlook';
@@ -264,12 +377,12 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
     const fight = doc.createElement('button');
     fight.type = 'button';
     fight.className = 'primary';
-    fight.textContent = 'Fight with chosen evidence';
+    fight.textContent = isCase ? 'Fight once more with chosen evidence' : 'Fight with chosen evidence';
     const accept = doc.createElement('button');
     accept.type = 'button';
     accept.textContent = 'Accept';
     const refresh = () => {
-      chance.textContent = row.evidence.length === 0 ? row.noEvidence : winChanceText(chargeback, ordered(), params);
+      chance.textContent = row.evidence.length === 0 ? row.noEvidence : (isCase ? prearbWinChanceText : winChanceText)(chargeback, ordered(), params);
       fight.disabled = picked.size === 0;
     };
     const parts: HTMLElement[] = [title, fields];
@@ -299,9 +412,13 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
     fight.addEventListener('click', () => {
       const evidence = ordered();
       if (evidence.length === 0) return;
-      send(`fight:${row.chargebackId}:${evidence.join(',')}`, 'fightChargeback', { chargebackId: row.chargebackId, evidence });
+      if (isCase) send(`fight:${row.caseId}:${evidence.join(',')}`, 'fightPrearb', { caseId: row.caseId, evidence });
+      else send(`fight:${row.chargebackId}:${evidence.join(',')}`, 'fightChargeback', { chargebackId: row.chargebackId, evidence });
     });
-    accept.addEventListener('click', () => send(`accept:${row.chargebackId}`, 'acceptChargeback', { chargebackId: row.chargebackId }));
+    accept.addEventListener('click', () => {
+      if (isCase) send(`accept:${row.caseId}`, 'acceptPrearb', { caseId: row.caseId });
+      else send(`accept:${row.chargebackId}`, 'acceptChargeback', { chargebackId: row.chargebackId });
+    });
     actions.append(...(row.evidence.length > 0 ? [fight, accept] : [accept]));
     parts.push(chance, actions);
     article.append(...parts);
@@ -325,11 +442,20 @@ export function createDisputesPanel(doc: Document, params: Params, options: Disp
       drawnFrom = state;
       const model = disputesModel(state, params);
       const byId = new Map(state.disputes.items.map((c) => [c.id, c]));
-      for (const id of chosen.keys()) if (byId.get(id)?.status !== 'open') chosen.delete(id);
+      const openCases = new Set(model.prearb.map((row) => row.caseId));
+      for (const id of chosen.keys()) if (byId.get(id)?.status !== 'open' && !openCases.has(id)) chosen.delete(id);
       if (model.open.length === 0) queue.body.replaceChildren(list(doc, [], 'No chargebacks to answer.'));
       else queue.body.replaceChildren(...model.open.map((row) => draw(row, byId.get(row.chargebackId) as Chargeback)));
       fighting.body.replaceChildren(list(doc, model.fighting, 'No fights waiting.'));
       resolved.body.replaceChildren(list(doc, model.resolved, 'No outcomes yet.'));
+      const showCases = prearbOf(state).enabled || model.prearbResolved.length > 0 || model.prearbFighting.length > 0 || model.prearb.length > 0;
+      cases.element.hidden = !showCases;
+      caseFights.element.hidden = !showCases;
+      caseOutcomes.element.hidden = !showCases;
+      if (model.prearb.length === 0) caseList.replaceChildren(list(doc, [], 'No pre-arbitration cases to answer.'));
+      else caseList.replaceChildren(...model.prearb.map((row) => draw(row, byId.get(row.chargebackId) as Chargeback)));
+      caseFights.body.replaceChildren(list(doc, model.prearbFighting, 'No pre-arbitration fights waiting.'));
+      caseOutcomes.body.replaceChildren(list(doc, model.prearbResolved, 'No pre-arbitration outcomes yet.'));
       const refunded = refundsModel(state);
       refundsNote.textContent = refunded.explanation;
       refundsList.replaceChildren(list(doc, refunded.items, 'No refunds yet.'));

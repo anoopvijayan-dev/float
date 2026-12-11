@@ -8,6 +8,7 @@
 import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
 import { setOnboardingEnabled } from '../sim/onboarding.ts';
+import { setPrearbEnabled } from '../sim/prearb.ts';
 import { setReconEnabled } from '../sim/recon.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
@@ -77,6 +78,8 @@ export interface RunEndDeps {
   readonly onboarding?: boolean;
   /** Whether this build has reconciliation breaks on (R34, R81); off unless said. A continued game takes it too. */
   readonly reconciliationBreaks?: boolean;
+  /** Whether this build has pre-arbitration on (R29, R81); off unless said. A continued game takes it too. */
+  readonly preArbitration?: boolean;
 }
 
 export interface RunEndControls {
@@ -107,7 +110,7 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true });
+      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true });
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
@@ -117,7 +120,9 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
       // A saved game plays on with this build's onboarding flag: switched off, its applications are pre-approved.
       // And with its reconciliation flag: switched off, its open breaks are resolved so no payout stays held.
       const onboarded = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
-      const next = setReconEnabled(onboarded, deps.reconciliationBreaks === true, params).state;
+      const reconciled = setReconEnabled(onboarded, deps.reconciliationBreaks === true, params).state;
+      // And with its pre-arbitration flag: switched off, its open cases are withdrawn and the first wins stand.
+      const next = setPrearbEnabled(reconciled, deps.preArbitration === true, params).state;
       starts.reset(next);
       store.replace(next);
     },

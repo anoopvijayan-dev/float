@@ -166,13 +166,13 @@ describe('the game state schema', () => {
     }
   });
 
-  it('refuses any key taken from any object in the state, except the first-review report, onboarding, reconciliation and a payout hold, which older saves lack', () => {
+  it('refuses any key taken from any object in the state, except the first-review report, onboarding, reconciliation, a payout hold and pre-arbitration, which older saves lack', () => {
     for (const { s, p } of paths) {
       for (const key of Object.keys(at(s, p) as object)) {
         const copy = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
         delete (at(copy, p) as Record<string, unknown>)[key];
         const where = [...p, key].join('.');
-        if (where === 'story.firstReview' || where === 'onboarding' || where === 'recon' || /^settlement\.batches\.\d+\.merchants\.\d+\.held$/.test(where)) expect(gameStateSchema.check(copy, 'state')).toBeNull();
+        if (where === 'story.firstReview' || where === 'onboarding' || where === 'recon' || where === 'prearb' || /^disputes\.items\.\d+\.prearb$/.test(where) || /^settlement\.batches\.\d+\.merchants\.\d+\.held$/.test(where)) expect(gameStateSchema.check(copy, 'state')).toBeNull();
         else {
           // A union's tag says which kind is missing rather than that it is missing.
           const path = `state.${where.replace(/\.(\d+)(?=\.|$)/g, '[$1]')}`;

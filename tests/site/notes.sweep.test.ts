@@ -70,6 +70,7 @@ function drawParams(rand: Rand): Params {
     incidents: PARAMS.incidents,
     onboarding: PARAMS.onboarding,
     recon: PARAMS.recon,
+    prearb: PARAMS.prearb,
   };
 }
 

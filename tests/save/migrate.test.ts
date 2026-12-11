@@ -45,9 +45,10 @@ const amountsToNumbers: Migration = {
     return { ...b, ledger: { ...b.ledger, postings: b.ledger.postings.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, amount: Number(l.amount) })) })) } };
   },
 };
-/** Format 3 to 4: nothing changed in the body. */
+/** Formats 3 to 4 and 4 to 5: nothing changed in the body. */
 const keepBody: Migration = { from: 3, migrate: (body) => body };
-const V4: Versioning = { version: 4, chain: [renameCompany, amountsToNumbers, keepBody] };
+const keepBody4: Migration = { from: 4, migrate: (body) => body };
+const V5: Versioning = { version: 5, chain: [renameCompany, amountsToNumbers, keepBody, keepBody4] };
 
 /** The body a format 2 build would have written for `state`. */
 function asV2(state: GameState): Body {
@@ -75,13 +76,13 @@ const newerSave = (state: GameState, version = SAVE_VERSION + 1, generation = 1)
 const snapshot = (s: MemoryStorage) => new Map(s.items);
 
 describe('the migration chain', () => {
-  it('the running build writes format 4, migrates formats 1, 2 and 3, and its chain is whole', () => {
-    expect(SAVE_VERSION).toBe(4);
-    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2, 3]);
+  it('the running build writes format 5, migrates formats 1, 2, 3 and 4, and its chain is whole', () => {
+    expect(SAVE_VERSION).toBe(5);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2, 3, 4]);
     expect(Object.isFrozen(MIGRATIONS)).toBe(true);
     expect(CURRENT_VERSIONING).toEqual({ version: SAVE_VERSION, chain: MIGRATIONS });
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
-    expect(chainProblem(V4)).toBeNull();
+    expect(chainProblem(V5)).toBeNull();
   });
 
   it('a chain must hold one migration from each earlier format, in order, and none beyond', () => {
@@ -97,22 +98,22 @@ describe('the migration chain', () => {
 
   it('migrateBody runs every step from the format given, and none when it is already the running one', () => {
     const state = at(2, 5_000);
-    expect(migrateBody(asV1(state), 1, V4)).toEqual({ ok: true, body: JSON.parse(JSON.stringify(state)) });
-    expect(migrateBody(asV2(state), 2, V4)).toEqual({ ok: true, body: JSON.parse(JSON.stringify(state)) });
+    expect(migrateBody(asV1(state), 1, V5)).toEqual({ ok: true, body: JSON.parse(JSON.stringify(state)) });
+    expect(migrateBody(asV2(state), 2, V5)).toEqual({ ok: true, body: JSON.parse(JSON.stringify(state)) });
     const current = JSON.parse(JSON.stringify(state)) as unknown;
-    const same = migrateBody(current, 4, V4);
+    const same = migrateBody(current, 5, V5);
     expect(same.ok && same.body).toBe(current);
     expect(migrateBody(current, SAVE_VERSION, CURRENT_VERSIONING)).toEqual({ ok: true, body: current });
   });
 
   it('migrateBody refuses a format it has no path from, a broken chain, and a step that throws, without throwing', () => {
     const body = asV1(at(0));
-    expect(migrateBody(body, 5, V4)).toEqual({ ok: false, problem: 'format 5 is newer than 4' });
-    expect(migrateBody(body, 0, V4)).toEqual({ ok: false, problem: 'format 0 is not a format' });
-    expect(migrateBody(body, 1.5, V4)).toEqual({ ok: false, problem: 'format 1.5 is not a format' });
+    expect(migrateBody(body, 6, V5)).toEqual({ ok: false, problem: 'format 6 is newer than 5' });
+    expect(migrateBody(body, 0, V5)).toEqual({ ok: false, problem: 'format 0 is not a format' });
+    expect(migrateBody(body, 1.5, V5)).toEqual({ ok: false, problem: 'format 1.5 is not a format' });
     expect(migrateBody(body, 1, { version: 3, chain: [renameCompany] })).toEqual({ ok: false, problem: '1 migrations for format 3: expected 2' });
     // A format 2 body read as format 1 has no `company`: the first step throws.
-    expect(migrateBody(asV2(at(0)), 1, V4)).toEqual({ ok: false, problem: 'migration from format 1 failed: no company' });
+    expect(migrateBody(asV2(at(0)), 1, V5)).toEqual({ ok: false, problem: 'migration from format 1 failed: no company' });
     const throwsText: Versioning = { version: 2, chain: [{ from: 1, migrate: () => { throw 'boom'; } }] };
     expect(migrateBody(body, 1, throwsText)).toEqual({ ok: false, problem: 'migration from format 1 failed: boom' });
   });
@@ -120,7 +121,7 @@ describe('the migration chain', () => {
   it('migrateBody does not change the body it is given when the steps copy, as the stored text is never touched', () => {
     const body = asV1(at(1));
     const before = JSON.stringify(body);
-    migrateBody(body, 1, V4);
+    migrateBody(body, 1, V5);
     expect(JSON.stringify(body)).toBe(before);
   });
 });
@@ -195,7 +196,7 @@ describe('readStoredSave', () => {
       const state = at(days, 777);
       for (const [version, body] of [[1, asV1(state)], [2, asV2(state)]] as const) {
         const raw = stored(body, version, 3);
-        const read = readStoredSave(raw, V4);
+        const read = readStoredSave(raw, V5);
         expect(read.ok).toBe(true);
         if (!read.ok) continue;
         expect(read.migratedFrom).toBe(version);
@@ -209,17 +210,17 @@ describe('readStoredSave', () => {
 
   it('a save of the running format is not migrated, whichever build wrote it', () => {
     const state = at(1);
-    const read = readStoredSave(stored(JSON.parse(JSON.stringify(state)), 4), V4);
+    const read = readStoredSave(stored(JSON.parse(JSON.stringify(state)), 5), V5);
     expect(read).toMatchObject({ ok: true, migratedFrom: null, state });
   });
 
   it('leaves a newer save unread, even one whose header this build cannot parse', () => {
     const state = at(1);
     expect(readStoredSave(newerSave(state))).toEqual({ ok: false, reason: 'newer version', version: SAVE_VERSION + 1 });
-    expect(readStoredSave(stored(state, 5), V4)).toEqual({ ok: false, reason: 'newer version', version: 5 });
-    expect(readStoredSave(`${JSON.stringify({ format: SAVE_FORMAT, version: 5, novel: true })}\n???`)).toEqual({ ok: false, reason: 'newer version', version: 5 });
+    expect(readStoredSave(stored(state, 6), V5)).toEqual({ ok: false, reason: 'newer version', version: 6 });
+    expect(readStoredSave(`${JSON.stringify({ format: SAVE_FORMAT, version: 6, novel: true })}\n???`)).toEqual({ ok: false, reason: 'newer version', version: 6 });
     // One format ahead is newer; the running format is not.
-    expect(readStoredSave(stored(JSON.parse(JSON.stringify(state)), 4), V4).ok).toBe(true);
+    expect(readStoredSave(stored(JSON.parse(JSON.stringify(state)), 5), V5).ok).toBe(true);
   });
 
   it('refuses what it cannot read, with the reason and the version it says it has', () => {
@@ -230,17 +231,17 @@ describe('readStoredSave', () => {
     expect(readStoredSave('not a save')).toEqual({ ok: false, reason: 'not a save', version: null });
     // This game's save format and version, but a header missing its other fields.
     expect(readStoredSave(`${JSON.stringify({ format: SAVE_FORMAT, version: 1 })}\n{}`)).toEqual({ ok: false, reason: 'not a save', version: 1 });
-    expect(readStoredSave(v1.slice(0, -3), V4)).toEqual({ ok: false, reason: 'checksum mismatch', version: 1 });
+    expect(readStoredSave(v1.slice(0, -3), V5)).toEqual({ ok: false, reason: 'checksum mismatch', version: 1 });
     const notJson = `${JSON.stringify({ format: SAVE_FORMAT, version: 1, build: 'b', generation: 1, day: 1, checksum: checksum('{') })}\n{`;
-    expect(readStoredSave(notJson, V4)).toEqual({ ok: false, reason: 'damaged body', version: 1 });
+    expect(readStoredSave(notJson, V5)).toEqual({ ok: false, reason: 'damaged body', version: 1 });
     // A format 2 body labelled format 1: the migration fails, and nothing half-migrated loads.
-    expect(readStoredSave(stored(asV2(state), 1), V4)).toEqual({ ok: false, reason: 'migration failed', version: 1 });
+    expect(readStoredSave(stored(asV2(state), 1), V5)).toEqual({ ok: false, reason: 'migration failed', version: 1 });
     // Migrated, but not a game this build's schema accepts.
-    expect(readStoredSave(stored({ ...asV2(state), extra: 1 }, 2), V4)).toEqual({ ok: false, reason: 'wrong shape', version: 2 });
+    expect(readStoredSave(stored({ ...asV2(state), extra: 1 }, 2), V5)).toEqual({ ok: false, reason: 'wrong shape', version: 2 });
     // Migrated, but the header's day is not the game's.
-    expect(readStoredSave(stored(asV1(state), 1, 1, state.clock.day + 1), V4)).toEqual({ ok: false, reason: 'wrong shape', version: 1 });
+    expect(readStoredSave(stored(asV1(state), 1, 1, state.clock.day + 1), V5)).toEqual({ ok: false, reason: 'wrong shape', version: 1 });
     expect(state.clock.day).toBe(2);
-    expect(readStoredSave(stored(asV1(state), 1, 1, state.clock.day - 1), V4)).toEqual({ ok: false, reason: 'wrong shape', version: 1 });
+    expect(readStoredSave(stored(asV1(state), 1, 1, state.clock.day - 1), V5)).toEqual({ ok: false, reason: 'wrong shape', version: 1 });
     // An old format the running build has no chain for (a chain that is broken).
     expect(readStoredSave(v1, { version: 3, chain: [renameCompany] })).toEqual({ ok: false, reason: 'migration failed', version: 1 });
   });
@@ -267,7 +268,7 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     const state = at(2, 9_000);
     const s = olderInSlotA(state);
     const before = snapshot(s);
-    const loaded = loadGame(s, V4);
+    const loaded = loadGame(s, V5);
     expect(loaded).toMatchObject({ kind: 'current', migratedFrom: 1, position: { slot: 'a', generation: 5 } });
     expect(gameOf(loaded)).toBe(loaded);
     expect(loaded.kind === 'current' && loaded.state).toEqual(state);
@@ -280,7 +281,7 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     const state = at(2, 9_000);
     const s = olderInSlotA(state);
     const original = s.items.get(SLOT_KEYS.a);
-    const loaded = loadGame(s, V4);
+    const loaded = loadGame(s, V5);
     if (loaded.kind !== 'current') throw new Error('not loaded');
     const saver = createSaver(s, BUILD, loaded.position);
 
@@ -288,14 +289,14 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     s.writesLeft = 0;
     expect(saver.save(loaded.state)).toBe(false);
     expect(s.items.get(SLOT_KEYS.a)).toBe(original);
-    expect(loadGame(s, V4)).toMatchObject({ kind: 'current', migratedFrom: 1, position: { slot: 'a', generation: 5 } });
+    expect(loadGame(s, V5)).toMatchObject({ kind: 'current', migratedFrom: 1, position: { slot: 'a', generation: 5 } });
 
     // Torn: the slot is written but the meta record is not. The meta record still points at the original.
     s.writesLeft = 1;
     expect(saver.save(loaded.state)).toBe(false);
     expect(s.items.get(SLOT_KEYS.a)).toBe(original);
     expect(JSON.parse(s.items.get(META_KEY) as string)).toMatchObject({ current: 'a', generation: 5 });
-    expect(loadGame(s, V4)).toMatchObject({ kind: 'current', migratedFrom: 1, position: { slot: 'a' } });
+    expect(loadGame(s, V5)).toMatchObject({ kind: 'current', migratedFrom: 1, position: { slot: 'a' } });
 
     // Written: the meta record points at the migrated save in the other slot, and the original is still the backup.
     s.writesLeft = null;
@@ -311,7 +312,7 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     expect(loadGame(s)).toMatchObject({ kind: 'current', migratedFrom: null, position: { slot: 'b', generation: 6 } });
     // Should the migrated save be damaged, the original is the backup, migrated again.
     s.items.set(SLOT_KEYS.b, 'damaged');
-    const fallback = loadGame(s, V4);
+    const fallback = loadGame(s, V5);
     expect(fallback).toMatchObject({ kind: 'backup', migratedFrom: 1, why: 'not a save', position: { slot: 'a', generation: 5 } });
     expect(fallback.kind === 'backup' && fallback.state).toEqual(state);
   });
@@ -320,7 +321,7 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     const state = at(1);
     const s = new MemoryStorage();
     s.items.set(SLOT_KEYS.b, stored(asV2(state), 2, 3));
-    expect(loadGame(s, V4)).toMatchObject({ kind: 'backup', why: 'no save record', migratedFrom: 2, position: { slot: 'b', generation: 3 } });
+    expect(loadGame(s, V5)).toMatchObject({ kind: 'backup', why: 'no save record', migratedFrom: 2, position: { slot: 'b', generation: 3 } });
   });
 
   it('an older save whose migration fails is not loaded; the backup is, and with none the data is kept as a code', () => {
@@ -329,11 +330,11 @@ describe('loading and saving an older save (R69): migrated in memory, the origin
     const bad = stored(asV2(state), 1, 2);
     s.items.set(SLOT_KEYS.a, bad);
     s.items.set(META_KEY, metaFor('a', 2));
-    expect(loadGame(s, V4)).toMatchObject({ kind: 'unreadable' });
-    const unreadable = loadGame(s, V4);
+    expect(loadGame(s, V5)).toMatchObject({ kind: 'unreadable' });
+    const unreadable = loadGame(s, V5);
     expect(unreadable.kind === 'unreadable' && readUnreadableCode(unreadable.code)).toEqual({ meta: metaFor('a', 2), a: bad, b: null });
     s.items.set(SLOT_KEYS.b, stored(asV1(at(0)), 1, 1));
-    expect(loadGame(s, V4)).toMatchObject({ kind: 'backup', why: 'migration failed', migratedFrom: 1, position: { slot: 'b', generation: 1 } });
+    expect(loadGame(s, V5)).toMatchObject({ kind: 'backup', why: 'migration failed', migratedFrom: 1, position: { slot: 'b', generation: 1 } });
     expect(s.writes).toEqual([]);
   });
 });

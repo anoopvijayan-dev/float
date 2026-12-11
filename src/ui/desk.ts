@@ -11,6 +11,7 @@
 import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
 import { disputesQueue } from '../sim/disputes.ts';
+import { prearbQueue, type PrearbCase } from '../sim/prearb.ts';
 import { authorisationQueue } from '../sim/payments.ts';
 import { openBreaks } from '../sim/recon.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
@@ -104,9 +105,10 @@ export function hiringStatusText(state: GameState): string {
 
 /** The disputes station's backlog: how many chargebacks wait for a response, and the first deadline. */
 export function disputesBacklogText(state: GameState, params: Params): string {
-  const open = disputesQueue(state);
+  // Chargebacks and pre-arbitration cases waiting for a response (R29), by their own deadlines.
+  const open = [...disputesQueue(state).map((c) => c.deadlineDay), ...prearbQueue(state).map((c) => (c.prearb as PrearbCase).deadlineDay)];
   if (open.length === 0) return 'Nothing waiting.';
-  const first = Math.min(...open.map((c) => c.deadlineDay));
+  const first = Math.min(...open);
   return `${open.length} to answer; first deadline ${formatGameTime(first, params.clock.cutoffMinute)}.`;
 }
 

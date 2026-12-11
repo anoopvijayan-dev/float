@@ -228,6 +228,40 @@ const RECON_NOTES: Readonly<Record<string, ParamNote>> = {
   },
 };
 
+/** The pre-arbitration notes (R29), added to NOTES below. */
+const PREARB_NOTES: Readonly<Record<string, ParamNote>> = {
+  'prearb.contestBps': {
+    name: 'Pre-arbitration: how often a win is contested',
+    show: (v) => `${formatBps(v, 'prearb.contestBps')} of won fights come back as a pre-arbitration case`,
+    standsFor: 'The issuer rejecting the representment and raising pre-arbitration, the last step before arbitration by the card network.',
+    simplified: 'Drawn at a flat rate when a fight is won, whatever the evidence. The cycle ends here: no arbitration by the network. With pre-arbitration switched off by build flag, every win stands.',
+  },
+  'prearb.responseDays': {
+    name: 'Pre-arbitration response deadline',
+    show: (v) => `the cutoff ${count(whole(v, 'prearb.responseDays'), 'business day')} after the case opens`,
+    standsFor: 'The shorter time an acquirer has to accept or decline a pre-arbitration case. Unanswered, it is lost by default.',
+    simplified: 'One deadline for every reason; compressed like every deadline.',
+  },
+  'prearb.feePence': {
+    name: 'Pre-arbitration fee',
+    show: (v) => `${formatMoney(whole(v, 'prearb.feePence'))}, charged with the amount when a case is fought and lost or lost by default; accepting costs the amount alone`,
+    standsFor: 'The larger fees at stake once a dispute goes past representment: the loser of a pre-arbitration or arbitration case pays them.',
+    simplified: 'One fee, charged only on a lost fight or a missed deadline; no separate filing or review fees.',
+  },
+  'prearb.resolveDays': {
+    name: 'Time for a pre-arbitration fight to resolve',
+    show: (v) => dayRange(v, 'prearb.resolveDays', 'after you fight it once more'),
+    standsFor: 'The issuer reviewing the acquirer’s final response.',
+    simplified: 'The result is final: no arbitration follows.',
+  },
+  'prearb.winShareBps': {
+    name: 'Pre-arbitration win chance',
+    show: (v) => `${formatBps(v, 'prearb.winShareBps')} of what the same evidence wins a first fight`,
+    standsFor: 'The issuer has already seen and answered this evidence once, so the same case is harder to win again.',
+    simplified: 'The evidence is the same the merchant could supply for the chargeback; no new evidence turns up.',
+  },
+};
+
 /**
  * One note per simulation parameter, in the order the page lists them. A note on a group (such as a
  * merchant type) covers every value inside it and shows them together.
@@ -483,7 +517,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     name: 'Time for a fight to resolve',
     show: (v) => dayRange(v, 'disputes.fightResolveDays', 'after you fight'),
     standsFor: 'The issuer reviewing the representment and deciding.',
-    simplified: 'The issuer decides once; pre-arbitration comes later in the game.',
+    simplified: 'The issuer decides once, unless it contests a win with pre-arbitration (below).',
   },
   'disputes.supplyBps': {
     name: 'Evidence the merchant can supply',
@@ -702,6 +736,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
   },
   ...ONBOARDING_NOTES,
   ...RECON_NOTES,
+  ...PREARB_NOTES,
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

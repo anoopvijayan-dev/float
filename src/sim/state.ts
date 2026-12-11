@@ -9,6 +9,7 @@ import { createStartingMerchants, type Merchant } from './merchants.ts';
 import type { Pence } from './money.ts';
 import { createOnboarding, type OnboardingState } from './onboarding.ts';
 import { EMPTY_PAYMENTS, scheduleDay, type PaymentsState } from './payments.ts';
+import { createPrearb, type PrearbState } from './prearb.ts';
 import { createRecon, type ReconState } from './recon.ts';
 import { createRefunds, type RefundsState } from './refunds.ts';
 import { EMPTY_RESERVES, type ReservesState } from './reserves.ts';
@@ -22,7 +23,7 @@ import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 export interface GameState {
   readonly stateVersion: number;
@@ -67,6 +68,12 @@ export interface GameState {
    * Absent in a game saved before reconciliation breaks existed: read it with `reconOf`.
    */
   readonly recon?: ReconState;
+  /**
+   * Whether issuers contest won fights, and the stream their contests draw from (R29, R81). The cases
+   * themselves are on their chargebacks. Absent in a game saved before pre-arbitration existed: read
+   * it with `prearbOf`.
+   */
+  readonly prearb?: PrearbState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
   /**
@@ -95,6 +102,8 @@ export interface NewGameOptions {
   readonly onboarding?: boolean;
   /** Whether settlement compares the network's report with the ledger and finds breaks (R34, R81). The shell passes its build flag; tests of other systems need not. */
   readonly reconciliationBreaks?: boolean;
+  /** Whether issuers contest won fights with pre-arbitration cases (R29, R81). The shell passes its build flag; tests of other systems need not. */
+  readonly preArbitration?: boolean;
 }
 
 /**
@@ -135,6 +144,7 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     incidents: EMPTY_INCIDENTS,
     onboarding: createOnboarding(seed, options.onboarding !== false, params),
     recon: createRecon(seed, options.reconciliationBreaks === true),
+    prearb: createPrearb(seed, options.preArbitration === true),
     story: STORY_START,
     appliedCommandIds: [],
     companyName: '',

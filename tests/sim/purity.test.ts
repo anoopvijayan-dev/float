@@ -25,7 +25,7 @@ describe('the simulation core is pure', () => {
   const files = readdirSync(SIM).filter((f) => f.endsWith('.ts'));
 
   it('has its modules', () => {
-    expect(files.sort()).toEqual(['bank.ts', 'clock.ts', 'core.ts', 'disputes.ts', 'explain.ts', 'ledger.ts', 'merchants.ts', 'money.ts', 'names.ts', 'onboarding.ts', 'payments.ts', 'recon.ts', 'refunds.ts', 'reserves.ts', 'rng.ts', 'settlement.ts', 'state.ts', 'story.ts', 'tutorial.ts']);
+    expect(files.sort()).toEqual(['bank.ts', 'clock.ts', 'core.ts', 'disputes.ts', 'explain.ts', 'ledger.ts', 'merchants.ts', 'money.ts', 'names.ts', 'onboarding.ts', 'payments.ts', 'prearb.ts', 'recon.ts', 'refunds.ts', 'reserves.ts', 'rng.ts', 'settlement.ts', 'state.ts', 'story.ts', 'tutorial.ts']);
   });
 
   for (const file of files) {

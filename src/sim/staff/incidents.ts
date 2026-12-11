@@ -9,6 +9,9 @@
 //   won it (chargebackAccepted);
 // - a chargeback a staff member held past its deadline unworked, lost by default: a slip
 //   (deadlineMissed);
+// - the same two for a pre-arbitration case (R29): accepted by mistake when a final fight was worth
+//   it (chargebackAccepted), or held past its deadline unworked (deadlineMissed). A case lost on a
+//   payment a staff member approved by mistake adds what it took to that approval's cost;
 // - a day's batch a staff member left unrun by mistake, so the cutoff passed and the payouts slip a
 //   business day (payoutsDelayed);
 // - a sound merchant application an underwriter declined by mistake: the margin a month of its
@@ -29,6 +32,7 @@
 import type { MerchantTypeId, Params, StaffRole } from '../../params/params.ts';
 import { minuteOfDay } from '../clock.ts';
 import type { DisputeEvent, Holder, StaffHolder } from '../disputes.ts';
+import type { PrearbEvent } from '../prearb.ts';
 import { post, type Posting } from '../ledger.ts';
 import { applyBps, mulDivHalfUp, type Pence } from '../money.ts';
 import { decisionOutlook, findMerchant, type PaymentEvent } from '../payments.ts';
@@ -156,7 +160,7 @@ export type IncidentEvent =
   | { readonly type: 'staffLetGo'; readonly staffId: StaffHolder; readonly finalPay: Pence; readonly postingId: string | null };
 
 /** The events incidents are read from. */
-type Source = PaymentEvent | DisputeEvent | SettlementEvent | WorkEvent | { readonly type: string };
+type Source = PaymentEvent | DisputeEvent | PrearbEvent | SettlementEvent | WorkEvent | { readonly type: string };
 
 interface At {
   readonly day: number;
@@ -307,6 +311,29 @@ export function noteIncidents(state: GameState, events: readonly Source[], param
           next = addCost(next, outcome.heldBy, 'disputes', 'slip', null, { ...base, cause: 'deadlineMissed' }, raised);
         } else if (outcome.result === 'accepted') {
           const decision = decisionOn(next, 'disputes', c.id);
+          if (decision === undefined || decision.done !== 'accept' || decision.mistake === null) break;
+          next = addCost(next, decision.staffId, 'disputes', decision.mistake, decision, { ...base, cause: 'chargebackAccepted', decisionId: decision.id }, raised);
+        }
+        break;
+      }
+      case 'prearbRecovered': {
+        const r = e as Extract<PrearbEvent, { type: 'prearbRecovered' }>;
+        const moved = [r.debitPostingId, ...(r.postingId === null ? [] : [r.postingId])];
+        // A case lost on a payment approved by mistake costs that approval again what the first win gave back.
+        next = updateCost(
+          next,
+          (c) => CHARGED_BACK.has(c.cause) && c.chargebackId === r.chargebackId,
+          (c) => ({ ...c, fromCash: (c.fromCash ?? 0) + r.fromCash, postingIds: [...c.postingIds, ...moved] }),
+        );
+        const c = next.disputes.items.find((x) => x.id === r.chargebackId);
+        const outcome = c?.prearb?.outcome;
+        if (c === undefined || outcome == null || !isStaff(outcome.heldBy)) break;
+        const at = atOf(postings.get(r.debitPostingId), { day: outcome.day, minute: outcome.minute });
+        const base = { decisionId: null, paymentId: c.paymentId, chargebackId: c.id, settlementDay: null, ...at, amount: r.total, fromCash: r.fromCash, postingIds: moved };
+        if (outcome.result === 'lostByDefault') {
+          next = addCost(next, outcome.heldBy, 'disputes', 'slip', null, { ...base, cause: 'deadlineMissed' }, raised);
+        } else if (outcome.result === 'accepted') {
+          const decision = decisionOn(next, 'disputes', r.caseId);
           if (decision === undefined || decision.done !== 'accept' || decision.mistake === null) break;
           next = addCost(next, decision.staffId, 'disputes', decision.mistake, decision, { ...base, cause: 'chargebackAccepted', decisionId: decision.id }, raised);
         }

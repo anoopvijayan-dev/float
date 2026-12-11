@@ -18,6 +18,7 @@ import type { BankEvent } from '../bank.ts';
 import { minuteOfDay } from '../clock.ts';
 import type { DisputeEvent, StaffHolder } from '../disputes.ts';
 import { findApplication, type OnboardingEvent } from '../onboarding.ts';
+import { findPrearb, type PrearbEvent } from '../prearb.ts';
 import type { PaymentEvent } from '../payments.ts';
 import { chanceBps, createRng, type RngState } from '../rng.ts';
 import type { SettlementEvent } from '../settlement.ts';
@@ -35,7 +36,7 @@ import { assignChargebacks, DISPUTES_WORK } from './stations/disputes.ts';
 import { batchItemId, SETTLEMENT_WORK } from './stations/settlement.ts';
 
 /** The money and queue events a staff member's action sets off. */
-export type ActionEvent = PaymentEvent | DisputeEvent | SettlementEvent | BankEvent | OnboardingEvent;
+export type ActionEvent = PaymentEvent | DisputeEvent | PrearbEvent | SettlementEvent | BankEvent | OnboardingEvent;
 
 export interface WorkApplied {
   readonly state: GameState;
@@ -113,9 +114,10 @@ export interface Escalation {
   readonly deadlineMinute: number;
 }
 
-/** A chargeback a staff member held past its deadline unworked: lost by default, a slip (R50, R51). */
+/** A chargeback, or a pre-arbitration case, a staff member held past its deadline unworked: lost by default, a slip (R50, R51). */
 export interface MissedDeadline {
   readonly staffId: StaffHolder;
+  /** The chargeback, or the pre-arbitration case (`pa-`). */
   readonly chargebackId: string;
   readonly deadlineDay: number;
   readonly mistake: 'slip';
@@ -344,7 +346,11 @@ export function msToNextWork(state: GameState, params: Params): number | null {
     // A disputes analyst's queue includes the chargebacks they are about to be given.
     const waiting =
       station === 'disputes'
-        ? state.disputes.items.some((c) => c.status === 'open' && (c.heldBy === member.id || (c.heldBy === 'player' && !escalated.has(c.id))))
+        ? state.disputes.items.some(
+            (c) =>
+              (c.status === 'open' && (c.heldBy === member.id || (c.heldBy === 'player' && !escalated.has(c.id)))) ||
+              (c.prearb?.status === 'open' && (c.prearb.heldBy === member.id || (c.prearb.heldBy === 'player' && !escalated.has(c.prearb.id)))),
+          )
         : STATION_WORK[station].queue(state, member, params).length > 0;
     if (!waiting) continue;
     const worked = workedToday(state, member.id);
@@ -355,14 +361,15 @@ export function msToNextWork(state: GameState, params: Params): number | null {
   return ahead.length === 0 ? null : Math.min(...ahead);
 }
 
-/** Notes every chargeback lost by default while a staff member held it: a missed deadline, a slip (R50, R51). */
-export function noteMissedDeadlines(state: GameState, lost: readonly DisputeEvent[]): { state: GameState; events: WorkEvent[] } {
+/** Notes every chargeback or pre-arbitration case lost by default while a staff member held it: a missed deadline, a slip (R50, R51). */
+export function noteMissedDeadlines(state: GameState, lost: readonly (DisputeEvent | PrearbEvent)[]): { state: GameState; events: WorkEvent[] } {
   const events: WorkEvent[] = [];
   const missed: MissedDeadline[] = [];
   for (const e of lost) {
-    if (e.type !== 'chargebackLostByDefault' || e.heldBy === 'player') continue;
-    missed.push({ staffId: e.heldBy, chargebackId: e.chargebackId, deadlineDay: e.deadlineDay, mistake: 'slip' });
-    events.push({ type: 'deadlineMissed', staffId: e.heldBy, chargebackId: e.chargebackId, deadlineDay: e.deadlineDay });
+    if ((e.type !== 'chargebackLostByDefault' && e.type !== 'prearbLostByDefault') || e.heldBy === 'player') continue;
+    const id = e.type === 'prearbLostByDefault' ? e.caseId : e.chargebackId;
+    missed.push({ staffId: e.heldBy, chargebackId: id, deadlineDay: e.deadlineDay, mistake: 'slip' });
+    events.push({ type: 'deadlineMissed', staffId: e.heldBy, chargebackId: id, deadlineDay: e.deadlineDay });
   }
   if (missed.length === 0) return { state, events };
   return { state: { ...state, work: { ...state.work, missed: [...state.work.missed, ...missed] } }, events };
@@ -374,6 +381,8 @@ export function escalationOpen(state: GameState, e: Escalation): boolean {
     case 'authorisation':
       return state.payments.items.find((p) => p.id === e.itemId)?.status === 'held';
     case 'disputes': {
+      const pa = findPrearb(state, e.itemId)?.prearb;
+      if (pa !== undefined) return pa.status === 'open' && state.clock.day <= pa.deadlineDay;
       const c = state.disputes.items.find((x) => x.id === e.itemId);
       return c !== undefined && c.status === 'open' && state.clock.day <= c.deadlineDay;
     }

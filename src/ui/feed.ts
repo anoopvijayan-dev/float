@@ -74,11 +74,40 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
         text: `The fight ${by} started on ${c.paymentId} won: ${formatMoney(c.amount)} came back to your cash. The ${formatMoney(c.fee)} fee did not. ${approvedText(state, c.paymentId)}.`,
       };
     }
+    case 'prearbOpened': {
+      const c = cause.chargeback;
+      const pa = cause.prearb;
+      return {
+        title: `Pre-arbitration ${pa.id} on ${c.id}: ${formatMoney(pa.amount)} at stake again`,
+        text:
+          `The cardholder’s bank contested the chargeback won on ${c.paymentId} at ${merchant(c.merchantId)}. Nothing has moved yet. ` +
+          `Accept it and ${formatMoney(pa.amount)} leaves your cash again, with no fee; fight it once more and a loss costs ${formatMoney(pa.amount)} and a ${formatMoney(pa.fee)} pre-arbitration fee. ` +
+          `Respond by ${formatGameTime(pa.deadlineDay, params.clock.cutoffMinute)}, or it is lost by default.`,
+      };
+    }
+    case 'prearbCharged': {
+      const c = cause.chargeback;
+      const pa = cause.prearb;
+      const o = cause.outcome;
+      const why =
+        o.result === 'accepted'
+          ? `It was accepted by ${holderText(o.heldBy, state)}, so the amount went back with no fee`
+          : o.result === 'lost'
+            ? `The final fight ${holderText(o.heldBy, state)} made was lost, so the amount and the ${formatMoney(pa.fee)} pre-arbitration fee went`
+            : `It was ${o.text}, held by ${holderText(o.heldBy, state)}, so the amount and the ${formatMoney(pa.fee)} pre-arbitration fee went`;
+      return {
+        title: `Pre-arbitration ${pa.id} lost: ${formatMoney(o.charged)} from your cash`,
+        text: `${why}. This outcome is final. ${approvedText(state, c.paymentId)}. What ${merchant(c.merchantId)}’s funds can cover is recovered next.`,
+      };
+    }
     case 'chargebackRecovered': {
       const c = cause.chargeback;
       const o = c.outcome;
+      const pa = c.prearb?.outcome?.postingId != null ? c.prearb : undefined;
       const why =
-        o === null
+        pa !== undefined
+          ? `Its pre-arbitration case ${pa.id} was lost after the chargeback was won`
+          : o === null
           ? 'It was lost'
           : o.result === 'accepted'
             ? `It was accepted by ${holderText(o.heldBy, state)}`
