@@ -7,11 +7,20 @@ import { createGlossary, type Glossary } from './glossary.ts';
 
 const glossaries = new WeakMap<Document, Glossary>();
 
+/**
+ * The bottom of the slim bar while the compact layout fixes it over the top of the page (R84), so a
+ * definition never covers the time, cash and cutoff; 0 in the full layout, where nothing is fixed.
+ */
+export function slimBarBottom(doc: Document): number {
+  if (doc.documentElement.dataset.layout !== 'compact') return 0;
+  return doc.querySelector('.slim-bar')?.getBoundingClientRect().bottom ?? 0;
+}
+
 /** The page's glossary, made the first time a panel asks for it. */
 export function glossaryFor(doc: Document): Glossary {
   let glossary = glossaries.get(doc);
   if (glossary === undefined) {
-    glossary = createGlossary(doc);
+    glossary = createGlossary(doc, undefined, { topCover: () => slimBarBottom(doc) });
     glossaries.set(doc, glossary);
   }
   return glossary;

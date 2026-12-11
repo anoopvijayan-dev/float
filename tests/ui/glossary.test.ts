@@ -2,10 +2,13 @@
 // panel's text by its forms (whole words, any case, the longest first), marked once per panel, and
 // shown in a tip placed beside the term without leaving the panel. Exact positions, exact runs and
 // both sides of every comparison in the placement.
-import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFINITION_MAX_CHARS, GLOSSARY, type GlossaryEntry } from '../../src/params/glossary.ts';
 import { PARAMS } from '../../src/params/params.ts';
 import { formatClockTime } from '../../src/ui/format.ts';
+import { slimBarBottom } from '../../src/ui/panel-base.ts';
 import { GLOSSARY_SKIP, entryFor, findTerms, glossaryRuns, tipPlacement, wholeTerm } from '../../src/ui/glossary.ts';
 
 const ids = (text: string) => findTerms(text).map((m) => [m.start, m.end, m.id]);
@@ -300,5 +303,103 @@ describe('tipPlacement (R60)', () => {
     expect(tipPlacement(anchor(10, 73, 50, 60), tip, short)).toEqual({ left: 10, top: 82, side: 'below' });
     // Too tall for either side: below, but kept inside.
     expect(tipPlacement(anchor(10, 40, 50, 20), { width: 200, height: 140 }, short)).toEqual({ left: 10, top: 8, side: 'below' });
+  });
+
+  describe('below what is fixed over the top of the page (the slim bar in the compact layout, R84)', () => {
+    const land = { width: 640, height: 280 };
+    it('never draws the tip over the slim bar: the reviewer case, compact landscape 640 x 280', () => {
+      // Below: 166 + 6 + 120 = 292 > 272. Above: 140 - 6 - 120 = 14 < 56 + 8. So it is held inside, below the bar.
+      const at = tipPlacement(anchor(40, 140, 80, 26), { width: 300, height: 120 }, land, 56);
+      expect(at).toEqual({ left: 40, top: 152, side: 'below' });
+      expect(at.top).toBeGreaterThanOrEqual(56);
+      // Without a cover the same tip went over the bar's place.
+      expect(tipPlacement(anchor(40, 140, 80, 26), { width: 300, height: 120 }, land)).toEqual({ left: 40, top: 14, side: 'above' });
+    });
+
+    it('goes above only when it fits a margin below the cover, both sides of the edge', () => {
+      // Above just fits: 190 - 6 - 120 = 64 = 56 + 8.
+      expect(tipPlacement(anchor(40, 190, 80, 60), { width: 300, height: 120 }, land, 56)).toEqual({ left: 40, top: 64, side: 'above' });
+      // One pixel higher it does not: held inside, top = min(250 + 6, 280 - 8 - 120) = 152, not under 64.
+      expect(tipPlacement(anchor(40, 189, 80, 60), { width: 300, height: 120 }, land, 56)).toEqual({ left: 40, top: 152, side: 'below' });
+    });
+
+    it('a tip too tall for the room left is pinned a margin below the cover, not over it', () => {
+      expect(tipPlacement(anchor(40, 100, 80, 20), { width: 300, height: 260 }, land, 56)).toEqual({ left: 40, top: 64, side: 'below' });
+      expect(tipPlacement(anchor(40, 100, 80, 20), { width: 300, height: 260 }, land, 0)).toEqual({ left: 40, top: 12, side: 'below' });
+    });
+
+    it('a term scrolled up under the bar puts its tip just below the bar, not over it', () => {
+      // Below would be 40 + 6 = 46, under the bar's 56: held at 56 + 8.
+      expect(tipPlacement(anchor(40, 20, 80, 20), { width: 300, height: 60 }, land, 56)).toEqual({ left: 40, top: 64, side: 'below' });
+      // Just clear of it, below is used as it is: 58 + 6 = 64.
+      expect(tipPlacement(anchor(40, 38, 80, 20), { width: 300, height: 60 }, land, 56)).toEqual({ left: 40, top: 64, side: 'below' });
+      expect(tipPlacement(anchor(40, 39, 80, 20), { width: 300, height: 60 }, land, 56)).toEqual({ left: 40, top: 65, side: 'below' });
+      // A negative cover counts as none.
+      expect(tipPlacement(anchor(40, 20, 80, 20), { width: 300, height: 60 }, land, -30)).toEqual({ left: 40, top: 46, side: 'below' });
+    });
+
+    it('below the term is unchanged by the cover when it fits', () => {
+      expect(tipPlacement(anchor(40, 60, 80, 20), { width: 300, height: 60 }, land, 56)).toEqual({ left: 40, top: 86, side: 'below' });
+    });
+  });
+});
+
+describe('the term pattern runs where regex lookbehind does not (iOS before 16.4, R2)', () => {
+  const LOOKBEHIND = /\(\?<[=!]/;
+
+  it('finds terms with a RegExp that refuses lookbehind, as Safari before 16.4 does', async () => {
+    const Real = RegExp;
+    class OldSafariRegExp extends Real {
+      constructor(pattern: string | RegExp, flags?: string) {
+        const source = typeof pattern === 'string' ? pattern : pattern.source;
+        if (LOOKBEHIND.test(source)) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
+        super(pattern, flags);
+      }
+    }
+    vi.resetModules();
+    vi.stubGlobal('RegExp', OldSafariRegExp);
+    try {
+      const fresh = await import('../../src/ui/glossary.ts');
+      expect(fresh.findTerms('A chargeback on 3-D Secure.').map((m) => [m.start, m.end, m.id])).toEqual([
+        [2, 12, 'chargeback'],
+        [16, 26, 'three-d-secure'],
+      ]);
+      // Inside a word is still not a term, before or after.
+      expect(fresh.findTerms('xchargeback chargebackx 1chargeback chargeback1 échargeback')).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+
+  it('no source file the game ships writes a lookbehind', () => {
+    const files = readdirSync(resolve(import.meta.dirname, '../../src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|js)$/.test(f));
+    expect(files.length).toBeGreaterThan(10);
+    const offenders = files.filter((f) => LOOKBEHIND.test(readFileSync(resolve(import.meta.dirname, '../../src', f), 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+
+  it('a term right after another word character, of any script or a digit, is not found; after a space, dash or symbol it is', () => {
+    for (const before of ['a', 'Z', '7', 'é', 'Ж', '中', '𝐀']) expect(findTerms(`${before}chargeback`), before).toEqual([]);
+    for (const before of [' ', '-', '(', '£', '😀', ' ']) expect(findTerms(`${before}chargeback`), JSON.stringify(before)).toEqual([{ start: before.length, end: before.length + 10, id: 'chargeback' }]);
+    // A word character before one term does not hide the next.
+    expect(ids('xrefund refund')).toEqual([[8, 14, 'refund']]);
+  });
+});
+
+describe('slimBarBottom: what the tip keeps below (R60, R84)', () => {
+  const doc = (layout: string | undefined, bar: { bottom: number } | null) =>
+    ({ documentElement: { dataset: layout === undefined ? {} : { layout } }, querySelector: (sel: string) => (sel === '.slim-bar' && bar !== null ? { getBoundingClientRect: () => bar } : null) }) as unknown as Document;
+
+  it('is the slim bar\'s bottom edge in the compact layout, where the bar is fixed over the page', () => {
+    expect(slimBarBottom(doc('compact', { bottom: 56 }))).toBe(56);
+    // Below a notch: the safe area plus the bar.
+    expect(slimBarBottom(doc('compact', { bottom: 103 }))).toBe(103);
+  });
+
+  it('is 0 in the full layout, with no layout yet, or with no bar', () => {
+    expect(slimBarBottom(doc('full', { bottom: 56 }))).toBe(0);
+    expect(slimBarBottom(doc(undefined, { bottom: 56 }))).toBe(0);
+    expect(slimBarBottom(doc('compact', null))).toBe(0);
   });
 });

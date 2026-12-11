@@ -220,3 +220,47 @@ test('closing the panel, or the term going from what the panel draws, puts the d
   });
   await expect(tip(page)).toBeHidden();
 });
+
+test('in the compact layout a definition is never drawn over the slim bar, wherever the term sits or scrolls (R60, R84)', async ({ page, isMobile }) => {
+  // Compact landscape, the reviewer's case: 640 x 280, with the slim bar fixed over the top 56 px.
+  await page.setViewportSize({ width: 640, height: 280 });
+  await setUp(page);
+  await page.evaluate(() => {
+    document.documentElement.dataset.layout = 'compact';
+    const hud = document.createElement('section');
+    hud.className = 'hud';
+    hud.innerHTML = '<div class="slim-bar" style="height:56px;background:#0f1318;color:#fff">Day 6 · 16:52 · £1,240.00</div>';
+    hud.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:6';
+    document.body.prepend(hud);
+    document.body.style.padding = '56px 0 600px';
+    // A narrow tip, so the chargeback definition wraps tall, as on a phone.
+    (document.querySelector('style') as HTMLStyleElement).textContent += '.glossary-tip { max-width: 200px; }';
+  });
+  const term = page.locator('p.outlook > .term');
+  const box = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  let checked = 0;
+  let wentBelowItsTerm = 0;
+  for (let y = 0; y <= 260; y += 20) {
+    await page.evaluate((s) => window.scrollTo(0, s), y);
+    const t = await box('p.outlook > .term');
+    if (t.top < 56 || t.bottom > 272) continue;
+    await press(page, isMobile, 'p.outlook > .term');
+    await expect(tip(page)).toBeVisible();
+    const b = await box('#glossary-tip');
+    expect(b.top, `scrolled ${y}, term at ${t.top}`).toBeGreaterThanOrEqual(56);
+    // The bar's own text is still what is drawn at its middle.
+    expect(await page.evaluate(() => document.elementFromPoint(320, 28)?.closest('.slim-bar') !== null)).toBe(true);
+    if (b.top > t.top) wentBelowItsTerm += 1;
+    // Scrolled on until the term is under the bar, the tip follows and stays below the bar.
+    await page.evaluate(() => window.scrollBy(0, 120));
+    // (The tip is placed again on the scroll event, which comes with the next frame.)
+    await expect.poll(async () => ((await tip(page).isVisible()) ? (await box('#glossary-tip')).top : 56)).toBeGreaterThanOrEqual(56);
+    await page.keyboard.press('Escape');
+    await expect(tip(page)).toBeHidden();
+    checked += 1;
+  }
+  expect(checked).toBeGreaterThanOrEqual(5);
+  // Where the term was high, the tip had no room above it below the bar, so it went below the term.
+  expect(wentBelowItsTerm).toBeGreaterThanOrEqual(1);
+  await expect(term).toHaveCount(1);
+});

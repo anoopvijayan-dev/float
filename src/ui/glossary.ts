@@ -40,13 +40,23 @@ function patternFor(entries: readonly GlossaryEntry[]) {
   if (p === undefined) {
     const byForm = new Map<string, string>();
     for (const e of entries) for (const f of e.forms) byForm.set(f.toLowerCase(), e.id);
-    // The longest form first, so a match at a place is the longest term that starts there.
+    // The longest form first, so a match at a place is the longest term that starts there. No
+    // lookbehind (Safari before iOS 16.4 cannot build one): findTerms checks the character before.
     const forms = [...byForm.keys()].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
-    const re = forms.length === 0 ? null : new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+    const re = forms.length === 0 ? null : new RegExp(`(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
     p = { re, byForm, forms };
     patterns.set(entries, p);
   }
   return p;
+}
+
+/** The whole character (a surrogate pair too) just before `at`, or a space at the start. */
+function codePointBefore(text: string, at: number): string {
+  if (at === 0) return ' ';
+  const low = text.charCodeAt(at - 1);
+  const high = at >= 2 ? text.charCodeAt(at - 2) : 0;
+  const start = low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? at - 2 : at - 1;
+  return String.fromCodePoint(text.codePointAt(start) as number);
 }
 
 /** Every term in `text`, left to right, each the longest that starts at its place, none overlapping. */
@@ -56,6 +66,11 @@ export function findTerms(text: string, entries: readonly GlossaryEntry[] = GLOS
   const out: TermMatch[] = [];
   re.lastIndex = 0;
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    // Inside a word is not a term: try again from the next character.
+    if (WORD.test(codePointBefore(text, m.index))) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
     const id = byForm.get(m[0].toLowerCase());
     if (id !== undefined) {
       out.push({ start: m.index, end: m.index + m[0].length, id });
@@ -119,14 +134,18 @@ export const TIP_MARGIN = 8;
 /**
  * Where the tip goes for a term at `anchor`: below it at its left edge, or above it when it does not
  * fit below, kept a margin inside the viewport; with room on neither side, below and held inside.
+ * `cover` is the bottom edge of what is fixed over the top of the page (the slim bar in the compact
+ * layout, which stays in view while a panel is open, R84): the tip is kept a margin below it, never
+ * over it, even when that leaves too little room for the whole tip.
  */
-export function tipPlacement(anchor: Box, tip: { width: number; height: number }, viewport: { width: number; height: number }): { left: number; top: number; side: 'below' | 'above' } {
+export function tipPlacement(anchor: Box, tip: { width: number; height: number }, viewport: { width: number; height: number }, cover = 0): { left: number; top: number; side: 'below' | 'above' } {
   const left = Math.max(TIP_MARGIN, Math.min(anchor.left, viewport.width - tip.width - TIP_MARGIN));
+  const highest = Math.max(0, cover) + TIP_MARGIN;
   const below = anchor.bottom + TIP_GAP;
-  if (below + tip.height <= viewport.height - TIP_MARGIN) return { left, top: below, side: 'below' };
+  if (below + tip.height <= viewport.height - TIP_MARGIN && below >= highest) return { left, top: below, side: 'below' };
   const above = anchor.top - TIP_GAP - tip.height;
-  if (above >= TIP_MARGIN) return { left, top: above, side: 'above' };
-  return { left, top: Math.max(TIP_MARGIN, Math.min(below, viewport.height - TIP_MARGIN - tip.height)), side: 'below' };
+  if (above >= highest) return { left, top: above, side: 'above' };
+  return { left, top: Math.max(highest, Math.min(below, viewport.height - TIP_MARGIN - tip.height)), side: 'below' };
 }
 
 export interface Glossary {
@@ -143,7 +162,12 @@ type Mode = 'hover' | 'focus' | 'pinned';
 
 export const TIP_ID = 'glossary-tip';
 
-export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] = GLOSSARY): Glossary {
+export interface GlossaryOptions {
+  /** The bottom edge of what is fixed over the top of the page (the slim bar), in CSS px; 0 for none. */
+  topCover?(): number;
+}
+
+export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] = GLOSSARY, options: GlossaryOptions = {}): Glossary {
   const win = doc.defaultView as Window;
   const tip = doc.createElement('div');
   tip.className = 'glossary-tip';
@@ -164,7 +188,7 @@ export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] 
     tip.style.left = '0px';
     tip.style.top = '0px';
     const size = tip.getBoundingClientRect();
-    const at = tipPlacement(box, size, { width: doc.documentElement.clientWidth || win.innerWidth, height: win.innerHeight });
+    const at = tipPlacement(box, size, { width: doc.documentElement.clientWidth || win.innerWidth, height: win.innerHeight }, options.topCover?.() ?? 0);
     tip.style.left = `${Math.round(at.left)}px`;
     tip.style.top = `${Math.round(at.top)}px`;
     tip.dataset.side = at.side;
