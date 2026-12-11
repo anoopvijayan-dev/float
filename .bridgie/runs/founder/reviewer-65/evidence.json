@@ -1,0 +1,44 @@
+{
+  "task": "T36",
+  "criteria": [
+    {
+      "id": "R12",
+      "tier": "adversarial",
+      "check": "Keyboard alone: tests/e2e/a11y.spec.ts:242 plays title -> tutorial -> approve (A shortcut, R8) -> settlement -> chargeback accept -> first hire -> rules builder (typed value, ArrowDown on Then select, Save) -> Esc pause/Resume -> incident panel -> first-review report 'Keep playing', in data-scene=3d, reaching every control by Tab only (tabTo :204) with an init-script counting any mousedown/mouseup/pointerdown/real click (asserted 0) and requiring a >=2 px outline at >=3:1 against the first opaque background on every Tab stop (badFocusRing). behavioural-7.log line 37 shows it passing on desktop (20.4s), and expect(incidentChecked) shows the incident branch ran. The one product change, a:focus-visible in src/ui/styles/glossary.css:9, is imported via src/main.ts:5 and present in the built docs/play/assets/index-DrGPz4kB.css. Colour never the only signal: colourOnlyMarks runs on every visited screen. I checked the palette statically: src/style.css:2-5 defines only --amber and the greys, plus #ff9b8f (.problem :25). Every coloured use (style.css:18,25,78,85,112,131,399; glossary.css:26; sound.css:5) is on text or on a box with text (the R87 warning dd has the ⚠ and the name; .gameover has its text). The 3D textures (src/view3d/garage.ts:55-79, office.ts, board.ts) encode no outcome by colour. Contrast: axe with the wcag2a..wcag22aa tags plus a worst-case composite check over black and white frames on the title, status, full status, 9 station panels, pause menu and settings, in 3D and 2D, on desktop (log 33-34), phone (243, 248) and iphone-webkit (450-451), all passing. The checker self-tests pass at log 35-36. Unit, contracts, build, lint and typecheck all pass.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-65/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/a11y.spec.ts",
+      "line": 366,
+      "criterion": "R12",
+      "claim": "No automated contrast, axe or colour-only check ever renders several outcome-bearing screens: a declined or held payment's outcome, a fought chargeback won or lost, pre-arbitration, reconciliation breaks, the live R87 warning mark, game over (.gameover, src/style.css:131), crash recovery, and the board, escalations and office staff panels. For these, R12's 'never colour-only' and AA contrast rest on a static CSS reading only. The producer disclosed this in note 2. I confirmed statically that their coloured rules carry text, so I found no actual defect.",
+      "repro": "rg -n \"Decline|Fight|gameover|board|Escalat\" tests/e2e/a11y.spec.ts finds no expectAccessible call on those states. The sweep at :366-404 only visits the STATIONS list (:362) after 20 s of play, before any fight, decline outcome or game over exists."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/a11y.spec.ts",
+      "line": 79,
+      "criterion": "R12",
+      "claim": "lowContrastText skips all text inside option and select, including enabled ones. Its comment, and WCAG 1.4.3, exempt only inactive (disabled) controls. A later low-contrast restyle of the rules-builder selects would not be caught by this checker. Today the select text is #e8eef5 on #151a21 (src/style.css:28-36), well above 4.5:1, so there is no current defect.",
+      "repro": "Change the select color in src/style.css to #555 and run npx playwright test tests/e2e/a11y.spec.ts --project=desktop -g \"2D desk\": lowContrastText reports nothing for the select text because of el.closest(':disabled, [aria-disabled=\"true\"], option, select') at :79."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/a11y.spec.ts",
+      "line": 240,
+      "criterion": "R12",
+      "claim": "Keyboard-only play is proven only in the 3D view. The 2D desk (R9, a desktop presentation that is part of 'fully playable on desktop') is checked with axe and contrast but is driven with mouse clicks (:380-399), so keyboard-only play there is not exercised.",
+      "repro": "The keyboard describe block asserts data-scene=3d (:265). There is no keyboard-only test with data-scene=none: the only hit for data-scene 'none' is the mouse-driven sweep at :387."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
