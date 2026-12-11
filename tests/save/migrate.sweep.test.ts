@@ -35,9 +35,9 @@ type Line = { amount: number | string };
 type Posting = { lines: Line[] };
 
 // Test formats: format 1 kept the company name as `company`, format 2 posting amounts as strings,
-// formats 3 and 4 are passed on as they are, and format 5 is the running one's body.
-const V5: Versioning = {
-  version: 5,
+// formats 3, 4 and 5 are passed on as they are, and format 6 is the running one's body.
+const V6: Versioning = {
+  version: 6,
   chain: [
     {
       from: 1,
@@ -55,6 +55,7 @@ const V5: Versioning = {
     },
     { from: 3, migrate: (b) => b },
     { from: 4, migrate: (b) => b },
+    { from: 5, migrate: (b) => b },
   ] satisfies Migration[],
 };
 
@@ -96,7 +97,7 @@ describe('P9 over many games: an older save loads migrated, with everything it h
       s.items.set(MAIN_KEYS[slot], raw);
       s.items.set(MAIN_KEYS.meta, JSON.stringify({ version: 1, build: 'old', generation, current: slot, day: state.clock.day }));
 
-      const loaded = loadGame(s, V5);
+      const loaded = loadGame(s, V6);
       expect(loaded).toMatchObject({ kind: 'current', migratedFrom: version, position: { slot, generation } });
       if (loaded.kind !== 'current') continue;
       expect([...balances(loaded.state.ledger)]).toEqual([...balances(state.ledger)]);
@@ -108,14 +109,14 @@ describe('P9 over many games: an older save loads migrated, with everything it h
       expect(s.writes).toEqual([]);
 
       // Saves that fail leave the original as stored; the first that succeeds writes the other slot.
-      // The saver of the test format 5 build, which writes format 5 (the text says format 1: fiction).
-      const saver = createSaver(s, 'now', loaded.position, MAIN_KEYS, V5.version);
+      // The saver of the test format 6 build, which writes format 6 (the text says format 1: fiction).
+      const saver = createSaver(s, 'now', loaded.position, MAIN_KEYS, V6.version);
       const failures = Math.floor(r() * 3);
       for (let i = 0; i < failures; i++) {
         s.writesLeft = Math.floor(r() * 2);
         expect(saver.save(loaded.state)).toBe(false);
         expect(s.items.get(MAIN_KEYS[slot])).toBe(raw);
-        expect(loadGame(s, V5)).toMatchObject({ kind: 'current', migratedFrom: version, position: { slot } });
+        expect(loadGame(s, V6)).toMatchObject({ kind: 'current', migratedFrom: version, position: { slot } });
       }
       s.writesLeft = null;
       expect(saver.save(loaded.state)).toBe(true);

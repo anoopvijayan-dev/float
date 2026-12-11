@@ -17,6 +17,7 @@ import { changeReserve, parseReserveSetting, releaseDueHolds, reserveChangeError
 import { endSettlementDay, payDuePayouts, runSettlement, settlementError, type SettlementEvent } from './settlement.ts';
 import { dismissHirePrompt, hire, hireError, noteJob, unlockAtDayEnd, type CoreJob, type StaffEvent } from './staff/hiring.ts';
 import { finishCoaching, giveBackError, giveQueueBack, noteIncidents, respond, responseError as incidentResponseError, type IncidentEvent, type IncidentResponseKind } from './staff/incidents.ts';
+import { dismissOfficePrompt, moveError, moveToOffice, officeOf, reachMilestone, type OfficeEvent } from './staff/milestone.ts';
 import { runPayroll, type PayrollEvent } from './staff/payroll.ts';
 import type { RuleSet, RuleStation } from './staff/rules.ts';
 import { msToNextWork, noteMissedDeadlines, parseSetRules, setRules, workStaff, type WorkEvent } from './staff/work.ts';
@@ -60,6 +61,10 @@ export type CommandPayloads = {
   skipTutorial: Readonly<Record<string, never>>;
   hire: { readonly candidateId: string };
   dismissHirePrompt: Readonly<Record<string, never>>;
+  /** Move from the garage to the office, once the growth milestone has offered it (R56). */
+  moveToOffice: Readonly<Record<string, never>>;
+  /** Put the office move off: the prompt closes and the offer stands. */
+  dismissOfficePrompt: Readonly<Record<string, never>>;
   setRules: { readonly staffId: string; readonly rules: RuleSet };
   /** A response to an incident (R53); `station` only for a move. */
   respondToIncident: { readonly incidentId: string; readonly response: IncidentResponseKind; readonly station?: RuleStation };
@@ -90,6 +95,7 @@ export type SimEvent =
   | BankEvent
   | TutorialEvent
   | StaffEvent
+  | OfficeEvent
   | PayrollEvent
   | WorkEvent
   | IncidentEvent
@@ -229,7 +235,20 @@ const handlers: { [T in CommandType]: Handler<T> } = {
     const hired = hire(state, payload.candidateId as string, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
     // The first hire's first costly mistake is guaranteed to come within 2 business days (R52).
     const member = hired.state.staff.members[hired.state.staff.members.length - 1];
-    return { state: startFirstMistake(hired.state, member), events: hired.events };
+    // The growth milestone's hire offers the move to an office (R56).
+    const grown = reachMilestone(startFirstMistake(hired.state, member), { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) }, params);
+    return { state: grown.state, events: [...hired.events, ...grown.events] };
+  },
+  moveToOffice(state, payload, params) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('moving to the office takes no options');
+    const error = moveError(state, params);
+    if (error !== null) throw new Rejection(error);
+    return moveToOffice(state, { day: state.clock.day, minute: minuteOfDay(state.clock, params.clock) });
+  },
+  dismissOfficePrompt(state, payload) {
+    if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('closing the office prompt takes no options');
+    if (!officeOf(state).prompt) throw new Rejection('no office prompt is showing');
+    return dismissOfficePrompt(state);
   },
   dismissHirePrompt(state, payload) {
     if (!isPlainObject(payload) || Object.keys(payload).length !== 0) throw new Rejection('closing the hiring prompt takes no options');

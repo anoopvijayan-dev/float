@@ -95,6 +95,7 @@ export function staffParamsErrors(p: StaffParams): string[] {
   if (!whole(p.maxSkill, 1)) errors.push('maxSkill must be a whole number from 1');
   if (!whole(p.salaryNoisePence, 0)) errors.push('salaryNoisePence must be whole pence, 0 or more');
   if (!whole(p.payPeriodDays, 1)) errors.push('payPeriodDays must be whole business days from 1');
+  if (!whole(p.officeMilestoneHires, 1)) errors.push('officeMilestoneHires must be a whole number of hires from 1');
   for (const role of STAFF_ROLES) {
     const r = p.roles[role];
     if (!whole(r.salaryBasePence - p.salaryNoisePence, 1) || !whole(r.salaryPerSkillPence, 0)) errors.push(`${role} salary must be whole pence, always above zero`);

@@ -36,7 +36,7 @@ describe('serialiseSave and readSave', () => {
     const [line, body] = [raw.slice(0, raw.indexOf('\n')), raw.slice(raw.indexOf('\n') + 1)];
     expect(JSON.parse(line)).toEqual({ format: 'float.founder.save', version: SAVE_VERSION, build: 'test-build', generation: 3, day: 1, checksum: checksum(body) });
     // The body is the state's JSON packed: URL-safe base64, no newline, far shorter than the JSON.
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     expect(body).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(unpackBody(body, MAX_UNPACKED_LENGTH)).toBe(JSON.stringify(state));
     expect(body.length * 2).toBeLessThan(JSON.stringify(state).length);

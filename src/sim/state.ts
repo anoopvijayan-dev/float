@@ -17,13 +17,14 @@ import { createRng, type RngState } from './rng.ts';
 import { EMPTY_SETTLEMENT, type SettlementState } from './settlement.ts';
 import { createStaff, type StaffState } from './staff/hiring.ts';
 import { EMPTY_INCIDENTS, type IncidentsState } from './staff/incidents.ts';
+import { createOffice, type OfficeState } from './staff/milestone.ts';
 import { EMPTY_PAYROLL, type PayrollState } from './staff/payroll.ts';
 import { createWork, type WorkState } from './staff/work.ts';
 import { STORY_START, type StoryState } from './story.ts';
 import { TUTORIAL_OFF, TUTORIAL_START, type TutorialState } from './tutorial.ts';
 
 /** The shape version of GameState, for the save format's migrations. */
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 export interface GameState {
   readonly stateVersion: number;
@@ -74,6 +75,11 @@ export interface GameState {
    * it with `prearbOf`.
    */
   readonly prearb?: PrearbState;
+  /**
+   * The growth milestone's offer of an office, and whether the company has moved into it (R56, R81).
+   * Absent in a game saved before the office existed: read it with `officeOf`.
+   */
+  readonly office?: OfficeState;
   /** The first hire's guaranteed costly mistake (R52). */
   readonly story: StoryState;
   /**
@@ -104,6 +110,8 @@ export interface NewGameOptions {
   readonly reconciliationBreaks?: boolean;
   /** Whether issuers contest won fights with pre-arbitration cases (R29, R81). The shell passes its build flag; tests of other systems need not. */
   readonly preArbitration?: boolean;
+  /** Whether the growth milestone offers a move to an office (R56, R81). The shell passes its build flag; tests of other systems need not. */
+  readonly officeMove?: boolean;
 }
 
 /**
@@ -145,6 +153,7 @@ export function createInitialState(seed: number, params: Params, options: NewGam
     onboarding: createOnboarding(seed, options.onboarding !== false, params),
     recon: createRecon(seed, options.reconciliationBreaks === true),
     prearb: createPrearb(seed, options.preArbitration === true),
+    office: createOffice(options.officeMove === true),
     story: STORY_START,
     appliedCommandIds: [],
     companyName: '',

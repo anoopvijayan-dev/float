@@ -28,7 +28,7 @@ const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}
 export const endSentence = (text: string) => (text.endsWith('.”') ? text : `${text}.`);
 
 /** What the staff member did, in words. */
-const DONE_WORDS: Readonly<Record<string, string>> = { approve: 'approved it', decline: 'declined it', accept: 'accepted it', fight: 'fought it', run: 'ran it', skip: 'left it unrun', runOverBreak: 'ran it over an unresolved reconciliation break', escalate: 'escalated it' };
+export const DONE_WORDS: Readonly<Record<string, string>> = { approve: 'approved it', decline: 'declined it', accept: 'accepted it', fight: 'fought it', run: 'ran it', skip: 'left it unrun', runOverBreak: 'ran it over an unresolved reconciliation break', escalate: 'escalated it' };
 
 /** The rule or fallback behind the incident, as the sentence it was when it decided. */
 export function incidentRuleText(incident: Pick<Incident, 'source' | 'rule' | 'fallback' | 'station'>): string | null {

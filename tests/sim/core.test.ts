@@ -23,8 +23,8 @@ describe('a new game', () => {
   it('opens on day 1 at 09:00 with the starting cash paid in through the ledger', () => {
     const state = createInitialState(7, P);
     expect(state.stateVersion).toBe(STATE_VERSION);
-    expect(STATE_VERSION).toBe(4);
-    expect(state.paramsVersion).toBe(14);
+    expect(STATE_VERSION).toBe(5);
+    expect(state.paramsVersion).toBe(15);
     expect(state.seed).toBe(7);
     // Setting up the starting merchants and day 1's payments draws from the seeded generator (R20).
     expect(state.rng).not.toEqual(createRng(7));

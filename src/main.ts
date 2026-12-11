@@ -34,6 +34,8 @@ import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
+import { createOfficePrompt } from './ui/office.ts';
+import { inOffice } from './sim/staff/milestone.ts';
 import { createBottomStrip, createLayout } from './ui/layout.ts';
 import { createBankNotice } from './ui/hud.ts';
 import { walkPromptOf } from './ui/overlay.ts';
@@ -48,7 +50,7 @@ import { createTutorialCard } from './ui/tutorial.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
-import { createView3d, type View3d } from './view3d/scene.ts';
+import { createView3d, type SpaceId, type View3d } from './view3d/scene.ts';
 import { wallLines, type WallLine } from './view3d/board.ts';
 import { boardModel } from './ui/panels/board.ts';
 import type { StaffSeat } from './view3d/staff.ts';
@@ -60,7 +62,8 @@ import type { GameState } from './sim/state.ts';
 // choose it (R9). Either way it is the same store, so the same game. Game time comes from the
 // fixed-step loop and stops with the pause rules; a tutorial prompt and the hiring screen stop it too
 // (R16, R61). When hiring unlocks the game prompts the first hire, and each hire gets a desk in the
-// garage (R45, R47).
+// garage (R45, R47). At the growth milestone the game offers a move to the office, where each hire
+// has a desk and walking up to one shows their queue, rules and recent decisions (R56).
 // The game saves itself in this browser and offers to continue it on the next visit (R65); a
 // current save that cannot be read gives way to its backup, said so, and when neither can be read
 // the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
@@ -132,7 +135,7 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
   // A new game starts with the tutorial (R61).
-  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration }), PARAMS);
+  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration, officeMove: flags.officeMove }), PARAMS);
   // The game in play's own seed: a continued or loaded game brings its own.
   seedNow = () => store.state.seed;
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
@@ -157,6 +160,8 @@ async function boot(app: HTMLElement): Promise<void> {
     }
     return board;
   };
+  // The garage, or the office once the company has moved and the build has it (R56, R81).
+  const spaceOf = (state: GameState): SpaceId => (inOffice(state) ? 'office' : 'garage');
   // Set once the pause rules exist, below.
   let onHiringScreen: (open: boolean) => void = () => {};
   let onRulesBuilder: (open: boolean) => void = () => {};
@@ -180,11 +185,15 @@ async function boot(app: HTMLElement): Promise<void> {
     onStationOpen: (id) => {
       if (sceneOn()) view?.pick(id);
     },
+    // A member of staff picked in the staff desks panel: in the office the player goes to them (R7, R56).
+    onStaffOpen: (id) => {
+      if (sceneOn()) view?.visitStaff(id);
+    },
     onHiringScreen: (open) => onHiringScreen(open),
     onRulesBuilder: (open) => onRulesBuilder(open),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
-  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration });
+  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration, officeMove: flags.officeMove });
   // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
   // An older save is migrated in memory and its original kept until the next save (R69). A newer
   // build's save is left untouched, and this build plays and saves in its separate slots (R70).
@@ -217,6 +226,7 @@ async function boot(app: HTMLElement): Promise<void> {
     // Money going wrong shakes the 3D view, unless reduced motion is on (R11).
     const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
     if (strength > 0) view?.shake(strength);
+    view?.setSpace(spaceOf(state));
     view?.setStaff(seatsOf(state));
     view?.setBoard(boardOf(state));
   });
@@ -296,6 +306,10 @@ async function boot(app: HTMLElement): Promise<void> {
   const incidentNotice = createIncidentNotice(document, PARAMS, { openIncidents: () => desk.openIncidents() });
   store.subscribe((state) => incidentNotice.update(state));
   incidentNotice.update(store.state);
+  // At the growth milestone the game offers the move to the office (R56).
+  const officePrompt = createOfficePrompt(document, { command, dispatch: (c) => void store.dispatch(c) });
+  store.subscribe((state) => officePrompt.update(state));
+  officePrompt.update(store.state);
   // The first review after the first staff mistake shows the first-review report, which replaces
   // play until the player keeps playing; no game time passes while it shows (R16, R62).
   const shareDevice = browserDevice(navigator);
@@ -337,6 +351,7 @@ async function boot(app: HTMLElement): Promise<void> {
   noticeSlot.add(saveWarning.element, 'other');
   noticeSlot.add(tutorial.element, 'prompt');
   noticeSlot.add(hirePrompt.element, 'prompt');
+  noticeSlot.add(officePrompt.element, 'prompt');
   noticeSlot.add(incidentNotice.element, 'incident');
   noticeSlot.add(notice.element, 'other');
   for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
@@ -410,6 +425,7 @@ async function boot(app: HTMLElement): Promise<void> {
             if (!menu.open) menu.show();
           }, 100),
         // Lost and not back in 3 s: the 2D desk takes over the same game for the rest of the page.
+        space: spaceOf(store.state),
         onContextGaveUp: () => {
           fallback = 'context-lost';
           noticeSlot.setIdle(null);

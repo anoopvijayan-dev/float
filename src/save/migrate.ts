@@ -12,7 +12,9 @@
 // in it, and the body is unpacked before any migration runs. Format 4 added reconciliation breaks
 // (R34): a format 3 game has none and keeps none, read as breaks off until the build's flag switches
 // them on (recon.ts). Format 5 added pre-arbitration (R29): a format 4 game has no case and keeps
-// none, read as pre-arbitration off until the build's flag switches it on (prearb.ts). A migration takes the body of
+// none, read as pre-arbitration off until the build's flag switches it on (prearb.ts). Format 6 added
+// the office move (R56): a format 5 game has no office, read as the move off with nothing offered
+// until the build's flag switches it on (milestone.ts). A migration takes the body of
 // one version as plain parsed JSON and returns the body of the next; it may throw, and a migration
 // that throws, or a body that does not then match the running build's schema, fails the read as a
 // whole, so a half-migrated game is never loaded.
@@ -84,8 +86,22 @@ const addPrearb: Migration = {
   },
 };
 
+/**
+ * Format 5 to 6: the office move added `office` to the state. A format 5 game has none and keeps
+ * none: the game reads the absent `office` as the move off with nothing offered (officeOf), so only
+ * the state version changes.
+ */
+const addOffice: Migration = {
+  from: 5,
+  migrate: (body) => {
+    if (!isRecord(body) || body.stateVersion !== 4) throw new Error('not a format 5 game state');
+    if (Object.hasOwn(body, 'office')) throw new Error('format 5 has no office');
+    return { ...body, stateVersion: 5 };
+  },
+};
+
 /** The migrations from each released format to the next, oldest first. */
-export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding, packBodies, addRecon, addPrearb]);
+export const MIGRATIONS: readonly Migration[] = Object.freeze([addOnboarding, packBodies, addRecon, addPrearb, addOffice]);
 
 /** The format a build writes, and how it reads every older one. */
 export interface Versioning {

@@ -22,6 +22,8 @@ const text = str(2000);
 const count = int(0);
 const day = int(1);
 const minute = int(0, 24 * 60);
+/** A moment of game time: a business day and a minute of it. */
+const moment = obj({ day, minute });
 /**
  * The largest single amount a save may hold: £100m, far past anything a game reaches. Bounding each
  * amount keeps every sum the game takes over a save (at most a few hundred thousand amounts fit in
@@ -474,6 +476,8 @@ export const GAME_STATE_SCHEMA = obj({
   recon: optional(recon),
   // Absent in a game first saved before format 5, before pre-arbitration existed (R29, P9).
   prearb: optional(obj({ rng, enabled: bool, nextSeq: int(1) })),
+  // Absent in a game first saved before format 6, before the office move existed (R56, P9).
+  office: optional(obj({ enabled: bool, offered: nullable(moment), prompt: bool, moved: nullable(moment) })),
   story,
   // Absent until a save folds a chargeback (R73: compact.ts).
   folded: optional(obj({ chargebacksThroughDay: int(0), chargebackLosses: keyed(CHARGEBACK_REASONS, pence) })),

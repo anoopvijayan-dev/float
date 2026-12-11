@@ -9,6 +9,7 @@ import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
 import { setOnboardingEnabled } from '../sim/onboarding.ts';
 import { setPrearbEnabled } from '../sim/prearb.ts';
+import { setOfficeEnabled } from '../sim/staff/milestone.ts';
 import { setReconEnabled } from '../sim/recon.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
@@ -80,6 +81,8 @@ export interface RunEndDeps {
   readonly reconciliationBreaks?: boolean;
   /** Whether this build has pre-arbitration on (R29, R81); off unless said. A continued game takes it too. */
   readonly preArbitration?: boolean;
+  /** Whether this build has the office move on (R56, R81); off unless said. A continued game takes it too. */
+  readonly officeMove?: boolean;
 }
 
 export interface RunEndControls {
@@ -110,7 +113,7 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true });
+      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true, officeMove: deps.officeMove === true });
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
@@ -122,7 +125,9 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
       const onboarded = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
       const reconciled = setReconEnabled(onboarded, deps.reconciliationBreaks === true, params).state;
       // And with its pre-arbitration flag: switched off, its open cases are withdrawn and the first wins stand.
-      const next = setPrearbEnabled(reconciled, deps.preArbitration === true, params).state;
+      const contested = setPrearbEnabled(reconciled, deps.preArbitration === true, params).state;
+      // And with its office flag: switched off, a game in the office plays on in the garage (R81).
+      const next = setOfficeEnabled(contested, deps.officeMove === true, params).state;
       starts.reset(next);
       store.replace(next);
     },
