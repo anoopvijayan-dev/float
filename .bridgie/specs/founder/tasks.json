@@ -1029,12 +1029,12 @@
         "src/save/schema/**",
         "tests/sim/recon*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T30",
       "evidence": null,
-      "escalation": null
+      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T31",

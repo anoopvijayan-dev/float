@@ -1,0 +1,94 @@
+{
+ "task": "T30",
+ "claims": [
+  {
+   "text": "When settlement runs with reconciliation breaks on, the network report is compared with the ledger per capture: duplicate (report 2x), missing (report 0) or amount mismatch (report short by a drawn share, at least 1p, never the whole) at the parameter rates (recon.duplicateBps/missingBps/mismatchBps), from a separate seeded stream so no other draw changes; failed merchants' captures draw nothing. A break holds that merchant's payout from that batch (kept in unsettled funds, chargebacks still recoverable from it, satisfaction penalty each open it stays held) until resolved; it is paid at the first open after. The player resolves via the resolveBreak command (idempotent by id, R21) from the settlement panel; a settlement analyst running the batch resolves open breaks first, and a slip/judgement with a break open runs over it (runOverBreak): the difference is written off cash->reconciliationLosses and traced to an incident (paidOverBreak). Feed, ledger trail, panel, backlog and notes page show it.",
+   "proof_cmd": "npx vitest run tests/sim/recon.test.ts tests/sim/recon.sweep.test.ts",
+   "proof_output": "Test Files  2 passed (2)\n      Tests  36 passed (36)"
+  },
+  {
+   "text": "Seeded sweep (60 games x 14 days, raised rates, random player resolving, a slipping analyst, flag switched off part-way, save/reload): P1 trial balance zero; reconciliationLosses equals paid-over differences; every break shaped by its kind against its capture; no payout paid while its break is open and every held one marked; every payout with a break paid strictly after the break closed; nothing open or newly found with breaks off; a reloaded game plays on identically (P7). Every path reached.",
+   "proof_cmd": "npx vitest run tests/sim/recon.sweep.test.ts",
+   "proof_output": "Test Files  1 passed (1)\n      Tests  1 passed (1)"
+  },
+  {
+   "text": "Mutation spot-checks on the new code are all killed: draw boundary < vs <=, mismatch minimum 1p, duplicate amount, held amount > 0 vs >= 0, batch paidDay kept on later release, slip with exactly one break open, failed-merchant skip, enabled gate, batch waiting on an open break, mismatchShare max bound, payoutHeld && vs ||.",
+   "proof_cmd": "for each mutant: apply, npx vitest run tests/sim/recon.test.ts tests/sim/recon.sweep.test.ts, restore",
+   "proof_output": "every mutant: 'Tests  N failed | M passed' (1 to 6 failed each); unmutated: 'Tests  35 passed (35)' then 36 with the shell-flag test"
+  },
+  {
+   "text": "Non-core flag (R81): reconciliationBreaks flag passed by the shell to new games and continued games (createRunEnd.restart/onNewGame); switched off, open breaks are resolved (by 'flagOff') so no payout stays held and nothing new is drawn. Saves: format 4 with a migration from format 3 (absent recon read as off), schema covers recon, held payouts, runOverBreak, paidOverBreak; v4 fixtures added.",
+   "proof_cmd": "npm run test:unit",
+   "proof_output": "Test Files  137 passed (137)\n      Tests  2082 passed | 3 expected fail (2085)"
+  },
+  {
+   "text": "Save format contract pins version 4 (format 4 added reconciliation breaks, with a migration).",
+   "proof_cmd": "npm run test:contracts",
+   "proof_output": "Test Files  1 passed (1)\n      Tests  4 passed (4)"
+  },
+  {
+   "text": "In a real browser on desktop, Pixel 7 and iPhone WebKit, a save-coded game with open breaks shows each in the Settlement panel's 'Reconciliation breaks' region with the payout it holds; a double press on Resolve closes exactly one, shown as resolved by you at no cost. Full e2e suite passes.",
+   "proof_cmd": "npm run test:e2e",
+   "proof_output": "451 passed (25.6m)"
+  },
+  {
+   "text": "Lint, typecheck and build pass (CSP checks ok).",
+   "proof_cmd": "npm run lint && npm run typecheck && npm run build",
+   "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nlaunch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html\n  CSP ok  record/index.html"
+  }
+ ],
+ "files_changed": [
+  "docs/notes/index.html",
+  "docs/play/assets/index-B7cspyUt.js",
+  "docs/play/assets/index-BdHfDxdH.js",
+  "docs/play/index.html",
+  "docs/record/index.html",
+  "scripts/build-notes.ts",
+  "src/app/rewind.ts",
+  "src/main.ts",
+  "src/params/params.ts",
+  "src/save/compact.ts",
+  "src/save/migrate.ts",
+  "src/save/schema/state.ts",
+  "src/save/serialise.ts",
+  "src/sim/core.ts",
+  "src/sim/explain.ts",
+  "src/sim/ledger.ts",
+  "src/sim/recon.ts",
+  "src/sim/settlement.ts",
+  "src/sim/staff/incidents.ts",
+  "src/sim/staff/mistakes.ts",
+  "src/sim/staff/stations/settlement.ts",
+  "src/sim/staff/work.ts",
+  "src/sim/state.ts",
+  "src/ui/desk.ts",
+  "src/ui/feed.ts",
+  "src/ui/incident.ts",
+  "src/ui/panels/ledger.ts",
+  "src/ui/panels/settlement.ts",
+  "src/ui/stations.ts",
+  "tests/contracts/save-format.test.ts",
+  "tests/save/code.schema.test.ts",
+  "tests/save/core.serialise.test.ts",
+  "tests/save/fixtures/expected.json",
+  "tests/save/fixtures/make-fixtures.ts",
+  "tests/save/fixtures/v4-diligent-first-review.save",
+  "tests/save/fixtures/v4-hired-with-rules.save",
+  "tests/save/fixtures/v4-new-game.save",
+  "tests/save/migrate.probe.test.ts",
+  "tests/save/migrate.sweep.test.ts",
+  "tests/save/migrate.test.ts",
+  "tests/sim/core.test.ts",
+  "tests/sim/explain-views.test.ts",
+  "tests/sim/onboarding.packed.test.ts",
+  "tests/sim/onboarding.save.test.ts",
+  "tests/sim/params.test.ts",
+  "tests/sim/purity.test.ts",
+  "tests/sim/recon.e2e.ts",
+  "tests/sim/recon.sweep.test.ts",
+  "tests/sim/recon.test.ts",
+  "tests/site/notes.sweep.test.ts",
+  "tests/site/notes.test.ts"
+ ],
+ "notes": "Continued the interrupted attempt's uncommitted work, then added tests/sim/recon.sweep.test.ts, tests/sim/recon.e2e.ts, and unit tests for the two mutation survivors and for the shell flag. tests/contracts/save-format.test.ts is outside the task's touches list; it pins SAVE_VERSION, and T30 bumps the save format to 4 (with a 3->4 migration) so a rollback build reads a save with breaks as newer (R70) rather than damaged, the same pattern T29 used for formats 2 and 3. createInitialState leaves breaks off unless reconciliationBreaks: true is passed, so other systems' seeded tests are unchanged; main.ts and rewind.ts pass the build flag (on by default). Rebuilt docs/ output (play bundle, notes, record) is included as in earlier tasks. Simplifications, also on the notes page: a mismatch is only ever short; resolving always succeeds and costs nothing."
+}

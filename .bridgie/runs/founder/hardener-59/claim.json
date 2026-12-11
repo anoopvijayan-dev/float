@@ -1,0 +1,55 @@
+{
+  "task": "T30",
+  "claims": [
+    {
+      "text": "Mechanical tiers pass on the T30 worktree: typecheck, lint and the build.",
+      "proof_cmd": "npm run typecheck && npm run lint && npm run build",
+      "proof_output": "tsc --noEmit: no errors; eslint .: no problems; build exit 0 (log: .bridgie/runs/founder/hardener-59/build.log); git status after build shows only the two new test files"
+    },
+    {
+      "text": "The unit tier and the contracts tier pass, including the implementer's recon.test.ts and recon.sweep.test.ts (seed 20261210, 60 games of 14 days) and the two new probes.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts",
+      "proof_output": "Test Files 138 passed (138); Tests 2083 passed | 3 expected fail (2086). Contracts: Test Files 1 passed, Tests 4 passed (log: .bridgie/runs/founder/hardener-59/unit.log)"
+    },
+    {
+      "text": "Probe: compaction never folds away a held payout, an open break or a write-off posting. Balances are unchanged, and a compacted game played on agrees with the uncompacted one (P1, P7, R73). Seeded sweep with seed 20261211: 8 games of 45 days at 3% per kind break rates and a 50% slip rate, with breaks ignored for weeks. Kept as tests/sim/recon.compact.sweep.test.ts.",
+      "proof_cmd": "npx vitest run tests/sim/recon.compact.sweep.test.ts --reporter=verbose",
+      "proof_output": "recon compact sweep seed 20261211: {\"saves\":34,\"heldAcrossFold\":18,\"openAtSave\":54,\"paidOver\":17,\"longHeldPaid\":10}; ✓ never folds away a held payout, an open break or a write-off, and a compacted game plays on the same"
+    },
+    {
+      "text": "Probe: R73 with breaks on at the shipped rates (the existing size tests have breaks off). A 180-day save with a full book of merchants, written by the real saver, stays under three quarters of 512 KB whether the player resolves every break or only a half or a third. Kept as tests/sim/recon.size.test.ts.",
+      "proof_cmd": "npx vitest run tests/sim/recon.size.test.ts --reporter=verbose",
+      "proof_output": "seed 1 resolve all: 90366 bytes (17.2%); seed 2 resolve all: 90873 (17.3%); seed 1 resolve 1/2: 150227 (28.7%), 82 open; seed 3 resolve 1/3: 150626 (28.7%), 92 open; 4 passed"
+    },
+    {
+      "text": "Idempotency (R21): a repeated resolveBreak command id is ignored. A resolved break is refused a second time. Resolving moves no money. A double press in the browser resolves exactly one break.",
+      "proof_cmd": "npx vitest run tests/sim/recon.test.ts --reporter=verbose; npx playwright test tests/sim/recon.e2e.ts",
+      "proof_output": "✓ refuses a break that is not there or not open, and applies a repeated command once; recon.e2e.ts:32 passed on desktop, phone and iphone-webkit (e2e-targeted.log)"
+    },
+    {
+      "text": "Authorisation on the new entry point: there is no server or account (design, Security notes), so the new resolveBreak command is the only way in. Its payload is checked: only a breakId key, text, an existing break, and the break must be open.",
+      "proof_cmd": "npx vitest run tests/sim/recon.test.ts -t 'refuses a break'",
+      "proof_output": "rejections asserted: 'no break break-999', 'break id must be text', 'resolving takes a break id', 'break <id> is already resolved'; passed"
+    },
+    {
+      "text": "Migration and rollback: format 3 migrates to 4, changing only the state version, and refuses a body that is not format 3. A format 3 build sees a format 4 save as newer and leaves both slots and the meta record untouched (R70). Turning the build flag off resolves every open break, so no payout stays held (R81).",
+      "proof_cmd": "npx vitest run tests/sim/onboarding.packed.test.ts tests/sim/recon.test.ts --reporter=verbose",
+      "proof_output": "✓ a format 3 build sees a save of the running format as newer, not damaged, and leaves both slots and the meta record untouched (R70); ✓ migrates a format 3 game with no reconciliation to format 4; ✓ closes every open break when the build switches breaks off; ✓ the shell gives each game the build's reconciliation flag; Tests 42 passed"
+    },
+    {
+      "text": "Browser behaviour of the changed panels: the reconciliation, settlement, incidents and 2D fallback browser tests pass on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/sim/recon.e2e.ts tests/sim/settlement.e2e.ts tests/sim/incidents.e2e.ts tests/e2e/fallback.spec.ts",
+      "proof_output": "24 passed (6.8m) (log: .bridgie/runs/founder/hardener-59/e2e-targeted.log)"
+    },
+    {
+      "text": "Two writers: not applicable. T30 adds no new storage key, lock or cache. Breaks live in the game state and are saved through the existing slot and generation path (R72), which is unchanged.",
+      "proof_cmd": "git show --stat HEAD -- src/save/slots.ts src/save/tabs.ts src/save/storage.ts",
+      "proof_output": "no changes to slots.ts, tabs.ts or storage.ts in the T30 commit"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/recon.compact.sweep.test.ts",
+    "tests/sim/recon.size.test.ts"
+  ],
+  "notes": "Gaps for the owner; no code changed for them. (1) Ignored breaks grow the save: a break the player never resolves holds its payout for good, so its batch never folds. That costs about 60 KB over 180 days (28.7% of 512 KB against 17.2% when every break is resolved). Within R73's budget, but unbounded in principle. (2) Paid-over breaks are never folded away. They come only from slips, so the count stays small. (3) Small display issue: if chargeback recoveries bring a held payout to 0, payDuePayouts sets releasedDay while the break is still open, so the line shows as released. (4) Migration is forward only; rollback relies on R70 (an older build leaves a newer save untouched), which is tested. The full browser tier (npm run test:e2e) was not run here; the targeted browser tests for the changed panels passed on all three projects. No symlink or node_modules is under .bridgie/."
+}
