@@ -1,0 +1,39 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "Behavioural tier (the attempt-2 escalation): [desktop] motion.spec.ts 'cuts when the player turns reduced motion on in settings' failed under load because of a race in the test, not because of the glossary. The menu's Resume shuts the <dialog> at once, but the game releases the 'menu' pause only on the dialog's asynchronous close event (src/ui/menu.ts close listener -> main.ts:402 pause.release('menu') -> view.setRunning). The test's resume() helper waited only for the dialog to be gone, so under load 'w' went down before the 3D view was running. Diagnostic run before the fix (temporary copy of the spec, run with the frame-rate tests for load, repeat 5): 2 of 5 failed. In one, the keydown was not preventDefaulted, meaning the input was blocked because running was false. In the other, all 203 samples were uniform, because the game's rAF was re-requested after the test's sampler, so the sampler read the canvas before each draw. Both runs had keyTarget = the notice button and no open dialog. Fix: resume() now also waits for the HUD clock to move, which shows that game time and the world are live again (they are released together). After the fix: 12 of 12 under the same load, then the full suite passed.",
+      "proof_cmd": "npx playwright test tests/e2e/zz-diag.spec.ts --project=desktop --repeat-each=12 --grep 'head bob|reference phone|too slow' (temporary diagnostic copy, since deleted), then npm run test:e2e > hardener-68/e2e.log",
+      "proof_output": "before the fix: 'DIAG {downAt:0,n:0,ticks:313,uni:313,...prevented:false}' and 'DIAG {downAt:0,n:0,ticks:203,uni:203,...prevented:true}', 2 failed, 23 passed. After the fix: 60 passed (10.1m). Full suite: hardener-68/e2e.log line 177 '✓ 169 [desktop] › tests/e2e/motion.spec.ts:222:3 › ... cuts when the player turns reduced motion on in settings', ending '73 skipped / 530 passed (28.9m)', EXIT 0"
+    },
+    {
+      "text": "R60 glossary behaviour still passes on all three projects after the change: glossary.e2e.ts (7), glossary.game.e2e.ts (2, including the full status) and glossary.sweep.e2e.ts (4 seeds of 600 steps each: 4242, 1, 2, 7; two panels; performance) on desktop, phone and iphone-webkit.",
+      "proof_cmd": "grep -nE 'glossary' .bridgie/runs/founder/hardener-68/e2e.log",
+      "proof_output": "lines 108-123 (desktop), 311-326 (phone), 513+ (iphone-webkit) all ✓; 'glossary cost: attach 33.8 ms, full re-mark after a removal 6.16 ms, marks 5' (desktop), 'attach 8.5 ms, ... 5.30 ms' (phone)"
+    },
+    {
+      "text": "Mechanical and unit tiers still pass with the change.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit",
+      "proof_output": "eslint: no output (clean); tsc: no output (clean); Test Files 156 passed (156), Tests 2536 passed | 3 expected fail (2539)"
+    },
+    {
+      "text": "Reviewer finding 1 (the full status gets no glossary) is already addressed on this branch: hud.ts calls glossaryFor(doc).attach(full), and glossary.game.e2e.ts:70 checks that 'Chargeback ratio' and 'Collateral' are marked once each, that the tip shows, that the clock runs on and that folding the status hides the tip.",
+      "proof_cmd": "grep -n 'glossary.game.e2e.ts:70' .bridgie/runs/founder/hardener-68/e2e.log",
+      "proof_output": "line 116 ✓ [desktop] ... the full status offers the same definitions, and the slim bar stays one control (R60, R17, R84); line 319 ✓ [phone] same"
+    }
+  ],
+  "files_changed": ["tests/e2e/motion.spec.ts"],
+  "dispositions": [
+    {
+      "finding": "minor: full status (hud.ts) gets no glossary",
+      "disposition": "not_reproduced",
+      "evidence": "On HEAD 52aa029, src/ui/hud.ts attaches the glossary to the full status, and glossary.game.e2e.ts:70 passes on desktop, phone and iphone-webkit (e2e.log lines 116, 319)."
+    },
+    {
+      "finding": "minor: [desktop] motion.spec.ts:217 timed out waiting for a drawn canvas sample after 'w' went down",
+      "disposition": "reproduced",
+      "evidence": "Failed 1 of 6 in the full motion spec, and 2 of 5 under load in the diagnostic copy. The cause is a race between the test's resume() and the dialog's async close event, which is when the game un-pauses. It is not in glossary code: in the failing runs the keydown target was the notice button, no tip was shown and the glossary keydown handler acts only on Escape. Fixed in the test; 12 of 12 under load, and the full suite passes 530/530."
+    }
+  ],
+  "notes": "This is a fix to the test, outside T35's touches list. It was needed because the e2e tier blocked the task, and it changes no game code. I could not run a baseline comparison on the T34 source: swapping source in the worktree was denied. The cause above is shown by the diagnostic data, not by comparing failure rates. Gap for the owner: other specs that resume through the pause menu and then use keys at once may share the race, because resume completes on the dialog's async close event. A product-side fix (releasing the pause synchronously in menu.close() when the dialog is native) would remove it for every test, but it changes the menu's behaviour, so I did not make it. The change is left uncommitted in the worktree."
+}
