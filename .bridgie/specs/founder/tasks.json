@@ -1063,12 +1063,19 @@
         "src/save/schema/**",
         "tests/sim/prearb*.test.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T31",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-56/evidence.json",
-      "escalation": "attempt 1 of 3 fail: behavioural:7 fail (npm run test:e2e)"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-57/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T05:14:12.892Z"
+      }
     },
     {
       "id": "T32",

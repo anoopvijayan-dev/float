@@ -1,0 +1,28 @@
+{
+  "task": "T31",
+  "criteria": [
+    {
+      "id": "R29",
+      "tier": "adversarial",
+      "check": "A won fight is contested at params.prearb.contestBps (2500) in startDay: resolveFights' chargebackWon ids go to contestWins (src/sim/core.ts startDay; src/sim/prearb.ts contestWins), which draws from the case's own seeded stream and opens a PrearbCase. Its deadline is the cutoff responseDays=2 days on (against evidenceDays 3) and its fee is 5000p, larger than the 2000p chargeback fee and enforced by prearbParamsErrors. The player responds with acceptPrearb/fightPrearb (core.ts handlers check payload keys, case id type and length, open status, deadline, and that the merchant can supply the evidence). Disputes analysts work cases in the same queue (src/sim/staff/stations/disputes.ts held/assignChargebacks/DISPUTES_WORK.apply: accept, fight with best evidence, or escalate to the player with the deadline via escalationOpen in work.ts). The outcome is final: a case fight resolves in resolvePrearbFights and emits no chargebackWon, so contestWins never runs on it again, and prearbError refuses any status other than open. A case unanswered at its deadline is lost by default in endPrearbDay, naming heldBy (R30), and noteMissedDeadlines records a staff slip. A loss is charged and recovered by the waterfall through recoverLoss (disputes.ts), with the split shown in prearbOutcomeText/recoveryText. The flag is on in DEFAULT_FLAGS and passed through main.ts:135,187 and rewind.ts restart (setPrearbEnabled withdraws open cases when off). Save schema and the 4->5 migration were checked. Compaction (chargebackDone, postingsOf) keeps live cases. Runner: behavioural-7.log lines 73-74, 247-248 and 420-421 show prearb.e2e.ts:39 and :84 passing on desktop, phone and iphone-webkit. The unit tier passed 145 files, matching the claim, which includes prearb.test, sweep, compact, rollback, size and incident.sweep.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-57/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/feed.ts",
+      "line": 99,
+      "criterion": "R29",
+      "claim": "The feed entry for an accepted pre-arbitration case is titled 'Pre-arbitration pa-N lost: £X from your cash'. The case was accepted, not lost, so the title misstates the outcome; only the body says it was accepted.",
+      "repro": "Win a fight with contestBps=10000, send acceptPrearb {caseId:'pa-1'}, then call feedEntries(state).find(e => e.kind === 'prearbCharged').title. It returns 'Pre-arbitration pa-1 lost: £180.00 from your cash', which tests/sim/prearb.test.ts also pins."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
