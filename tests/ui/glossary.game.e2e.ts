@@ -5,7 +5,7 @@
 // payments arrive. Driven through roles and names, with no test hooks (R78).
 import { expect, test } from '@playwright/test';
 import { GLOSSARY } from '../../src/params/glossary.ts';
-import { hudValue } from '../app/hud-locator.ts';
+import { expandStatus, hudValue, statusToggle } from '../app/hud-locator.ts';
 import { openFromList } from '../app/stations.ts';
 import { skipTutorial } from '../app/tutorial-skip.ts';
 
@@ -64,5 +64,55 @@ test('a term in a panel shows its definition on hover or tap without leaving the
   await expect(tip).toBeHidden();
   await expect(panel.getByRole('article', { name: label, exact: true })).toHaveCount(0);
   await expect(panel).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the full status offers the same definitions, and the slim bar stays one control (R60, R17, R84)', async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  const how = isMobile ? ('tap' as const) : ('click' as const);
+  await page.goto('/off/play/');
+  const start = page.getByRole('button', { name: 'Start' });
+  if (isMobile) await start.tap();
+  else await start.click();
+  await skipTutorial(page, how);
+  const status = page.getByRole('region', { name: 'Status' });
+  const tip = page.getByRole('tooltip');
+  // The slim bar is the one control that expands the status (R84): nothing on it is a term.
+  await expect(status.locator('.slim-bar .term')).toHaveCount(0);
+  await expandStatus(page);
+  // The labels of the hidden figures are marked, each once, with the value still following its term.
+  const label = (name: string) => status.getByRole('term').filter({ hasText: new RegExp(`^${name}$`) });
+  await expect(label('Chargeback ratio')).toHaveAttribute('data-term', 'chargeback-ratio');
+  await expect(label('Collateral')).toHaveAttribute('data-term', 'collateral');
+  await expect(status.locator('[data-term="chargeback-ratio"]')).toHaveCount(1);
+  await expect(status.locator('[data-term="collateral"]')).toHaveCount(1);
+  await expect(hudValue(page, 'Collateral')).toContainText('required');
+  await expect(tip).toBeHidden();
+
+  const ratio = label('Chargeback ratio');
+  const entry = GLOSSARY.find((e) => e.id === 'chargeback-ratio')!;
+  if (isMobile) await ratio.tap();
+  else await ratio.hover();
+  await expect(tip).toHaveText(`${entry.term}: ${entry.definition}`);
+  // The full status stays as it was, and play goes on.
+  const toggle = statusToggle(page);
+  if (await toggle.isVisible()) await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(hudValue(page, 'Chargeback ratio')).toBeVisible();
+  const time = hudValue(page, 'Time');
+  const before = await time.textContent();
+  await expect(time).not.toHaveText(before ?? '', { timeout: 5000 });
+  await expect(tip).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Folding the status away puts the definition away with it.
+  if (await toggle.isVisible()) {
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(tip).toBeHidden();
+  }
   expect(errors).toEqual([]);
 });

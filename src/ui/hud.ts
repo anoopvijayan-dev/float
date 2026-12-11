@@ -6,7 +6,7 @@
 // explained with its figures (R37, R39). In the compact layout (R84) the day and time, cash and the
 // cutoff stay on a slim bar and the rest folds away until the player taps the bar; a labelled mark
 // on the bar says when a folded figure needs attention (R87). The sound control, when the build has
-// sound, heads the full status (R14).
+// sound, heads the full status (R14). The full status's terms offer their definitions (R60).
 
 import type { Params, RatioBand } from '../params/params.ts';
 import { collateralHeld, collateralRequirement, currentRatio, type BankReview, type CollateralAssessment, type CollateralReason, type PeriodRatio } from '../sim/bank.ts';
@@ -17,6 +17,7 @@ import { reserveHeld } from '../sim/reserves.ts';
 import type { GameState } from '../sim/state.ts';
 import { formatClockTime, formatGameTime, formatMoney, formatPercent } from './format.ts';
 import { statusWarnings, warningLabel, type LayoutUnit } from './layout.ts';
+import { glossaryFor } from './panel-base.ts';
 
 export interface HudModel {
   readonly time: string;
@@ -415,6 +416,9 @@ export function createHud(doc: Document, params: Params, options: HudOptions = {
   );
 
   show();
+  // The figures' terms and the bank's word offer their definitions as a panel's do (R60). The slim
+  // bar is left plain: a tap anywhere on it expands or folds the status (R84).
+  glossaryFor(doc).attach(full);
   return {
     element,
     get expanded() {
