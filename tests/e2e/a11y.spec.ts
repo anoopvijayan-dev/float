@@ -163,20 +163,63 @@ async function expectAccessible(page: Page, where: string): Promise<void> {
 const focused = (target: Locator) => target.evaluate((el) => el === document.activeElement);
 
 /**
+ * How the focused element draws its focus (WCAG 2.4.7), or null when it is drawn well enough: an
+ * outline at least 2 px wide whose colour has at least 3:1 contrast (1.4.11) with the first opaque
+ * background behind the element, so it is not drawn in the panel's own colour.
+ */
+function badFocusRing(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (el === null || el === document.body || el === document.documentElement) return null;
+    const rgb = (css: string) => {
+      const m = /rgba?\(([^)]+)\)/.exec(css);
+      const p = m === null ? [0, 0, 0, 0] : m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return { c: [p[0], p[1], p[2]], a: p[3] ?? 1 };
+    };
+    const lum = (c: number[]) => {
+      const ch = c.map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const s = getComputedStyle(el);
+    const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`;
+    const width = parseFloat(s.outlineWidth);
+    if (s.outlineStyle === 'none' || width < 2) return `${name}: outline ${s.outlineStyle} ${s.outlineWidth}`;
+    let behind = [11, 13, 16];
+    for (let at = el.parentElement; at !== null; at = at.parentElement) {
+      const bg = rgb(getComputedStyle(at).backgroundColor);
+      if (bg.a >= 1) {
+        behind = bg.c;
+        break;
+      }
+    }
+    const ring = rgb(s.outlineColor).c;
+    const [hi, lo] = [lum(ring), lum(behind)].sort((x, y) => y - x);
+    const r = (hi + 0.05) / (lo + 0.05);
+    return r < 3 ? `${name}: ring ${s.outlineColor} is ${r.toFixed(2)}:1 against rgb(${behind.join(', ')})` : null;
+  });
+}
+
+/**
  * Moves keyboard focus to `target` with Tab alone, as a player without a mouse does, and checks the
- * focus is drawn where it lands (WCAG 2.4.7): an outline at least 2 px wide, in a colour that is not
- * the panel's own.
+ * focus is drawn on every control Tab lands on along the way, the target included (WCAG 2.4.7).
  */
 async function tabTo(page: Page, target: Locator, max = 400): Promise<void> {
   await expect(target).toBeVisible();
-  for (let i = 0; i < max && !(await focused(target)); i++) await page.keyboard.press('Tab');
+  const undrawn = new Set<string>();
+  const note = async () => {
+    const bad = await badFocusRing(page);
+    if (bad !== null) undrawn.add(bad);
+  };
+  for (let i = 0; i < max && !(await focused(target)); i++) {
+    await page.keyboard.press('Tab');
+    await note();
+  }
   expect(await focused(target), `Tab reaches ${String(target)}`).toBe(true);
-  const ring = await target.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), colour: s.outlineColor };
-  });
-  expect(ring.style, `${String(target)} draws its focus`).not.toBe('none');
-  expect(ring.width).toBeGreaterThanOrEqual(2);
+  await note();
+  expect([...undrawn], `focus drawn on every Tab stop on the way to ${String(target)}`).toEqual([]);
 }
 
 /** Tabs to `target` and presses it with Enter. */
@@ -216,6 +259,8 @@ test.describe('keyboard alone on a desktop (R12)', () => {
     await expectAccessible(page, 'title screen');
     await press(page, page.getByRole('button', { name: 'Start' }));
     await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
+    // Played in the 3D view, the harder of the two presentations to reach by keyboard alone.
+    await expect(page.locator('html')).toHaveAttribute('data-scene', '3d');
 
     // The tutorial's welcome, then each core job once, by keyboard (R61).
     await waitForPrompt(page, 'Your first day');
@@ -365,3 +410,134 @@ async function expectStatusAccessible(page: Page): Promise<void> {
   await expectAccessible(page, 'full status');
   await collapseStatus(page);
 }
+
+/** A small seeded generator (mulberry32), so a failing sweep can be replayed from its seed. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// The checkers above decide R12's contrast and colour claims, so they are checked themselves: a
+// seeded sweep of generated cases on a plain page, each judged again here by an independent
+// calculation. Pure logic, so one browser is enough.
+test.describe('the R12 checkers themselves', () => {
+  test.skip(() => test.info().project.name !== 'desktop', 'pure checker logic; the desktop project runs it once');
+
+  const SEED = 0x7a36;
+  const CASES = 600;
+
+  test(`the worst-case contrast check agrees with an independent calculation on ${CASES} generated cases (seed ${SEED})`, async ({ page }) => {
+    const rand = seeded(SEED);
+    const byte = () => Math.floor(rand() * 256);
+    // Hand-picked edges first: equal colours, pure black on white, the AA line itself, transparent text.
+    type Case = { fg: [number, number, number, number]; layers: [number, number, number, number][]; size: number; weight: number };
+    const cases: Case[] = [
+      { fg: [255, 255, 255, 1], layers: [[255, 255, 255, 1]], size: 16, weight: 400 },
+      { fg: [0, 0, 0, 1], layers: [[255, 255, 255, 1]], size: 16, weight: 400 },
+      { fg: [118, 118, 118, 1], layers: [[255, 255, 255, 1]], size: 16, weight: 400 }, // 4.54:1, passes
+      { fg: [119, 119, 119, 1], layers: [[255, 255, 255, 1]], size: 16, weight: 400 }, // 4.48:1, fails
+      { fg: [232, 238, 245, 1], layers: [], size: 16, weight: 400 }, // over the canvas: fails on white
+      { fg: [232, 238, 245, 1], layers: [[11, 13, 16, 0.9]], size: 16, weight: 400 },
+      { fg: [150, 150, 150, 1], layers: [[255, 255, 255, 1]], size: 24, weight: 400 }, // large text, 3:1
+      { fg: [150, 150, 150, 1], layers: [[255, 255, 255, 1]], size: 19, weight: 700 },
+      { fg: [150, 150, 150, 1], layers: [[255, 255, 255, 1]], size: 19, weight: 400 },
+    ];
+    while (cases.length < CASES) {
+      const n = Math.floor(rand() * 4);
+      const layers: Case['layers'] = [];
+      for (let i = 0; i < n; i++) layers.push([byte(), byte(), byte(), rand() < 0.4 ? 1 : Math.round(rand() * 100) / 100]);
+      const sizes = [12, 14, 16, 18, 18.66, 19, 24, 28];
+      cases.push({ fg: [byte(), byte(), byte(), rand() < 0.7 ? 1 : Math.round((0.3 + rand() * 0.7) * 100) / 100], layers, size: sizes[Math.floor(rand() * sizes.length)], weight: rand() < 0.5 ? 400 : 700 });
+    }
+    // Independent judgement: compose from the outermost layer in, stop at the first opaque one from the
+    // text outward, try a black and a white frame where nothing is opaque, keep the worse ratio.
+    const lin = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const lum = (c: number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const blend = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+    const judge = (c: Case) => {
+      const inner = c.layers.slice().reverse(); // the text's own background first
+      const cut = inner.findIndex((l) => l[3] >= 1);
+      const used = cut === -1 ? inner : inner.slice(0, cut + 1);
+      const frames = cut === -1 ? [[0, 0, 0], [255, 255, 255]] : [[0, 0, 0]];
+      const ratios = frames.map((frame) => {
+        let bg = frame;
+        for (const l of used.slice().reverse()) bg = blend(l, bg);
+        const fg = blend(c.fg, bg);
+        const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+      const need = c.size >= 24 || (c.size >= 18.66 && c.weight >= 700) ? 3 : 4.5;
+      return { worst: Math.min(...ratios), need };
+    };
+    const css = (c: number[]) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
+    const html = cases
+      .map((c, i) => {
+        let inner = `<span style="color:${css(c.fg)};font-size:${c.size}px;font-weight:${c.weight}">case${i}x</span>`;
+        for (const l of c.layers.slice().reverse()) inner = `<div style="background:${css(l)};padding:1px">${inner}</div>`;
+        return `<div style="position:absolute;left:${(i % 20) * 60}px;top:${Math.floor(i / 20) * 40}px">${inner}</div>`;
+      })
+      .join('');
+    await page.setViewportSize({ width: 1300, height: 1300 });
+    await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">${html}</body></html>`);
+    const flagged = new Set((await lowContrastText(page)).map((f) => /^case(\d+)x/.exec(f)?.[1]).filter((x) => x !== undefined).map(Number));
+    const disagree: string[] = [];
+    let close = 0;
+    cases.forEach((c, i) => {
+      const { worst, need } = judge(c);
+      // Colours are serialised by the browser with rounded alpha, so cases a hair from the line are skipped.
+      if (Math.abs(worst - need) < 0.05) {
+        close++;
+        return;
+      }
+      if (worst < need !== flagged.has(i)) disagree.push(`case${i} ${JSON.stringify(c)}: worst ${worst.toFixed(2)} needs ${need}, checker ${flagged.has(i) ? 'failed' : 'passed'} it`);
+    });
+    expect(disagree, `seed ${SEED}`).toEqual([]);
+    expect(close, 'few cases sit on the line').toBeLessThan(CASES / 20);
+    // The sweep has both outcomes in it, so it can tell a checker that fails everything from one that passes everything.
+    expect(flagged.size).toBeGreaterThan(CASES / 10);
+    expect(CASES - flagged.size, 'cases the checker passes').toBeGreaterThan(30);
+  });
+
+  test(`the colour-only check flags exactly the coloured marks with no words on ${CASES} generated cases (seed ${SEED})`, async ({ page }) => {
+    const rand = seeded(SEED + 1);
+    const byte = () => Math.floor(rand() * 256);
+    type Mark = { colour: [number, number, number]; as: 'background' | 'border'; words: 'none' | 'text' | 'label' | 'empty-label' | 'img' };
+    const kinds: Mark['words'][] = ['none', 'text', 'label', 'empty-label', 'img'];
+    const marks: Mark[] = [
+      { colour: [255, 207, 110], as: 'background', words: 'none' }, // the amber, wordless: flagged
+      { colour: [255, 207, 110], as: 'border', words: 'text' },
+      { colour: [159, 176, 195], as: 'border', words: 'none' }, // the palette's grey: chroma 36
+      { colour: [100, 160, 100], as: 'background', words: 'none' }, // chroma 60, on the line: flagged
+      { colour: [100, 159, 100], as: 'background', words: 'none' }, // chroma 59: not
+    ];
+    while (marks.length < CASES) marks.push({ colour: [byte(), byte(), byte()], as: rand() < 0.5 ? 'background' : 'border', words: kinds[Math.floor(rand() * kinds.length)] });
+    const html = marks
+      .map((m, i) => {
+        const fill = `rgb(${m.colour.join(', ')})`;
+        const style = m.as === 'background' ? `background:${fill}` : `border:2px solid ${fill}`;
+        const label = m.words === 'label' ? ' aria-label="Declined"' : m.words === 'empty-label' ? ' aria-label=" "' : '';
+        const body = m.words === 'text' ? 'Won' : m.words === 'img' ? '<img alt="Lost" width="4" height="4" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' : '';
+        return `<i id="m${i}" style="display:block;position:absolute;left:${(i % 30) * 40}px;top:${Math.floor(i / 30) * 30}px;width:20px;height:20px;${style}"${label}>${body}</i>`;
+      })
+      .join('');
+    await page.setViewportSize({ width: 1300, height: 1300 });
+    await page.setContent(`<!doctype html><html><body style="margin:0">${html}</body></html>`);
+    // The checker names marks by tag and classes, so give each its own class to read the verdict back.
+    await page.evaluate(() => document.querySelectorAll('i').forEach((el) => el.classList.add(el.id)));
+    const flagged = new Set((await colourOnlyMarks(page)).map((m) => Number(/\.m(\d+)$/.exec(m)?.[1])));
+    const disagree: string[] = [];
+    marks.forEach((m, i) => {
+      const chroma = Math.max(...m.colour) - Math.min(...m.colour);
+      const expected = chroma >= 60 && (m.words === 'none' || m.words === 'empty-label');
+      if (expected !== flagged.has(i)) disagree.push(`m${i} ${JSON.stringify(m)} chroma ${chroma}: expected ${expected ? 'flagged' : 'clear'}`);
+    });
+    expect(disagree, `seed ${SEED + 1}`).toEqual([]);
+    expect(flagged.size).toBeGreaterThan(CASES / 10);
+  });
+});
