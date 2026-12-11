@@ -1,5 +1,6 @@
 // The glossary in the panels (R60). A payments term in a panel's text is marked, the first time it
-// appears in that panel, with a dotted underline; hovering over it with a mouse, tapping it or
+// appears where the player can see it in that panel, with a dotted underline (when that mark is
+// removed or hidden, the next place the term shows is marked instead); hovering over it with a mouse, tapping it or
 // moving keyboard focus to it shows its one-line definition in a tip beside it, over the panel,
 // without leaving the panel. The tip appears only for the term the player pointed at: nothing the
 // game does shows it, and it never pauses the game, moves focus, takes a tap meant for a control
@@ -31,7 +32,8 @@ export const GLOSSARY_SKIP = 'button, a, input, select, textarea, label, option,
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const patterns = new WeakMap<readonly GlossaryEntry[], { re: RegExp | null; byForm: Map<string, string> }>();
+const patterns = new WeakMap<readonly GlossaryEntry[], { re: RegExp | null; byForm: Map<string, string>; forms: readonly string[] }>();
+const WORD = /[\p{L}\p{N}]/u;
 
 function patternFor(entries: readonly GlossaryEntry[]) {
   let p = patterns.get(entries);
@@ -41,7 +43,7 @@ function patternFor(entries: readonly GlossaryEntry[]) {
     // The longest form first, so a match at a place is the longest term that starts there.
     const forms = [...byForm.keys()].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
     const re = forms.length === 0 ? null : new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
-    p = { re, byForm };
+    p = { re, byForm, forms };
     patterns.set(entries, p);
   }
   return p;
@@ -49,12 +51,22 @@ function patternFor(entries: readonly GlossaryEntry[]) {
 
 /** Every term in `text`, left to right, each the longest that starts at its place, none overlapping. */
 export function findTerms(text: string, entries: readonly GlossaryEntry[] = GLOSSARY): TermMatch[] {
-  const { re, byForm } = patternFor(entries);
+  const { re, byForm, forms } = patternFor(entries);
   if (re === null) return [];
   const out: TermMatch[] = [];
   re.lastIndex = 0;
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    out.push({ start: m.index, end: m.index + m[0].length, id: byForm.get(m[0].toLowerCase()) as string });
+    const id = byForm.get(m[0].toLowerCase());
+    if (id !== undefined) {
+      out.push({ start: m.index, end: m.index + m[0].length, id });
+      continue;
+    }
+    // Unicode case folding let a lookalike through ("ſ" for "s", the Kelvin sign for "k"): that is
+    // not the form. Take the longest form that is really there, or move on by one character.
+    const at = m.index;
+    const real = forms.find((f) => text.slice(at, at + f.length).toLowerCase() === f && !WORD.test(String.fromCodePoint(text.codePointAt(at + f.length) ?? 32)));
+    if (real !== undefined) out.push({ start: at, end: at + real.length, id: byForm.get(real) as string });
+    re.lastIndex = real !== undefined ? at + real.length : at + 1;
   }
   return out;
 }
@@ -204,16 +216,24 @@ export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] 
   doc.addEventListener('scroll', place, { capture: true, passive: true });
   win.addEventListener('resize', place);
 
+  // Hidden by the panel: a hidden element between `el` and the panel (what is outside the panel is
+  // not the panel's to hide, so a desk hidden in the 3D view does not stop its panels being marked).
+  const hiddenWithin = (el: Element | null, panel: HTMLElement) => {
+    for (let e = el; e !== null && e !== panel; e = e.parentElement) if (e instanceof HTMLElement && e.hidden) return true;
+    return false;
+  };
+  const visibleMarks = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>('.term[data-term]')].filter((el) => !hiddenWithin(el, panel));
+  // A term is marked once where the player can see it. Text the panel hides is left for when it shows.
   const mark = (root: Node, panel: HTMLElement) => {
     const marked = new Set<string>();
-    for (const el of panel.querySelectorAll<HTMLElement>('.term[data-term]')) marked.add(el.dataset.term as string);
+    for (const el of visibleMarks(panel)) marked.add(el.dataset.term as string);
     const texts: Text[] = [];
     const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
     if (root.nodeType === 3) texts.push(root as Text);
     for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) texts.push(n as Text);
     for (const text of texts) {
       const parent = text.parentElement;
-      if (parent === null || !panel.contains(parent) || parent.closest(GLOSSARY_SKIP) !== null) continue;
+      if (parent === null || !panel.contains(parent) || parent.closest(GLOSSARY_SKIP) !== null || hiddenWithin(parent, panel)) continue;
       if (text.data.trim() === '') continue;
       const runs = glossaryRuns(text.data, marked, entries);
       const terms = runs.filter((r) => r.id !== undefined);
@@ -256,6 +276,24 @@ export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] 
     el.removeAttribute('aria-description');
   };
 
+  // When hidden parts show again a term can be marked twice where the player sees it: keep the first.
+  const dedupe = (panel: HTMLElement) => {
+    const seen = new Set<string>();
+    for (const el of visibleMarks(panel)) {
+      const id = el.dataset.term as string;
+      if (!seen.has(id)) {
+        seen.add(id);
+        continue;
+      }
+      if (el.classList.contains('term-whole')) unmark(el);
+      else {
+        if (anchor === el) hide();
+        el.replaceWith(doc.createTextNode(el.textContent ?? ''));
+      }
+    }
+  };
+  const holdsMark = (n: Node) => n instanceof Element && (n.matches('.term') || n.querySelector('.term') !== null);
+
   return {
     tip,
     get showing() {
@@ -271,20 +309,32 @@ export function createGlossary(doc: Document, entries: readonly GlossaryEntry[] 
           return;
         }
         const roots = new Set<Node>();
+        // A mark went, was hidden or shown again, or stopped being its term: the term may still show
+        // elsewhere in the panel, so the whole panel is marked again.
+        let whole = false;
         for (const r of records) {
           if (r.type === 'attributes') {
-            roots.add(r.target === panel ? panel : r.target);
+            whole = true;
             continue;
           }
           const target = r.target instanceof Element ? r.target : r.target.parentElement;
-          if (target instanceof HTMLElement && target.classList.contains('term-whole') && wholeTerm(target.textContent ?? '', entries) !== target.dataset.term) unmark(target);
+          if (target instanceof HTMLElement && target.classList.contains('term-whole') && wholeTerm(target.textContent ?? '', entries) !== target.dataset.term) {
+            unmark(target);
+            whole = true;
+          }
           if (r.type === 'characterData') roots.add(r.target);
-          else for (const n of r.addedNodes) roots.add(n);
+          else {
+            for (const n of r.addedNodes) roots.add(n);
+            for (const n of r.removedNodes) if (holdsMark(n)) whole = true;
+          }
         }
         // The term it shows went, or was hidden, with what the panel drew.
         if (anchor !== null && panel.contains(anchor) && (anchor.closest('[hidden]') !== null || !anchor.classList.contains('term'))) hide();
         if (anchor !== null && !anchor.isConnected) hide();
-        for (const root of roots) if (root.isConnected && panel.contains(root)) mark(root, panel);
+        if (whole) {
+          dedupe(panel);
+          mark(panel, panel);
+        } else for (const root of roots) if (root.isConnected && panel.contains(root)) mark(root, panel);
         // What marking changed is the glossary's own work, not the panel's.
         observer.takeRecords();
         if (anchor !== null) place();

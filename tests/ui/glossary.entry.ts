@@ -3,3 +3,4 @@
 export { createGlossary, TIP_ID } from '../../src/ui/glossary.ts';
 export { glossaryFor, toggleButton } from '../../src/ui/panel-base.ts';
 export { GLOSSARY } from '../../src/params/glossary.ts';
+export { findTerms, wholeTerm, GLOSSARY_SKIP } from '../../src/ui/glossary.ts';

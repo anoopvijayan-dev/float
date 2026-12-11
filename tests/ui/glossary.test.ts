@@ -145,6 +145,52 @@ describe('findTerms (R60)', () => {
   });
 });
 
+describe('findTerms against an independent scan (R60, hardening)', () => {
+  // A plain left-to-right scan: at each place with no letter or digit before it, the longest form
+  // whose text lowercases to it and has no letter or digit after it. Seed 20261211 found the
+  // regex's Unicode case folding matching "reserveſ" (long s) as "reserves" with no entry id.
+  const forms = GLOSSARY.flatMap((e) => e.forms.map((f) => [f.toLowerCase(), e.id] as const)).sort((a, b) => b[0].length - a[0].length);
+  const wordy = (c: number | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(String.fromCodePoint(c));
+  const prevCp = (t: string, i: number) => (i === 0 ? undefined : i >= 2 && /[\uDC00-\uDFFF]/.test(t[i - 1]) ? t.codePointAt(i - 2) : t.codePointAt(i - 1));
+  function scan(t: string) {
+    const out: string[] = [];
+    for (let i = 0; i < t.length; ) {
+      const hit = wordy(prevCp(t, i)) ? undefined : forms.find(([f]) => t.slice(i, i + f.length).toLowerCase() === f && !wordy(t.codePointAt(i + f.length)));
+      if (hit === undefined) i += 1;
+      else {
+        out.push(`${i}-${i + hit[0].length}-${hit[1]}`);
+        i += hit[0].length;
+      }
+    }
+    return out;
+  }
+
+  it('agrees on 3000 generated texts, lookalike letters included (seed 20261211)', () => {
+    const pieces = ['chargeback', 'Chargebacks', 'chargeback ratio', 'CHARGEBACK FEE', 'ratio', 'refund', 'refunded', 'x', 'é', ' ', '  ', '.', '-', '’s', 'reserve', 'rolling reserve', 'settlement', 'cutoff', 'settlement cutoff', '3-D Secure', '3ds', '2', 'pre-arbitration', 'arbitration', 'early warning', 'early-warning threshold', '\n', '\u212A', '\u017F', 'İ', '😀', 'card network', 'networks', 'un', 'settled', 'unsettled funds', 'issuing bank'];
+    let seed = 20261211;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31);
+    for (let n = 0; n < 3000; n++) {
+      const text = Array.from({ length: next() % 14 }, () => pieces[next() % pieces.length]).join(next() % 3 === 0 ? '' : ' ');
+      const found = findTerms(text);
+      expect(found.map((m) => `${m.start}-${m.end}-${m.id}`), JSON.stringify(text)).toEqual(scan(text));
+      for (const m of found) expect(entryFor(m.id), JSON.stringify(text)).toBeDefined();
+    }
+  });
+
+  it('takes a lookalike letter for no term, and still finds the real one beside it', () => {
+    expect(ids('reserveſ')).toEqual([]);
+    // The Kelvin sign lowercases to "k", so there the form really is there.
+    expect(ids('chargebac\u212A')).toEqual([[0, 10, 'chargeback']]);
+    expect(ids('reserveſ reserve')).toEqual([[9, 16, 'reserve']]);
+  });
+
+  it('stays linear on huge text', () => {
+    const t0 = performance.now();
+    for (const s of ['chargeback '.repeat(20000), 'a'.repeat(200000), 'chargebac'.repeat(20000)]) findTerms(s);
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
+});
+
 describe('glossaryRuns (R60)', () => {
   it('splits text into plain runs and term runs that join back to the text', () => {
     expect(glossaryRuns('A refund is not a chargeback.', new Set())).toEqual([
