@@ -66,7 +66,8 @@ export interface BoardModel {
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
-function backlogOf(state: GameState, station: BoardStation): { backlog: number; text: string } {
+/** What waits at a station: payments to decide, chargebacks to answer, or today's batch to run. */
+export function stationBacklog(state: GameState, station: BoardStation): { backlog: number; text: string } {
   const waiting = (n: number) => ({ backlog: n, text: n === 0 ? 'nothing waiting' : `${n} waiting` });
   switch (station) {
     case 'authorisation':
@@ -147,7 +148,7 @@ export function boardModel(state: GameState, params: Params): BoardModel | null 
     const here = members.filter((m) => params.staff.roles[m.role].station === id);
     if (here.length === 0) continue;
     const decisions = state.work.decisions.filter((d) => d.station === id);
-    const { backlog, text } = backlogOf(state, id);
+    const { backlog, text } = stationBacklog(state, id);
     rows.push({
       station: id,
       name: station.name,

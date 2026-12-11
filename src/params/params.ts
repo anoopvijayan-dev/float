@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 14;
+export const PARAMS_VERSION = 15;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -250,6 +250,8 @@ export interface StaffParams {
   readonly salaryNoisePence: number;
   /** Payday is the cutoff of every business day that is a multiple of this; a salary is paid for each pay period. */
   readonly payPeriodDays: number;
+  /** The growth milestone: the hire, counted from the first, at which the move to an office is offered (R56). */
+  readonly officeMilestoneHires: number;
   readonly roles: { readonly [R in StaffRole]: StaffRoleParams };
 }
 
@@ -518,6 +520,8 @@ export const PARAMS: Params = deepFreeze({
     salaryNoisePence: 5_000,
     // 3 business days stand for about a month, the monitoring period: salaries are paid monthly.
     payPeriodDays: 3,
+    // The third hire outgrows the garage (R56).
+    officeMilestoneHires: 3,
     roles: {
       paymentsAnalyst: { name: 'Payments analyst', station: 'authorisation', salaryBasePence: 40_000, salaryPerSkillPence: 15_000, capacityBase: 20, capacityPerSkill: 10 },
       disputesAnalyst: { name: 'Disputes analyst', station: 'disputes', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 4, capacityPerSkill: 2 },

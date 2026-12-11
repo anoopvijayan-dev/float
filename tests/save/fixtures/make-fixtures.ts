@@ -27,8 +27,8 @@ const run = (s: GameState, type: Command['type'], payload: unknown) => {
 
 /** A new game, the tutorial on and a company name typed, a few minutes in. */
 function newGame(): GameState {
-  // From format 4, with reconciliation breaks on, and from format 5 pre-arbitration, as the shell's default build has them (R34, R29).
-  let s = createInitialState(101, P, { tutorial: true, reconciliationBreaks: true, preArbitration: true });
+  // From format 4, with reconciliation breaks on, from format 5 pre-arbitration, and from format 6 the office move, as the shell's default build has them (R34, R29, R56).
+  let s = createInitialState(101, P, { tutorial: true, reconciliationBreaks: true, preArbitration: true, officeMove: true });
   s = run(s, 'setCompanyName', { name: 'Fixture Pay' });
   s = run(s, 'dismissTutorialPrompt', { step: 'welcome' });
   for (let i = 0; i < 300; i++) s = tick(s, 1_000, P).state;
@@ -45,7 +45,7 @@ const RULES: RuleSet = {
 
 /** Every core job done by hand until hiring unlocks, a payments analyst hired with two rules, two days and two hours on. */
 function hiredWithRules(): GameState {
-  let s = createInitialState(202, P, { reconciliationBreaks: true, preArbitration: true });
+  let s = createInitialState(202, P, { reconciliationBreaks: true, preArbitration: true, officeMove: true });
   while (s.staff.unlocked === null) {
     for (const q of s.payments.items.filter((x) => x.status === 'pending')) s = run(s, 'approvePayment', { paymentId: q.id });
     for (const c of s.disputes.items.filter((x) => x.status === 'open')) s = run(s, 'acceptChargeback', { chargebackId: c.id });
@@ -63,6 +63,28 @@ function hiredWithRules(): GameState {
   return s;
 }
 
+/** From format 6: the core jobs done until hiring unlocks, three hires, one per station, and the company moved into the office (R56). */
+function inTheOffice(): GameState {
+  let s = createInitialState(303, P, { reconciliationBreaks: true, preArbitration: true, officeMove: true });
+  s = run(s, 'setCompanyName', { name: 'Office Pay' });
+  while (s.staff.unlocked === null) {
+    for (const q of s.payments.items.filter((x) => x.status === 'pending')) s = run(s, 'approvePayment', { paymentId: q.id });
+    for (const c of s.disputes.items.filter((x) => x.status === 'open')) s = run(s, 'acceptChargeback', { chargebackId: c.id });
+    if (s.settlement.lastRunDay !== s.clock.day && minuteOfDay(s.clock, P.clock) >= 16 * 60) s = run(s, 'runSettlement', {});
+    s = tick(s, 1_000, P).state;
+  }
+  for (const role of ['paymentsAnalyst', 'disputesAnalyst', 'settlementAnalyst'] as const) {
+    const candidate = s.staff.candidates.find((c) => c.role === role);
+    if (candidate === undefined) throw new Error(`no ${role} on offer`);
+    s = run(s, 'hire', { candidateId: candidate.id });
+  }
+  s = run(s, 'setRules', { staffId: s.staff.members[0].id, rules: RULES });
+  s = run(s, 'moveToOffice', {});
+  if (s.office?.moved === null || s.office?.moved === undefined) throw new Error('the move was refused');
+  for (let i = 0; i < 600; i++) s = tick(s, 1_000, P).state;
+  return s;
+}
+
 /** The diligent bot's game, played to the day after its first-review report: settlements, chargebacks, reserves and a hire. */
 function diligentRun(): GameState {
   return play(7, 'diligent', P, 12).state;
@@ -72,6 +94,8 @@ const FIXTURES: Readonly<Record<string, () => GameState>> = {
   [`v${SAVE_VERSION}-new-game.save`]: newGame,
   [`v${SAVE_VERSION}-hired-with-rules.save`]: hiredWithRules,
   [`v${SAVE_VERSION}-diligent-first-review.save`]: diligentRun,
+  // From format 6 (R56).
+  [`v${SAVE_VERSION}-in-the-office.save`]: inTheOffice,
 };
 
 const expectedPath = join(HERE, 'expected.json');

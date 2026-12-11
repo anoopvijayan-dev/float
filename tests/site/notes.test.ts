@@ -159,6 +159,7 @@ describe('parameter table (P12)', () => {
       'Skill levels': '1 to 5',
       'Salary spread between candidates': 'up to £50.00 either side of the rate for their skill',
       'Payday': 'the cutoff of every 3 business days, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period',
+      'Growth milestone: the office move': 'offered once you have made 3 hires, those let go included: an office with a desk for each member of staff, where walking up to one shows their queue, rules and recent decisions',
       'Staff role: paymentsAnalyst':
         'Payments analyst, at the authorisation station; salary £400.00 a pay period at skill 1, plus £150.00 for each skill level above it; 20 items a business day at skill 1, plus 10 for each skill level above it',
       'Staff role: disputesAnalyst':
@@ -294,6 +295,7 @@ describe('parameter table (P12)', () => {
       'staff.maxSkill',
       'staff.salaryNoisePence',
       'staff.payPeriodDays',
+      'staff.officeMilestoneHires',
       'staff.roles.paymentsAnalyst',
       'staff.roles.disputesAnalyst',
       'staff.roles.settlementAnalyst',
@@ -363,7 +365,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 14.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 15.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

@@ -51,6 +51,7 @@ const rateRange = (v: unknown, path: string) => `${formatBps(field(v, 'minBps', 
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
+
 const RISK_POINTS: readonly [string, string][] = [
   ['crossBorder', 'card and IP countries differ'],
   ['notAuthenticated', 'not authenticated'],
@@ -653,6 +654,12 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     show: (v) => `the cutoff of every ${count(whole(v, 'staff.payPeriodDays'), 'business day')}, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period`,
     standsFor: 'A monthly payroll run.',
     simplified: 'Salaries are paid from cash with no tax, pension or national insurance; a payroll cash cannot cover ends the run once you have staff.',
+  },
+  'staff.officeMilestoneHires': {
+    name: 'Growth milestone: the office move',
+    show: (v) => `offered once you have made ${count(whole(v, 'staff.officeMilestoneHires'), 'hire')}, those let go included: an office with a desk for each member of staff, where walking up to one shows their queue, rules and recent decisions`,
+    standsFor: 'Outgrowing the founder’s garage once there is a team to sit somewhere.',
+    simplified: 'The move is free and instant: no rent, lease or fit-out. With the office move switched off by build flag, the game stays in the garage.',
   },
   ...Object.fromEntries(STAFF_ROLES.map((role) => [`staff.roles.${role}`, staffRoleNote(role)])),
   'work.maxRules': {

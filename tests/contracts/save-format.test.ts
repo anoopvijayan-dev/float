@@ -24,8 +24,8 @@ describe('save format v1', () => {
   it('keeps its format name, version, limits and checksum', () => {
     expect(SAVE_FORMAT).toBe('float.founder.save');
     // Format 2 added merchant onboarding (T29); format 3 packs the body (D40); format 4 added
-    // reconciliation breaks (T30); format 5 added pre-arbitration (T31); older saves are migrated (R69).
-    expect(SAVE_VERSION).toBe(5);
+    // reconciliation breaks (T30); format 5 added pre-arbitration (T31); format 6 added the office move (T32); older saves are migrated (R69).
+    expect(SAVE_VERSION).toBe(6);
     expect(PACKED_FROM_VERSION).toBe(3);
     expect(META_VERSION).toBe(1);
     expect(MAX_SAVE_LENGTH).toBe(4 * 1024 * 1024);
@@ -42,7 +42,7 @@ describe('save format v1', () => {
     const [line, ...rest] = raw.split('\n');
     expect(rest).toHaveLength(1);
     expect(Object.keys(JSON.parse(line))).toEqual(['format', 'version', 'build', 'generation', 'day', 'checksum']);
-    expect(JSON.parse(line)).toMatchObject({ version: 5, checksum: checksum(rest[0]) });
+    expect(JSON.parse(line)).toMatchObject({ version: 6, checksum: checksum(rest[0]) });
     expect(rest[0]).toMatch(/^[A-Za-z0-9_-]+$/);
     const bytes = Uint8Array.from(atob(rest[0].replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
     expect(new TextDecoder().decode(inflateSync(bytes))).toBe(JSON.stringify(state));

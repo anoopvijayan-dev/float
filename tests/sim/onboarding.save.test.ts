@@ -30,15 +30,15 @@ const v1Body = (): Body => bodyOf(readFileSync(join(FIXTURES, 'v1-hired-with-rul
 const migrate = MIGRATIONS[0].migrate;
 
 describe('the save format onboarding writes', () => {
-  it('is written as format 5 (packed) with state version 4 since pre-arbitration, and the chain migrates formats 1, 2, 3 and 4', () => {
-    expect(SAVE_VERSION).toBe(5);
-    expect(STATE_VERSION).toBe(4);
-    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2, 3, 4]);
+  it('is written as format 6 (packed) with state version 5 since the office move, and the chain migrates formats 1, 2, 3, 4 and 5', () => {
+    expect(SAVE_VERSION).toBe(6);
+    expect(STATE_VERSION).toBe(5);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2, 3, 4, 5]);
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
     const raw = serialiseSave(createInitialState(5, PARAMS), { build: BUILD_ID, generation: 1 });
-    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 5, build: BUILD_ID });
-    expect(BUILD_ID.endsWith('.state-4')).toBe(true);
-    expect(bodyOf(raw)).toMatchObject({ stateVersion: 4, onboarding: { enabled: true } });
+    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 6, build: BUILD_ID });
+    expect(BUILD_ID.endsWith('.state-5')).toBe(true);
+    expect(bodyOf(raw)).toMatchObject({ stateVersion: 5, onboarding: { enabled: true } });
   });
 
   it('the build before it sees a newer save, leaves both slots and the meta record untouched, and plays in its own slots (R70)', () => {

@@ -41,7 +41,8 @@ export function facing(x: number, z: number, target: Point): Pose {
 
 const SCREEN_Y = 1.1;
 
-function place(id: StationId, desk: FloorBox, target: Omit<Point, 'y'>, stand: { x: number; z: number }): Placement {
+/** A station's placement: its desk, its screen at screen height, and the spot to stand at facing it. */
+export function place(id: StationId, desk: FloorBox, target: Omit<Point, 'y'>, stand: { x: number; z: number }): Placement {
   const point = { ...target, y: SCREEN_Y };
   return Object.freeze({ id, desk: Object.freeze(desk), target: Object.freeze(point), stand: Object.freeze(facing(stand.x, stand.z, point)) });
 }
@@ -68,13 +69,19 @@ export function placement(id: StationId): Placement {
   return found;
 }
 
-/** The station whose screen is within reach and nearest the centre of the view, or null. */
-export function stationInView(pose: Pose, placements: readonly Placement[], reach: number = REACH): StationId | null {
+/** Something the player can work by looking at it: a station's screen, or a member of staff. */
+export interface Target<I extends string = StationId> {
+  readonly id: I;
+  readonly target: Point;
+}
+
+/** The station (or other target) within reach and nearest the centre of the view, or null. */
+export function stationInView<I extends string = StationId>(pose: Pose, placements: readonly Target<I>[], reach: number = REACH): I | null {
   const c = Math.cos(pose.pitch);
   const fx = -Math.sin(pose.yaw) * c;
   const fy = Math.sin(pose.pitch);
   const fz = -Math.cos(pose.yaw) * c;
-  let best: StationId | null = null;
+  let best: I | null = null;
   let bestAngle = Infinity;
   for (const p of placements) {
     const dx = p.target.x - pose.x;

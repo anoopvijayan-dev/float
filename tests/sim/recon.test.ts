@@ -582,10 +582,10 @@ describe('a game with breaks saves, compacts and migrates (R69, R73, P9)', () =>
   });
 
   it('migrates a format 3 game with no reconciliation to format 4 unchanged but for its state version', () => {
-    const body = JSON.parse(JSON.stringify({ ...createInitialState(2, P), stateVersion: 2, recon: undefined, prearb: undefined }));
+    const body = JSON.parse(JSON.stringify({ ...createInitialState(2, P), stateVersion: 2, recon: undefined, prearb: undefined, office: undefined }));
     expect(Object.hasOwn(body, 'recon')).toBe(false);
-    // The chain goes on to the running format: pre-arbitration (format 5) adds nothing either.
-    expect(migrateBody(body, 3)).toEqual({ ok: true, body: { ...body, stateVersion: 4 } });
+    // The chain goes on to the running format: pre-arbitration (format 5) and the office (format 6) add nothing either.
+    expect(migrateBody(body, 3)).toEqual({ ok: true, body: { ...body, stateVersion: 5 } });
     expect(migrateBody({ ...body, recon: {} }, 3)).toEqual({ ok: false, problem: 'migration from format 3 failed: format 3 has no reconciliation' });
     expect(migrateBody({ ...body, stateVersion: 3 }, 3)).toEqual({ ok: false, problem: 'migration from format 3 failed: not a format 3 game state' });
   });
