@@ -8,6 +8,7 @@
 import type { Params } from '../params/params.ts';
 import { decisionOutlook, findMerchant } from '../sim/payments.ts';
 import { findApplication } from '../sim/onboarding.ts';
+import type { PrearbCase } from '../sim/prearb.ts';
 import { coachError, incidentTotals, isBenched, moveTargets, openIncidents, type Incident, type IncidentCost, type IncidentResponseKind } from '../sim/staff/incidents.ts';
 import { MISTAKE_NAMES } from '../sim/staff/mistakes.ts';
 import { actionText, fallbackText, ruleSentence, type RuleStation } from '../sim/staff/rules.ts';
@@ -51,12 +52,30 @@ export function mistakeText(incident: Incident, decision: StaffDecision | undefi
   }
 }
 
+/**
+ * The pre-arbitration case a chargeback cost came from (R29), when the cost is the case's: a case
+ * lost by default or accepted, on a chargeback whose first fight was won. Null for the chargeback's own.
+ */
+function caseOfCost(state: GameState, cost: IncidentCost): PrearbCase | null {
+  const result = cost.cause === 'deadlineMissed' ? 'lostByDefault' : cost.cause === 'chargebackAccepted' ? 'accepted' : null;
+  if (result === null || cost.chargebackId === null) return null;
+  const pa = state.disputes.items.find((c) => c.id === cost.chargebackId)?.prearb;
+  return pa !== undefined && pa.outcome?.result === result ? pa : null;
+}
+
 /** One cost, in words: what happened and what it cost. */
 export function costText(state: GameState, cost: IncidentCost, params: Params): string {
   const merchant = (id: string) => findMerchant(state, id).name;
   const payment = cost.paymentId === null ? undefined : state.payments.items.find((p) => p.id === cost.paymentId);
   const at = payment === undefined ? '' : ` at ${merchant(payment.merchantId)}`;
   const fromCash = cost.fromCash === null ? '' : cost.fromCash === cost.amount ? ' All of it is out of your cash so far.' : ` ${formatMoney(cost.fromCash)} of it is out of your cash; the merchant’s funds covered the rest.`;
+  const pa = caseOfCost(state, cost);
+  if (pa !== null) {
+    const what = `Pre-arbitration case ${pa.id} on ${cost.chargebackId} (${cost.paymentId}${at}), a chargeback won on the first fight,`;
+    return cost.cause === 'deadlineMissed'
+      ? `${what} was lost by default: deadline missed. ${formatMoney(cost.amount)} lost, the amount and the pre-arbitration fee.${fromCash}`
+      : `${what} was accepted though a final fight was worth more on average: ${formatMoney(cost.amount)} lost, the amount alone.${fromCash}`;
+  }
   switch (cost.cause) {
     case 'chargedBack':
       return `${cost.paymentId}${at} was charged back (${cost.chargebackId}): ${formatMoney(cost.amount)}, the amount and the chargeback fee, left your cash on ${formatGameTime(cost.day, cost.minute)}.${fromCash}`;

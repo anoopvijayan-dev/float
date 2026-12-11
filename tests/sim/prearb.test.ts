@@ -36,6 +36,7 @@ import { createInitialState, type GameState } from '../../src/sim/state.ts';
 import { lossesByReason } from '../../src/sim/story.ts';
 import { disputesBacklogText } from '../../src/ui/desk.ts';
 import { feedEntries } from '../../src/ui/feed.ts';
+import { costText } from '../../src/ui/incident.ts';
 import { lineText, paymentView } from '../../src/ui/panels/ledger.ts';
 import { disputesModel } from '../../src/ui/panels/disputes.ts';
 import { stationsBacklog } from '../../src/ui/stations.ts';
@@ -421,6 +422,8 @@ describe('disputes analysts work cases by their rules (R29, R49, R50, R51, R54)'
     const cost = incident?.costs.find((c) => c.chargebackId === 'cb-1');
     expect(cost).toMatchObject({ cause: 'chargebackAccepted', amount: 18_000, fromCash: cb(after).recovery?.fromCash });
     expect(cost?.postingIds).toEqual([caseOf(after).outcome?.postingId, ...(cb(after).recovery?.postingId == null ? [] : [cb(after).recovery?.postingId])]);
+    if (cost === undefined) throw new Error('no cost');
+    expect(costText(after, cost, P)).toMatch(/^Pre-arbitration case pa-1 on cb-1 \(pay-t1 at [^)]+\), a chargeback won on the first fight, was accepted though a final fight was worth more on average: £180\.00 lost, the amount alone\./);
   });
 
   it('the right call is to fight only when it costs less on average than accepting', () => {
@@ -462,6 +465,16 @@ describe('disputes analysts work cases by their rules (R29, R49, R50, R51, R54)'
     const incident = after.incidents.items.find((i) => i.costs.some((c) => c.cause === 'deadlineMissed'));
     expect(incident).toMatchObject({ staffId: 'staff-1', mistake: 'slip' });
     expect(incident?.costs[0]).toMatchObject({ chargebackId: 'cb-1', amount: 18_000 + P.prearb.feePence, decisionId: null });
+    // The incident names the case that was lost, and says the chargeback itself was won (R53).
+    const cost = incident?.costs[0];
+    if (cost === undefined) throw new Error('no cost');
+    const lost = `£${((18_000 + P.prearb.feePence) / 100).toFixed(2)}`;
+    const text = costText(after, cost, P);
+    expect(text).toMatch(new RegExp(`^Pre-arbitration case pa-1 on cb-1 \\(pay-t1 at [^)]+\\), a chargeback won on the first fight, was lost by default: deadline missed\\. ${lost.replace('.', '\\.')} lost, the amount and the pre-arbitration fee\\.`));
+    expect(text).not.toMatch(/^cb-1/);
+    // Without the case on the chargeback, it reads as the chargeback's own loss.
+    const plain = { ...after, disputes: { ...after.disputes, items: after.disputes.items.map((c) => ({ ...c, prearb: undefined })) } };
+    expect(costText(plain, cost, P)).toMatch(/^cb-1 on pay-t1 at .+ was lost by default: deadline missed\./);
   });
 
   it('works the nearest deadline first, a chargeback before a case on the same day', () => {
