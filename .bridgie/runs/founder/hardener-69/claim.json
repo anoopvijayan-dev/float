@@ -1,0 +1,45 @@
+{
+  "task": "T36",
+  "claims": [
+    {
+      "text": "R12 keyboard-only play on desktop: done. tests/e2e/a11y.spec.ts plays the core path from the title screen to the first-review report with Tab, Enter, Space and the panel shortcut keys only. Any real mouse event fails the run. It now also asserts the run is in the 3D view (data-scene=3d). Hardening widened tabTo: every control Tab lands on along the way, not just the target, must draw an outline at least 2 px wide with at least 3:1 contrast against the first opaque background behind it (WCAG 2.4.7 and 1.4.11). That check found a real gap: links (the notes link on the title screen, and the report and pause-menu links) kept Chromium's default 'auto 1px' ring. Fixed with a:focus-visible in src/ui/styles/glossary.css.",
+      "proof_cmd": "npx playwright test tests/e2e/a11y.spec.ts --project=desktop -g \"keyboard alone\"  (before and after the CSS fix)",
+      "proof_output": "Before the fix: 1 failed, Error: focus drawn on every Tab stop on the way to getByRole('button', { name: 'Start' }), Received: [\"a \\\"Model notes: what the game sim\\\": outline auto 1px\"]. After the fix: 1 passed (17.8s)."
+    },
+    {
+      "text": "R12 panel text at least WCAG 2.2 AA contrast, including over the 3D canvas: done. lowContrastText layers each translucent background over both a black and a white frame and requires the worse result to reach 4.5:1 (3:1 for large text). It runs on every screen of the keyboard path, and in the 3D and 2D sweeps over the title, status, full status, the 9 station panels, the pause menu and settings, in the desktop, phone and iphone-webkit projects. Probe: a seeded sweep (seed 0x7a36 = 31286) over 600 generated cases (random fg, fg alpha, 0-3 nested translucent or opaque layers, sizes around the 18.66 px / 24 px large-text line, weights 400 and 700, plus hand-picked edge cases such as #767676 vs #777777 on white) compared the checker with an independent Node-side calculation. They agree on every case more than 0.05 from the line. The sweep is kept as a test. Mutation check: forcing need=3 made the sweep fail with 50+ listed disagreements.",
+      "proof_cmd": "npx playwright test tests/e2e/a11y.spec.ts --project=desktop -g \"checkers themselves\"; then the same with `const need = 3;` mutated into lowContrastText (file restored afterwards)",
+      "proof_output": "✓ the worst-case contrast check agrees with an independent calculation on 600 generated cases (seed 31286) (265ms). With the mutation: ✘ ... \"case20 {\\\"fg\\\":[185,107,225,1],\\\"layers\\\":[],\\\"size\\\":18,\\\"weight\\\":700}: worst 3.36 needs 4.5, checker passed it\", ... (50+ cases)"
+    },
+    {
+      "text": "R12 outcomes never colour-only: done. colourOnlyMarks flags any visible element with a signal-colour fill or border (chroma >= 60) that has no text, aria-label or alt-text image. It runs on every screen in the sweeps, and the chargeback outcome is asserted in words ('accepted' in the Outcomes region). Probe: a seeded sweep (seed 31287) over 600 generated marks (random colour, background or border, words as none, text, aria-label, empty aria-label or img alt, plus the chroma 59/60 boundary) matched the independent rule exactly. Mutation check: treating everything as worded made it fail. A static check of every rule that uses --amber or #ff9b8f in src/style.css and src/ui/styles/*.css found all of them on elements with text: the warning mark has the ⚠ glyph and the figure's name (R87), notices carry text, the selected payment has its 'Selected' text, and .problem is text.",
+      "proof_cmd": "npx playwright test tests/e2e/a11y.spec.ts --project=desktop -g \"checkers themselves\"; grep -rn \"var(--amber\\|ff9b8f\" src/style.css src/ui/styles",
+      "proof_output": "✓ the colour-only check flags exactly the coloured marks with no words on 600 generated cases (seed 31286) (226ms) [title prints SEED; the generator uses SEED+1]. With the `|| true` mutation on `words`: ✘ (2 failed)."
+    },
+    {
+      "text": "axe checks in e2e: done. @axe-core/playwright 4.14.1, pinned in package.json and package-lock.json, runs the wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22a and wcag22aa tags on every checked screen and fails on any violation. This is a devDependency added by the implementer, test-only, never shipped in the page.",
+      "proof_cmd": "npx playwright test tests/e2e/a11y.spec.ts --repeat-each=3",
+      "proof_output": "27 passed, 18 skipped (phone and iphone keyboard tests are skipped as touch devices, and the checker self-tests run on desktop only), 0 failed, 0 flaky (2.1m)"
+    },
+    {
+      "text": "Whole verify sequence passes with the hardened spec and the CSS change. The build regenerated docs/play with new hashed assets because the CSS changed.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e   (logs in the run dir: mech.log, unit.log, contracts.log, e2e.log)",
+      "proof_output": "mech=0; unit: Test Files 156 passed (156), Tests 2536 passed | 3 expected fail; contracts: 1 file, 4 passed; e2e=0: 539 passed, 79 skipped (28.6m), 0 failed"
+    },
+    {
+      "text": "Not applicable: idempotency, migrations, authz, two-writers. No money or data path is touched: the change is a test, one CSS rule and rebuilt static assets, with no storage key, save field, entry point or shared state. Rollback path: revert the T36 commits; no save or setting changes.",
+      "proof_cmd": "git -C /home/user/float/.bridgie/worktrees/founder/T36 status --short",
+      "proof_output": "M src/ui/styles/glossary.css, M tests/e2e/a11y.spec.ts, M docs/play/index.html, docs/play/assets index-*.css/js replaced (build output); plus the implementer's committed package.json, package-lock.json, docs/record/index.html"
+    }
+  ],
+  "files_changed": [
+    "tests/e2e/a11y.spec.ts",
+    "src/ui/styles/glossary.css",
+    "docs/play/index.html",
+    "docs/play/assets/index-DrGPz4kB.css",
+    "docs/play/assets/index-xoOgpYRz.js",
+    "docs/play/assets/index-igL8MMMS.css",
+    "docs/play/assets/index-lkcKVy11.js"
+  ],
+  "notes": "1) The a:focus-visible rule sits in src/ui/styles/glossary.css only because T36's touches are limited to src/ui/styles/**. Its natural home is the shared focus rule at src/style.css:54, or a new src/ui/styles/focus.css imported from src/main.ts; the owner may move it. 2) Coverage gaps the sweeps don't visit (they need game states the scripted path doesn't reach): a declined or held payment, a fought chargeback won or lost, pre-arbitration, reconciliation breaks, the R87 warning mark shown live, game over, crash recovery, and the board, escalations and office staff panels. The static CSS check shows their coloured marks all carry text, and the warning mark's amber #ffcf6e on the dark bar is far above 4.5:1, but no axe or contrast run has seen them on screen. 3) The contrast checker doesn't check ::placeholder text, and it doesn't apply an ancestor's opacity to that ancestor's own background (it applies it only to the text). The game uses opacity only on disabled rules-builder buttons, which WCAG exempts. 4) The separate site pages (/notes/, /record/) are not in this spec. 5) The old docs/play asset files are deleted by the build and the new ones are untracked; commit both with the change."
+}

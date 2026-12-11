@@ -1,0 +1,5 @@
+ docs/record/index.html |   2 +-
+ package-lock.json      |  27 ++++
+ package.json           |   1 +
+ tests/e2e/a11y.spec.ts | 367 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 396 insertions(+), 1 deletion(-)

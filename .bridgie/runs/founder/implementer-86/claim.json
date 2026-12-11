@@ -1,0 +1,36 @@
+{
+  "task": "T36",
+  "claims": [
+    {
+      "text": "Keyboard-only play on desktop (R12): a desktop Chromium run plays the core path from the title screen to the first-review report and Keep playing with no mouse. Every control is reached by Tab alone and pressed with Enter, or A for approve inside the open panel. A focus ring at least 2 px wide is asserted on each control. A capture-phase listener counts mouse events with detail >= 1 and must read 0. The path covers: Start, the tutorial, approving a payment with A, running settlement, accepting a chargeback, the first hire, building and saving a rule (typing the value, changing Then with ArrowDown), Esc pause and Resume, and answering the incident from the incidents panel.",
+      "proof_cmd": "npx playwright test tests/e2e/a11y.spec.ts --project desktop -g keyboard",
+      "proof_output": "✓  1 [desktop] › tests/e2e/a11y.spec.ts:199:3 › keyboard alone on a desktop (R12) › plays the core path from the title to the first-review report with no mouse, every control reached by Tab with its focus drawn, and every screen passes axe, AA contrast and words-not-colour (21.4s)"
+    },
+    {
+      "text": "axe-core checks for WCAG 2.2 A and AA (tags wcag2a/2aa/21a/21aa/22a/22aa) are now in e2e. They run on every screen of the keyboard path: title, tutorial, queue with payments, settlement, chargeback, hiring, rules builder, pause, incident notice and panel, report. In the 3D view and in 2D desk mode, on desktop, the Pixel 7 profile and the iPhone WebKit profile, they also run on: title, waiting tutorial, slim bar and expanded full status, all nine station panels with work in them, pause and settings. There are zero violations.",
+      "proof_cmd": "npm run test:e2e   (a11y lines from the log)",
+      "proof_output": "✓ [desktop] a11y.spec.ts:321 in the 3D view … (R12) (11.5s)\n✓ [desktop] a11y.spec.ts:199 keyboard alone … (21.4s)\n✓ [desktop] a11y.spec.ts:321 in the 2D desk … (9.3s)\n✓ [phone] in the 2D desk … (8.0s)\n✓ [phone] in the 3D view … (11.5s)\n✓ [iphone-webkit] in the 3D view … (14.7s)\n✓ [iphone-webkit] in the 2D desk … (14.0s)\n(keyboard test skipped on phone/iphone: R12 asks for keyboard on desktop)"
+    },
+    {
+      "text": "Panel text meets WCAG 2.2 AA contrast even over the 3D view, which axe cannot see behind. A check composes each visible text's translucent background layers over both a black and a white canvas frame. In 3D, body and html are not counted because the canvas covers them. Each text must reach 4.5:1 (3:1 for large text). The check notices real breakage: with .credit set to #555b63 it fails (axe also reports 2.83); with the 3D station list's background set to 0.4 alpha it fails with 2.29:1 over a white frame, which axe misses; with button:focus-visible outline:none, tabTo fails on the Start button. All mutations were reverted (src/style.css is unchanged).",
+      "proof_cmd": "echo ':root[data-scene=\"3d\"] .stations { background: rgb(11 13 16 / 0.4) !important; }' >> src/style.css; npx playwright test tests/e2e/a11y.spec.ts --project desktop -g keyboard; (restore src/style.css)",
+      "proof_output": "✘ … keyboard alone on a desktop (R12) …\n+   \"settlement after a run: contrast: Event feed: 2.29:1 over a white frame (needs 4.5:1)\",\n(mutation .credit #555b63 → \"title screen: color-contrast: .credit … 2.83\" and \"contrast: A personal project by its maker… 2.84:1 over a black frame\"; mutation outline:none → \"Error: getByRole('button', { name: 'Start' }) draws its focus  Expected: not \\\"none\\\"\")"
+    },
+    {
+      "text": "No outcome is signalled by colour alone. Every visible element with a fill or border in a signal colour (chroma >= 60, beyond the grey palette's 36) must carry text or an aria-label. This is checked on every scanned screen, and the outcome of the accepted chargeback is asserted as words ('accepted') in the Outcomes region. The check catches a wordless coloured fill and a wordless coloured border.",
+      "proof_cmd": "echo '.problem:empty { display: block !important; height: 8px; border-left: 4px solid #ff9b8f; }' >> src/style.css; npx playwright test tests/e2e/a11y.spec.ts --project desktop -g keyboard; (restore)",
+      "proof_output": "✘ … keyboard alone on a desktop (R12) …\n+   \"title screen: colour only: p.problem\","
+    },
+    {
+      "text": "The whole verify set passes with the change: lint, typecheck, build, unit, contracts and the full e2e suite.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e",
+      "proof_output": "eslint . (no output)\ntsc --noEmit (no output)\nCSP ok index.html / notes/index.html / record/index.html\nTest Files 156 passed (156)  Tests 2536 passed | 3 expected fail (2539)\nTest Files 1 passed (1)  Tests 4 passed (4)\n75 skipped  537 passed (29.1m)  EXIT 0"
+    }
+  ],
+  "files_changed": [
+    "tests/e2e/a11y.spec.ts",
+    "package.json",
+    "package-lock.json"
+  ],
+  "notes": "The existing UI already met R12: axe and the worst-case contrast check found nothing to fix, so no file under src/ui/styles/** needed to change. This task adds the proof and keeps it enforced. It adds one devDependency outside the listed touches: @axe-core/playwright 4.14.1, pinned exactly, plus its lockfile entries (axe-core 4.14.1). The task asks for axe checks in e2e and there is no other way to run axe, so this changes no shared contract. The keyboard-only test runs on the desktop project only, because R12 limits keyboard play to desktop; phones are touch (R6). Running `npm run build` rewrote one line of docs/record/index.html, the generated build record. It is a build artefact and is left out of files_changed; the verifier's build regenerates it. My attempt to restore it with git checkout was denied, so it is still modified in the worktree."
+}

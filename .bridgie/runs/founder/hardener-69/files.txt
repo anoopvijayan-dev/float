@@ -1,0 +1,4 @@
+docs/record/index.html
+package-lock.json
+package.json
+tests/e2e/a11y.spec.ts
