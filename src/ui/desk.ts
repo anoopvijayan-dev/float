@@ -22,6 +22,7 @@ import { createFeedPanel } from './feed.ts';
 import { createHiringPanel } from './hiring.ts';
 import { createHud } from './hud.ts';
 import { createIncidentsPanel } from './incident.ts';
+import { sheetCloseButton, toggleButton, type Togglable, type Toggle, type ToggleHooks } from './panel-base.ts';
 import type { LayoutUnit } from './layout.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
@@ -120,66 +121,6 @@ export function disputesBacklogText(state: GameState, params: Params): string {
   if (open.length === 0) return 'Nothing waiting.';
   const first = Math.min(...open);
   return `${open.length} to answer; first deadline ${formatGameTime(first, params.clock.cutoffMinute)}.`;
-}
-
-interface Togglable {
-  readonly element: HTMLElement;
-  readonly open: boolean;
-  setOpen(open: boolean): void;
-}
-
-interface Toggle {
-  readonly button: HTMLButtonElement;
-  /** The Close at the top of the panel, drawn when the panel is a sheet (R86). */
-  readonly sheetClose: HTMLButtonElement;
-  readonly name: string;
-  readonly panel: Togglable;
-  /** Opens or closes the panel and says so on the button. */
-  set(open: boolean): void;
-}
-
-interface ToggleHooks {
-  /** The player opened the panel from its button. */
-  readonly onOpen?: () => void;
-  /** The panel opened or closed, by any route. */
-  readonly onSet?: (open: boolean) => void;
-  /** The player closed the panel with the Close at its top. */
-  readonly onSheetClose?: () => void;
-}
-
-/** A sheet's own one-tap Close, named for what it closes (R86). */
-function sheetCloseButton(doc: Document, name: string): HTMLButtonElement {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = 'sheet-close';
-  button.textContent = 'Close';
-  button.setAttribute('aria-label', `Close ${name}`);
-  return button;
-}
-
-function toggleButton(doc: Document, name: string, panel: Togglable, hooks: ToggleHooks = {}): Toggle {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.setAttribute('aria-controls', panel.element.id);
-  const set = (open: boolean) => {
-    panel.setOpen(open);
-    button.textContent = open ? 'Close' : 'Open';
-    button.setAttribute('aria-label', `${open ? 'Close' : 'Open'} ${name}`);
-    button.setAttribute('aria-expanded', String(open));
-    hooks.onSet?.(open);
-  };
-  set(false);
-  button.addEventListener('click', () => {
-    set(!panel.open);
-    if (panel.open) hooks.onOpen?.();
-  });
-  const sheetClose = sheetCloseButton(doc, name);
-  sheetClose.addEventListener('click', () => {
-    set(false);
-    hooks.onSheetClose?.();
-  });
-  panel.element.prepend(sheetClose);
-  return { button, sheetClose, name, panel, set };
 }
 
 export function createDesk(doc: Document, params: Params, actions: DeskActions): Desk {

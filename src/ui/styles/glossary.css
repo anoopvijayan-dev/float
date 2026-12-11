@@ -1,0 +1,22 @@
+/* The glossary (R60): a marked term is underlined with dots, not coloured, and its definition shows
+   in a tip beside it, over the panel. The tip lets every pointer through, so it never takes a tap
+   or a click meant for a control beneath it. */
+.term { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
+.term:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+.glossary-tip {
+  position: fixed;
+  z-index: 7;
+  max-width: min(340px, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text);
+  background: #1d2430;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.glossary-tip[hidden] { display: none; }
+.glossary-tip strong { color: var(--amber); }

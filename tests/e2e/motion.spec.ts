@@ -71,8 +71,13 @@ async function openSettings(page: Page) {
 
 async function resume(page: Page) {
   await page.getByRole('button', { name: 'Back' }).click();
+  const paused = await clock(page).textContent();
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The dialog shuts at once, but the game lets go of the pause on the dialog's close event, which
+  // comes later (on a loaded machine, after the next keys or frames the test sends). Game time and
+  // the 3D view are let go together, so the clock moving again means the view runs and takes keys.
+  await expect(clock(page)).not.toHaveText(paused ?? '', { timeout: 10_000 });
 }
 
 /**
