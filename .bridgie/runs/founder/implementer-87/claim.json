@@ -1,0 +1,27 @@
+{
+  "task": "T37",
+  "claims": [
+    {
+      "text": "Content audit in node (R74, R75, R76). The fictional name lists contain no real payments name. Across 3 seeds x 6 played days, every merchant, applicant and candidate name comes from those lists. cardLast4 is always exactly 4 digits. The save schema and save-code import refuse a card value of 3, 5 or 16 digits. The sources (src, site, scripts, index.html, the holding page) contain no cookie, beacon or tracker code. The only network call is sound.ts fetching the bundled audio. Every absolute URL is on an audited list. Text fields exist only on the audited list, and the only free-text field is the optional company name, with autofill off. No source names a real payments company or holds a digit run as long as a card number. Planted-positive tests prove the scanners do catch these things.",
+      "proof_cmd": "npx vitest run --project unit tests/content",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  24 passed (24)"
+    },
+    {
+      "text": "Privacy audit in the browser, on the production build, in the desktop, Pixel 7 and iPhone (WebKit) projects. All 8 pages pass: /off/, /off/play/, /off/notes/, /off/record/, /on/, /on/holding/, /on/notes/ and /on/record/. On each, the browser holds no cookies, nothing writes document.cookie, no beacon is sent, no response sets a cookie, and nothing is requested or loaded from another origin. The same holds when a game is started in its default view from /off/play/ and /on/. The title screen has exactly one field: the optional company name, empty, type text, autofill off. The game also starts with no name. After play and a save, only float.founder.* keys exist and there is no IndexedDB database. The typed name appears exactly once in the decoded save state (as companyName) and in no other key. In a game 5 days in, with chargebacks and a hire, every station, book and board shows cards only as •••• plus 4 digits, no card-number-length run, no real payments name, and the fictional merchant and staff names. A positive-control test, with the CSP bypassed, proves the watch catches a cookie, a beacon and a request to another origin.",
+      "proof_cmd": "npx playwright test tests/e2e/privacy.spec.ts",
+      "proof_output": "42 passed (30.6s)"
+    },
+    {
+      "text": "The required project gates pass with the new tests in place.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nTest Files  158 passed (158)\n      Tests  2560 passed | 3 expected fail (2563)\nTests  4 passed (4)"
+    },
+    {
+      "text": "Full e2e suite: one test failed in the full run, outside this task. tests/ui/glossary.game.e2e.ts hit a strict-mode locator collision: two queued payments had the same label. It passes when rerun alone with --repeat-each 3.",
+      "proof_cmd": "npx playwright test ; npx playwright test tests/ui/glossary.game.e2e.ts --project desktop --repeat-each 3",
+      "proof_output": "1 failed [desktop] tests/ui/glossary.game.e2e.ts:12:1 (strict mode violation: ... 'Payment of £3.55 at Larchmere Tea Rooms' ... resolved to 2 elements)\n79 skipped\n580 passed (28.4m)\n---\n6 passed (39.8s)"
+    }
+  ],
+  "files_changed": ["tests/content/real-names.ts", "tests/content/names.test.ts", "tests/content/source-audit.test.ts", "tests/e2e/privacy.spec.ts"],
+  "notes": "The audit found no violations, so src/sim/names.ts needed no change. No real names are used, and cards are already held and shown as last-four only. The new code is test code only. The tests pin exact allowlists: absolute URLs, field-making files, cardLast4 display sites and autocomplete='off' sites. A new URL, field or card display will therefore fail the audit until someone reviews it. Prose that promises 'no cookies' or 'no analytics' is not counted; only code is matched. The real-name denylist (tests/content/real-names.ts) matches whole words, case-sensitively. A request to another origin cannot be observed on the real pages because the CSP blocks it before it leaves, so the positive control runs in a context with the CSP bypassed. Side effect: running `npm run build` regenerated docs/record/index.html, a 1-line diff that is not part of this task. My `git checkout` to restore it was denied, so the file is left modified in the worktree and should be discarded, not committed. The glossary e2e failure (R60) is a pre-existing flaky locator in tests/ui/glossary.game.e2e.ts, which T37 does not touch."
+}

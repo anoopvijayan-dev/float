@@ -1253,10 +1253,10 @@
         "tests/e2e/privacy.spec.ts",
         "tests/content/**"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T37",
       "evidence": null,
       "escalation": null
     },
