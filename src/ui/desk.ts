@@ -80,6 +80,8 @@ export interface DeskActions {
   readonly onPause?: () => void;
   /** The viewport's layout, which decides how the status shows (R84). */
   readonly layout?: LayoutUnit;
+  /** The sound control, at the head of the full status; absent when the build has no sound (R14, R81). */
+  readonly soundControl?: HTMLElement;
 }
 
 type StationId = (typeof STATIONS)[number]['id'];
@@ -184,7 +186,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   const element = doc.createElement('section');
   element.className = 'desk';
   element.setAttribute('aria-label', 'Desk');
-  const hud = createHud(doc, params, { onPause: actions.onPause, layout: actions.layout });
+  const hud = createHud(doc, params, { onPause: actions.onPause, layout: actions.layout, soundControl: actions.soundControl });
   const heading = doc.createElement('h2');
   heading.textContent = 'Stations';
   const list = doc.createElement('ul');

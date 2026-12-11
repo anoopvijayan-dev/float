@@ -1,6 +1,7 @@
 import './style.css';
 import './ui/styles/touch.css';
 import './ui/styles/compact.css';
+import './ui/styles/sound.css';
 import { createAutosave } from './app/autosave.ts';
 import { browserOf, errorText, markResume, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
@@ -8,6 +9,7 @@ import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop
 import { displayMode, type Fallback } from './app/mode.ts';
 import { PauseController } from './app/pause.ts';
 import { createRunEnd } from './app/rewind.ts';
+import { SILENT_BACKEND, createSound, createWebAudioBackend } from './app/sound.ts';
 import {
   SETTINGS_KEY,
   changeSetting,
@@ -47,6 +49,7 @@ import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
+import { createSoundControl } from './ui/sound-control.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
@@ -126,6 +129,18 @@ async function boot(app: HTMLElement): Promise<void> {
   };
   applySettings();
   motionQuery.addEventListener('change', applySettings);
+  // Sound starts muted; one tap on a sound control turns it on, and the choice is kept on this
+  // device (R14). The build's sound flag can leave it out altogether (R81).
+  const sound = createSound({
+    enabled: flags.sound,
+    on: settings.sound,
+    backend: () => createWebAudioBackend(window) ?? SILENT_BACKEND,
+    remember: (on) => {
+      settings = changeSetting(storage, storedIsCurrent, settings, 'sound', on);
+      storedIsCurrent = saveSettings(storage, settings);
+    },
+  });
+  const soundControl = () => (sound.enabled ? createSoundControl(document, sound).element : undefined);
 
   // The seed comes from the browser here, in the shell; the core only ever uses the seeded generator.
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -191,6 +206,7 @@ async function boot(app: HTMLElement): Promise<void> {
     },
     onHiringScreen: (open) => onHiringScreen(open),
     onRulesBuilder: (open) => onRulesBuilder(open),
+    soundControl: soundControl(),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
   const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration, officeMove: flags.officeMove });
@@ -229,6 +245,7 @@ async function boot(app: HTMLElement): Promise<void> {
     view?.setSpace(spaceOf(state));
     view?.setStaff(seatsOf(state));
     view?.setBoard(boardOf(state));
+    sound.play(events);
   });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
@@ -264,6 +281,9 @@ async function boot(app: HTMLElement): Promise<void> {
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
   pause.watchWorld(() => syncView());
+  // The room tone plays while the world is live: in play, with no menu open and the page showing.
+  const followSound = () => sound.setLive(playing && !crashed && pause.worldLive);
+  pause.watchWorld(followSound);
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
   // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
   document.addEventListener('visibilitychange', () => {
@@ -401,6 +421,7 @@ async function boot(app: HTMLElement): Promise<void> {
     if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
     settings = parseSettings(event.newValue);
     applySettings();
+    sound.follow(settings.sound);
     syncView();
   });
 
@@ -464,6 +485,7 @@ async function boot(app: HTMLElement): Promise<void> {
   stopPlay = () => {
     loop.stop();
     playing = false;
+    followSound();
     document.documentElement.dataset.scene = 'none';
     // The 3D view stops drawing and taking input for good, and leaves the page.
     const stopped = view;
@@ -518,6 +540,7 @@ async function boot(app: HTMLElement): Promise<void> {
     playing = true;
     claimSave();
     syncView();
+    followSound();
     // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
     // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
     if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
@@ -544,6 +567,14 @@ async function boot(app: HTMLElement): Promise<void> {
     onContinue: () => continueGame(),
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+  // The sound control on the title screen too, so the choice is one tap before play starts (R14).
+  const titleSound = soundControl();
+  if (titleSound !== undefined) {
+    const row = document.createElement('p');
+    row.className = 'sound-row';
+    row.append(titleSound);
+    title.element.append(row);
+  }
   if (found.kind === 'newer') title.element.append(createNewerSave(document));
   if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
   // Carry on here a game copied as a save code in another browser (R66).
