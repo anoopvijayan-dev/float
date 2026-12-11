@@ -1,0 +1,36 @@
+{
+  "task": "T30",
+  "criteria": [
+    {
+      "id": "R34",
+      "tier": "adversarial",
+      "check": "When settlement runs, findBreaks compares each capture with the network's report (src/sim/settlement.ts:328-330 -> src/sim/recon.ts:126-171), with one seeded draw per capture against the duplicate/missing/mismatch bps from params.recon (src/params/params.ts recon block; notes page rows match, P12 test updated). The breaks are shown in the settlement panel with what each holds and a Resolve button (src/ui/panels/settlement.ts), in the station backlog (src/ui/stations.ts) and in the feed and ledger trail (src/ui/feed.ts, src/sim/explain.ts). The payout is held while a break is open: payDuePayouts checks payoutHeld, marks line.held, adds no posting and docks satisfaction (src/sim/settlement.ts:368-412); it pays at the first open after resolution. Resolution: the resolveBreak command (src/sim/core.ts:164-169) checks its payload, and the analyst resolves breaks, or runs over them on a slip (src/sim/staff/stations/settlement.ts:59-72). The flag is on by default (src/params/flags.ts DEFAULT_FLAGS) and passed to new and continued games (src/main.ts:135,187,470,519; src/app/rewind.ts). Save schema, migration 3->4 and compaction (keeps open/paidOver breaks and batches with held lines via withheld()) were checked. Runner results: unit 139 files passed; e2e log shows tests/sim/recon.e2e.ts:32 passing on desktop, phone and iphone-webkit.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-55/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 383,
+      "criterion": "R34",
+      "claim": "A payout held by a break is marked released (held.releasedDay set) while its break is still open, whenever chargeback recoveries have brought the line's owed amount to 0. The amount>0 guard on the hold branch lets the line drop into the release path. The panel, feed and ledger trail then show the hold as released although payoutHeld() is still true. This is display only: no money moves wrongly.",
+      "repro": "Settle day 1 with ALL_DUPLICATE breaks and leave them open. At the day-2 open the line is held. Have a chargeback recovered from that merchant's unsettled funds via takeFromUnsettled until line.recovered === line.payout. At the day-3 open, lineOf(state,'batch-1',m).held.releasedDay === 3 while openBreaks(state) still holds the break for that merchant and batch."
+    },
+    {
+      "severity": "minor",
+      "file": "src/sim/settlement.ts",
+      "line": 377,
+      "criterion": "R34",
+      "claim": "The hold branch in payDuePayouts checks only merchant.status !== 'failed'. A merchant that has left (R43) with an open break keeps having its payout held and loses heldPayoutPenalty satisfaction at every open, which raises merchantSatisfactionChanged and payoutHeld feed events about a merchant that is already gone.",
+      "repro": "Settle with ALL_DUPLICATE and do not resolve the breaks. Set one merchant's status to 'left'. Each tick to the next open emits payoutHeld and merchantSatisfactionChanged(cause 'heldPayout') for that merchant."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
