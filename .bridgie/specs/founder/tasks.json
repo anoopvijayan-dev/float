@@ -1096,12 +1096,19 @@
         "src/save/schema/**",
         "tests/e2e/office.spec.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T32",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-58/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T07:28:10.428Z"
+      }
     },
     {
       "id": "T33",

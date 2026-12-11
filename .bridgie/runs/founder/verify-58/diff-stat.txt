@@ -1,0 +1,55 @@
+ docs/notes/index.html                             |   3 +-
+ docs/play/assets/index-BLcs8LUn.css               | Bin 22369 -> 0 bytes
+ docs/play/assets/index-BQ0peJFj.js                | Bin 0 -> 899377 bytes
+ docs/play/assets/index-DNf_Zwzd.js                | Bin 885804 -> 0 bytes
+ docs/play/assets/index-MZjaDW6r.css               | Bin 0 -> 22466 bytes
+ docs/play/index.html                              |   4 +-
+ docs/record/index.html                            |   2 +-
+ scripts/build-notes.ts                            |   7 +
+ src/app/rewind.ts                                 |   9 +-
+ src/main.ts                                       |  24 +-
+ src/params/params.ts                              |   6 +-
+ src/save/migrate.ts                               |  20 +-
+ src/save/schema/state.ts                          |   4 +
+ src/save/serialise.ts                             |   2 +-
+ src/sim/core.ts                                   |  21 +-
+ src/sim/staff/hiring.ts                           |   1 +
+ src/sim/staff/milestone.ts                        | 112 +++++++
+ src/sim/state.ts                                  |  11 +-
+ src/style.css                                     |  10 +-
+ src/ui/desk.ts                                    |  38 ++-
+ src/ui/incident.ts                                |   2 +-
+ src/ui/office.ts                                  | 117 +++++++
+ src/ui/overlay.ts                                 |  16 +-
+ src/ui/panels/board.ts                            |   5 +-
+ src/ui/panels/staff-detail.ts                     | 206 ++++++++++++
+ src/view3d/board.ts                               |  19 +-
+ src/view3d/garage.ts                              |  11 +-
+ src/view3d/office.ts                              | 175 ++++++++++
+ src/view3d/scene.ts                               | 187 +++++++++--
+ src/view3d/staff.ts                               |  17 +-
+ src/view3d/stations.ts                            |  15 +-
+ tests/contracts/save-format.test.ts               |   6 +-
+ tests/e2e/office.spec.ts                          | 210 ++++++++++++
+ tests/save/code.schema.test.ts                    |   4 +-
+ tests/save/core.serialise.test.ts                 |   2 +-
+ tests/save/fixtures/expected.json                 | 384 ++++++++++++++++++++++
+ tests/save/fixtures/make-fixtures.ts              |  30 +-
+ tests/save/fixtures/v6-diligent-first-review.save |   2 +
+ tests/save/fixtures/v6-hired-with-rules.save      |   2 +
+ tests/save/fixtures/v6-in-the-office.save         |   2 +
+ tests/save/fixtures/v6-new-game.save              |   2 +
+ tests/save/migrate.sweep.test.ts                  |  15 +-
+ tests/save/migrate.test.ts                        |  69 ++--
+ tests/sim/core.test.ts                            |   4 +-
+ tests/sim/office.sweep.test.ts                    | 223 +++++++++++++
+ tests/sim/office.test.ts                          | 290 ++++++++++++++++
+ tests/sim/onboarding.save.test.ts                 |  14 +-
+ tests/sim/params.test.ts                          |   2 +-
+ tests/sim/recon.test.ts                           |   6 +-
+ tests/sim/rules.test.ts                           |   2 +-
+ tests/site/notes.test.ts                          |   4 +-
+ tests/ui/office.test.ts                           |  37 +++
+ tests/ui/staff-detail.test.ts                     | 146 ++++++++
+ tests/view3d/office.test.ts                       | 144 ++++++++
+ 54 files changed, 2505 insertions(+), 139 deletions(-)

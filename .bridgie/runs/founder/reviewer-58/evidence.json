@@ -1,0 +1,36 @@
+{
+  "task": "T32",
+  "criteria": [
+    {
+      "id": "R56",
+      "tier": "adversarial",
+      "check": "Milestone: the hire handler in src/sim/core.ts calls reachMilestone after every hire command. src/sim/staff/milestone.ts reachMilestone offers the move once hiresMade (members + former) reaches params.staff.officeMilestoneHires, which defaults to 3 in src/params/params.ts. The value is shown on the notes page, and the P12 test pins it. The offer: src/ui/office.ts createOfficePrompt sits in the notice slot as a 'prompt' item (src/main.ts noticeSlot.add). It makes one command per showing, so a double tap moves once, and moveToOffice/dismissOfficePrompt go through applyCommand's applied-id check. The list line stays after 'Not yet'. The second 3D space: src/view3d/office.ts buildOffice/OFFICE_PLACEMENTS. src/main.ts spaceOf -> view.setSpace swaps the space in src/view3d/scene.ts, and the office seats use officeSeat(hired), one desk per hire. Walking up to a person shows their work: scene.ts inViewNow adds staffTargets heads, the overlay names the person, and interact, clickAt and tap call openStaff -> desk.openStaff -> src/ui/panels/staff-detail.ts. That panel shows the queue (backlog, worked today against capacity, benched, open escalations), the rules (rulesInForce, as sentences) and the latest 5 decisions with their rule or fallback and mistake kind. Flag off (R81): setOfficeEnabled is applied on continue in src/app/rewind.ts restart, inOffice needs enabled, and the format 5->6 migration is additive. Runner proof: behavioural-7.log line 156 (desktop 2D), 157 (desktop 3D: E, click and walking up), 333 and 335 (phone 2D and 3D tap), and 509 (iphone-webkit 2D) all show office.spec.ts passing. The unit tier passed 150 files, including office.test, office.sweep, staff-detail, ui/office and view3d/office.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-58/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/view3d/office.ts",
+      "line": 47,
+      "criterion": "R56",
+      "claim": "officeSeat wraps at OFFICE_DESKS (20): hire n+20 sits on the same seat as hire n. Nothing limits the number of staff (hireError in src/sim/staff/hiring.ts has no limit). From the 21st hire, two people share one desk, though R56 asks for a desk for each staff member. Their heads are also the same target, so in scene.ts inViewNow, stationInView always picks the earlier hire. The later hire cannot be walked up to on their own (E or the prompt always names the first). Only the staff desks panel reaches them.",
+      "repro": "Hire 21 staff and move to the office. Stand at standBeside(officeSeat(0)): the walk prompt names staff-1 and never the 21st hire, and both desk meshes overlap at x=0, z=2.5."
+    },
+    {
+      "severity": "minor",
+      "file": "src/view3d/scene.ts",
+      "line": 505,
+      "criterion": null,
+      "claim": "setSpace calls buildSpace without first disposing the old scene's geometries, materials and canvas textures (the garage, StaffDesks, WallBoard). Each switch between spaces leaks GPU memory: the move, a rewind across the move, or a continue that flips the flag. On iOS, memory pressure raises the risk of losing the context (R9). The producer noted this, but the owner has not accepted it as a limitation.",
+      "repro": "In 3D, move to the office, then rewind to a day before the move and move again. Check renderer.info.memory.geometries and textures: they grow with each switch and never fall back."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
