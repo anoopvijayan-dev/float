@@ -1,0 +1,57 @@
+{
+  "task": "T31",
+  "claims": [
+    {
+      "text": "The full e2e suite passes on every project, including sheets.e2e.ts:166 (the Stations total) on iphone-webkit.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "✓  519 [iphone-webkit] › tests/ui/sheets.e2e.ts:166:1 › the Stations control shows the total of the backlogs the list shows (R86) (9.6s)\n  62 skipped\n  457 passed (26.4m)\nexit=0 (full log: .bridgie/runs/founder/implementer-78/e2e.log)"
+    },
+    {
+      "text": "The Stations-total test no longer depends on the seed. Run 12 times on iphone-webkit, it passed every time.",
+      "proof_cmd": "npx playwright test tests/ui/sheets.e2e.ts -g \"shows the total of the backlogs\" --project=iphone-webkit --repeat-each=12 --workers=4",
+      "proof_output": "12 passed (30.3s)"
+    },
+    {
+      "text": "An incident from a pre-arbitration case now names the case (pa-N) and says the chargeback was won. Lost by default: 'Pre-arbitration case pa-1 on cb-1 (pay-t1 at …), a chargeback won on the first fight, was lost by default: deadline missed. £230.00 lost, the amount and the pre-arbitration fee.' Accepted: '… was accepted though a final fight was worth more on average: £180.00 lost, the amount alone.' A chargeback's own loss keeps the old wording.",
+      "proof_cmd": "npx vitest run tests/sim/prearb.test.ts tests/sim/incidents.feed.test.ts",
+      "proof_output": "Test Files  2 passed (2)\n      Tests  44 passed (44)"
+    },
+    {
+      "text": "R73 holds with pre-arbitration on. The test plays 180 days with onboarding, reconciliation breaks and pre-arbitration all on, and a player who fights every chargeback and accepts, fights or ignores cases. The stored save is about 18% of 512 KB, against a three-quarters bound.",
+      "proof_cmd": "npx vitest run tests/sim/prearb.size.test.ts --silent=false --reporter=verbose",
+      "proof_output": "R73 prearb seed 1 contest 2500bps: 93766 bytes (17.9%), 29 cases, 193 chargebacks, 22 kept\nR73 prearb seed 2 contest 2500bps: 92058 bytes (17.6%), 21 cases, 190 chargebacks, 16 kept\nR73 prearb seed 3 contest 10000bps: 90226 bytes (17.2%), 53 cases, 112 chargebacks, 16 kept\n3 passed"
+    },
+    {
+      "text": "Lint, typecheck, build, unit and contracts all pass.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit (no errors)\nCSP ok  notes/index.html\nCSP ok  record/index.html\nunit: Test Files  144 passed (144); Tests  2147 passed | 3 expected fail (2150)\ncontracts: Test Files  1 passed (1); Tests  4 passed (4)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/incident.ts",
+    "tests/sim/prearb.test.ts",
+    "tests/sim/prearb.size.test.ts",
+    "tests/ui/sheets.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DNf_Zwzd.js",
+    "docs/play/assets/index-B0J7wzxX.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "tests/ui/sheets.e2e.ts:186 — the Stations-total test depends on the seed: after the day-1 settlement it expected 'Stations 0 waiting' but got 1 when the run found a reconciliation break.",
+      "disposition": "reproduced",
+      "evidence": "Confirmed by reading the code: stationsBacklog counts openBreaks in the settlement backlog, but the test added only the authorisation backlog after the run. Fix: a breaksOpen(page) helper reads ' N reconciliation break(s) open.' from the Settlement line, and the test now expects `Stations ${after + breaks} waiting`. It passed 12 times in a row on iphone-webkit, and the full e2e suite passed (457 passed, exit 0). This changes only the test, which is outside the task's listed touches; the code was right and the test was wrong."
+    },
+    {
+      "finding": "src/sim/staff/incidents.ts:332 — an incident from a pre-arbitration case is worded as though the chargeback itself was lost ('cb-1 on pay-t1 was lost by default'). It should name pa-N and say the chargeback was won.",
+      "disposition": "reproduced",
+      "evidence": "A new assertion in prearb.test.ts first failed with 'cb-1 on pay-t1 at Saffronet Gadget Depot was lost by default: deadline missed. £230.00 lost…'. Fix in src/ui/incident.ts: caseOfCost finds the chargeback's pre-arbitration case when the cost's cause matches the case's outcome (deadlineMissed with lostByDefault, chargebackAccepted with accepted). costText then names the case and says the chargeback was won on the first fight. Tests: 'an overloaded analyst who never reaches a case…' (lost by default, £230.00, plus a control test with the case removed that keeps the old wording) and 'accepting a case a final fight was worth…' (accepted, £180.00) now pass. No save field was added, because the wording is worked out from the case already stored on the chargeback."
+    },
+    {
+      "finding": "tests/save/compact.play.ts — the R73 180-day size check had not been run with pre-arbitration on, the shipped default.",
+      "disposition": "reproduced",
+      "evidence": "The gap was real: the existing R73 tests accept every chargeback, so no case ever opened. The new tests/sim/prearb.size.test.ts plays 180 days with onboarding, breaks and pre-arbitration all on, at the shipped 25% contest rate on 2 seeds and at 100% on 1 seed. The player fights every chargeback it has evidence for. It measures the exact string the saver writes: 90–94 KB, about 17–18% of 512 KB, against a 75% bound. Balances survive the save and load. The budget holds."
+    }
+  ],
+  "notes": "The tests/ui/sheets.e2e.ts change is a test-only fix outside the task's touch list. It was needed for the e2e gate. The test was wrong (it ignored the reconciliation breaks that the T30 flag shows); the product code was right. docs/play/ was rebuilt by `npm run build`. The full e2e run takes about 26 minutes in this container."
+}
