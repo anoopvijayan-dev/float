@@ -1,0 +1,90 @@
+{
+  "task": "T33",
+  "claims": [
+    {
+      "text": "failure-modes/external call: each audio call fails safely. A refused AudioContext was a real gap: it crashed the page from the Sound tap, and later setLive calls threw again. Fixed in src/app/sound.ts (try/catch, so the game plays on silently); a failed fetch, a 404, bad decode data and a refused resume each leave that sound out with no unhandled rejection.",
+      "proof_cmd": "npx vitest run tests/app/sound.test.ts; npx playwright test tests/e2e/sound.spec.ts -g refuses (with HEAD~1's sound.ts swapped in, then with the fix)",
+      "proof_output": "Before the fix: 2 failed, 'expected [Function] to not throw an error but NotSupportedError: too many contexts was thrown'; e2e desktop 1 failed (title Sound control not found: crash screen). After: Tests 22 passed (22); e2e refused-context passed on desktop, phone and iphone-webkit."
+    },
+    {
+      "text": "failure-modes/idempotency: the audio is set up once however often it is toggled; the backend only hears of real changes; cues play only while on and live; every choice is remembered and a follow from another tab is not remembered again. Probed with a seeded sweep against a reference model; it found nothing, and it was checked against a mutant.",
+      "proof_cmd": "npx vitest run tests/app/sound.test.ts -t seeded (seed 0x5eed33, 2000 runs of 1-40 random steps); mutation: drop the live check in play()",
+      "proof_output": "seeded sweep passed; with the mutant: 'run 3: ... play(settlementRan,chargebackArrived,runEnded,commandApplied): expected [cue:till, cue:alert] to deeply equal []' (caught), then restored"
+    },
+    {
+      "text": "failure-modes/shared state (two writers): two tabs share the settings record. Ran for real with two pages in one browser context; tapping at the same moment never left the two controls and the stored record disagreeing (not reproduced: simultaneous toggles from a shared state pick the same value). Kept as an e2e test.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts -g 'two tabs' (probe: 40 rounds; kept test: 20 rounds)",
+      "proof_output": "probe 'diverged 0 of 40 chromium'; kept test passed [desktop] (6.0s)"
+    },
+    {
+      "text": "failure-modes/retries and dead letter: not applicable. There is no queue or retry; each file is fetched once, and on failure that sound is left out for the session.",
+      "proof_cmd": "read src/app/sound.ts createWebAudioBackend load()",
+      "proof_output": "load() returns on !res.ok or catch; covered by the 'plays on past ...' unit tests (4 passed)"
+    },
+    {
+      "text": "failure-modes/partial failure: a refused context, a failed file or a storage that refuses leave the game playing and the choice in memory; the next page load starts clean from the settings record.",
+      "proof_cmd": "npx vitest run tests/app/sound.test.ts -t 'refused context leaves the model working'",
+      "proof_output": "passed: sound.on true, remembered [true], no throw from choose/play/setLive"
+    },
+    {
+      "text": "data/migration and PII: no migration. The settings record's sound field (boolean, validated) predates this change, so a revert leaves every stored record valid. No PII.",
+      "proof_cmd": "git show HEAD~1:src/app/settings-store.ts | grep -n sound",
+      "proof_output": "28: readonly sound: boolean; 39: sound: false, 47: sound: (v): v is boolean => typeof v === 'boolean'"
+    },
+    {
+      "text": "security: the new entry points are the Sound button and the storage event. The page has no server or authz (design: Security notes), and the storage value goes through parseSettings validation. Audio is same-origin only under the existing CSP (connect-src 'self'). There are no secrets and no new dependencies; the audio was generated with ffmpeg and is documented in public/audio/README.md.",
+      "proof_cmd": "npx playwright test tests/build/site.e2e.ts; git diff HEAD~2 --stat -- package.json package-lock.json; sound.spec self-hosted test",
+      "proof_output": "site.e2e 24 passed (CSP, cookies, third-party audit); package files unchanged; audio requests all /off/play/assets/*.wav from the site origin, 200, audio/wav"
+    },
+    {
+      "text": "performance/payload bounded: muted, no audio is fetched. Sound on adds 128 KB gzip, so the worst case is about 376 KB against R3's 1 MB compressed budget.",
+      "proof_cmd": "python3 gzip sizes of docs/play/assets; sound.spec 'starts muted ... fetches no audio'",
+      "proof_output": "js 242974 + css 4832 + html 525 + svg 205 = 248536 B gz; wav gz 100322+16116+10958; the muted test passed on 3 projects with audio requests []"
+    },
+    {
+      "text": "performance/N+1 and indexes: not applicable. There is no database or list endpoint. Hot path: sound.play runs per store update; it is O(events) and returns at once while muted.",
+      "proof_cmd": "read src/app/sound.ts play()",
+      "proof_output": "if (!on || !live || backend === null) return; before cuesFor"
+    },
+    {
+      "text": "observability: there is no log or metric in the page by design (D28: no telemetry). The behaviour is proven by e2e instrumentation of AudioContext from outside the page (R78). The alert is the synthetic check (R82, T39) plus the network audit failing on any third-party audio.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "485 passed, 73 skipped (28.1m), 0 failed"
+    },
+    {
+      "text": "operability/flag and rollback: there is a sound flag (R81). The flag-off build was built and run in the test env: no control, no audio, and the stored choice kept. Rollback is a revert of the T33 commits, with no data repair because the settings field predates T33.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts -g 'sound switched off'",
+      "proof_output": "passed [desktop] (2.5s)"
+    },
+    {
+      "text": "docs: public/audio/README.md records each file's origin and command. The design already lists the sound flag and settings. The repo has no changelog; the record page is generated at verify.",
+      "proof_cmd": "ls CHANGELOG* ; cat public/audio/README.md",
+      "proof_output": "no CHANGELOG in repo; README present with ffmpeg commands"
+    },
+    {
+      "text": "gates on the hardened commit: lint, typecheck, unit, contracts, build and the full e2e suite pass; docs/play was rebuilt and committed.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit; npm run test:contracts; npm run build; npm run test:e2e",
+      "proof_output": "lint/typecheck clean; unit 151 files, 2227 passed | 3 expected fail; contracts 4 passed; build CSP ok on all 4 pages; e2e 485 passed, 73 skipped"
+    }
+  ],
+  "files_changed": [
+    "src/app/sound.ts",
+    "tests/app/sound.test.ts",
+    "tests/e2e/sound.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-Dbbtfgyl.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "Two tabs toggling sound at the same moment could leave the controls and the stored record disagreeing (the storage handler uses event.newValue)",
+      "disposition": "not_reproduced",
+      "evidence": "40 probe rounds plus 20 kept-test rounds of scheduled simultaneous taps in two pages of one context: 0 divergences. Toggles from a shared state always choose the same value."
+    },
+    {
+      "finding": "A browser refusing AudioContext crashes the game from the Sound tap",
+      "disposition": "reproduced",
+      "evidence": "Unit: NotSupportedError thrown from choose(); e2e with HEAD~1 code: crash screen, title Sound control gone. Fixed in 1a971d2; tests now pass on 3 projects."
+    }
+  ],
+  "notes": "Gaps for the owner: (1) R3 load budgets (1 MB compressed, 3 s/8 s) have no automated test in the repo; measured by hand here at about 376 KB worst case with sound on. Needs T39's synthetic check or a build budget test. (2) No in-page signal that sound works, by design (D28). (3) Real-iPhone audibility, including the silent switch, is for the owner's phone check; WebKit tests prove the context starts and stops, not that the speaker plays. The first full e2e attempt was stopped at the 10-minute background limit with no failures; a complete rerun passed (485 passed, 73 skipped)."
+}

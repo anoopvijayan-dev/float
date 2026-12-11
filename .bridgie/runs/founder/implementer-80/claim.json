@@ -1,0 +1,79 @@
+{
+  "task": "T33",
+  "claims": [
+    {
+      "text": "The sound model (src/app/sound.ts) starts muted and sets up no audio while muted. One choice turns the sound on, remembers it and makes it audible at once while the world is live. A second choice mutes it. Cues play only while the sound is on and the world is live, once per kind per batch (chargeback, missed deadline, incident or run end give the alert; settlement gives the till). A choice from another tab is followed without being stored again. With the sound flag off it is never on, never stored and never set up.",
+      "proof_cmd": "npx vitest run --project unit tests/app/sound.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  15 passed (15)"
+    },
+    {
+      "text": "In a real browser on desktop, Pixel 7 and real WebKit (iPhone with the LinkedIn UA): a new game starts muted, with a Sound control (aria-pressed=false, shown as 'Off') on the title screen and at the head of the status. After 1.5 s of play there is no AudioContext, no audio request and no stored settings record.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] › a new game starts muted, with a Sound control on the title screen and in the status, and fetches no audio (R14, R3)"
+    },
+    {
+      "text": "One tap or click on the title screen's Sound control turns the sound on and stores sound:true in the settings record. Once play starts, the AudioContext is running and the 4 s room tone loop has started once. Exactly three audio files are fetched (ambient, alert, till), each from the site's own origin under /off/play/assets/ with a content-hashed name, returning 200 with audio/wav.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] › one tap on the title screen turns the sound on and keeps the choice; the room tone plays once play starts, from this origin (R14, R74)"
+    },
+    {
+      "text": "In play, one tap on the status's Sound control turns the sound on, and a second turns it off (the context is suspended). Each choice is stored, and the rest of the settings record is left as it was.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] › in play, one tap on the status Sound control turns it on and a second turns it off, each kept on this device (R14)"
+    },
+    {
+      "text": "The choice is remembered on this device. If it was on, after a reload the title control shows on and Continue plays the room tone again. If it was off, after a reload nothing is set up or fetched.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] › the choice is remembered on this device: on after a reload plays again on Continue, and off after a reload stays silent and fetches nothing (R14)"
+    },
+    {
+      "text": "The pause menu and a hidden page suspend the audio, and play resumes it. The room tone loop is never started twice.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [desktop|phone|iphone-webkit] › the pause menu and a hidden page silence the sound, and play brings it back (R14, R16)"
+    },
+    {
+      "text": "With the sound on, running settlement plays the 0.6 s till cue exactly once. Muted, the same path creates no AudioContext and plays nothing.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts --project desktop",
+      "proof_output": "✓ [desktop] › running settlement plays the till cue once, with the sound on; muted, the same plays nothing (R14) (17.8s)"
+    },
+    {
+      "text": "A build with FLOAT_FLAG_SOUND=off has no Sound control on the title screen or in the status, and makes no AudioContext or audio request even when the stored settings say sound:true. That stored choice is left untouched and the game plays on (R81).",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts --project desktop",
+      "proof_output": "✓ [desktop] › a build with sound switched off (R81: FLOAT_FLAG_SOUND=off) › has no sound control and makes no sound, even with sound on in the stored settings, and plays on (R81)"
+    },
+    {
+      "text": "In the compact layout the Sound control sits inside the full status. It is hidden while the status is folded and is not in the slim bar. When the status is expanded it is a target of at least 44 × 44 px below the bar.",
+      "proof_cmd": "npx playwright test tests/e2e/sound.spec.ts",
+      "proof_output": "✓ [phone|iphone-webkit] › in the compact layout the Sound control stays inside the full status: nothing is added to the slim bar or over the view while it is folded (R84, R85)"
+    },
+    {
+      "text": "The whole end-to-end suite passes on all three profiles: the P16 sweeps, the slim bar sweep, touch targets, load budgets and the network and CSP audits.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "71 skipped\n  481 passed (29.1m)\nEXIT 0"
+    },
+    {
+      "text": "Lint, typecheck, unit, contracts and build all pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build",
+      "proof_output": "eslint .: no problems; tsc: no errors; unit: Test Files 151 passed (151), Tests 2220 passed | 3 expected fail (2223); contracts: Tests 4 passed (4); build: launch off: game at play/, CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    }
+  ],
+  "files_changed": [
+    "src/app/sound.ts",
+    "src/ui/sound-control.ts",
+    "src/ui/styles/sound.css",
+    "src/ui/hud.ts",
+    "src/ui/desk.ts",
+    "src/main.ts",
+    "public/audio/ambient.wav",
+    "public/audio/alert.wav",
+    "public/audio/till.wav",
+    "public/audio/README.md",
+    "tests/app/sound.test.ts",
+    "tests/e2e/sound.spec.ts",
+    "tests/build/static-server.ts",
+    "docs/play/index.html",
+    "docs/play/assets/ (rebuilt: new index js/css, plus alert/ambient/till wav)",
+    "docs/record/index.html"
+  ],
+  "notes": "Placement. The slim bar has no room for the Sound control in the compact layout. I measured it at 360 px with the longest values R84 names: the second line (cutoff plus the 'Chargeback ratio' warning) already uses 54 to 344 of 352 px, so a third 44 px control beside Pause would clip it or overlap it. Putting it in the bottom strip would break R85. So the control appears in two places. (1) On the title screen, so one tap sets the choice before every start or continue, in every layout. (2) At the head of the full status, so it is always in view and one click away in the full layout. In the compact layout during play it is behind the bar tap, which makes it two taps there. If the owner wants one tap during compact play too, the design's slim bar needs a decision: shorter warning labels, dropping the visible 'Cutoff ' prefix, or a taller bar than 56 px. Each of those changes R84/R87.\n\nFiles outside the task's touches list: src/main.ts (wiring), src/ui/desk.ts (passes the control to createHud, one option), src/ui/styles/sound.css (styles), tests/app/sound.test.ts (unit tests) and tests/build/static-server.ts (adds '.wav': 'audio/wav' as GitHub Pages serves it).\n\nAudio. The three WAVs are self-made with ffmpeg signal generators; the commands are in public/audio/README.md. They are about 175 KB in total. Vite imports them with ?url, so they ship as content-hashed assets on the site's own origin. They are fetched only once the sound is first turned on, so they don't count toward R3's budget for a muted start. Playback uses Web Audio. Muting, pausing or hiding the page suspends the context. If a browser will not start it without a gesture (a remembered choice on a fresh page), it resumes on the next tap or key.\n\nNo test hooks in production. The e2e spec watches AudioContext and AudioBufferSourceNode.start through a Playwright init script. A sound-off build still emits the WAVs into assets but never fetches them.\n\ndocs/play and docs/record were regenerated by npm run build, as in earlier tasks."
+}

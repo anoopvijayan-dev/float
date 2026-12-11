@@ -1127,10 +1127,10 @@
         "public/audio/**",
         "tests/e2e/sound.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T33",
       "evidence": null,
       "escalation": null
     },
