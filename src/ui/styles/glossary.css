@@ -3,6 +3,10 @@
    or a click meant for a control beneath it. */
 .term { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
 .term:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+/* Links are inline text controls too (the notes link on the title, the report's and the pause menu's
+   links): without this they keep the browser's 1 px ring, too thin to find by keyboard alone (R12,
+   WCAG 2.4.7; tests/e2e/a11y.spec.ts checks every Tab stop). */
+a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
 .glossary-tip {
   position: fixed;
   z-index: 7;
