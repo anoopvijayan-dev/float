@@ -1158,8 +1158,8 @@
         "tests/bot/flags*.test.ts",
         "tests/save/flags*.test.ts"
       ],
-      "status": "failed",
-      "attempts": 1,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T34",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-60/evidence.json",

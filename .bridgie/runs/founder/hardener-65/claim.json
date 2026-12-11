@@ -1,0 +1,56 @@
+{
+  "task": "T34",
+  "claims": [
+    {
+      "text": "Gate that failed attempt 1 (behavioural:7, motion.spec.ts head bob) is stable. Implementer-82's rewrite still failed under load: 1 of 45 runs threw 'no walking view was sampled before the key came up (upAt 0)' (reduced motion, repeat 4) because no walking frame was drawn inside the 200 ms walk. Fix in tests/e2e/motion.spec.ts afterWalking: it notes the sample index at keydown, and the key is held (waitForFunction, raf polling, timeout 5 s) until at least one view drawn after keydown has been sampled, so the count always starts on a walking view. The walk stays near 200 ms, about 0.36 m: the spawn at z=2.2 is about 4 m from the authorisation desk (src/view3d/stations.ts:64), so walking never stops at the desk. No product code changed.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop -g 'glide or cut' --repeat-each=30 --workers=4 ; then the same with --repeat-each=20 --workers=8",
+      "proof_output": "Before the fix: 1 failed, 44 passed (upAt 0). After the fix: 90 passed (1.7m), then 60 passed (55.4s) with 8 workers on 4 cores. That is 150 of 150."
+    },
+    {
+      "text": "All verify tiers pass on this worktree with the fix.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e (logs in the hardener-65 run dir: mech.log, unit.log, contracts.log, e2e.log)",
+      "proof_output": "mech=0. Unit: Test Files 155 passed (155), Tests 2495 passed | 3 expected fail. Contracts: 4 passed. e2e: 485 passed, 73 skipped (28.2m), 0 failed, exit 0. In e2e.log, lines 159-161 are the desktop motion head-bob tests passing, and lines 80, 267 and 453 are onboarding.flagoff.e2e.ts passing on desktop, phone and iphone-webkit. The build left docs/ unchanged: git status shows only tests/e2e/motion.spec.ts modified."
+    },
+    {
+      "text": "R81 bot playthrough end to end with each non-core flag off and all off, older saves loading under each, and a core path no flag can switch: the four flag test files pass.",
+      "proof_cmd": "npx vitest run --project unit tests/bot/flags.config.test.ts tests/bot/flags.matrix.test.ts tests/bot/flags.sweep.test.ts tests/save/flags.matrix.test.ts",
+      "proof_output": "Test Files 4 passed (4), Tests 268 passed (268). flags.matrix: 7 builds x 40 games (seed 20261211) to day 20. save/flags.matrix: every released fixture plus saves holding open work, under all 7 builds."
+    },
+    {
+      "text": "Seeded sweep, idempotency and reversibility: withBuildFlags is applied to 24 bot snapshots (seed 0x7a34) under all 16 game-flag combinations, 384 cases. In every case it is idempotent (a second pass gives an equal state and no events), pure, and moves no money (balances, posting count and clock unchanged, trial balance 0). Each game then plays a business day with nothing refused. Off then back on restores the systems (flags.config.test.ts, and save/flags.matrix's 'back on' check).",
+      "proof_cmd": "(included in the vitest run above) tests/bot/flags.sweep.test.ts",
+      "proof_output": "Passes as part of the 268 tests. No seed failed, so no new regression seed was added."
+    },
+    {
+      "text": "Authz on new entry points: no new entry point is reachable from player input. Flags come only from the build (__FLOAT_FLAGS__, or FLOAT_FLAG_* at build time; resolveFlags refuses unknown names, including every core-path name). The only URL parameter is the debug seed. withBuildFlags and newGameOptions are called only from src/main.ts:154 and src/app/rewind.ts:114,122.",
+      "proof_cmd": "grep -rn 'withBuildFlags\\|newGameOptions' src | grep -v '^src/app/flags.ts'; grep -rn 'location.search\\|URLSearchParams' src",
+      "proof_output": "rewind.ts:12,114,122; main.ts:24,154. The only URLSearchParams use is src/app/debug.ts:15 (the seed), which is absent in production (R78)."
+    },
+    {
+      "text": "Two writers / shared state: not applicable to this change. withBuildFlags is a pure function of state (the sweep checks that the input is not changed), and T34 adds no storage, lock or cache. Saving from two tabs is R72's existing generation counter, which this change does not touch.",
+      "proof_cmd": "git diff 840e34b -- src/save src/app/settings-store.ts | wc -l",
+      "proof_output": "0 (T34 changes nothing in save or storage code)"
+    },
+    {
+      "text": "Rollback path: switch a system's flag off and redeploy. Saves load and play on under every configuration, and switching back on restores the system. Reverting T34 itself is a revert of src/app/flags.ts plus the two call sites, which behave as the code they replaced (the same set*Enabled order, the same options).",
+      "proof_cmd": "tests/save/flags.matrix.test.ts (in the vitest run above)",
+      "proof_output": "Passes: every fixture under all 7 builds loads, keeps its balances, day, merchants, staff and rules, plays 3 days, saves and reloads. Open work in each system is released exactly when that system is off, and restored when every system is back on."
+    }
+  ],
+  "files_changed": [
+    "tests/e2e/motion.spec.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "verify-60: behavioural tier failed on motion.spec.ts:145; expected settling 2 and got 1",
+      "disposition": "reproduced",
+      "evidence": "The timing sensitivity reproduced with implementer-82's rewrite: under 4 workers, 1 of 45 runs threw upAt 0 when no walking frame was sampled. The hardener fix waits for a walking sample before keyup. After it: 150/150 repeats pass (4 and 8 workers), and the full npm run test:e2e passes (485 passed, 0 failed)."
+    },
+    {
+      "finding": "verify-60: the claim's files_changed listed only tests/bot/flags.sweep.test.ts",
+      "disposition": "reproduced",
+      "evidence": "That claim listed only the hardener's own file. The full T34 change is src/app/flags.ts, src/app/rewind.ts, src/main.ts, tests/bot/flags.config.test.ts, tests/bot/flags.matrix.test.ts, tests/bot/flags.player.ts, tests/bot/flags.sweep.test.ts, tests/save/flags.matrix.test.ts, tests/e2e/motion.spec.ts, and the build outputs docs/play/* and docs/record/index.html. This hardener run changed only tests/e2e/motion.spec.ts."
+    }
+  ],
+  "notes": "This run changed only tests/e2e/motion.spec.ts, the gate that failed attempt 1; the change is outside T34's touches list but is test-only. One risk remains in the full-motion bob test: on a heavily loaded machine the walk could run longer than 200 ms, and near a 0.7 m stride boundary the bob offset is close to zero, which could make the last walking view match the level one. 120 full-motion and reduced-motion runs did not show it. If it ever appears, the owner could move the bob check into a unit test on src/view3d/motion.ts. Killed a stray static server on port 4173 left by my own timed-out e2e run. Nothing was written under .bridgie except this run directory."
+}
