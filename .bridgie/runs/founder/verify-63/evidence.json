@@ -1,0 +1,85 @@
+{
+  "task": "T35",
+  "criteria": [
+    {
+      "id": "R60",
+      "tier": "adversarial",
+      "check": "Offer on tap or hover without leaving the panel: every work panel is built through toggleButton (src/ui/desk.ts:238 stations loop, plus 255, 262, 270, 277, 285, 293, 302, 311 for merchants, feed, hiring, rules, escalations, incidents, board and staff), which now calls glossaryFor(doc).attach(panel.element) (src/ui/panel-base.ts:87). attach marks terms in place with a dotted underline and tabindex 0 (src/ui/glossary.ts mark/decorate) and skips controls and headings (GLOSSARY_SKIP). Pointer hover (mouse only), click or tap (pinned) and focusin show a position:fixed role=tooltip tip beside the term with pointer-events:none (src/ui/styles/glossary.css). The tip is placed below the slim bar in the compact layout (tipPlacement, slimBarBottom). The panel stays open. Definitions are one sentence of at most 150 chars with no figures (src/params/glossary.ts; enforced in tests/ui/glossary.test.ts). Does not interrupt: show() is reached only from the pointerover, click and focusin listeners, so the MutationObserver path never shows a tip. Nothing dispatches commands or pauses. The capture-phase Esc handler calls preventDefault only while a tip is showing. All panels close with element.hidden (e.g. src/ui/panels/auth.ts:218), so the observer returns early for closed panels. Runner proof: behavioural-7.log lines 108-122 (desktop), 310-324 (phone) and 511-525 (iphone-webkit) show glossary.e2e.ts (7 tests), glossary.game.e2e.ts:12 (in game: clock keeps running, no dialog, Approve still acts) and glossary.sweep.e2e.ts (4 seeds, two panels, perf) all passing. specified-5.log shows 156 of 156 unit files passed, against 155 at T34 plus tests/ui/glossary.test.ts.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-63/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-63/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/ui/hud.ts",
+      "line": 1,
+      "criterion": "R60",
+      "claim": "The full status (R17), and the sponsor bank's review and collateral explanations it holds, are not built with toggleButton, so they get no glossary. Labels there such as 'Chargeback ratio', 'Collateral', 'Settlement cutoff' and 'early warning' offer no definition, even though these are the terms a reader most needs explained. R86 lists the full status apart from the panels, so this is a coverage gap rather than a breach of R60's wording.",
+      "repro": "Start a game in a 640x360 viewport and tap the slim bar to expand the full status. No element in .hud carries .term or data-term, and tapping 'Chargeback ratio' shows no tooltip. Compare the Authorisation queue panel, where '3-D Secure' shows one."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/motion.spec.ts",
+      "line": 167,
+      "criterion": null,
+      "claim": "The runner's behavioural tier failed on one test: [desktop] motion.spec.ts:217 (reduced motion turned on in settings). It timed out in waitForFunction waiting for a drawn (non-uniform) canvas sample after 'w' went down. I judge it unrelated to T35. The diff touches nothing in view3d, settings or the menu. KeyboardMouse.blocked (src/view3d/input/keyboard-mouse.ts:135) does not consider glossary state. The glossary's Esc capture acts only while a tip shows, and none was shown. The glossary observers return early for every closed panel because each panel closes with element.hidden. The error-context snapshot shows no panel open and no tooltip. The same spec's comment already names loaded-machine frame starvation as a hazard. Recorded so that the e2e tier is not mistaken for a full pass.",
+      "repro": "npx playwright test tests/e2e/motion.spec.ts:217 --project=desktop --repeat-each=10 on the T35 branch and on the T34 pass commit 72580b9, then compare the failure rates."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
