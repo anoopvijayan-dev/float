@@ -1,0 +1,98 @@
+{
+  "task": "T31",
+  "claims": [
+    {
+      "text": "A won fight is contested at prearb.contestBps and opens case pa-N on the chargeback at that open with its own deadline (openedDay + responseDays) and the larger fee (prearb.feePence 5000 > chargeback fee 2000), moving no money; none opens when not contested or while the flag is off (nothing drawn then). Accept charges the amount with no fee; a final fight wins floor(first-fight chance x winShareBps/10000) and a loss charges amount + fee; an unanswered case is lost by default at its deadline's cutoff (text 'lost by default: deadline missed', heldBy recorded) and charged amount + fee; every loss is recovered by the waterfall (unsettled funds, reserve, then cash); outcomes are final (second response refused, no second case). Commands acceptPrearb/fightPrearb validate payloads and evidence, and a repeated id applies once.",
+      "proof_cmd": "npx vitest run tests/sim/prearb.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  36 passed (36)"
+    },
+    {
+      "text": "Disputes analysts work cases in the same queue by the same rules (signals: the case's amount, deadline and the final fight's win chance), nearest deadline first; accepting a case worth fighting (expected-cost rule, strict boundary tested) is a 'your rule' mistake raising a chargebackAccepted incident; an escalation puts the case in the player's queue with its deadline; an unreached case is lost by default in the analyst's name as a missed-deadline slip with an incident; a case lost on a mistakenly approved payment adds to that approval's traced cost.",
+      "proof_cmd": "npx vitest run tests/sim/prearb.test.ts -t 'disputes analysts'",
+      "proof_output": "Tests  10 passed | 26 skipped (36)"
+    },
+    {
+      "text": "Seeded sweep (seed 20261211, 120 games x 16 days, contestBps 6000, random player responses, disputes analyst with random rules, flag switched off part-way, save/reload): trial balance zero at every step; chargeback loss+fee accounts equal an independent sum over chargebacks, wins, case charges and merchant recoveries; every case sits on a won chargeback with the right amount, fee, opening and deadline; nothing open past its deadline or fought past its result day; charges per outcome exact and fully recovered; outcomes never change; no case opens with the flag off; a reloaded game plays on the same (P7).",
+      "proof_cmd": "npx vitest run tests/sim/prearb.sweep.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  1 passed (1)"
+    },
+    {
+      "text": "29 single mutations to the new code (in prearb.ts, stations/disputes.ts, work.ts, reserves.ts, incidents.ts, compact.ts, story.ts, explain.ts and desk.ts: comparison flips, +1 offsets, removed conditions, rounding changes) were each caught by the prearb tests, measured against a clean baseline.",
+      "proof_cmd": "python3 /tmp/pa/mut.py (applies each mutation, runs tests/sim/prearb.test.ts + prearb.sweep.test.ts, reverts)",
+      "proof_output": "KILLED src/save/compact.ts ... Tests 1 failed | 36 passed (37)\nKILLED src/sim/prearb.ts if (pre.enabled === enabled) ... Tests 1 failed | 36 passed (37)\nKILLED src/sim/staff/work.ts ... Tests 1 failed | 36 passed (37)\n(all earlier mutations KILLED; 0 SURVIVED)"
+    },
+    {
+      "text": "In a real browser (desktop, Pixel 7, iPhone WebKit), a save-coded game with an open case shows it in the Disputes panel's 'Pre-arbitration cases to answer' region with its chargeback, what is at stake (£50.00 fee) and its deadline; a double press on Accept records one final outcome: 'Accepted by you ... left your cash again, with no fee.'",
+      "proof_cmd": "npx playwright test tests/sim/prearb.e2e.ts",
+      "proof_output": "✓ [phone] ... ✓ [desktop] ... ✓ [iphone-webkit] ...\n  3 passed (4.0s)"
+    },
+    {
+      "text": "Save format 5 with a 4->5 migration (absent prearb read as off); v5 fixtures added; full unit and contract suites pass.",
+      "proof_cmd": "npm run test:unit && npm run test:contracts",
+      "proof_output": "Test Files  141 passed (141)\n      Tests  2140 passed | 3 expected fail (2143)\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
+    },
+    {
+      "text": "Full end-to-end suite passes.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "62 skipped\n  454 passed (25.6m)\nexit 0"
+    },
+    {
+      "text": "Lint, typecheck and build pass; the notes page shows the five pre-arbitration parameters with the values the simulation uses (P12).",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && grep -o 'Pre-arbitration fee.\\{0,120\\}' docs/notes/index.html",
+      "proof_output": "eslint . (no problems)\ntsc --noEmit (no errors)\nCSP ok play/index.html, index.html, notes/index.html, record/index.html\nPre-arbitration fee</th><td data-label=\"Value\">£50.00, charged with the amount when a case is fought and lost or lost by default; accepting costs the amount alone"
+    }
+  ],
+  "files_changed": [
+    "src/sim/prearb.ts",
+    "src/sim/disputes.ts",
+    "src/sim/staff/stations/disputes.ts",
+    "src/sim/state.ts",
+    "src/params/params.ts",
+    "src/ui/panels/disputes.ts",
+    "src/save/schema/state.ts",
+    "src/save/migrate.ts",
+    "src/save/serialise.ts",
+    "src/save/compact.ts",
+    "src/sim/core.ts",
+    "src/sim/explain.ts",
+    "src/sim/reserves.ts",
+    "src/sim/story.ts",
+    "src/sim/staff/incidents.ts",
+    "src/sim/staff/work.ts",
+    "src/ui/desk.ts",
+    "src/ui/feed.ts",
+    "src/ui/panels/escalations.ts",
+    "src/ui/panels/ledger.ts",
+    "src/ui/stations.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "scripts/build-notes.ts",
+    "tests/sim/prearb.test.ts",
+    "tests/sim/prearb.sweep.test.ts",
+    "tests/sim/prearb.e2e.ts",
+    "tests/contracts/save-format.test.ts",
+    "tests/save/code.schema.test.ts",
+    "tests/save/core.serialise.test.ts",
+    "tests/save/migrate.test.ts",
+    "tests/save/migrate.sweep.test.ts",
+    "tests/save/fixtures/make-fixtures.ts",
+    "tests/save/fixtures/expected.json",
+    "tests/save/fixtures/v5-new-game.save",
+    "tests/save/fixtures/v5-hired-with-rules.save",
+    "tests/save/fixtures/v5-diligent-first-review.save",
+    "tests/sim/core.test.ts",
+    "tests/sim/disputes-panel.test.ts",
+    "tests/sim/onboarding.save.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/purity.test.ts",
+    "tests/sim/recon.test.ts",
+    "tests/site/notes.test.ts",
+    "tests/site/notes.sweep.test.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/play/assets/index-B0J7wzxX.js",
+    "docs/play/assets/index-BdHfDxdH.js",
+    "docs/record/index.html"
+  ],
+  "notes": "Design: each pre-arbitration case is stored on its won chargeback (chargeback.prearb); the flag and its seeded generator are in state.prearb (absent in older saves, read via prearbOf as off). A won chargeback never has a recovery, so a lost case's waterfall recovery goes in chargeback.recovery. That keeps settlement netting, compaction, loss-by-reason attribution and the ledger trail working without a second recovery store; recoverChargeback now uses a shared recoverLoss. Shared contracts changed beyond the touches list, following the T29/T30 pattern: save format 4->5 with a no-op body migration (state version 3->4), so a rollback build reads these saves as newer (R70) rather than damaged; v5 fixtures generated; parameter file version 13->14; tests pinning these versions updated. Also touched: core.ts (acceptPrearb/fightPrearb commands; case fights resolve at the open, then chargeback fights, then contests; cases lapse at the cutoff), work.ts (missed deadlines, escalations, the work stop point), incidents.ts, explain/feed/ledger wording, compact.ts (a chargeback folds only once its case is decided), reserves.ts (rolling holds wait while a case is open), main.ts/rewind.ts (shell flag), and the notes generator. Modelling choices, stated on the notes page: accepting costs the amount alone; the fee is charged only on a lost final fight or a missed deadline; the final fight's win chance is winShareBps (60%) of the first fight's chance with the same evidence; the cycle ends at pre-arbitration (no arbitration). The first-hire guarantee (R52) is not forced on cases. The default bot keeps pre-arbitration off, so the balance and timing playthroughs are unchanged. Prettier is not enforced in this repo (101 existing files differ). The first e2e run was cut off by the 10-minute foreground limit and left its static server on port 4173; I killed it (its working directory was this worktree) and reran the suite in full."
+}
