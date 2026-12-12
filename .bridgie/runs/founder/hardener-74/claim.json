@@ -1,0 +1,39 @@
+{
+  "task": "T39",
+  "claims": [
+    {
+      "text": "R82 (runner tier): the synthetic check runs in npm run test:e2e. tests/synthetic/first-hire.e2e.ts matches the root playwright.config.ts testMatch '**/*.e2e.ts'. It runs the same routine (tests/synthetic/check.ts runSyntheticCheck) that first-hire.synthetic.ts runs on the live site, against the locally served launched build (/on/, gzipped as Pages serves it), in the desktop and phone (Pixel 7) projects. The iPhone project is skipped on purpose, because the check needs the Chromium DevTools Protocol. In the full suite the check passes: within budgets, plays to the first hire, nothing found.",
+      "proof_cmd": "npm run test:e2e  (full log: .bridgie/runs/founder/hardener-74/e2e-full.log)",
+      "proof_output": "line 288: ✓ 228 [desktop] › tests/synthetic/first-hire.e2e.ts:57:1 › R82: the synthetic check passes on the launched build: within budgets, to the first hire, with nothing found (2.0m)\nline 535: ✓ 463 [phone] › tests/synthetic/first-hire.e2e.ts:57:1 › R82: ... with nothing found (2.1m)\n85 skipped\n620 passed (33.0m)\nexit=0"
+    },
+    {
+      "text": "R82 negative (runner tier): the same check fails on a tampered copy of the launched build. It reports the third-party request, the CSP console error, two missing assets (gone.js and the og:image card), the cookie and the missed 3 s title budget. On the phone it also reports the slim bar drawn over the clear area. It passes in the full test:e2e run on desktop and phone. Each project's tampered copy goes in its own folder, so parallel workers never share one, and the full parallel run (2 workers, 620 tests) showed no interference.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "line 238: ✓ 229 [desktop] › tests/synthetic/first-hire.e2e.ts:63:1 › R82: the synthetic check fails on a tampered build: third-party request, console error, missing assets, cookie, missed budget and, on the phone, the clear area covered (4.1s)\nline 474: ✓ 464 [phone] › tests/synthetic/first-hire.e2e.ts:63:1 › ... (8.3s)"
+    },
+    {
+      "text": "R82: the workflow's own command (synthetic.yml runs 'npx playwright test -c tests/synthetic/playwright.config.ts') runs first-hire.synthetic.ts in the phone and desktop profiles against the local launched build. That is its fallback when FLOAT_SYNTHETIC_URL is unset. Both pass.",
+      "proof_cmd": "npx playwright test -c tests/synthetic/playwright.config.ts",
+      "proof_output": "✓ 2 [desktop] › tests/synthetic/first-hire.synthetic.ts:10:1 › R82: the live game loads within its budgets and plays to the first hire with no console error, third-party request, missing asset or cookie (2.0m)\n✓ 1 [phone] › tests/synthetic/first-hire.synthetic.ts:10:1 › ... (2.1m)\n2 passed (2.2m)"
+    },
+    {
+      "text": "R82 schedule and wiring, and R79 link card (unit tier). plan.test.ts covers run due to 2027-01-15 inclusive (UTC), root vs /play/, and the budget and third-party boundaries. workflows.test.ts covers the 6-hourly cron, the deploy->synthetic call, read-only token and both profiles. link-preview.test.ts covers the build failing on any incomplete root card and the 1200x628 image on disk. image-size.sweep.test.ts is a seeded sweep, seed 7901, with 2000 cases each for JPEG, PNG and random/truncated bytes. All pass, with lint, typecheck, full unit and contracts.",
+      "proof_cmd": "npx vitest run --project unit tests/synthetic && npm run test:unit && npm run test:contracts && npm run lint && npm run typecheck",
+      "proof_output": "tests/synthetic: Test Files 4 passed (4), Tests 41 passed (41)\ntest:unit: Test Files 164 passed (164), Tests 2625 passed | 3 expected fail (2628)\ntest:contracts: Test Files 1 passed (1), Tests 4 passed (4)\nlint and typecheck: no output (clean)"
+    },
+    {
+      "text": "Rollback path: launch is one commit to src/params/flags.ts, and a revert brings the holding page back to the root. Before launch, the build keeps the holding page's own card at the root, and after launch it keeps the holding page at /holding/. link-preview.test.ts 'buildSite and the link card' checks both flag states.",
+      "proof_cmd": "npx vitest run --project unit tests/synthetic/link-preview.test.ts",
+      "proof_output": "included in the 41 passing tests above (launched / before launch / fails rather than publish a root page with no whole card)"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "major: The synthetic check of the scripted path to the first hire (phone and desktop) was not run by any runner tier; testMatch excludes *.synthetic.ts (tests/synthetic/first-hire.synthetic.ts:48)",
+      "disposition": "reproduced",
+      "evidence": "The finding was true at attempt 1. The fix was committed in b92aa3a by the interrupted attempt, which never got it verified. The routine moved into tests/synthetic/check.ts, and tests/synthetic/first-hire.e2e.ts (matched by '**/*.e2e.ts') runs it in test:e2e, together with the tampered-site negative. This run confirms the fix: the full npm run test:e2e shows both tests passing on desktop and phone (log lines 238, 288, 474, 535; 620 passed, exit 0). The workflow's own config also passes, with 2 passed."
+    }
+  ],
+  "notes": "I changed no code. The fix for the attempt-1 finding was already committed on the branch (b92aa3a: check.ts, first-hire.e2e.ts, the slimmed first-hire.synthetic.ts) by the interrupted attempt. This run ran it end to end in the runner's tiers. Gaps for the owner: (1) The live GitHub chain is owner-checked after merge, as recorded in the 2026-12-12 gotcha. That chain is the Deploy run on a push to main, the bot push of docs/, the Pages rebuild, wait-for-pages, the reusable synthetic job, the cron and the failure email. One thing to watch: a push made with GITHUB_TOKEN does not trigger other workflows, so Pages must rebuild from the 'pages build and deployment' that GitHub runs itself. Confirm that in the Actions tab. (2) The scheduled run's failure email goes to whoever last edited the cron line, as the workflow comment says. (3) In test:e2e the passing synthetic test adds about 2 minutes per project, because it waits for the day-2 chargeback. (4) On the live site the phone budget runs under throttling on a shared Actions runner. Budget flakes there would fail the scheduled run, which is intended (no retries), but a one-off miss may need a re-run by hand."
+}

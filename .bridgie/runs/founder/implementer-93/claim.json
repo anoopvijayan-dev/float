@@ -1,0 +1,43 @@
+{
+  "task": "T39",
+  "claims": [
+    {
+      "text": "The synthetic check (R82) now runs in the runner's test:e2e tier (tests/synthetic/first-hire.e2e.ts matches the root testMatch **/*.e2e.ts). In the full test:e2e run it passes in the phone (Pixel 7) and desktop projects against the local launched build at /on/: within the load budgets, plays to the first hire, and finds no console error, third-party request, missing asset, cookie or clear-area problem.",
+      "proof_cmd": "npm run test:e2e > /tmp/t39-e2e.log 2>&1; grep synthetic /tmp/t39-e2e.log; tail -3 /tmp/t39-e2e.log",
+      "proof_output": "✓  228 [desktop] › tests/synthetic/first-hire.e2e.ts:57:1 › R82: the synthetic check passes on the launched build: within budgets, to the first hire, with nothing found (2.0m)\n✓  463 [phone] › tests/synthetic/first-hire.e2e.ts:57:1 › R82: the synthetic check passes on the launched build: within budgets, to the first hire, with nothing found (2.1m)\n-  698 [iphone-webkit] › ... (skipped: phone and desktop profiles only)\n  85 skipped\n  620 passed (33.4m)\nexit=0"
+    },
+    {
+      "text": "Negative proof in the same test:e2e run: against a tampered copy of the launched build the same check finds exactly the third-party request, a CSP console error naming it, two 404s (gone.js and og/card.jpg), the cookie probe=1, a missed title budget at >= 3200 ms, and on the phone the slim bar over the clear area.",
+      "proof_cmd": "npm run test:e2e > /tmp/t39-e2e.log 2>&1; grep 'synthetic check fails' /tmp/t39-e2e.log",
+      "proof_output": "✓  229 [desktop] › tests/synthetic/first-hire.e2e.ts:63:1 › R82: the synthetic check fails on a tampered build: third-party request, console error, missing assets, cookie, missed budget and, on the phone, the clear area covered (4.0s)\n✓  464 [phone] › tests/synthetic/first-hire.e2e.ts:63:1 › R82: the synthetic check fails on a tampered build: third-party request, console error, missing assets, cookie, missed budget and, on the phone, the clear area covered (8.1s)"
+    },
+    {
+      "text": "The live-site check file, now a thin wrapper over the shared check.ts, still passes through its own config against the local launched build in both profiles.",
+      "proof_cmd": "npx playwright test -c tests/synthetic/playwright.config.ts",
+      "proof_output": "✓  2 [desktop] › tests/synthetic/first-hire.synthetic.ts:10:1 › R82: the live game loads within its budgets and plays to the first hire ... (2.1m)\n✓  1 [phone] › tests/synthetic/first-hire.synthetic.ts:10:1 › R82: ... (2.1m)\n  2 passed (2.1m)"
+    },
+    {
+      "text": "Lint, typecheck and the synthetic unit tests pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npx vitest run --project unit tests/synthetic",
+      "proof_output": "eslint . (no errors); tsc --noEmit -p tsconfig.json (no errors); Test Files  4 passed (4)  Tests  41 passed (41)"
+    }
+  ],
+  "files_changed": [
+    "tests/synthetic/check.ts",
+    "tests/synthetic/first-hire.e2e.ts",
+    "tests/synthetic/first-hire.synthetic.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "major: The synthetic check of the scripted path to the first hire (phone and desktop) was not run by any runner tier. The claim's '2 passed' and the tampered-site negative proof are producer output only. The runner's test:e2e uses playwright.config.ts with testMatch ['**/*.e2e.ts','e2e/**/*.spec.ts'], which excludes *.synthetic.ts. (tests/synthetic/first-hire.synthetic.ts:48)",
+      "disposition": "reproduced",
+      "evidence": "Moved the check into tests/synthetic/check.ts (runSyntheticCheck, which returns problems by kind). first-hire.synthetic.ts (live, via synthetic.yml) and the new tests/synthetic/first-hire.e2e.ts (matched by the root **/*.e2e.ts) both call it. The e2e file runs it in the phone and desktop projects against the local launched build (/on/) and against a tampered copy, built inside the tampered test so parallel workers never share it, and checks exact expected findings. The full npm run test:e2e log (copied to the run dir as test-e2e.log) shows 4 synthetic tests passed: the launched build in phone and desktop, and the tampered build in phone and desktop."
+    },
+    {
+      "finding": "minor: No run on GitHub Actions backs the deploy-then-check chain (bot push rebuilding Pages, wait-for-pages, reusable synthetic job, 6-hourly cron, failure email). (.github/workflows/deploy.yml:47)",
+      "disposition": "not_reproduced",
+      "evidence": "The build container cannot run this chain. Per the owner's 2026-12-12 decision on R82 (gotchas), the owner checks the live GitHub run after merging to main (a green Deploy run followed by a green Synthetic check), and reviewers judge it as owner-checked after merge. No code change; workflows.test.ts still checks the YAML wiring."
+    }
+  ],
+  "notes": "Picked up the interrupted attempt's uncommitted refactor (check.ts, first-hire.e2e.ts) and fixed one race in it: the tampered copy was made in beforeAll, which runs in every worker under fullyParallel, so the worker running the 'passes' test could delete the copy while the tampered test was reading it. It is now made inside the tampered test. The iPhone project skips the synthetic e2e because the check uses the Chromium DevTools Protocol for transfer size and throttling; the live check uses only the phone and desktop profiles, as R82 specifies. Full e2e log: /home/user/float/.bridgie/runs/founder/implementer-93/test-e2e.log. Committed as b92aa3a."
+}
