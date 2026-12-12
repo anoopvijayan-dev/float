@@ -1,0 +1,48 @@
+{
+  "task": "T38",
+  "claims": [
+    {
+      "text": "Performance (R3 budgets, under load): the Lighthouse-mobile-throttled budget test (slow 4G: 562.5 ms latency, 1,474.56 kbps down, 675 kbps up, 4x CPU, Pixel 7 on Chromium) ran 8 times with 4 parallel workers. All 8 passed. Title screen took 1,977-2,077 ms against a 3,000 ms budget. Playable garage took 3,946-4,273 ms against 8,000 ms. 259,957 compressed bytes reached playable each run, against 1,000,000.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts:97 --project phone --repeat-each=8 --workers=4 --reporter=json > hardener-72/budget.json",
+      "proof_output": "stats {expected: 8, unexpected: 0, flaky: 0}; titleMs 1989,2071,2014,2077,1977,2021,2052,2037; playableMs 3990,3949,4101,4077,3946,4273,4054,3993; transfer=259957 each"
+    },
+    {
+      "text": "Code splitting: the build gives a three.js-free entry chunk plus separate scene and board chunks. Rebuilding gives byte-identical hashed names to the committed docs/play (git status stays clean after npm run build).",
+      "proof_cmd": "npm run build; git status --short",
+      "proof_output": "index-DfgB-2gy.js gzip 111.35 kB; scene-DPCqSPxp.js gzip 91.58 kB; board-BV6o5f0Y.js gzip 51.68 kB; git status empty"
+    },
+    {
+      "text": "Failure modes (verify-67 findings on stall, retry and no-WebGL2): each case now has an e2e test, and each passes on desktop, phone and iphone-webkit. Covered: the chunk fetch fails twice (load-failed notice, scene chunk asked for exactly twice); it drops once and is retried; a stall (the loading notice within 4 s, the clock runs at the 2D desk, load-failed after the two 15 s limits); the garage arrives late and takes over; and no WebGL2 (no 3D chunk is ever requested, and the clock starts at once).",
+      "proof_cmd": "npm run test:e2e > hardener-72/e2e.log",
+      "proof_output": "e2e.log lines 185-189 (desktop), 421-424 and 439 (phone), 655-658 and 673 (iphone-webkit): all budget.spec tests ✓; the stall test runs in 31.4-31.7s"
+    },
+    {
+      "text": "Full regression gates: lint, typecheck, build and contracts pass. The full e2e suite passes on all three projects. The unit tier had 1 failure, in tests/save/compact.twowriters.test.ts (see notes). That test predates T38 (it came with T27's fd73e36) and passed 10/10 when rerun alone.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e",
+      "proof_output": "lint=0 tc=0 build=0 contracts=0; unit: 'Tests 1 failed | 2583 passed | 3 expected fail' (compact.twowriters 400 ms case: expected 'saving' to be 'other-tab'); e2e: '616 passed (29.4m)', 83 skipped, exit=0"
+    },
+    {
+      "text": "Flake regression (verify-67 behavioural:7 failure): the settlement payout assertion now accepts the reconciliation-break suffix exactly as src/ui/panels/settlement.ts:107 writes it. 40 repeated runs on the phone and iphone-webkit projects (each run has a fresh crypto seed) all passed.",
+      "proof_cmd": "npx playwright test tests/sim/settlement.e2e.ts:12 --project phone --project iphone-webkit --repeat-each=20 --workers=4",
+      "proof_output": "40 passed (1.6m)"
+    },
+    {
+      "text": "Idempotency and shared state: there is one shared load promise per page. The 2,000-case seeded sweep (seed 38) covers 1-5 concurrent callers and random fail, stall and ok outcomes. Across tabs, each tab loads its own copy, and the shared HTTP cache only holds immutable, content-hashed assets. Nothing is written to storage, so there is no two-writer case to test. play() runs once per page, so the PLAY_WAIT_MS timer cannot leak into a second game.",
+      "proof_cmd": "npm run test:unit (tests/view3d/loader.test.ts); grep -n 'play(' src/main.ts",
+      "proof_output": "loader sweep passes in the unit tier; play is called only from title Start and continueGame (main.ts:604,631)"
+    },
+    {
+      "text": "Security, data and rollback: authz is not applicable, because there is no server or new entry point (design, Security notes). The loader imports fixed same-origin hashed chunks, the CSP is unchanged, and privacy.spec passes. No save, storage key or param changes, and no new dependency. Rollback is a revert of the T38 commits plus a rebuild, as in the design's 'Bad build' path. That revert was not exercised in this run.",
+      "proof_cmd": "git diff 49f1e99~1 --stat -- package.json package-lock.json src/save src/params",
+      "proof_output": "no changes to package files, src/save or src/params; privacy.spec passed in the 616"
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {"finding": "settlement.e2e.ts:41 fails when a reconciliation break is rolled", "disposition": "reproduced", "evidence": "verify-67 log line 577. Fixed by implementer-90's regex; 40/40 repeated runs pass and the full e2e suite passes."},
+    {"finding": "budget.spec file-level skip hid the fallback, retry and stall tests on iphone-webkit", "disposition": "reproduced", "evidence": "The skip is now scoped to the throttled describe block; e2e.log lines 655-658 and 673 show them passing on iphone-webkit."},
+    {"finding": "Stalled 3D download froze the clock with no message for about 31 s", "disposition": "reproduced", "evidence": "Fixed by PLAY_WAIT_MS=4000 and LOADING_REASON. The stall test asserts the notice within 10 s, under 15 s from Start, and that the clock runs; it passed on 3 projects."},
+    {"finding": "No-WebGL2 browsers downloaded the 3D chunks before falling back", "disposition": "reproduced", "evidence": "Fixed by the hasWebGL2 probe. The no-WebGL2 test asserts no 3D chunk is requested and the notice appears within 3 s; it passed on 3 projects."}
+  ],
+  "notes": "Gaps for the owner: (1) tests/save/compact.twowriters.test.ts (the 400 ms gap case) fails sometimes under a loaded unit tier: 1 failure in the full run, 1 of 3 isolated reruns of the whole file, then 0 of 10 isolated reruns of just that case. The other writer ended in 'saving' after the owner's first claim, which is T26/R72's residual race with no lock. It predates T38 and could fail the specified tier for any task; it needs an owner decision on R72's tolerance or a lock, so it is out of scope here. (2) The budgets are measured with Lighthouse's DevTools throttling in Playwright, not by Lighthouse itself, because adding the lighthouse dependency is a new dependency (stop condition). (3) The production alert for budgets is T39's synthetic check, which is not built yet. (4) For up to 4 s after Start on a slow connection, the 2D desk shows with the clock paused and no notice; after that the loading notice shows. (5) Rollback was not exercised. No files were changed in this run."
+}

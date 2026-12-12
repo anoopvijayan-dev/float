@@ -1,0 +1,69 @@
+{
+  "task": "T38",
+  "claims": [
+    {
+      "text": "Full e2e suite passes in all projects (desktop, phone, iphone-webkit), including the R3 budget test on the Chromium phone profile with Lighthouse mobile throttling.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "83 skipped\n616 passed (30.0m)\nEXIT 0\n✓ 408 [phone] › tests/e2e/budget.spec.ts:97:3 › on Lighthouse mobile throttling › R3: title screen within 3 s, playable garage within 8 s, at most 1 MB to playable (4.2s)\n✓ 409 [phone] › tests/e2e/budget.spec.ts:136:3 › ... three.js comes in chunks of its own (4.1s)"
+    },
+    {
+      "text": "budget.spec.ts: the CDP throttling skip covers only the two throttled tests; the load-failed, retry, stall, late-arrival and no-WebGL2 tests run and pass on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts --reporter=line",
+      "proof_output": "Running 21 tests using 2 workers ... [17/21] [iphone-webkit] budget.spec.ts:186 ... [18/21] [iphone-webkit] budget.spec.ts:211 ... [19/21] [iphone-webkit] budget.spec.ts:202 ... [20/21] [iphone-webkit] budget.spec.ts:232 ... [21/21] [iphone-webkit] budget.spec.ts:253\n  4 skipped\n  17 passed (1.4m)"
+    },
+    {
+      "text": "Settlement e2e no longer flakes when a reconciliation break is rolled (one or several breaks).",
+      "proof_cmd": "npx playwright test tests/sim/settlement.e2e.ts:12 --repeat-each=10 --reporter=line",
+      "proof_output": "30 passed (2.1m)"
+    },
+    {
+      "text": "Lint, typecheck, build and contracts pass; 3D code stays out of the entry chunk.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:contracts",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit (no errors)\ndocs/play/assets/board-BV6o5f0Y.js 188.56 kB │ gzip: 51.68 kB\ndocs/play/assets/index-DfgB-2gy.js 363.25 kB │ gzip: 111.35 kB\ndocs/play/assets/scene-DPCqSPxp.js 370.38 kB │ gzip: 91.58 kB\n✓ built in 715ms\nTest Files 1 passed (1) Tests 4 passed (4)"
+    },
+    {
+      "text": "Unit tier: new tests for displayMode loading state, hasWebGL2 probe and PLAY_WAIT_MS pass; the only failure is the pre-existing two-writer timing race in tests/save (not touched by T38), which passes on rerun.",
+      "proof_cmd": "npm run test:unit; for i in 1 2 3; do npx vitest run --project unit tests/save/compact.twowriters.test.ts; done",
+      "proof_output": "FAIL tests/save/compact.twowriters.test.ts > ... (second writer 400 ms later): expected 'saving' to be 'other-tab'\nTest Files 1 failed | 159 passed (160)\nTests 1 failed | 2583 passed | 3 expected fail (2587)\nreruns: Tests 1 failed | 2 passed (3); Tests 3 passed (3); Tests 3 passed (3)"
+    }
+  ],
+  "files_changed": [
+    "src/main.ts",
+    "src/view3d/loader.ts",
+    "src/view3d/context.ts",
+    "src/app/mode.ts",
+    "tests/e2e/budget.spec.ts",
+    "tests/e2e/board-3d.spec.ts",
+    "tests/sim/settlement.e2e.ts",
+    "tests/app/mode.test.ts",
+    "tests/view3d/context.test.ts",
+    "tests/view3d/loader.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-DfgB-2gy.js",
+    "docs/play/assets/scene-DPCqSPxp.js",
+    "docs/play/assets/board-BV6o5f0Y.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "tests/sim/settlement.e2e.ts:41 — payout-line regex fails when a reconciliation break is rolled (R34), making the e2e tier flaky.",
+      "disposition": "reproduced",
+      "evidence": "The test's pattern was wrong: src/ui/panels/settlement.ts:107 appends ', held unless break-N[ and break-M] is resolved first'. The regex now accepts that optional suffix (one or more breaks joined by ' and '). npx playwright test tests/sim/settlement.e2e.ts:12 --repeat-each=10 → 30 passed; full e2e 616 passed."
+    },
+    {
+      "finding": "tests/e2e/budget.spec.ts:29 — file-level skip also skipped the load-failed, retry and stall tests on iphone-webkit.",
+      "disposition": "reproduced",
+      "evidence": "The skip is now inside a test.describe('on Lighthouse mobile throttling') holding only the two CDP tests. launchOptions apply the SwiftShader args only on Chromium, and the tests tap on mobile and click on desktop. budget.spec.ts:186/202/211/232/253 pass on iphone-webkit (17 passed, 4 skipped, all throttled tests on non-Chromium-phone projects)."
+    },
+    {
+      "finding": "src/main.ts:568 — a stalled 3D download leaves the desk with a frozen clock and no message for ~31 s.",
+      "disposition": "reproduced",
+      "evidence": "Play now waits at most PLAY_WAIT_MS = 4 s (loader.ts) for the garage, then sets viewLate. displayMode then returns 2D with LOADING_REASON and the title hold is released, so the clock runs. The garage takes over if it arrives later (viewLate cleared). After the loader gives up, load-failed replaces the notice. Proven by budget.spec.ts:211 (the loading notice is visible within 10 s and the clock runs; LOAD_FAILED appears later and LOADING clears) and budget.spec.ts:232 (late chunk → garage takes over, data-scene=3d) in all three projects, plus unit tests in tests/app/mode.test.ts and tests/view3d/loader.test.ts."
+    },
+    {
+      "finding": "src/main.ts:447 — a browser without WebGL2 downloads the ~143 kB 3D chunks before learning it has no WebGL2, delaying the 2D clock.",
+      "disposition": "reproduced",
+      "evidence": "New hasWebGL2(document) in src/view3d/context.ts probes a throwaway canvas (and releases the context) before loadView3d. Without WebGL2, fallback='no-webgl2' is set at once and nothing is fetched. budget.spec.ts:253 stubs getContext('webgl2') to null and asserts the NO_WEBGL2 notice within 3 s, no LOADING notice, a running clock and zero requests for the 3D chunks, in all three projects. Unit tests in tests/view3d/context.test.ts cover the true, true-without-lose-context, null and throws cases."
+    }
+  ],
+  "notes": "This attempt picked up the uncommitted work of the interrupted previous attempt, reviewed it, and widened the settlement regex to allow several breaks joined by ' and ', as src/ui/panels/settlement.ts:107 produces. tests/e2e/board-3d.spec.ts now emulates reduced motion so its click lands after a cut rather than mid-glide; this was a SwiftShader timing flake seen while running the suite. Files outside the task's touches list: src/app/mode.ts (LOADING_REASON, an optional loading input) and src/view3d/context.ts (hasWebGL2). Both are additive and change no shared contract. The settlement e2e change fixes a test that was wrong, as the finding asked. Pre-existing and not fixed: tests/save/compact.twowriters.test.ts (gap 400 ms) failed once in a full unit run and once in three isolated reruns. It is the residual two-tab race the test itself documents (T26/T27). Fixing it would mean changing save coordination, which is outside T38."
+}

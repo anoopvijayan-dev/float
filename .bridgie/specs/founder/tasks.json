@@ -1285,8 +1285,8 @@
         "src/view3d/loader.ts",
         "tests/e2e/budget.spec.ts"
       ],
-      "status": "failed",
-      "attempts": 1,
+      "status": "verify",
+      "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T38",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-67/evidence.json",

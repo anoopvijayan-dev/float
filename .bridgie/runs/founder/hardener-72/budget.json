@@ -1,0 +1,450 @@
+{
+  "config": {
+    "argv": [
+      "/opt/node22/bin/node",
+      "/home/user/float/.bridgie/worktrees/founder/T38/node_modules/.bin/playwright",
+      "test",
+      "tests/e2e/budget.spec.ts:97",
+      "--project",
+      "phone",
+      "--repeat-each=8",
+      "--workers=4",
+      "--reporter=json"
+    ],
+    "configFile": "/home/user/float/.bridgie/worktrees/founder/T38/playwright.config.ts",
+    "rootDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": true,
+    "globalSetup": "/home/user/float/.bridgie/worktrees/founder/T38/tests/build/global-setup.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 4
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/user/float/.bridgie/worktrees/founder/T38/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.e2e.ts",
+          "e2e/**/*.spec.ts"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "/home/user/float/.bridgie/worktrees/founder/T38/test-results",
+        "repeatEach": 8,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "id": "phone",
+        "name": "phone",
+        "testDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.e2e.ts",
+          "e2e/**/*.spec.ts"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "/home/user/float/.bridgie/worktrees/founder/T38/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "id": "iphone-webkit",
+        "name": "iphone-webkit",
+        "testDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.e2e.ts",
+          "e2e/**/*.spec.ts"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/user/float/.bridgie/worktrees/founder/T38/test-results",
+        "repeatEach": 8,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "name": "phone",
+        "testDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+        "snapshotDir": "/home/user/float/.bridgie/worktrees/founder/T38/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.e2e.ts",
+          "e2e/**/*.spec.ts"
+        ],
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://127.0.0.1:4173",
+          "launchOptions": {
+            "executablePath": "/opt/pw-browsers/chromium"
+          },
+          "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36",
+          "viewport": {
+            "width": 412,
+            "height": 839
+          },
+          "screen": {
+            "width": 412,
+            "height": 915
+          },
+          "deviceScaleFactor": 2.625,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "phone"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 4,
+    "webServer": {
+      "command": "node tests/build/static-server.ts .e2e-site 4173",
+      "url": "http://127.0.0.1:4173/healthz",
+      "reuseExistingServer": false
+    }
+  },
+  "suites": [
+    {
+      "title": "e2e/budget.spec.ts",
+      "file": "e2e/budget.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "on Lighthouse mobile throttling",
+          "file": "e2e/budget.spec.ts",
+          "line": 94,
+          "column": 6,
+          "specs": [
+            {
+              "title": "R3: title screen within 3 s, playable garage within 8 s, at most 1 MB to playable, on Lighthouse mobile throttling",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":1989,\"playableMs\":3990} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5045,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:03.353Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":1989,\"playableMs\":3990} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2071,\"playableMs\":3949} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 5052,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:03.370Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2071,\"playableMs\":3949} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2014,\"playableMs\":4101} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 5179,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:03.353Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2014,\"playableMs\":4101} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2077,\"playableMs\":4077} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 3,
+                      "status": "passed",
+                      "duration": 5053,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:03.374Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2077,\"playableMs\":4077} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":1977,\"playableMs\":3946} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4972,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:09.083Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":1977,\"playableMs\":3946} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2021,\"playableMs\":4273} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 5249,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:09.106Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2021,\"playableMs\":4273} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2052,\"playableMs\":4054} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 3,
+                      "status": "passed",
+                      "duration": 5075,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:09.159Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2052,\"playableMs\":4054} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [
+                    {
+                      "type": "budget",
+                      "description": "{\"titleMs\":2037,\"playableMs\":3993} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "phone",
+                  "projectName": "phone",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 4976,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-12T03:19:09.299Z",
+                      "annotations": [
+                        {
+                          "type": "budget",
+                          "description": "{\"titleMs\":2037,\"playableMs\":3993} transfer=259957\n762\tgzip\t/off/play/\n5232\tgzip\t/off/play/assets/index-DrGPz4kB.css\n110715\tgzip\t/off/play/assets/index-DfgB-2gy.js\n430\tgzip\t/off/play/assets/icon-BaPJGrZL.svg\n51652\tgzip\t/off/play/assets/board-BV6o5f0Y.js\n91166\tgzip\t/off/play/assets/scene-DPCqSPxp.js"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b039fe4be2b60e8b5432-b7d63ada666dff4215a5",
+              "file": "e2e/budget.spec.ts",
+              "line": 97,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-12T03:19:02.209Z",
+    "duration": 12435.288,
+    "expected": 8,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
