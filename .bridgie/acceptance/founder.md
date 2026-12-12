@@ -1,11 +1,12 @@
 ---
 bet: founder
 title: "Fintech founder: first-person payments tycoon"
-decision: pending
-approver: null
-decided_at: null
-git_sha: null
-conditions: []
+decision: approved_with_conditions
+approver: anoop
+decided_at: "2026-12-12T20:20:56.508Z"
+git_sha: defd04b18764270f5dc97eed475e44e3544b447c
+conditions:
+  - "1) Fix F1 (R64 leak: baseline lines and decision answers can publish LinkedIn figures on /record/) before recording the LinkedIn baseline anywhere on the publish list, or keep the figure off the list. 2) Fix F2 (limit Deploy's workflow_dispatch to refs/heads/main, or guard the push step) before the first hand-started deploy. 3) After merging to main, confirm a green Deploy run then a green Synthetic check in GitHub Actions (R82). 4) At the launch gate, before turning launch on: run the cold play test (R46), check fps on a real phone (R10), and decide F4 (no staff mistake can happen if the player declined every merchant before hiring)."
 residual_uncertainty: []
 cost:
   seat_runs: 372
@@ -15,7 +16,8 @@ cost:
   tokens: 963598700
   usd: 816.8157018999999
   runs_without_usage: 0
-approvals: []
+approvals:
+  - { by: anoop, at: "2026-12-12T20:20:56.506Z", decision: approve with conditions, conditions: "1) Fix F1 (R64 leak: baseline lines and decision answers can publish LinkedIn figures on /record/) before recording the LinkedIn baseline anywhere on the publish list, or keep the figure off the list. 2) Fix F2 (limit Deploy's workflow_dispatch to refs/heads/main, or guard the push step) before the first hand-started deploy. 3) After merging to main, confirm a green Deploy run then a green Synthetic check in GitHub Actions (R82). 4) At the launch gate, before turning launch on: run the cold play test (R46), check fps on a real phone (R10), and decide F4 (no staff mistake can happen if the player declined every merchant before hiring).", sha: defd04b18764270f5dc97eed475e44e3544b447c, digest: 1d2ea8dea1feeab5f9567d0ae677950a826eedee19c7af05d068af5ddab328db, via: { channel: cli, agent: claude-code, os_user: root, host: vm, relayed: true } }
 approvers_required: 1
 risk: security
 packaged_at: "2026-12-12T10:15:44.738Z"
