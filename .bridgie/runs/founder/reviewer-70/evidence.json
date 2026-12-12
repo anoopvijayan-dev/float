@@ -1,0 +1,50 @@
+{
+  "task": "T39",
+  "criteria": [
+    {
+      "id": "R1",
+      "tier": "adversarial",
+      "check": "Static GitHub Pages delivery: deploy.yml:12-15 runs on push to main and by hand. It runs lint, typecheck, unit, contracts and the privacy e2e, then `npm run build`, commits docs/ and pushes it to main, which Pages serves (deploy.yml:38-57). No sign-up, install or payment is added, and none existed before (T37 privacy audit). Build passed (mechanical-4) with CSP ok on every page. The live Actions run is owner-checked after merge per the 2026-12-12 gotcha.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R79",
+      "tier": "adversarial",
+      "check": "scripts/build.ts addLinkPreview injects og:type/title/description, og:image = GAME_URL+'og/card.jpg' (https://anoopvijayan-dev.github.io/float/, the same root the holding page uses), og:image:width 1200 and height 628, and twitter:card summary_large_image. It is applied to the root page when launched and to /play/ before launch. copyCard puts site/og/card.jpg at docs/og/. buildLocked fails on any linkPreviewProblems for the root (title, description, large card, declared size, absolute on-site URL, file on disk, real JPEG/PNG size). `file` reports docs/og/card.jpg and docs/og.jpg (the holding card) both as 1200x628. link-preview.test.ts (both flag states, build fails on a missing card) and image-size.sweep.test.ts are in the unit tier (vitest.config.ts include tests/**/*.test.ts; 164 files = 160 at T38 + 4 new, all passed). The built docs/play/index.html in the diff carries the card. The R80 launch path serves the game at the root.",
+      "result": "pass",
+      "artifact": null
+    },
+    {
+      "id": "R82",
+      "tier": "adversarial",
+      "check": "Runner proof: behavioural-7.log:303 [desktop] and :524 [phone] show first-hire.e2e.ts:57 passing (runSyntheticCheck against the local launched build /on/: budgets with Lighthouse slow-4G and 4x CPU on Pixel 7, phone clear-area hit-test via overViewProblems, 2D play through tutorial, approve, settlement, chargeback accept, hire, and expect(found).toEqual(NO_PROBLEMS)). :238 and :474 show the tampered negative passing (third-party request, CSP console error, the 404 gone.js and og:image, the cookie, title budget >= 3200 ms, slim bar over the clear area on phone). first-hire.synthetic.ts calls the same check.ts routine against FLOAT_SYNTHETIC_URL. Schedule: synthetic.yml cron '17 */6 * * *', workflow_call from deploy.yml after build and wait-for-pages, and plan.ts scheduledRunDue only while launched and on or before 2027-01-15 UTC (plan.test.ts boundaries, unit tier passed). Notification is a failed workflow emailing the owner. Live GitHub chain owner-checked after merge per the 2026-12-12 gotcha.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-70/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".github/workflows/deploy.yml",
+      "line": 15,
+      "criterion": "R1",
+      "claim": "workflow_dispatch is not limited to main, and the build job has no ref guard, yet it ends with `git push origin HEAD:main`. A manual Deploy run on a feature branch that descends from main fast-forwards main to the unreviewed branch (plus a docs commit) and publishes it live.",
+      "repro": "Actions -> Deploy -> Run workflow -> pick branch feature/x (main plus commits). actions/checkout checks out feature/x, the build commits docs, and `git push origin HEAD:main` fast-forwards main to feature/x. Guard with `if: github.ref == 'refs/heads/main'` on the build job."
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/deploy.yml",
+      "line": 54,
+      "criterion": "R82",
+      "claim": "If main advances while a Deploy is building (another push queued behind the concurrency group), `git push origin HEAD:main` is rejected non-fast-forward. The run fails and GitHub emails the owner a failure that is not a site fault, though the next queued run redeploys.",
+      "repro": "Push commit A to main and, while its Deploy is in `npm run build`, push commit B. Run A's docs commit is based on A and is rejected at the push step, so the workflow shows red."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
