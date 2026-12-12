@@ -1,0 +1,43 @@
+{
+  "task": "T38",
+  "claims": [
+    {
+      "text": "R3 budgets met on Lighthouse mobile throttling (slow 4G: 562.5 ms latency, 1474.56 kbps down, 607.5 kbps up; 4x CPU) in the Chromium Pixel 7 profile: title screen in about 1.9 s (budget 3 s), playable 3D garage in about 3.6 s with Start tapped as soon as it shows (budget 8 s), and 259,653 compressed bytes to playable (budget 1,000,000). The 3D-download fallback test also passes.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts --repeat-each 4 --reporter=json (annotations and stats extracted)",
+      "proof_output": "phone R3: title screen within 3 s ['passed'] {\"titleMs\":1916,\"playableMs\":3628} transfer=259653 | {\"titleMs\":1921,\"playableMs\":3648} | {\"titleMs\":1906,\"playableMs\":3614} | {\"titleMs\":1908,\"playableMs\":3653}; phone 'the title screen does not wait' passed x4; stats expected: 8, skipped: 16, unexpected: 0, flaky: 0"
+    },
+    {
+      "text": "Code splitting: three.js and the 3D world are no longer in the title screen's code. The entry script fell from 249,470 to 110,147 gzip bytes, and the 3D chunks are fetched only after the entry script has arrived. Before the split, the title screen took 2,673 ms in the same setup.",
+      "proof_cmd": "grep -c 'THREE\\.' on built assets; budget.spec.ts transfer annotation before and after",
+      "proof_output": "before: index-xoOgpYRz.js 249470 gzip, THREE. count 5, titleMs 2673. after: index-CiklR6Ih.js 110147 gzip (THREE. 0), board-eGzA_76q.js 51652 gzip (THREE. 28), scene-B1Vnf6Jl.js 91428 gzip (THREE. 17), titleMs 1941"
+    },
+    {
+      "text": "The loader makes one shared load and tries a failed download once more (LOAD_ATTEMPTS = 2; also tested with 1 and 3 tries). It gives null after the last failure, and the game then plays at the 2D desk and says why (new 'load-failed' reason).",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/loader.test.ts tests/app/mode.test.ts; npx playwright test tests/e2e/budget.spec.ts --project phone",
+      "proof_output": "loader.test.ts 8 passed; mode.test.ts passed; budget.spec.ts: 3 passed (5.7s) including 'R3, R9: if the 3D world's chunks cannot be fetched, even on a second try, the game plays on at the 2D desk and says why'"
+    },
+    {
+      "text": "All verify scripts pass: lint, typecheck, unit, contracts and the full e2e suite.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npx playwright test",
+      "proof_output": "LINT_TC_OK; unit: Tests 2572 passed | 3 expected fail (2575); contracts: Tests 4 passed (4); e2e: 85 skipped, 602 passed (28.9m), EXIT 0"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/loader.ts",
+    "src/main.ts",
+    "src/app/mode.ts",
+    "tests/e2e/budget.spec.ts",
+    "tests/view3d/loader.test.ts",
+    "tests/app/mode.test.ts",
+    "tests/build/static-server.ts",
+    "tests/build/build.test.ts",
+    "tests/build/no-debug.test.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-CiklR6Ih.js",
+    "docs/play/assets/scene-B1Vnf6Jl.js",
+    "docs/play/assets/board-eGzA_76q.js",
+    "docs/play/assets/index-xoOgpYRz.js (deleted)",
+    "docs/record/index.html"
+  ],
+  "notes": "vite.config.ts needed no change: the default dynamic-import split did the job. I used src/main.ts and the new src/view3d/loader.ts instead. Files outside the task's touches list: (1) src/app/mode.ts gets a 'load-failed' reason so a failed 3D download falls back to the 2D desk and says why (R9) instead of crashing; tests/app/mode.test.ts covers it. (2) tests/build/static-server.ts now gzips text, scripts, styles, SVG and JSON when the client accepts gzip, as GitHub Pages does. Without that, the e2e server sends 917 KB of uncompressed JS and the transfer and timing figures would not be what a phone sees. (3) tests/build/no-debug.test.ts and tests/build/build.test.ts assumed exactly one JS file. They now expect one index-* entry plus only the 3D chunks (scene-*, board-*), still rule out a debug chunk, and check that a second build leaves the same set of scripts. Game time: if Start is tapped before the 3D code arrives, the existing 'title' pause hold stays until the garage shows, or until 3D is known to be unavailable, so no game time is lost while the code loads. The throttling is applied through the DevTools Protocol in the Chromium phone profile, with Lighthouse's own figures; the container's CPU is not calibrated against Lighthouse, so the design's Lighthouse run on the live preview and the owner's phone checks still apply. Budget tests are skipped in the desktop and iPhone WebKit profiles because the throttling needs Chrome's DevTools Protocol. docs/play and docs/record were rebuilt by npm run build."
+}
