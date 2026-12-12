@@ -57,7 +57,8 @@ import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
 import type { SpaceId, View3d } from './view3d/scene.ts';
 import type { WallLine } from './view3d/board.ts';
-import { loadView3d, type View3dModule } from './view3d/loader.ts';
+import { PLAY_WAIT_MS, loadView3d, type View3dModule } from './view3d/loader.ts';
+import { hasWebGL2 } from './view3d/context.ts';
 import { boardModel } from './ui/panels/board.ts';
 import type { StaffSeat } from './view3d/staff.ts';
 import type { GameState } from './sim/state.ts';
@@ -169,7 +170,9 @@ async function boot(app: HTMLElement): Promise<void> {
   let playing = false;
   // What has made 3D unavailable on this page, if anything; it never clears (R9).
   let fallback: Fallback | null = null;
-  const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  // Play has waited as long as it may for the garage's download, which is still on the way (R3).
+  let viewLate = false;
+  const mode = () => displayMode({ desk2d: settings.desk2d, fallback, loading: viewLate });
   // Each hire's desk in the garage, beside the station they work.
   const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
   // The staff board on the wall (R55), worked out again only when a record it reads has changed.
@@ -447,12 +450,15 @@ async function boot(app: HTMLElement): Promise<void> {
     if (!viewTried && !settings.desk2d && view3d === null && fallback === null) {
       if (!view3dRequested) {
         view3dRequested = true;
-        void loadView3d().then((module) => {
-          view3d = module;
-          // The chunk could not be fetched, even on a second try: the 2D desk plays on and says why (R9).
-          if (module === null) fallback = 'load-failed';
-          syncView();
-        });
+        // A browser with no WebGL2 is told so at once and never downloads the 3D world (R3, R9).
+        if (!hasWebGL2(document)) fallback = 'no-webgl2';
+        else
+          void loadView3d().then((module) => {
+            view3d = module;
+            // The chunk could not be fetched, even on a second try: the 2D desk plays on and says why (R9).
+            if (module === null) fallback = 'load-failed';
+            syncView();
+          });
       }
     } else if (!viewTried && !settings.desk2d && view3d !== null) {
       viewTried = true;
@@ -477,6 +483,8 @@ async function boot(app: HTMLElement): Promise<void> {
         },
       });
       if (view !== null) {
+        // The garage arrived after play went on at the 2D desk without it: it takes over now.
+        viewLate = false;
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
         // The walking prompt shows in the notice slot while nothing waits there (R86).
@@ -564,9 +572,16 @@ async function boot(app: HTMLElement): Promise<void> {
     });
     playing = true;
     claimSave();
-    // Game time waits for the garage while its chunk is still on the way (R3).
+    // Game time waits for the garage while its chunk is still on the way (R3)...
     titleAwaitsView = true;
     syncView();
+    // ...but not for long: past the wait the clock runs at the 2D desk, which says the garage is on
+    // its way, and the garage takes over when it arrives.
+    window.setTimeout(() => {
+      if (!titleAwaitsView) return;
+      viewLate = true;
+      syncView();
+    }, PLAY_WAIT_MS);
     followSound();
     return null;
   };

@@ -2,7 +2,7 @@
 // it, the browser has no WebGL2, or the WebGL context was lost and not restored in time. The reason
 // is said only when the switch was not the player's choice.
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_REASONS, displayMode, type Fallback } from '../../src/app/mode.ts';
+import { FALLBACK_REASONS, LOADING_REASON, displayMode, type Fallback } from '../../src/app/mode.ts';
 
 const FALLBACKS: readonly (Fallback | null)[] = [null, 'no-webgl2', 'context-lost', 'load-failed'];
 
@@ -37,5 +37,20 @@ describe('display mode', () => {
     expect(FALLBACK_REASONS['context-lost']).toBe(
       'The 3D view stopped and did not come back within 3 seconds, so you are now playing at the 2D desk. Same game, same save: nothing was lost.',
     );
+  });
+
+  it('plays at the 2D desk, and says the garage is on its way, while play has waited too long for its download (R3)', () => {
+    expect(displayMode({ desk2d: false, fallback: null, loading: true })).toEqual({ scene: '2d', reason: LOADING_REASON });
+    expect(displayMode({ desk2d: false, fallback: null, loading: false })).toEqual({ scene: '3d', reason: null });
+    expect(LOADING_REASON).toBe(
+      'The 3D garage is still downloading, so you are playing at the 2D desk until it arrives. Same game, same save: the clock is running.',
+    );
+  });
+
+  it('gives a fallback or the player\'s own choice ahead of the download wait', () => {
+    expect(displayMode({ desk2d: true, fallback: null, loading: true })).toEqual({ scene: '2d', reason: null });
+    for (const fallback of FALLBACKS.filter((f) => f !== null)) {
+      expect(displayMode({ desk2d: false, fallback, loading: true })).toEqual({ scene: '2d', reason: FALLBACK_REASONS[fallback] });
+    }
   });
 });

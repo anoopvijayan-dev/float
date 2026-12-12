@@ -12,11 +12,19 @@ export const FALLBACK_REASONS: { readonly [F in Fallback]: string } = {
   'load-failed': 'The 3D garage could not be downloaded (the connection dropped), so you are playing at the 2D desk. Same game, same save: every station is here.',
 };
 
+/**
+ * Said while play has started and waited as long as it may for the 3D garage's download: the clock
+ * runs at the 2D desk meanwhile, and the garage takes over when it arrives (R3).
+ */
+export const LOADING_REASON = 'The 3D garage is still downloading, so you are playing at the 2D desk until it arrives. Same game, same save: the clock is running.';
+
 export interface ModeInputs {
   /** The player turned 2D desk mode on in settings. */
   readonly desk2d: boolean;
   /** What, if anything, has made 3D unavailable on this page. */
   readonly fallback: Fallback | null;
+  /** Play has waited as long as it may for the 3D garage's download, which is still on the way. */
+  readonly loading?: boolean;
 }
 
 export interface DisplayMode {
@@ -25,8 +33,9 @@ export interface DisplayMode {
   readonly reason: string | null;
 }
 
-export function displayMode({ desk2d, fallback }: ModeInputs): DisplayMode {
+export function displayMode({ desk2d, fallback, loading = false }: ModeInputs): DisplayMode {
   if (desk2d) return { scene: '2d', reason: null };
   if (fallback !== null) return { scene: '2d', reason: FALLBACK_REASONS[fallback] };
+  if (loading) return { scene: '2d', reason: LOADING_REASON };
   return { scene: '3d', reason: null };
 }

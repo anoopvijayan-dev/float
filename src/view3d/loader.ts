@@ -28,6 +28,13 @@ export const LOAD_TIMEOUT_MS = 15_000;
 /** The pause before a failed try is made again, so a network that has just dropped can come back. */
 export const RETRY_DELAY_MS = 1_000;
 
+/**
+ * How long play started from the title waits for the garage before the clock starts at the 2D desk
+ * anyway, saying the garage is on its way; the garage takes over when it arrives (R3). The chunks are
+ * fetched while the title screen is up, so on a working connection they are there long before this.
+ */
+export const PLAY_WAIT_MS = 4_000;
+
 /** Timers, replaceable in tests. */
 export interface LoaderTiming {
   readonly timeoutMs: number;

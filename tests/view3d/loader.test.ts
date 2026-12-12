@@ -2,7 +2,7 @@
 // caller; a failed fetch (a phone dropping off the network for a moment) is tried once more; and if
 // that fails too, the load gives null, so the game carries on at the 2D desk instead of stopping (R9).
 import { describe, expect, it } from 'vitest';
-import { LOAD_ATTEMPTS, LOAD_TIMEOUT_MS, RETRY_DELAY_MS, createView3dLoader, loadView3d } from '../../src/view3d/loader.ts';
+import { LOAD_ATTEMPTS, LOAD_TIMEOUT_MS, PLAY_WAIT_MS, RETRY_DELAY_MS, createView3dLoader, loadView3d } from '../../src/view3d/loader.ts';
 
 const MODULE = { tag: 'view3d' };
 
@@ -16,6 +16,13 @@ function importer(failures: number) {
     },
   };
 }
+
+describe('the wait for the garage once play has started', () => {
+  it('holds game time for at most 4 s, far short of a load that is given up on, before play goes on at the 2D desk', () => {
+    expect(PLAY_WAIT_MS).toBe(4_000);
+    expect(PLAY_WAIT_MS).toBeLessThan(LOAD_TIMEOUT_MS);
+  });
+});
 
 describe('createView3dLoader', () => {
   it('tries twice in all', () => {
