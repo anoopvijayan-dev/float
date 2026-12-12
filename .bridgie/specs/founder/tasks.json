@@ -1290,7 +1290,7 @@
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T38",
       "evidence": "/home/user/float/.bridgie/runs/founder/verify-67/evidence.json",
-      "escalation": "attempt 1 of 3 fail: behavioural:7 fail (npm run test:e2e)"
+      "escalation": "attempt 1 of 3 fail: behavioural:7 fail (npm run test:e2e) | the last attempt was interrupted before it finished (its process ended); it is not counted"
     },
     {
       "id": "T39",
