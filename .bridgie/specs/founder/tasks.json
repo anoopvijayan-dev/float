@@ -1285,12 +1285,19 @@
         "src/view3d/loader.ts",
         "tests/e2e/budget.spec.ts"
       ],
-      "status": "verify",
+      "status": "passed",
       "attempts": 2,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T38",
-      "evidence": "/home/user/float/.bridgie/runs/founder/verify-67/evidence.json",
-      "escalation": "attempt 1 of 3 fail: behavioural:7 fail (npm run test:e2e) | the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-68/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-12T03:54:59.875Z"
+      }
     },
     {
       "id": "T39",
