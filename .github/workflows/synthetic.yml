@@ -1,0 +1,50 @@
+# The synthetic check of the live site (R82): after every deploy (called by deploy.yml), every 6 hours
+# from launch day to the read date (2027-01-15, UTC), and by hand. It plays the live game in a phone and
+# a desktop profile to the first hire, and fails on any console error, third-party request, missing
+# asset, cookie or missed load budget, and, on the phone, on anything but the crosshair over the clear
+# area of the 3D view (R85). tests/synthetic/plan.ts decides whether a run is due and which page it
+# plays: the root once launched, the /play/ preview before. A failed run is a failed workflow, which
+# GitHub emails to the owner (for the schedule, to whoever last changed the cron line below).
+# Read-only: the default token can read the repository and nothing else.
+name: Synthetic check
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Is a run due, and of which page
+        id: plan
+        run: node tests/synthetic/plan.ts
+      - if: steps.plan.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.plan.outputs.run == 'true'
+        name: Play the live game to the first hire (phone and desktop)
+        run: npx playwright test -c tests/synthetic/playwright.config.ts
+        env:
+          FLOAT_SYNTHETIC_URL: ${{ steps.plan.outputs.url }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-check
+          path: |
+            test-results/synthetic/
+            playwright-report/synthetic/
+          if-no-files-found: ignore

@@ -1,0 +1,53 @@
+<!doctype html>
+<!--
+  The source of the root page's link-preview image (R79): card.jpg, 1200 × 628, which LinkedIn shows
+  as the post's card. Not served: the build copies only the image (scripts/build.ts). After a change,
+  redraw it with:  node tests/synthetic/draw-card.ts
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Fintech founder: link card</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 628px; }
+  body {
+    background: radial-gradient(circle at 78% 30%, #23303d 0, #0b0d10 62%);
+    color: #e8eef5;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 64px 72px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kicker { color: #ffcf6e; font-size: 26px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 22px; }
+  h1 { font-size: 76px; line-height: 1.02; margin: 0 0 28px; max-width: 720px; }
+  p { font-size: 30px; line-height: 1.35; color: #c9d5e2; margin: 0; max-width: 690px; }
+  .foot { position: absolute; left: 72px; bottom: 52px; font-size: 22px; color: #9fb0c3; }
+  .desk { position: absolute; right: 64px; top: 92px; width: 330px; }
+  .screen { background: #12202c; border: 4px solid #2c3d4d; border-radius: 10px; padding: 18px 20px; box-shadow: 0 0 60px rgba(255, 207, 110, .14); }
+  .row { display: flex; justify-content: space-between; font-size: 21px; padding: 9px 0; border-bottom: 1px solid #22323f; }
+  .row:last-child { border-bottom: 0; }
+  .ok { color: #8fe0a8; }
+  .bad { color: #ff9b8f; }
+  .stand { width: 36px; height: 44px; background: #2c3d4d; margin: 0 auto; }
+  .top { height: 18px; background: #6b4f32; border-radius: 4px; }
+</style>
+</head>
+<body>
+  <div class="kicker">Free browser game</div>
+  <h1>Start a payments company in a garage</h1>
+  <p>Approve payments, fight chargebacks and run settlement yourself. Then hire staff who run your rules, and live with their mistakes.</p>
+  <div class="foot">Simplified: not any real processor's, card network's or bank's rules · No sign-up</div>
+  <div class="desk" aria-hidden="true">
+    <div class="screen">
+      <div class="row"><span>Day 2 · 16:52</span><span>Cutoff 17:00</span></div>
+      <div class="row"><span>Approve £84.20</span><span class="ok">3DS ✓</span></div>
+      <div class="row"><span>Chargeback £129.00</span><span class="bad">fraud</span></div>
+      <div class="row"><span>Reserve held</span><span>£1,240.00</span></div>
+      <div class="row"><span>Your rule #1</span><span>IF score &gt; 70</span></div>
+    </div>
+    <div class="stand"></div>
+    <div class="top"></div>
+  </div>
+</body>
+</html>
