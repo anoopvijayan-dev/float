@@ -1320,10 +1320,10 @@
         "scripts/build.ts",
         "tests/synthetic/**"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "verify",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
+      "branch": "bridgie-task/founder/T39",
       "evidence": null,
       "escalation": null
     },

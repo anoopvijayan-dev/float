@@ -1,0 +1,59 @@
+{
+  "task": "T39",
+  "claims": [
+    {
+      "text": "The synthetic check plays the launched game to the first hire in both a phone (Pixel 7) and a desktop profile, measuring the R3 budgets (phone under Lighthouse slow 4G + 4x CPU), drawing a 3D frame, hit-testing the clear area on the phone (R85), switching to 2D desk mode and hiring; it asserts no console/uncaught errors, third-party requests, missing assets, cookies, and fetches the og:image it names. Run against the local launched build (served gzip like GitHub Pages) it passes.",
+      "proof_cmd": "npx playwright test -c tests/synthetic/playwright.config.ts",
+      "proof_output": "✓  1 [desktop] › tests/synthetic/first-hire.synthetic.ts:48:1 › R82: the live game loads within its budgets and plays to the first hire with no console error, third-party request, missing asset or cookie (2.0m)\n✓  2 [phone] › tests/synthetic/first-hire.synthetic.ts:48:1 › R82: ... (2.1m)\n2 passed (2.1m)"
+    },
+    {
+      "text": "The check fails on a third-party request, a console error and a missing asset: against a copy of the launched site with a planted <link rel=prefetch href=https://third.example/x.js> and og/card.jpg deleted, the desktop run failed on all three.",
+      "proof_cmd": "cp -r .e2e-site/on /tmp/t39-broken/on; rm /tmp/t39-broken/on/og/card.jpg; sed -i 's#<title>#<link rel=\"prefetch\" href=\"https://third.example/x.js\"><title>#' /tmp/t39-broken/on/index.html; node tests/build/static-server.ts /tmp/t39-broken 4175 & FLOAT_SYNTHETIC_URL=http://127.0.0.1:4175/on/ npx playwright test -c tests/synthetic/playwright.config.ts --project=desktop",
+      "proof_output": "Error: console errors + \"console: Fetching content from 'https://third.example/x.js' violates the following Content Security Policy directive: \\\"default-src 'self'\\\". The action has been blocked.\"\nError: third-party requests + \"https://third.example/x.js\"\nError: missing assets + \"404 http://127.0.0.1:4175/on/og/card.jpg (og:image)\"\n1 failed"
+    },
+    {
+      "text": "On the phone profile the check fails when anything but the crosshair is drawn over the clear area of the 3D view (R85), and on any cookie: a copy with html[data-scene=\"3d\"] .slim-bar{min-height:60vh} and a same-origin script setting a cookie failed on both.",
+      "proof_cmd": "echo 'html[data-scene=\"3d\"] .slim-bar{min-height:60vh !important}' >> <copy>/on/assets/<index>.css; add <script src=./cookie.js> setting document.cookie; FLOAT_SYNTHETIC_URL=http://127.0.0.1:4175/on/ npx playwright test -c tests/synthetic/playwright.config.ts --project=phone",
+      "proof_output": "✘ [phone] › R82 ... (2.1m)\nError: what is drawn over the 3D view (R85) + \"clear area hit button.status-toggle \\\"Full status\\\"\", + \"over the clear area: div.slim-bar ... at 0,0 412×503\" ...\nError: cookies + { \"name\": \"probe\", \"value\": \"1\", \"domain\": \"127.0.0.1\", ... }\n1 failed"
+    },
+    {
+      "text": "Run planning and failure classification are unit-tested on both sides of every boundary: scheduled runs from launch to 2027-01-15 inclusive (UTC), deploys and manual runs always; root once launched, /play/ before; third-party = other http(s)/ws origin (data:/blob:/about: excluded); missing asset = same-origin status >= 400; aborted requests excluded; budgets 3000 ms / 8000 ms / 1,000,000 bytes inclusive. Workflow wiring (cron */6, called by deploy after build, read-only token, phone+desktop, retries 0, deploy step order) is tested too.",
+      "proof_cmd": "npx vitest run --project unit tests/synthetic",
+      "proof_output": "Test Files  3 passed (3)\n     Tests  38 passed (38)"
+    },
+    {
+      "text": "The build adds link-preview metadata (og:type, og:title, og:description, og:image at https://anoopvijayan-dev.github.io/float/og/card.jpg, og:image:width 1200, og:image:height 628, og:image:alt, twitter:card summary_large_image) to the game page, copies site/og/card.jpg (a real 1200x628 JPEG) to docs/og/, and fails rather than publish a root page (game after launch, holding page before) whose card is incomplete or whose image is missing or not the declared 1200x628. Launched builds serve the game at the root with the whole card (tested in link-preview.test.ts with real buildSite runs).",
+      "proof_cmd": "npm run build && grep -n 'og:\\|twitter' docs/play/index.html && file docs/og/card.jpg",
+      "proof_output": "launch off: game at play/\n  CSP ok  play/index.html\n  CSP ok  index.html\n  CSP ok  notes/index.html\n  CSP ok  record/index.html\n11:<meta property=\"og:type\" content=\"website\">\n12:<meta property=\"og:title\" content=\"Fintech founder\">\n13:<meta property=\"og:description\" content=\"A browser game: start a payments company in a garage, do every job yourself, then hire staff who run your rules.\">\n14:<meta property=\"og:image\" content=\"https://anoopvijayan-dev.github.io/float/og/card.jpg\">\n15:<meta property=\"og:image:width\" content=\"1200\">\n16:<meta property=\"og:image:height\" content=\"628\">\n17:<meta property=\"og:image:alt\" content=\"Start a payments company in a garage: a free browser game\">\n18:<meta name=\"twitter:card\" content=\"summary_large_image\">\ndocs/og/card.jpg: JPEG image data, JFIF standard 1.01, ... 1200x628, components 3"
+    },
+    {
+      "text": "Project checks pass: lint, typecheck, the full unit suite and the contract suite.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint . (no output)\ntsc --noEmit -p tsconfig.json (no output)\nTest Files  163 passed (163)\n     Tests  2619 passed | 3 expected fail (2622)\nTest Files  1 passed (1)\n     Tests  4 passed (4)"
+    },
+    {
+      "text": "Existing e2e specs touching the build, site pages, privacy audit and load budgets still pass, except tests/site/notes.e2e.ts:96, which fails identically on the untouched base commit (857d63c) because of a SwiftShader 'GPU stall due to ReadPixels' console warning in this container.",
+      "proof_cmd": "npx playwright test tests/build/site.e2e.ts tests/e2e/privacy.spec.ts tests/e2e/budget.spec.ts tests/site/ ; (base) git worktree add /tmp/t39-base HEAD && npx playwright test tests/site/notes.e2e.ts:96 --project=desktop",
+      "proof_output": "2 failed (tests/site/notes.e2e.ts:96 desktop, phone)\n4 skipped\n147 passed (2.4m)\n--- base commit ---\n✘ 1 [desktop] › tests/site/notes.e2e.ts:96:3 › time-compression notice (R15) ...\n+ \"console warning: [.WebGL-...]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels\"\n1 failed"
+    }
+  ],
+  "files_changed": [
+    ".github/workflows/deploy.yml",
+    ".github/workflows/synthetic.yml",
+    "scripts/build.ts",
+    "site/og/card.html",
+    "site/og/card.jpg",
+    "docs/og/card.jpg",
+    "docs/play/index.html",
+    "docs/record/index.html",
+    "tests/synthetic/plan.ts",
+    "tests/synthetic/plan.test.ts",
+    "tests/synthetic/link-preview.test.ts",
+    "tests/synthetic/workflows.test.ts",
+    "tests/synthetic/playwright.config.ts",
+    "tests/synthetic/first-hire.synthetic.ts",
+    "tests/synthetic/wait-for-pages.ts",
+    "tests/synthetic/draw-card.ts"
+  ],
+  "notes": "index.html is unchanged: build.ts injects the card into the built game page from its own <title> and meta description, with the image URL built from GAME_URL, so no new absolute URL literal enters the audited sources (tests/content/source-audit.test.ts stays as is). og:title therefore reads 'Fintech founder'; improving the <title> would improve the card. Deploy: Pages keeps serving docs/ on main (setting unchanged); deploy.yml builds on push to main, pushes docs/ back if changed (contents: write, build job only), waits for Pages to serve the exact docs/ files, then calls synthetic.yml. It runs only the privacy e2e spec, not the full e2e suite, because the throttled budget specs could fail on slow runners and block deploys; the synthetic check measures budgets on the live site after each deploy. synthetic.yml has a read-only token, per the design; notification is GitHub's failed-workflow email (for schedules, to whoever last edited the cron line, so the owner's account should commit it). Whether the site has launched is read from the game marker in the committed docs/index.html. Not proven here: a run against the real live URL or on GitHub Actions. tests/site/notes.e2e.ts:96 fails in this container on the base commit too (SwiftShader ReadPixels warning); it is not caused by this task."
+}
