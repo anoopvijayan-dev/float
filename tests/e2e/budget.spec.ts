@@ -1,6 +1,6 @@
 // Load budgets (R3) on the reference phone profile: Lighthouse's mobile throttling, applied through
 // the Chrome DevTools Protocol in the Pixel 7 profile on Chromium. That is simulated slow 4G with
-// Lighthouse's own applied figures (562.5 ms request latency, 1,474.56 kbps down, 607.5 kbps up)
+// Lighthouse's own applied figures (562.5 ms request latency, 1,474.56 kbps down, 675 kbps up)
 // and a 4x CPU slowdown. From opening the preview link:
 // - the title screen is on screen within 3 s;
 // - the playable garage (the 3D view drawn and in play, the Stations control in reach) is on screen
@@ -13,6 +13,8 @@
 import { existsSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { stationsControl } from '../app/stations.ts';
+import { hudValue } from '../app/hud-locator.ts';
+import { skipTutorial } from '../app/tutorial-skip.ts';
 
 const PRESET_CHROMIUM = '/opt/pw-browsers/chromium';
 test.use({
@@ -32,14 +34,15 @@ const PLAYABLE_BUDGET_MS = 8_000;
 /** 1 MB, as decimal megabytes are counted for a transfer. */
 const TRANSFER_BUDGET_BYTES = 1_000_000;
 
-// Lighthouse's mobile slow 4G (RTT 150 ms, 1,638.4 kbps down, 675 kbps up), as DevTools applies it:
-// latency × 3.75 and throughput × 0.9 (lighthouse-core/config/constants.js, throttling.mobileSlow4G).
+// Lighthouse's mobile slow 4G (RTT 150 ms, 1,638.4 kbps down, 750 kbps up), as DevTools applies it:
+// latency × 3.75 and throughput × 0.9 (lighthouse-core/config/constants.js, throttling.mobileSlow4G:
+// requestLatencyMs 562.5, downloadThroughputKbps 1,474.56, uploadThroughputKbps 675).
 const kbpsToBytesPerSecond = (kbps: number) => (kbps * 1024) / 8;
 const SLOW_4G = {
   offline: false,
   latency: 150 * 3.75,
   downloadThroughput: kbpsToBytesPerSecond(1638.4 * 0.9),
-  uploadThroughput: kbpsToBytesPerSecond(675 * 0.9),
+  uploadThroughput: kbpsToBytesPerSecond(750 * 0.9),
 };
 const CPU_SLOWDOWN = 4;
 
@@ -147,15 +150,45 @@ test('R3: the title screen does not wait for the 3D world: three.js comes in chu
 });
 
 test("R3, R9: if the 3D world's chunks cannot be fetched, even on a second try, the game plays on at the 2D desk and says why", async ({ page }) => {
-  let refused = 0;
+  const tries = new Map<string, number>();
   await page.route(/\/assets\/(?!index-)[\w-]+\.js$/, (route) => {
-    refused++;
+    const name = new URL(route.request().url()).pathname;
+    tries.set(name, (tries.get(name) ?? 0) + 1);
     return route.abort('internetdisconnected');
   });
   await page.goto(PREVIEW);
   await page.getByRole('button', { name: 'Start' }).tap();
-  await expect(page.getByText('The 3D garage could not be downloaded (the connection dropped), so you are playing at the 2D desk. Same game, same save: every station is here.')).toBeVisible();
+  await expect(page.getByText(LOAD_FAILED)).toBeVisible();
   await expect(page.getByRole('img', { name: 'The garage, seen in first person' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open Authorisation queue', exact: true })).toBeVisible();
-  expect(refused).toBeGreaterThanOrEqual(2);
+  // The scene chunk itself was asked for twice: a real second try, not just two chunks once each.
+  const scene = [...tries].find(([name]) => /\/scene-[\w-]+\.js$/.test(name));
+  expect(scene?.[1], JSON.stringify([...tries])).toBe(2);
+});
+
+const LOAD_FAILED = 'The 3D garage could not be downloaded (the connection dropped), so you are playing at the 2D desk. Same game, same save: every station is here.';
+
+test("R3, R9: a fetch of the 3D world that drops once is tried again, and the garage shows", async ({ page }) => {
+  let sceneTries = 0;
+  await page.route(/\/assets\/scene-[\w-]+\.js$/, (route) => (sceneTries++ === 0 ? route.abort('internetdisconnected') : route.continue()));
+  await page.goto(PREVIEW);
+  await page.getByRole('button', { name: 'Start' }).tap();
+  await expect(page.getByRole('img', { name: 'The garage, seen in first person' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(LOAD_FAILED)).toHaveCount(0);
+  expect(sceneTries).toBe(2);
+});
+
+test("R3, R9: a fetch of the 3D world that never answers does not hold the game: after the time limit it plays on at the 2D desk and says why", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route(/\/assets\/scene-[\w-]+\.js$/, () => {
+    // Never answered: the request stays open, as on a phone whose network has stalled.
+  });
+  await page.goto(PREVIEW);
+  await page.getByRole('button', { name: 'Start' }).tap();
+  // Two tries of 15 s with a 1 s pause between them (src/view3d/loader.ts).
+  await expect(page.getByText(LOAD_FAILED)).toBeVisible({ timeout: 45_000 });
+  await skipTutorial(page, 'tap');
+  const before = await hudValue(page, 'Time').textContent();
+  await expect.poll(() => hudValue(page, 'Time').textContent(), { timeout: 15_000 }).not.toBe(before);
+  await expect(page.getByRole('img', { name: 'The garage, seen in first person' })).toHaveCount(0);
 });
