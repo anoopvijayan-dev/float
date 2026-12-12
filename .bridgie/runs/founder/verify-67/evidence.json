@@ -1,0 +1,101 @@
+{
+  "task": "T38",
+  "criteria": [
+    {
+      "id": "R3",
+      "tier": "adversarial",
+      "check": "The title screen draws from the entry chunk. three.js goes into separate scene and board chunks that are only reached through dynamic imports in src/view3d/loader.ts:73-76, and the build log confirms this (mechanical-4: index 110.91 kB gzip, scene 91.85 kB, board 51.68 kB). main.ts:626 asks for the chunk after the title screen is drawn (setTimeout 0). main.ts:442-497,568 holds game time until the view shows or a fallback is chosen, and releaseTitle at main.ts:576-579 waits two frames before the clock starts. Budget proof: tests/e2e/budget.spec.ts:88 applies Lighthouse's mobile throttling through CDP (562.5 ms latency, 1474.56 kbps down, 675 kbps up, CPU 4x) on the Pixel 7 project (playwright.config.ts:40). It times the title (Start visible) and the playable garage (data-scene=3d, canvas shown, Stations control visible) from navigation start, sums CDP encodedDataLength over all requests to playable, and checks text was gzipped by tests/build/static-server.ts. It asserts <=3000 ms, <=8000 ms and <=1,000,000 B. behavioural-7.log:417 shows it passing on phone. budget.spec.ts:127, which checks three.js is outside the entry chunk and fetched after it, passed at line 418. The fallback, retry and stall tests passed at lines 419, 420 and 436. The docs/play chunk hashes in the diff match the runner's build.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-67/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-67/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/sim/settlement.e2e.ts",
+      "line": 41,
+      "criterion": null,
+      "claim": "The behavioural tier failed on one test this task doesn't touch. The game rolled a reconciliation break (R34, at the parameter rate), so the payout line reads 'Day 2 · 09:00: £5.12 to Tallowby Espresso Bar (batch-1), held unless break-1 is resolved first'. The test's pattern requires the line to end at '(batch-1)'. src/main.ts:151 takes a new crypto-random seed for every game, so the test fails whenever a break is rolled. This flake was there before T38, but it contradicts the producer's claim that the full e2e suite passes ('604 passed'): the runner shows 1 failed and 603 passed.",
+      "repro": "npx playwright test tests/sim/settlement.e2e.ts:12 --repeat-each=30. Some runs roll a break on batch-1 and fail at line 41, as in the runner's error-context.md (iphone-webkit)."
+    },
+    {
+      "severity": "minor",
+      "file": "tests/e2e/budget.spec.ts",
+      "line": 29,
+      "criterion": "R3",
+      "claim": "The file-level test.skip (Chromium phone only) also covers the load-failed, retry and stall tests (lines 152, 171, 181), which don't need CDP. They are skipped on iphone-webkit (behavioural-7.log:650-652), the engine of LinkedIn's iOS in-app browser that R2 names. The claim that 'webkit scene requests 2 scene 3d' comes from a private probe the runner did not run, so the retry and fallback behaviour on WebKit is not proven.",
+      "repro": "grep -n 'budget.spec' behavioural-7.log shows tests 638-640 as '-' (skipped) for [iphone-webkit]. To prove it, scope the skip to the throttled tests only and run: npx playwright test tests/e2e/budget.spec.ts --project iphone-webkit"
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 568,
+      "criterion": "R3",
+      "claim": "If the 3D download stalls after Start, the desk is shown with the clock frozen and no message for up to about 31 s. That is two LOAD_TIMEOUT_MS tries plus RETRY_DELAY_MS (loader.ts:26,29) before fallback='load-failed' is set and explained. The game state stays correct, but the player sees a game that won't advance.",
+      "repro": "Route /assets/scene-*.js so it never answers (as in budget.spec.ts:183), tap Start and skip the tutorial. Time stays at Day 1 · 09:00 and no switch notice shows until about 31 s have passed."
+    },
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 447,
+      "criterion": "R3",
+      "claim": "On a browser without WebGL2, syncView downloads the whole 3D chunk set (about 143 kB gzip) before createView3d can report that WebGL2 is missing. Play started from the title waits on titleAwaitsView, so a no-WebGL2 phone now loses the full chunk download time before the 2D desk's clock starts. Before this change the 2D desk started at once. The producer flagged this (note 3), but the owner has not accepted it.",
+      "repro": "Run with WebGL2 disabled (as in tests/e2e/fallback.spec.ts) under slow 4G throttling. After the Start tap, the clock starts only once the scene and board chunks have finished downloading."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "seat": "tiers",
+      "task": "T38",
+      "adapter": "none",
+      "model": "none",
+      "started_at": "2026-12-12T00:04:41Z",
+      "duration_s": 1896,
+      "attempt": 1,
+      "exit_code": 1,
+      "tokens_in": null,
+      "tokens_out": null,
+      "usd": null
+    }
+  ]
+}
