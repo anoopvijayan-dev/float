@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "seat": "packager",
+      "adapter": "claude-code",
+      "model": "default",
+      "started_at": "2026-12-12T10:14:08Z",
+      "duration_s": 96,
+      "attempt": 1,
+      "exit_code": 0,
+      "tokens_in": 6,
+      "tokens_out": 9583,
+      "tokens_cache_read": 313158,
+      "tokens_cache_write": 134596,
+      "tokens_total": 457343,
+      "usd": 1.3310836
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 44,
+  "next_id": 45,
   "decisions": [
     {
       "id": "D1",
@@ -1230,6 +1230,25 @@
         "host": "vm",
         "relayed": true
       }
+    },
+    {
+      "id": "D44",
+      "type": "accept",
+      "raised_by": null,
+      "context": "Accept \"Fintech founder: first-person payments tycoon\"? 1 approval(s) required. Read the acceptance package first.",
+      "options": [
+        "approve",
+        "approve with conditions",
+        "reject"
+      ],
+      "allow_free_text": true,
+      "status": "pending",
+      "answer": null,
+      "free_text": null,
+      "decided_by": null,
+      "decided_at": null,
+      "effect": null,
+      "created_at": "2026-12-12T10:15:44.749Z"
     }
   ]
 }
