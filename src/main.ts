@@ -55,8 +55,10 @@ import { createSoundControl } from './ui/sound-control.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
-import { createView3d, type SpaceId, type View3d } from './view3d/scene.ts';
-import { wallLines, type WallLine } from './view3d/board.ts';
+import type { SpaceId, View3d } from './view3d/scene.ts';
+import type { WallLine } from './view3d/board.ts';
+import { PLAY_WAIT_MS, loadView3d, type View3dModule } from './view3d/loader.ts';
+import { hasWebGL2 } from './view3d/context.ts';
 import { boardModel } from './ui/panels/board.ts';
 import type { StaffSeat } from './view3d/staff.ts';
 import type { GameState } from './sim/state.ts';
@@ -76,6 +78,8 @@ import type { GameState } from './sim/state.ts';
 // to another browser or device; a code that fails any check changes nothing (R66, R67).
 // An unhandled error stops the game and the crash recovery screen takes the page: it reloads from
 // the last save and offers the error report to copy, and sends nothing anywhere (R83).
+// The 3D world's code is a chunk of its own, asked for once the title screen is drawn, so the title
+// screen never waits for three.js (R3); play that starts before it arrives waits on the title hold.
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -160,20 +164,25 @@ async function boot(app: HTMLElement): Promise<void> {
   // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
   let view: View3d | null = null;
   let viewTried = false;
+  // The 3D world's code, once its chunk has loaded (R3).
+  let view3d: View3dModule | null = null;
+  let view3dRequested = false;
   let playing = false;
   // What has made 3D unavailable on this page, if anything; it never clears (R9).
   let fallback: Fallback | null = null;
-  const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  // Play has waited as long as it may for the garage's download, which is still on the way (R3).
+  let viewLate = false;
+  const mode = () => displayMode({ desk2d: settings.desk2d, fallback, loading: viewLate });
   // Each hire's desk in the garage, beside the station they work.
   const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
   // The staff board on the wall (R55), worked out again only when a record it reads has changed.
   let boardFrom: readonly unknown[] = [];
   let board: readonly WallLine[] = [];
-  const boardOf = (state: GameState): readonly WallLine[] => {
+  const boardOf = (module: View3dModule, state: GameState): readonly WallLine[] => {
     const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day, state.onboarding];
     if (from.some((x, i) => x !== boardFrom[i])) {
       boardFrom = from;
-      board = wallLines(boardModel(state, PARAMS));
+      board = module.wallLines(boardModel(state, PARAMS));
     }
     return board;
   };
@@ -246,7 +255,7 @@ async function boot(app: HTMLElement): Promise<void> {
     if (strength > 0) view?.shake(strength);
     view?.setSpace(spaceOf(state));
     view?.setStaff(seatsOf(state));
-    view?.setBoard(boardOf(state));
+    if (view !== null && view3d !== null) view.setBoard(boardOf(view3d, state));
     sound.play(events);
   });
   const notes = notesHref(flags.launch);
@@ -433,11 +442,27 @@ async function boot(app: HTMLElement): Promise<void> {
   // (R5); if the page saw the key too, the menu is already open and this does nothing.
   const overlaySlot = document.createElement('div');
   overlaySlot.className = 'overlay-slot';
+  // Play started before the 3D view could show: the title hold stays until it shows, or until it
+  // is clear it will not (2D desk mode on, or no 3D on this page), so no game time is lost to a load.
+  let titleAwaitsView = false;
   syncView = () => {
     if (crashed) return;
-    if (!viewTried && !settings.desk2d) {
+    if (!viewTried && !settings.desk2d && view3d === null && fallback === null) {
+      if (!view3dRequested) {
+        view3dRequested = true;
+        // A browser with no WebGL2 is told so at once and never downloads the 3D world (R3, R9).
+        if (!hasWebGL2(document)) fallback = 'no-webgl2';
+        else
+          void loadView3d().then((module) => {
+            view3d = module;
+            // The chunk could not be fetched, even on a second try: the 2D desk plays on and says why (R9).
+            if (module === null) fallback = 'load-failed';
+            syncView();
+          });
+      }
+    } else if (!viewTried && !settings.desk2d && view3d !== null) {
       viewTried = true;
-      view = createView3d(document, {
+      view = view3d.createView3d(document, {
         panels: desk,
         fov: settings.fov,
         quality: settings.quality,
@@ -458,13 +483,15 @@ async function boot(app: HTMLElement): Promise<void> {
         },
       });
       if (view !== null) {
+        // The garage arrived after play went on at the 2D desk without it: it takes over now.
+        viewLate = false;
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
         // The walking prompt shows in the notice slot while nothing waits there (R86).
         const walkPrompt = walkPromptOf(view.overlay);
         if (walkPrompt !== null) noticeSlot.setIdle(walkPrompt);
         view.setStaff(seatsOf(store.state));
-        view.setBoard(boardOf(store.state));
+        view.setBoard(boardOf(view3d, store.state));
       } else {
         fallback = 'no-webgl2';
       }
@@ -472,6 +499,10 @@ async function boot(app: HTMLElement): Promise<void> {
     const on = sceneOn();
     document.documentElement.dataset.scene = on ? '3d' : 'none';
     switchNotice.update(mode().reason);
+    if (titleAwaitsView && (on || mode().scene === '2d' || viewTried)) {
+      titleAwaitsView = false;
+      releaseTitle();
+    }
     if (view === null) return;
     if (on && view.canvas.hidden) view.draw();
     view.canvas.hidden = !on;
@@ -541,14 +572,26 @@ async function boot(app: HTMLElement): Promise<void> {
     });
     playing = true;
     claimSave();
+    // Game time waits for the garage while its chunk is still on the way (R3)...
+    titleAwaitsView = true;
     syncView();
+    // ...but not for long: past the wait the clock runs at the 2D desk, which says the garage is on
+    // its way, and the garage takes over when it arrives.
+    window.setTimeout(() => {
+      if (!titleAwaitsView) return;
+      viewLate = true;
+      syncView();
+    }, PLAY_WAIT_MS);
     followSound();
-    // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
-    // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
-    if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
-    else pause.release('title');
     return null;
   };
+
+  // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
+  // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
+  function releaseTitle(): void {
+    if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
+    else pause.release('title');
+  }
 
   const continueGame = () => {
     // The save as it is now, not as the page found it: another tab may have saved the same game
@@ -594,7 +637,7 @@ async function boot(app: HTMLElement): Promise<void> {
   app.replaceChildren(title.element);
   // The crash screen reloaded the page to pick the last save up again (R83).
   if (resume && (saved.kind === 'current' || saved.kind === 'backup')) continueGame();
-  // After the title screen is drawn, so the 3D set-up never delays it (R3).
+  // After the title screen is drawn, so neither the 3D chunk's fetch nor its set-up delays it (R3).
   window.setTimeout(() => syncView(), 0);
 }
 

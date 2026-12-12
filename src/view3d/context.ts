@@ -18,6 +18,22 @@ export function webgl2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext
   }
 }
 
+/**
+ * Whether this browser can give a WebGL2 context at all, asked on a throwaway canvas before the 3D
+ * world's code is downloaded, so a browser without it goes straight to the 2D desk and never fetches
+ * that code (R3, R9). The test context is let go at once where the browser allows it.
+ */
+export function hasWebGL2(doc: Document): boolean {
+  try {
+    const context = doc.createElement('canvas').getContext('webgl2');
+    if (context === null) return false;
+    context.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface Timers {
   set(fn: () => void, ms: number): unknown;
   clear(handle: unknown): void;

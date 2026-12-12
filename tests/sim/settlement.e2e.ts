@@ -38,7 +38,11 @@ test('a captured payment waits to settle with its fees and payout, and the batch
   await run.dblclick();
   await expect(panel.getByText(/^Ran today at \d\d:\d\d \(batch-1\)\. Payouts are paid at 09:00 on Day 2\./)).toBeVisible();
   await expect(run).toBeDisabled();
-  await expect(panel.getByRole('region', { name: 'Payouts due' }).getByText(/^Day 2 · 09:00: £[\d,]+\.\d\d to .+ \(batch-1\)$/)).toBeVisible();
+  // The batch may roll a reconciliation break (R34, at the parameter rate, from a fresh seed each
+  // game), and then the payout says it is held until the break, or each of its breaks, is resolved.
+  await expect(
+    panel.getByRole('region', { name: 'Payouts due' }).getByText(/^Day 2 · 09:00: £[\d,]+\.\d\d to .+ \(batch-1\)(, held unless break-\d+( and break-\d+)* is resolved first)?$/),
+  ).toBeVisible();
   // A double press ran one batch.
   await expect(panel.getByRole('region', { name: 'Batches run' }).getByRole('listitem')).toHaveCount(1);
   await expect(stationList(page)).toContainText('Ran today.');
