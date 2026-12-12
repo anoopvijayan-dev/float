@@ -1320,12 +1320,12 @@
         "scripts/build.ts",
         "tests/synthetic/**"
       ],
-      "status": "verify",
+      "status": "failed",
       "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T39",
-      "evidence": null,
-      "escalation": null
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-69/evidence.json",
+      "escalation": "attempt 1 of 3 fail: R82 not_proven (Wiring: synthetic.yml:12-15 has cron '17 */6 * * *', workflow_call and dispatch; deploy.yml:65-67 calls it after build and wait-for-pages; plan.ts:44-50 runs scheduled checks from launch to 2027-01-15 (UTC, inclusive); playwright.config.ts:35-37 has phone (Pixel 7) and desktop projects. first-hire.synthetic.ts:48-154 loads the page, measures budgets, hit-tests the clear area on the phone (overViewProblems), plays to the first hire in 2D, and soft-fails on console errors, third-party requests, missing assets and cookies. plan.test.ts and workflows.test.ts are in the unit tier, which passed. However the check itself, the part of R82 that loads the game, plays to the first hire and fails on what it must, was never run by the runner. The root playwright.config.ts:27 testMatch is ['**/*.e2e.ts', 'e2e/**/*.spec.ts'], which does not match *.synthetic.ts, and behavioural-7.log has no 'synthetic' line. Both claims (2 passed; tampered site fails) rest only on producer output. The workflows have also never run on GitHub Actions, so the deploy trigger, the Pages rebuild after the GITHUB_TOKEN push, the schedule and the owner notification are proven only by text tests. Proving command: npx playwright test -c tests/synthetic/playwright.config.ts (and the tampered-site variant).); major: The synthetic check of the scripted path to the first hire (phone and desktop) was not run by any runner tier. The claim's '2 passed' and the tampered-site negative proof are producer output only. The runner's test:e2e uses playwright.config.ts with testMatch ['**/*.e2e.ts','e2e/**/*.spec.ts'], which excludes *.synthetic.ts, and vitest does not pick it up either. at tests/synthetic/first-hire.synthetic.ts:48; reviewer verdict not_proven"
     },
     {
       "id": "T40",

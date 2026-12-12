@@ -1,0 +1,99 @@
+{
+  "task": "T39",
+  "criteria": [
+    {
+      "id": "R1",
+      "tier": "adversarial",
+      "check": "Site stays static files on GitHub Pages: deploy.yml:44-56 builds docs/ (npm run build → scripts/build.ts) and pushes it to main, which Pages serves; scripts/build.ts:376-432 writes only static HTML/JS/CSS/images into docs/ plus .nojekyll; no server, sign-up, payment or install added. Build passed (mechanical-4.log, CSP ok on play/, index, notes, record). The workflow has never run on GitHub Actions, but R1 concerns what the site is, and the existing Pages site from docs/ is unchanged in kind.",
+      "result": "pass",
+      "artifact": "mechanical-4.log"
+    },
+    {
+      "id": "R79",
+      "tier": "adversarial",
+      "check": "scripts/build.ts:394 adds the card to the launched root (addLinkPreview :218-240: og:type/title/description/image absolute at GAME_URL og/card.jpg, width 1200, height 628, alt, twitter:card summary_large_image); :417 copyCard puts site/og/card.jpg at docs/og/card.jpg; :429 linkPreviewProblems fails the build unless the root (game or holding page) carries a whole card whose image exists on disk at 1200 × 628 (imageSize :181-206). The pre-launch root docs/index.html:9-15 already has og.jpg 1200 × 628. tests/synthetic/link-preview.test.ts (committed card reads as 1200 × 628; buildSite launched puts exactly one og:image at the root and copies the image; build fails with no og:image) and image-size.sweep.test.ts are in the unit tier (vitest.config.ts:9 includes tests/**/*.test.ts). specified-5 shows 164 files passed, which is 160 at T38 plus the 4 new tests/synthetic/*.test.ts. Serving at the root takes effect on the launch commit, by design (R80).",
+      "result": "pass",
+      "artifact": "specified-5.log"
+    },
+    {
+      "id": "R82",
+      "tier": "adversarial",
+      "check": "Wiring: synthetic.yml:12-15 has cron '17 */6 * * *', workflow_call and dispatch; deploy.yml:65-67 calls it after build and wait-for-pages; plan.ts:44-50 runs scheduled checks from launch to 2027-01-15 (UTC, inclusive); playwright.config.ts:35-37 has phone (Pixel 7) and desktop projects. first-hire.synthetic.ts:48-154 loads the page, measures budgets, hit-tests the clear area on the phone (overViewProblems), plays to the first hire in 2D, and soft-fails on console errors, third-party requests, missing assets and cookies. plan.test.ts and workflows.test.ts are in the unit tier, which passed. However the check itself, the part of R82 that loads the game, plays to the first hire and fails on what it must, was never run by the runner. The root playwright.config.ts:27 testMatch is ['**/*.e2e.ts', 'e2e/**/*.spec.ts'], which does not match *.synthetic.ts, and behavioural-7.log has no 'synthetic' line. Both claims (2 passed; tampered site fails) rest only on producer output. The workflows have also never run on GitHub Actions, so the deploy trigger, the Pages rebuild after the GITHUB_TOKEN push, the schedule and the owner notification are proven only by text tests. Proving command: npx playwright test -c tests/synthetic/playwright.config.ts (and the tampered-site variant).",
+      "result": "not_proven",
+      "artifact": null
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-69/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tests/synthetic/first-hire.synthetic.ts",
+      "line": 48,
+      "criterion": "R82",
+      "claim": "The synthetic check of the scripted path to the first hire (phone and desktop) was not run by any runner tier. The claim's '2 passed' and the tampered-site negative proof are producer output only. The runner's test:e2e uses playwright.config.ts with testMatch ['**/*.e2e.ts','e2e/**/*.spec.ts'], which excludes *.synthetic.ts, and vitest does not pick it up either.",
+      "repro": "grep -c synthetic /home/user/float/.bridgie/runs/founder/reviewer-69/behavioural-7.log → 0. Proving command: npx playwright test -c tests/synthetic/playwright.config.ts (local launched build at /on/), plus the tampered-copy run from claim 2 to show it fails on a console error, a third-party request and a missing asset."
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/deploy.yml",
+      "line": 47,
+      "criterion": "R82",
+      "claim": "No run on GitHub Actions backs the deploy-then-check chain: the bot push via GITHUB_TOKEN rebuilding Pages, wait-for-pages seeing it, the reusable synthetic job running, the 6-hourly cron firing on main, and the failure email reaching the owner. workflows.test.ts checks only the YAML text. The producer lists this as a gap, but it is not an owner-accepted limitation.",
+      "repro": "Trigger Deploy with workflow_dispatch on the repository and confirm that the build job's push is followed by a Pages build, that wait-for-pages exits 0, and that the 'synthetic / check' job runs both projects. Then dispatch 'Synthetic check' and confirm a deliberate failure emails the owner."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}
