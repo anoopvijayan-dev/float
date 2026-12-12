@@ -14,7 +14,7 @@ const deadline = Date.now() + Number(process.env.FLOAT_WAIT_S ?? 900) * 1000;
 async function served(path: string): Promise<boolean> {
   const want = readFileSync(resolve(docs, path, 'index.html'), 'utf8');
   try {
-    const res = await fetch(`${new URL(path, site).href}?deploy=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${new URL(path, site).href}?deploy=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
     return res.ok && (await res.text()) === want;
   } catch {
     return false;
