@@ -14,6 +14,8 @@ import {
   REPORT_COPIED_TEXT,
   REPORT_LABEL,
   START_AGAIN_TEXT,
+  TITLE_TEXT,
+  AGAIN_TEXT,
   createCrashScreen,
   type CrashOptions,
 } from '../../src/ui/crash.ts';
@@ -24,10 +26,13 @@ const REPORT = 'Error: TypeError: x\nBuild: b\nBrowser: Chrome 1\nSeed: 7';
 
 function make(overrides: Partial<CrashOptions> = {}, device: ShareDevice = {}) {
   let reloads = 0;
+  let titles = 0;
   const screen = createCrashScreen(fakeDocument(), {
     report: REPORT,
     lastSave: 'Saved in this browser: Kept Ltd, Day 3 · 11:20',
+    again: false,
     onReload: () => reloads++,
+    onTitle: () => titles++,
     device,
     ...overrides,
   });
@@ -42,6 +47,9 @@ function make(overrides: Partial<CrashOptions> = {}, device: ShareDevice = {}) {
     box: el.find('textarea')[0],
     status: el.find('p').find((p) => p.attributes.get('role') === 'status') as FakeElement,
     reloads: () => reloads,
+    titles: () => titles,
+    buttons,
+    byText,
   };
 }
 
@@ -82,6 +90,28 @@ describe('the crash recovery screen (R83)', () => {
     expect(t.el.allText()).toContain(NO_SAVE_TEXT);
     t.reload.click();
     expect(t.reloads()).toBe(1);
+  });
+
+  it('always offers the title screen as well, so a save that stops the game again is never a trap (F3)', () => {
+    const t = make();
+    const title = t.byText(TITLE_TEXT);
+    expect(title).toBeDefined();
+    title.click();
+    expect(t.titles()).toBe(1);
+    expect(t.reloads()).toBe(0);
+    expect(t.el.find('p').map((p) => p.textContent)).not.toContain(AGAIN_TEXT);
+  });
+
+  it('when the reloaded save stopped the game again, says so and puts the title screen first (F3)', () => {
+    const t = make({ again: true });
+    expect(t.el.find('p').map((p) => p.textContent)).toContain(AGAIN_TEXT);
+    expect(t.buttons[0].textContent).toBe(TITLE_TEXT);
+    expect(t.buttons.map((b) => b.textContent)).toContain(RELOAD_TEXT);
+  });
+
+  it('with no save, Start again already goes to the title screen, so it is not offered twice', () => {
+    const t = make({ lastSave: null });
+    expect(t.buttons.filter((b) => b.textContent === TITLE_TEXT)).toHaveLength(0);
   });
 
   it('copies the report, and only the report, when the clipboard works', async () => {

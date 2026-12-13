@@ -1,6 +1,7 @@
 // The crash recovery screen (R83), in a real browser on the production build. An unhandled error
-// or promise rejection, raised in the page as any error in the game's own code would be, stops the
-// game: game time and saving stop, and the recovery screen replaces play. It reloads from the last
+// or promise rejection, raised in a script the site serves as any error in the game's own code would
+// be, stops the game; one raised by a script the game did not load (an in-app browser's, an
+// extension's) lets play go on (F3). A stopped game: game time and saving stop, and the recovery screen replaces play. It reloads from the last
 // save, and its "Copy error report" copies a report holding only the error, the build id, the
 // browser's name and version, and the seed; nothing is sent anywhere. Driven through roles and
 // labels, as the other e2e tests are; the build carries no test hook for it (R78).
@@ -10,7 +11,7 @@ import { PARAMS } from '../../src/params/params.ts';
 import { exportCode } from '../../src/save/code.ts';
 import { BUILD_ID } from '../../src/save/serialise.ts';
 import { createInitialState } from '../../src/sim/state.ts';
-import { COPY_REPORT_TEXT, CRASH_HEADING, NO_SAVE_TEXT, RELOAD_TEXT, REPORT_COPIED_TEXT, START_AGAIN_TEXT } from '../../src/ui/crash.ts';
+import { AGAIN_TEXT, COPY_REPORT_TEXT, CRASH_HEADING, NO_SAVE_TEXT, RELOAD_TEXT, REPORT_COPIED_TEXT, START_AGAIN_TEXT, TITLE_TEXT } from '../../src/ui/crash.ts';
 import { expectCompanyName, hudValue } from '../app/hud-locator.ts';
 
 const PREVIEW = '/off/play/';
@@ -58,15 +59,37 @@ async function playKnownGame(page: Page): Promise<void> {
   await expect(hudValue(page, 'Time')).toBeVisible();
 }
 
-/** Raises an unhandled error in the page, outside any handler, as a fault in the game would. */
-async function crash(page: Page, how: 'error' | 'rejection' = 'error'): Promise<void> {
-  await page.evaluate((kind) => {
-    if (kind === 'error')
-      setTimeout(() => {
-        throw new TypeError('Cannot read the day');
-      }, 0);
-    else void Promise.reject(new RangeError('Settlement refused'));
-  }, how);
+const PROBE = {
+  error: "setTimeout(function day() { throw new TypeError('Cannot read the day'); }, 0);",
+  rejection: "void Promise.reject(new RangeError('Settlement refused'));",
+  hostile: "setTimeout(function hostile() { throw new Proxy({}, { get: function () { throw new Error('getter'); } }); }, 0);",
+} as const;
+
+/**
+ * Raises an unhandled error or rejection, outside any handler, in a script the site serves, as a
+ * fault in the game's own code would be. The script is answered by the test, not built into the game.
+ */
+async function crash(page: Page, how: keyof typeof PROBE = 'error'): Promise<void> {
+  await page.route('**/assets/crash-probe.js*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: PROBE[new URL(route.request().url()).searchParams.get('kind') as keyof typeof PROBE] }),
+  );
+  const src = new URL(`assets/crash-probe.js?kind=${how}&n=${Date.now()}`, page.url()).href;
+  await page.evaluate((url) => {
+    const script = document.createElement('script');
+    script.src = url;
+    document.head.append(script);
+  }, src);
+}
+
+/** Raises an unhandled error and rejection from the page itself, as an in-app browser's injected script does. */
+async function injectedFault(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new TypeError('webkit.messageHandlers is undefined');
+    }, 0);
+    void Promise.reject(new Error('bridge not ready'));
+    void Promise.reject(undefined);
+  });
 }
 
 const screen = (page: Page) => page.getByRole('alertdialog', { name: CRASH_HEADING });
@@ -127,8 +150,8 @@ test('an unhandled error stops the game and shows the recovery screen, whose rep
   await screen(page).getByRole('button', { name: COPY_REPORT_TEXT }).click();
   await expect(screen(page).getByRole('status')).toHaveText(REPORT_COPIED_TEXT);
   expect(await page.evaluate(() => window.__copied)).toEqual([report]);
-  // Nothing went anywhere: no request at all since the crash.
-  expect(requests.map((r) => r.url())).toEqual([]);
+  // Nothing went anywhere: no request at all since the crash, but the test's own script that raised it.
+  expect(requests.map((r) => r.url()).filter((u) => !u.includes('/assets/crash-probe.js?'))).toEqual([]);
 });
 
 test('an unhandled promise rejection stops the game too (R83)', async ({ page }) => {
@@ -256,17 +279,42 @@ test('two tabs on one save: a crash in one writes nothing, the other plays and s
 test('a thrown value whose getters throw still reaches the recovery screen (R83)', async ({ page }) => {
   await openFresh(page);
   await playKnownGame(page);
-  await page.evaluate(() => {
-    const hostile = new Proxy(
-      {},
-      {
-        get() {
-          throw new Error('getter');
-        },
-      },
-    );
-    void Promise.reject(hostile);
-  });
+  await crash(page, 'hostile');
   await expect(screen(page)).toBeVisible();
   await expectReport(page, 'Error: Unknown error', String(SEED));
+});
+
+test('an error or rejection from a script the game did not load, such as an in-app browser injects, lets play go on (F3)', async ({ page }) => {
+  await openFresh(page);
+  await playKnownGame(page);
+  await injectedFault(page);
+  await page.waitForTimeout(500);
+  await expect(screen(page)).toHaveCount(0);
+  // Game time still runs, and a fault in the game's own script still stops it.
+  const time = hudValue(page, 'Time');
+  const first = await time.textContent();
+  await expect.poll(async () => time.textContent(), { timeout: 10_000 }).not.toBe(first);
+  await crash(page);
+  await expect(screen(page)).toBeVisible();
+});
+
+test('a save that stops the game again after its reload is no trap: the screen says so and goes back to the title screen (F3)', async ({ page }) => {
+  await openFresh(page);
+  await playKnownGame(page);
+  await crash(page);
+  await expect(screen(page)).toBeVisible();
+  // The first time the title screen is offered after the reload.
+  await expect(screen(page).getByRole('button')).toHaveText([RELOAD_TEXT, TITLE_TEXT, COPY_REPORT_TEXT]);
+  await screen(page).getByRole('button', { name: RELOAD_TEXT }).click();
+  await expect(hudValue(page, 'Time')).toBeVisible();
+  // It stops again: now the screen says so and puts the title screen first.
+  await crash(page);
+  await expect(screen(page)).toBeVisible();
+  await expect(screen(page)).toContainText(AGAIN_TEXT);
+  await expect(screen(page).getByRole('button')).toHaveText([TITLE_TEXT, RELOAD_TEXT, COPY_REPORT_TEXT]);
+  await screen(page).getByRole('button', { name: TITLE_TEXT }).click();
+  // The title screen, with the save kept for Continue, and New game and a save code on offer.
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+  await expect(screen(page)).toHaveCount(0);
 });

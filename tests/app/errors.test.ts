@@ -4,6 +4,7 @@
 // screen itself is driven in a real browser in tests/e2e/crash.spec.ts.
 import { describe, expect, it } from 'vitest';
 import {
+  ownScripts,
   MAX_ERROR_LENGTH,
   MAX_STACK_LINES,
   RESUME_KEY,
@@ -219,6 +220,114 @@ describe('which errors stop the game', () => {
     stop();
     target.fire('error', { message: 'x', error: null });
     target.fire('unhandledrejection', { reason: 'y' });
+    expect(seen).toEqual([]);
+  });
+});
+
+describe('only the game’s own errors stop it (F3)', () => {
+  const PAGE = 'https://example.github.io/float/play/';
+  const OWN = 'https://example.github.io/float/play/assets/index-abc123.js';
+  const isOwn = ownScripts(PAGE);
+
+  class Target {
+    readonly listeners = new Map<string, ((event: Event) => void)[]>();
+    addEventListener(type: string, listener: (event: Event) => void) {
+      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    removeEventListener(type: string, listener: (event: Event) => void) {
+      this.listeners.set(type, (this.listeners.get(type) ?? []).filter((l) => l !== listener));
+    }
+    fire(type: string, event: unknown) {
+      for (const l of this.listeners.get(type) ?? []) l(event as Event);
+    }
+  }
+  const watch = () => {
+    const target = new Target();
+    const seen: unknown[] = [];
+    watchUnhandled(target, (e) => seen.push(e), isOwn);
+    return { target, seen };
+  };
+  const errorAt = (message: string, stack: string) => Object.assign(new Error(message), { stack: `Error: ${message}\n${stack}` });
+
+  it('counts a script file served by the site as the game’s own, and nothing else', () => {
+    expect(isOwn(OWN)).toBe(true);
+    expect(isOwn('https://example.github.io/float/play/assets/scene-9f.js')).toBe(true);
+    // Vite's development server serves the sources as modules.
+    expect(isOwn('https://example.github.io/src/main.ts')).toBe(true);
+    for (const foreign of [
+      '',
+      PAGE, // the page itself: the game has no inline script (the CSP forbids one), so this is injected
+      'https://example.github.io/float/play/?x=1',
+      'chrome-extension://abcdef/content.js',
+      'safari-web-extension://1234/inject.js',
+      'moz-extension://5678/cs.js',
+      'user-script:3',
+      'webkit-masked-url://hidden/',
+      'https://platform.linkedin.com/in/tracker.js',
+      'not a url',
+    ])
+      expect(isOwn(foreign), foreign).toBe(false);
+  });
+
+  it('stops the game on an error thrown in the game’s own script', () => {
+    const { target, seen } = watch();
+    const boom = new Error('boom');
+    target.fire('error', { message: 'Uncaught Error: boom', error: boom, filename: OWN });
+    expect(seen).toEqual([boom]);
+  });
+
+  it('plays on through an error from an in-app browser’s or an extension’s script, and goes on watching', () => {
+    const { target, seen } = watch();
+    target.fire('error', { message: 'Uncaught TypeError: x', error: new TypeError('x'), filename: 'chrome-extension://abc/content.js' });
+    target.fire('error', { message: 'Script error.', error: null, filename: '' });
+    target.fire('error', { message: 'Uncaught ReferenceError: webkit', error: errorAt('webkit', '  at user-script:2:10'), filename: PAGE });
+    expect(seen).toEqual([]);
+    const boom = new Error('ours');
+    target.fire('error', { message: 'Uncaught Error: ours', error: boom, filename: OWN });
+    expect(seen).toEqual([boom]);
+  });
+
+  it('stops the game when the browser names no file but the stack runs through the game’s script', () => {
+    const { target, seen } = watch();
+    const boom = errorAt('deep', `  at tick (${OWN}:1:2345)\n  at loop (${OWN}:1:999)`);
+    target.fire('error', { message: 'Uncaught Error: deep', error: boom, filename: '' });
+    expect(seen).toEqual([boom]);
+  });
+
+  it('stops the game on a rejection whose stack runs through the game’s script, as WebKit and Firefox write it too', () => {
+    for (const stack of [`  at settle (${OWN}:1:2345)`, `settle@${OWN}:1:2345`]) {
+      const { target, seen } = watch();
+      const reason = errorAt('refused', stack);
+      target.fire('unhandledrejection', { reason });
+      expect(seen).toEqual([reason]);
+    }
+  });
+
+  it('reads a stack frame whole when the site has a port, as a local server does', () => {
+    const local = ownScripts('http://127.0.0.1:4173/off/play/');
+    for (const stack of ['  at http://127.0.0.1:4173/off/play/assets/index-abc.js:1:16', 'settle@http://127.0.0.1:4173/off/play/assets/index-abc.js?v=2:3:7']) {
+      const target = new Target();
+      const seen: unknown[] = [];
+      watchUnhandled(target, (e) => seen.push(e), local);
+      const reason = errorAt('refused', stack);
+      target.fire('unhandledrejection', { reason });
+      expect(seen, stack).toEqual([reason]);
+    }
+  });
+
+  it('plays on through a rejection from somewhere else, or one with no stack to say where it came from', () => {
+    const { target, seen } = watch();
+    target.fire('unhandledrejection', { reason: undefined });
+    target.fire('unhandledrejection', { reason: 'refused' });
+    target.fire('unhandledrejection', { reason: errorAt('ext', '  at run (chrome-extension://abc/bg.js:1:2)') });
+    expect(seen).toEqual([]);
+  });
+
+  it('never throws while deciding, whatever was thrown', () => {
+    const { target, seen } = watch();
+    const hostile = new Proxy({}, { get: () => { throw new Error('getter'); } });
+    expect(() => target.fire('unhandledrejection', { reason: hostile })).not.toThrow();
+    expect(() => target.fire('error', { message: 'x', error: hostile, filename: '' })).not.toThrow();
     expect(seen).toEqual([]);
   });
 });

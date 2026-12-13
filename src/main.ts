@@ -4,7 +4,7 @@ import './ui/styles/compact.css';
 import './ui/styles/sound.css';
 import './ui/styles/glossary.css';
 import { createAutosave } from './app/autosave.ts';
-import { browserOf, errorText, markResume, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
+import { browserOf, errorText, markResume, ownScripts, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
 import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop.ts';
 import { displayMode, type Fallback } from './app/mode.ts';
@@ -76,8 +76,10 @@ import type { GameState } from './sim/state.ts';
 // the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
 // gives the game as a save code and loads one, and the title screen loads one too, so a game moves
 // to another browser or device; a code that fails any check changes nothing (R66, R67).
-// An unhandled error stops the game and the crash recovery screen takes the page: it reloads from
-// the last save and offers the error report to copy, and sends nothing anywhere (R83).
+// An unhandled error in the game's own scripts stops the game and the crash recovery screen takes
+// the page: it reloads from the last save or goes back to the title screen, offers the error report
+// to copy, and sends nothing anywhere (R83). Errors from scripts an in-app browser or an extension
+// injects are let pass (F3).
 // The 3D world's code is a chunk of its own, asked for once the title screen is drawn, so the title
 // screen never waits for three.js (R3); play that starts before it arrives waits on the title hold.
 
@@ -108,17 +110,21 @@ async function boot(app: HTMLElement): Promise<void> {
   let crashed = false;
   let stopPlay = () => {};
   let seedNow = (): number | null => null;
-  watchUnhandled(window, (error) => {
-    crashed = true;
-    try {
-      stopPlay();
-    } catch {
-      // The loop stops first; whatever else failed to stop is covered by the screen.
-    }
-    showCrash(app, error, seedNow());
-  });
   // This page was loaded by the crash screen's reload: go straight into the last save.
   const resume = takeResume(sessionStore());
+  watchUnhandled(
+    window,
+    (error) => {
+      crashed = true;
+      try {
+        stopPlay();
+      } catch {
+        // The loop stops first; whatever else failed to stop is covered by the screen.
+      }
+      showCrash(app, error, seedNow(), resume);
+    },
+    ownScripts(window.location.href),
+  );
   const storage = browserStorage();
   const loaded = loadSettings(storage);
   let settings: Settings = loaded.settings;
@@ -645,17 +651,26 @@ async function boot(app: HTMLElement): Promise<void> {
  * The crash recovery screen in place of everything else on the page (R83). It reads the last save
  * afresh, so it names what the reload will pick up. Nothing in it runs unless the player presses it.
  */
-function showCrash(app: HTMLElement, error: unknown, seed: number | null): void {
-  const storage = browserStorage();
-  const saved = gameOf(loadGame(storage));
-  const hasSave = saved.kind === 'current' || saved.kind === 'backup';
+function showCrash(app: HTMLElement, error: unknown, seed: number | null, again: boolean): void {
+  // Reading the save must not stop the screen from showing: a save that cannot be read is no save here.
+  let lastSave: string | null = null;
+  try {
+    const saved = gameOf(loadGame(browserStorage()));
+    if (saved.kind === 'current' || saved.kind === 'backup') lastSave = continueText(saved.state, PARAMS);
+  } catch {
+    lastSave = null;
+  }
+  const hasSave = lastSave !== null;
   const screen = createCrashScreen(document, {
     report: reportText({ error: errorText(error), build: BUILD_ID, browser: browserOf(navigator.userAgent), seed }),
-    lastSave: hasSave ? continueText(saved.state, PARAMS) : null,
+    lastSave,
+    again,
     onReload: () => {
       if (hasSave) markResume(sessionStore());
       window.location.reload();
     },
+    // No resume mark: the fresh page stops at the title screen, which offers Continue, New game and a save code.
+    onTitle: () => window.location.reload(),
     device: browserDevice(navigator),
   });
   app.replaceChildren(screen.element);
