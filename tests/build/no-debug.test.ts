@@ -55,9 +55,12 @@ describe('production builds carry no debug hooks (R78)', () => {
       const { gameDir } = await buildSite({ docsDir: docs, flags: { ...DEFAULT_FLAGS, launch }, logLevel: 'silent' });
       const scripts = filesUnder(gameDir).filter((f) => f.endsWith('.js'));
       expect(scripts.length).toBeGreaterThan(0);
-      // One entry chunk: no lazily loaded debug chunk either. (Vitest sets NODE_ENV=test, which once
-      // made import.meta.env.DEV true in this very build and emitted a debug chunk; main.ts tests MODE.)
-      expect(scripts.map((f) => f.slice(gameDir.length + 1))).toEqual([expect.stringMatching(/^assets[\\/]index-[\w-]+\.js$/)]);
+      // One entry chunk and the 3D world's chunks, which the title screen does not wait for (R3): no
+      // lazily loaded debug chunk. (Vitest sets NODE_ENV=test, which once made import.meta.env.DEV
+      // true in this very build and emitted a debug chunk; main.ts tests MODE.)
+      const names = scripts.map((f) => f.slice(gameDir.length + 1)).sort();
+      expect(names.filter((f) => /^assets[\\/]index-[\w-]+\.js$/.test(f))).toHaveLength(1);
+      expect(names.filter((f) => !/^assets[\\/](index|scene|board)-[\w-]+\.js$/.test(f))).toEqual([]);
       expect(markersIn(docs)).toEqual([]);
       const record = filesUnder(join(docs, 'record')).map((f) => f.slice(docs.length + 1));
       expect(record.sort()).toEqual([join('record', 'icon.svg'), join('record', 'index.html'), join('record', 'record.css')]);

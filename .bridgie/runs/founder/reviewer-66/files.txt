@@ -1,0 +1,6 @@
+docs/record/index.html
+tests/content/names.sweep.test.ts
+tests/content/names.test.ts
+tests/content/real-names.ts
+tests/content/source-audit.test.ts
+tests/e2e/privacy.spec.ts

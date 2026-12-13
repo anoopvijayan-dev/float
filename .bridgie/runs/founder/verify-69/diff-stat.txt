@@ -1,0 +1,18 @@
+ .github/workflows/deploy.yml             |  67 +++++++++++
+ .github/workflows/synthetic.yml          |  50 ++++++++
+ docs/og/card.jpg                         | Bin 0 -> 92375 bytes
+ docs/play/index.html                     |   8 ++
+ docs/record/index.html                   |   2 +-
+ scripts/build.ts                         | 122 +++++++++++++++++++
+ site/og/card.html                        |  53 ++++++++
+ site/og/card.jpg                         | Bin 0 -> 92375 bytes
+ tests/synthetic/draw-card.ts             |  19 +++
+ tests/synthetic/first-hire.synthetic.ts  | 154 ++++++++++++++++++++++++
+ tests/synthetic/image-size.sweep.test.ts | 100 ++++++++++++++++
+ tests/synthetic/link-preview.test.ts     | 200 +++++++++++++++++++++++++++++++
+ tests/synthetic/plan.test.ts             |  97 +++++++++++++++
+ tests/synthetic/plan.ts                  |  90 ++++++++++++++
+ tests/synthetic/playwright.config.ts     |  38 ++++++
+ tests/synthetic/wait-for-pages.ts        |  33 +++++
+ tests/synthetic/workflows.test.ts        |  64 ++++++++++
+ 17 files changed, 1096 insertions(+), 1 deletion(-)

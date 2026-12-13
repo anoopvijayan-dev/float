@@ -1,0 +1,15 @@
+docs/play/assets/board-BcdxFHhJ.js
+docs/play/assets/index-BzNEh3BX.js
+docs/play/assets/index-xoOgpYRz.js
+docs/play/assets/scene-CrSJ3d5u.js
+docs/play/index.html
+docs/record/index.html
+src/app/mode.ts
+src/main.ts
+src/view3d/loader.ts
+tests/app/mode.test.ts
+tests/build/build.test.ts
+tests/build/no-debug.test.ts
+tests/build/static-server.ts
+tests/e2e/budget.spec.ts
+tests/view3d/loader.test.ts

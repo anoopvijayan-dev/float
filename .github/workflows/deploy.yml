@@ -1,0 +1,67 @@
+# Deploys the site (R1, R79, R82). GitHub Pages serves docs/ on main, and that setting stays as it is:
+# deploying means building docs/ from main and pushing the build to main when it changed. Before the
+# build, the checks that guard what the page may do run: lint, types, unit and contract tests, and the
+# end-to-end privacy audit (no cookies, no request to another origin). The build itself fails on a
+# page that breaks the CSP, misses a local file, or has no whole 1200 × 628 link card at the root.
+# Once Pages serves the new build, the synthetic check plays it in a phone and a desktop profile; a
+# failed run is a failed workflow, which GitHub emails to the owner.
+# The launch flag lives in src/params/flags.ts: launching is a commit that turns it on, and rolling
+# back is the revert of that commit (design: Rollout and flag).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      # Pushes the built docs/ to main with the repository's own token; nothing else.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:contracts
+      - run: npx playwright install --with-deps chromium
+      - name: Privacy audit in a real browser (R74)
+        run: npx playwright test tests/e2e/privacy.spec.ts --project=desktop --project=phone
+      - run: npm run build
+      - name: Push the built docs/ to main
+        run: |
+          git add docs
+          if git diff --cached --quiet; then
+            echo "docs/ is already this build"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "deploy: build docs/ for ${GITHUB_SHA::7}"
+            git push origin HEAD:main
+          fi
+      - name: Wait for GitHub Pages to serve this build
+        run: node tests/synthetic/wait-for-pages.ts
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-test-results
+          path: test-results/
+          if-no-files-found: ignore
+
+  synthetic:
+    needs: build
+    uses: ./.github/workflows/synthetic.yml

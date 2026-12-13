@@ -1,0 +1,51 @@
+{
+  "task": "T31",
+  "claims": [
+    {
+      "text": "Gate, behavioural tier (the one that failed in verify-56): the full e2e suite passes on desktop, phone and iphone-webkit. That includes sheets.e2e.ts:166 (the Stations total) and both prearb.e2e.ts tests (the case is accepted once on a double press, and the two-tabs latest-writer test).",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "✓ 173 [desktop] tests/ui/sheets.e2e.ts:166:1 (16.8s)\n✓ 346 [phone] tests/ui/sheets.e2e.ts:166:1 (8.0s)\n✓ 519 [iphone-webkit] tests/ui/sheets.e2e.ts:166:1 (9.8s)\n✓ 412/413 [iphone-webkit] tests/sim/prearb.e2e.ts:39 and :84 (also 66/67 desktop, 239/240 phone)\n62 skipped\n457 passed (26.8m)\nexit=0"
+    },
+    {
+      "text": "The verify-56 finding is fixed: sheets.e2e.ts no longer depends on whether day-1 settlement finds a reconciliation break. I ran it 20 times on each of the two phone projects, and it passed every time.",
+      "proof_cmd": "npx playwright test tests/ui/sheets.e2e.ts -g \"shows the total of the backlogs\" --project=iphone-webkit --project=phone --repeat-each=20 --workers=4",
+      "proof_output": "40 passed (1.7m)"
+    },
+    {
+      "text": "New seeded sweep (seed 310611, 300 games of 20 days; R29, R53): an incident cost now names the pre-arbitration case exactly when the cost belongs to the case. The sweep checks this independently through the ledger: a cost belongs to the case when its first posting is the case's charge posting. In those cases the text reads 'Pre-arbitration case pa-N on cb-N (...) a chargeback won on the first fight, was ...', the chargeback is won and the amount equals the case's charge. Every other disputes cost never mentions pre-arbitration. Kept as tests/sim/prearb.incident.sweep.test.ts.",
+      "proof_cmd": "npx vitest run tests/sim/prearb.incident.sweep.test.ts --project unit --silent=false",
+      "proof_output": "prearb incident sweep seed 310611: {\"caseCosts\":44,\"caseMissed\":17,\"caseAccepted\":27,\"otherDisputeCosts\":1053}\nTests  1 passed (1)"
+    },
+    {
+      "text": "Gate, mechanical, unit and contracts tiers: lint, typecheck and build pass; the unit tier passes with the new sweep (145 files); contracts pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build; npm run test:unit; npm run test:contracts",
+      "proof_output": "lint=0 tc=0; build: CSP ok play/index.html, index.html, notes/index.html, record/index.html\nunit: Test Files 145 passed (145); Tests 2148 passed | 3 expected fail (2151)\ncontracts: Test Files 1 passed (1); Tests 4 passed (4)"
+    },
+    {
+      "text": "Earlier hardening is still in place and passing in the unit run above. Seeded sweeps cover the case lifecycle (prearb.sweep) and compaction with cases (prearb.compact). R73 with pre-arbitration on: 180-day saves at about 18% of 512 KB (prearb.size). Idempotent fightPrearb and acceptPrearb (P8). The flag-off rollback through createRunEnd.restart (prearb.rollback). Migration 4->5 with the v4 fixtures. Authz: there is no server or account (design Security notes). Both new commands are validated at the core boundary: payload keys, case id type and length, open status, deadline and evidence supplied.",
+      "proof_cmd": "npm run test:unit (prearb.test, prearb.sweep, prearb.compact, prearb.rollback, prearb.size are in the 145 passing files)",
+      "proof_output": "Test Files  145 passed (145)"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/prearb.incident.sweep.test.ts"
+  ],
+  "dispositions": [
+    {
+      "finding": "tests/ui/sheets.e2e.ts:186: the Stations total is seed-flaky because of a reconciliation break",
+      "disposition": "not_reproduced",
+      "evidence": "With implementer-78's fix, which adds open breaks read from the Settlement line, the test passed in the full e2e run on all 3 projects and in 40 of 40 repeats on iphone-webkit and phone."
+    },
+    {
+      "finding": "src/sim/staff/incidents.ts:332: a pre-arbitration incident is worded as though the chargeback was lost",
+      "disposition": "not_reproduced",
+      "evidence": "Fixed by implementer-78 (src/ui/incident.ts caseOfCost). The new seeded sweep, seed 310611, found 44 case costs, all named pa-N with 'a chargeback won on the first fight', and 1053 other costs with no pre-arbitration wording."
+    },
+    {
+      "finding": "R73 180-day size not measured with pre-arbitration on",
+      "disposition": "not_reproduced",
+      "evidence": "tests/sim/prearb.size.test.ts passes in the unit tier: 3 seeds with every non-core flag on, including a 100% contest rate, all under the three-quarters bound (about 18% of 512 KB, per implementer-78's log)."
+    }
+  ],
+  "notes": "Gap for the owner, from before T31 and outside its touches: tests/save/compact.twowriters.test.ts (T27, gap 400 ms) is timing-flaky. It expects the superseded writer to end 'other-tab' and sometimes gets 'saving' (the T26 residual race the test's own comment describes). Measured: 4 of 17 runs failed on this branch, and 1 of 18 on the T30 base af57b07 (in a scratch worktree outside .bridgie, since removed). The writer plays with pre-arbitration off, so T31 adds only early returns to its path. The difference between the two rates is not significant (Fisher p≈0.18). One full unit run failed on it, and the next full run passed. It can fail the verify gate's unit tier at random. Either harden the test (for example, loosen the overlap window) or close the race with a lock (a design change). Neither belongs to T31."
+}

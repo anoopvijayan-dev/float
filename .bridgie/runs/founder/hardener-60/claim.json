@@ -1,0 +1,51 @@
+{
+  "task": "T31",
+  "claims": [
+    {
+      "text": "Gates: lint, typecheck, build, contracts, the full unit tier and the full e2e suite all pass with the hardening tests added.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build && npm run test:contracts && npm run test:unit && npm run test:e2e",
+      "proof_output": "eslint clean; tsc clean; build: CSP ok index.html, notes/index.html, record/index.html, and docs/ unchanged by the rebuild; contracts 4 passed; unit Test Files 143 passed (143), Tests 2144 passed | 3 expected fail; e2e 457 passed, 62 skipped (25.8m), EXIT=0 (log: runs/founder/hardener-60/e2e.log). An earlier full e2e run was stopped at the 10-minute background limit. Before that it had marked settlement.e2e.ts:12 and board-3d.spec.ts:46 failed on desktop. Both passed when rerun alone (3 passed) and in the complete rerun. These look like load-timing flakes, not a regression, but that is not proven."
+    },
+    {
+      "text": "Seeded sweep (money path): pre-arbitration through save compaction. This is a new test because every existing compaction sweep plays with the flag off, and the shipped build has it on. A case that is open, being fought, or decided on a day not yet folded never has its chargeback folded away. Balances and losses by reason are unchanged. Compaction is idempotent. The save reads back through the full schema and trial-runs. A game continued from a save matches the uninterrupted game 6 days on. No defect found.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.compact.test.ts --silent=false",
+      "proof_output": "seed 310731, 30 games, save points days 14,15,22,37,50,64: {\"points\":180,\"cases\":116,\"decided\":112,\"foldedWithCase\":124,\"keptLive\":146,\"continued\":60}; 1 passed"
+    },
+    {
+      "text": "The builder's seeded sweep of the case lifecycle was re-run and confirmed. It checks the ledger against an independent account sum, the per-outcome charge, waterfall totals, that outcomes are final, that nothing opens with the flag off, and save/reload P7.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.sweep.test.ts --silent=false",
+      "proof_output": "seed 20261211, 120 games x 16 days: {\"opened\":60,\"accepted\":18,\"won\":6,\"lost\":4,\"lostByDefault\":17,\"byStaff\":10,\"escalated\":19,\"withdrawn\":5,\"fromCash\":13,\"reloads\":49,\"steps\":45381}; passed"
+    },
+    {
+      "text": "Two writers, run for real: two browser tabs sharing one localStorage load the same contested game. Tab A accepts the case and tab B, the latest active tab, fights it. Both fire pagehide, and A fires it again later. The stored save holds B's answer only: the case is fighting/fight, answered once, and the trial balance is 0.",
+      "proof_cmd": "npx playwright test tests/sim/prearb.e2e.ts tests/save/code.twotab.e2e.ts tests/save/migrate.crossversion.e2e.ts",
+      "proof_output": "12 passed (16.9s), including prearb.e2e.ts:84 'two tabs answering the same case: only the latest active tab saves, and the case is answered once (R29, R72)' on desktop, phone and iphone-webkit"
+    },
+    {
+      "text": "Idempotency (R21, P8): the same command id applied twice is ignored. acceptPrearb was already tested. fightPrearb is now tested too, and a repeat draws no further rng. The panel's double press on Accept applies once (e2e).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.rollback.test.ts tests/sim/prearb.test.ts",
+      "proof_output": "prearb.rollback: 'a fight command sent twice with one id fights once and draws once (P8)' passed; prearb.test 'applies a repeated command id once (P8)' passed; prearb.e2e.ts:39 dblclick Accept -> one outcome, passed on 3 projects"
+    },
+    {
+      "text": "Rollback path (R81): a format 5 save with live cases goes through createRunEnd.restart with preArbitration false, which is the path main.ts:470/519 uses. Open and fought cases are withdrawn with charged 0 and no posting. Ledger balances are identical, and decided cases are unchanged. Six more days open no case and keep the books balanced, and it saves again. Checked over 7 seeds, asserting at least one withdrawal and at least one kept decided case. Code rollback: R70 leaves a format 5 save untouched for an older build (existing migrate.twowriters, migrate.crossversion.e2e).",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.rollback.test.ts",
+      "proof_output": "Tests 3 passed (3)"
+    },
+    {
+      "text": "Migration 4->5 is forward only and runs in memory: a format 4 game gets stateVersion 4 and no prearb, and a body that already has prearb is refused. All three committed v4 fixtures load through readStoredSave with migratedFrom 4, no case, and pre-arbitration off until the flag switches it on. The reverse direction is not a migration: the design is forward-only plus R70, and rollback is the flag or a revert.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.rollback.test.ts tests/save/migrate.fixtures.test.ts tests/sim/recon.test.ts",
+      "proof_output": "all passed; prearb.rollback 'a format 4 fixture loads in this build with no case and pre-arbitration off until the flag says' passed"
+    },
+    {
+      "text": "Authz on the new entry points (acceptPrearb, fightPrearb): not applicable in the server sense, because there is no server or account (design Security notes). Both commands are validated at the core boundary: only known keys, a case id that is a string of 1–32 characters and exists, still open, and not past its deadline, and evidence the merchant can supply.",
+      "proof_cmd": "npx vitest run --project unit tests/sim/prearb.test.ts -t 'refuses bad payloads'",
+      "proof_output": "passed (rejects pa-9, numeric id, empty, 33 chars, extra keys, null payload, empty/unsupplied/unknown evidence, chargeback id as case id)"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/prearb.compact.test.ts",
+    "tests/sim/prearb.rollback.test.ts",
+    "tests/sim/prearb.e2e.ts"
+  ],
+  "notes": "Gap for the owner (copy, outside this task's touches, not changed): an incident raised by a pre-arbitration case is worded as if the chargeback itself was lost. src/sim/staff/incidents.ts:332 sets the cost's chargebackId to the chargeback id (c.id), and src/ui/incident.ts costText prints `${chargebackId} on ${paymentId} was lost by default: deadline missed` or `... was accepted though the merchant’s evidence would likely have won it`. So a case pa-1 that a disputes analyst left past its deadline reads 'cb-1 on pay-t1 was lost by default', although cb-1 was won and it was pa-1 that was lost. The amount (£230 = amount + pre-arb fee) is right. A fix needs either a case id on IncidentCost (a save-schema field) or costText checking whether the chargeback is won with a prearb outcome; this is a design choice for the owner. A second gap is test-only: tests/save/compact.play.ts and the tests/save compaction sweeps run with preArbitration off. prearb.compact.test.ts now covers the on case, but the 180-day R73 size check has not been re-run with cases present. The extra case records are small; this is unmeasured. Flaky e2e: settlement.e2e.ts:12 and board-3d.spec.ts:46 failed once on desktop under full-suite load, and passed alone and in the complete rerun."
+}

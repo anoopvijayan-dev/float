@@ -5,7 +5,8 @@
 // kept on the side. Below the list, the sponsor bank's latest word: a review or a collateral top-up,
 // explained with its figures (R37, R39). In the compact layout (R84) the day and time, cash and the
 // cutoff stay on a slim bar and the rest folds away until the player taps the bar; a labelled mark
-// on the bar says when a folded figure needs attention (R87).
+// on the bar says when a folded figure needs attention (R87). The sound control, when the build has
+// sound, heads the full status (R14). The full status's terms offer their definitions (R60).
 
 import type { Params, RatioBand } from '../params/params.ts';
 import { collateralHeld, collateralRequirement, currentRatio, type BankReview, type CollateralAssessment, type CollateralReason, type PeriodRatio } from '../sim/bank.ts';
@@ -16,6 +17,7 @@ import { reserveHeld } from '../sim/reserves.ts';
 import type { GameState } from '../sim/state.ts';
 import { formatClockTime, formatGameTime, formatMoney, formatPercent } from './format.ts';
 import { statusWarnings, warningLabel, type LayoutUnit } from './layout.ts';
+import { glossaryFor } from './panel-base.ts';
 
 export interface HudModel {
   readonly time: string;
@@ -236,6 +238,12 @@ export interface HudOptions {
   readonly onPause?: () => void;
   /** Which layout the viewport is in; the full layout when there is none. */
   readonly layout?: LayoutUnit;
+  /**
+   * The sound control (R14), at the head of the full status: always in view in the full layout, and
+   * in the compact layout once the bar is tapped, since the slim bar has no room for a third 44 px
+   * control beside its figures on a 360 px viewport (R84). Absent when the build has no sound (R81).
+   */
+  readonly soundControl?: HTMLElement;
 }
 
 export interface Hud {
@@ -307,6 +315,12 @@ export function createHud(doc: Document, params: Params, options: HudOptions = {
   note.className = 'bank-note';
   note.setAttribute('aria-label', 'Sponsor bank');
   note.hidden = true;
+  if (options.soundControl !== undefined) {
+    const sound = doc.createElement('div');
+    sound.className = 'sound-row';
+    sound.append(options.soundControl);
+    full.append(sound);
+  }
   full.append(more, note);
 
   // Covers the bar beside the pause control, so a tap anywhere on it expands or collapses.
@@ -402,6 +416,9 @@ export function createHud(doc: Document, params: Params, options: HudOptions = {
   );
 
   show();
+  // The figures' terms and the bank's word offer their definitions as a panel's do (R60). The slim
+  // bar is left plain: a tap anywhere on it expands or folds the status (R84).
+  glossaryFor(doc).attach(full);
   return {
     element,
     get expanded() {

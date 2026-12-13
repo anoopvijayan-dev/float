@@ -50,6 +50,10 @@ test('the staff board hangs on the wall once a station is staffed, and a click o
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
+  // Reduced motion (R11): picking a station cuts to its spot instead of gliding there, so the click
+  // below lands from the standing pose. The prompt names the station before a glide ends, and on
+  // SwiftShader under load a glide can still be under way when the click comes.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/off/play/');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('img', { name: 'The garage, seen in first person' })).toBeVisible();

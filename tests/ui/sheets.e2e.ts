@@ -49,6 +49,13 @@ async function queueBacklog(page: Page): Promise<number> {
   return Number(m[1]);
 }
 
+/** Reconciliation breaks open, as the Settlement line shows them: " 2 reconciliation breaks open." (R34). */
+async function breaksOpen(page: Page): Promise<number> {
+  const text = (await page.locator('.stations li').filter({ hasText: 'Settlement' }).textContent()) ?? '';
+  const m = /(\d+) reconciliation breaks? open\./.exec(text);
+  return m === null ? 0 : Number(m[1]);
+}
+
 const how = (isMobile: boolean) => (isMobile ? ('tap' as const) : ('click' as const));
 
 test('with nothing opened, nothing but the crosshair is drawn over the clear area, at every compact size and with any number of items waiting (R85, R86)', async ({ page, isMobile, hasTouch }) => {
@@ -176,13 +183,15 @@ test('the Stations control shows the total of the backlogs the list shows (R86)'
   const waiting = await queueBacklog(page);
   await expect(control).toHaveText(`Stations ${waiting + 1} waiting`);
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
-  // Run the batch: no longer due, so the total is the payments alone.
+  // Run the batch: no longer due, so the total is the payments plus any reconciliation break the run
+  // found (R34; the seed is random, so a break may or may not turn up).
   await openStationList(page, how(isMobile));
   await page.getByRole('button', { name: 'Open Settlement' }).click();
   await page.getByRole('region', { name: 'Settlement' }).getByRole('button', { name: 'Run settlement' }).click();
   await page.getByRole('button', { name: 'Close Settlement' }).click();
   await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Pause' }).click();
   const after = await queueBacklog(page);
-  await expect(control).toHaveText(`Stations ${after} waiting`);
+  const breaks = await breaksOpen(page);
+  await expect(control).toHaveText(`Stations ${after + breaks} waiting`);
   expect(errors).toEqual([]);
 });

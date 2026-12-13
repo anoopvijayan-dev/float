@@ -1,0 +1,93 @@
+{
+  "task": "T32",
+  "claims": [
+    {
+      "text": "The growth milestone (params.staff.officeMilestoneHires, default 3, counting hires let go) offers the office move with a prompt; moveToOffice / dismissOfficePrompt commands with exact refusals; flag off offers nothing; setOfficeEnabled plays saved games on with the build flag (off -> garage, on again -> office; on past the milestone -> offered now); shell restart and new game take the flag",
+      "proof_cmd": "npx vitest run tests/sim/office.test.ts",
+      "proof_output": "Tests  21 passed (21)"
+    },
+    {
+      "text": "Staff desks panel model: heading, skill/capacity/pay, queue (station backlog, worked today of capacity, queue taken back, open escalations), rules as sentences, latest 5 decisions newest first with rule/fallback and mistake kind, exact strings and boundaries; office prompt/list wording",
+      "proof_cmd": "npx vitest run tests/ui/staff-detail.test.ts tests/ui/office.test.ts",
+      "proof_output": "Tests  11 passed (11); Tests  3 passed (3)"
+    },
+    {
+      "text": "Office floor plan: same 5 stations in list order, 20 staff desks in hiring order clear of walls/stations/each other, spawn clear with nothing in reach, the spot beside each person is clear, in reach and puts only them in view; walking up brings them into view; prompt text for keys and touch",
+      "proof_cmd": "npx vitest run tests/view3d/",
+      "proof_output": "Tests  147 passed (147)"
+    },
+    {
+      "text": "Save format 6 (state version 5) adds optional `office`, with migration 5->6; v6 fixtures incl. an in-the-office save load in the office; v5 saves load in the garage; all unit tests pass",
+      "proof_cmd": "npm run test:unit && npm run test:contracts",
+      "proof_output": "Test Files  149 passed (149) Tests  2203 passed | 3 expected fail (2206); contracts Tests  4 passed (4)"
+    },
+    {
+      "text": "In real browsers: the milestone prompt waits in the notice slot, Move now (double press moves once) puts the company in the office; the Staff desks panel shows each hire's queue, rules and recent decisions, switches between hires and closes with one tap/click (desktop, Pixel 7, iPhone WebKit); in 3D desktop the garage becomes the office, picking a hire moves the player beside them, a click on them, and walking away and back then E, open their desk; on Pixel 7 a tap on the hire opens it",
+      "proof_cmd": "npx playwright test tests/e2e/office.spec.ts --reporter=line",
+      "proof_output": "4 skipped\n  5 passed (8.3s)"
+    },
+    {
+      "text": "No regressions in the existing end-to-end suites",
+      "proof_cmd": "npx playwright test tests/e2e; npx playwright test tests/ui tests/app; npx playwright test tests/sim --workers=4",
+      "proof_output": "127 passed (6.5m), 59 skipped; 164 passed (6.7m), 7 skipped; 57 passed (7.5m)"
+    },
+    {
+      "text": "Lint, typecheck and build are clean",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run build",
+      "proof_output": "eslint: no problems; tsc: no errors; build: CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    }
+  ],
+  "files_changed": [
+    "src/sim/staff/milestone.ts",
+    "src/sim/state.ts",
+    "src/sim/core.ts",
+    "src/sim/staff/hiring.ts",
+    "src/params/params.ts",
+    "src/save/schema/state.ts",
+    "src/save/migrate.ts",
+    "src/save/serialise.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "src/style.css",
+    "src/ui/office.ts",
+    "src/ui/panels/staff-detail.ts",
+    "src/ui/panels/board.ts",
+    "src/ui/desk.ts",
+    "src/ui/incident.ts",
+    "src/ui/overlay.ts",
+    "src/view3d/office.ts",
+    "src/view3d/scene.ts",
+    "src/view3d/staff.ts",
+    "src/view3d/board.ts",
+    "src/view3d/garage.ts",
+    "src/view3d/stations.ts",
+    "scripts/build-notes.ts",
+    "docs/notes/index.html",
+    "docs/play/index.html",
+    "docs/record/index.html",
+    "docs/play/assets/*",
+    "tests/e2e/office.spec.ts",
+    "tests/sim/office.test.ts",
+    "tests/ui/office.test.ts",
+    "tests/ui/staff-detail.test.ts",
+    "tests/view3d/office.test.ts",
+    "tests/save/fixtures/make-fixtures.ts",
+    "tests/save/fixtures/expected.json",
+    "tests/save/fixtures/v6-new-game.save",
+    "tests/save/fixtures/v6-hired-with-rules.save",
+    "tests/save/fixtures/v6-diligent-first-review.save",
+    "tests/save/fixtures/v6-in-the-office.save",
+    "tests/contracts/save-format.test.ts",
+    "tests/save/code.schema.test.ts",
+    "tests/save/core.serialise.test.ts",
+    "tests/save/migrate.test.ts",
+    "tests/save/migrate.sweep.test.ts",
+    "tests/sim/core.test.ts",
+    "tests/sim/onboarding.save.test.ts",
+    "tests/sim/params.test.ts",
+    "tests/sim/recon.test.ts",
+    "tests/sim/rules.test.ts",
+    "tests/site/notes.test.ts"
+  ],
+  "notes": "The office move is stored in the save, so the save format goes to 6 (state version 5) with a migration from 5 and new v6 fixtures; without the bump an older build would treat a new save as damaged instead of newer (R70). That needed src/save/migrate.ts and serialise.ts, outside the listed touches, plus updates to the tests that pin version numbers. Also outside the list: view3d scene, board, staff, garage and stations, ui/desk, incident and overlay, the notes generator and params (version 15, new staff.officeMilestoneHires row on the notes page). The move is free (no rent), as the notes page says. Walking up to a hire names them and E, click or tap opens a 2D panel with their queue, rules and recent decisions; there is no in-world monitor mirror. The office has 20 desks; a 21st hire would share the first hire's desk. Known environmental failure: tests/site/notes.e2e.ts 'time-compression notice ... does not stop the clock' fails on desktop and phone Chromium because SwiftShader logs a 'GPU stall due to ReadPixels' console warning; it fails the same way on the unchanged base commit in this container (checked with a temporary stash, since dropped), so it is not from this change."
+}

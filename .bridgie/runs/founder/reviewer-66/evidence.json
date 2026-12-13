@@ -1,0 +1,42 @@
+{
+  "task": "T37",
+  "criteria": [
+    {
+      "id": "R74",
+      "tier": "adversarial",
+      "check": "tests/e2e/privacy.spec.ts:110 loads every built page (docs/ has only index, play, notes, record; served as /off/{,play,notes,record}/ and /on/{,holding,notes,record}/) watching other-origin requests, Set-Cookie responses, document.cookie writes and sendBeacon, plus performance resource entries and context.cookies(); :126 starts a game in the default view; :179 plays (approve, ledger) with the same watch; :155 proves the watch catches a planted cookie, beacon and outside fetch. behavioural-7.log lines 45-65 (desktop), 274-295 (phone), 501-522 (iphone-webkit) all pass. Source audit tests/content/source-audit.test.ts: the only network API is src/app/sound.ts fetch of bundled ?url audio; the only absolute URLs are the game URL, the maker LinkedIn link (noopener noreferrer, player-chosen), the og:image meta, a placeholder in scripts/build.ts and the SVG namespace; no cookie/beacon/tracker. Runs in the unit tier (vitest.config.ts:9 includes tests/**/*.test.ts; specified-5 shows 159 files passed).",
+      "result": "pass",
+      "artifact": "behavioural-7.log:45-65,274-295,501-522"
+    },
+    {
+      "id": "R75",
+      "tier": "adversarial",
+      "check": "src/ui/title.ts:83-85: company name input with maxLength, autocomplete off, spellcheck off. privacy.spec.ts:179: exactly one visible field on the title screen (Company name (optional), type text, empty, autocomplete off), typed name stored only under float.founder.* keys, exactly once in the save state (companyName), absent from other keys, no IndexedDB; :239: a game starts without a name. Passed on all three profiles. Source audit: the only free-text fields are the title and rules-builder (inputMode decimal); no email/tel/password/date/file types, no PII labels, no geolocation/media/device-identity APIs. share.ts:38 uses only companyName (R63-sanctioned).",
+      "result": "pass",
+      "artifact": "behavioural-7.log:62,65,291,295,518,522"
+    },
+    {
+      "id": "R76",
+      "tier": "adversarial",
+      "check": "src/sim/names.ts:15-21,57-59 hold only invented word pairs; the bank and card network are named generically ('sponsor bank', 'card network', src/params/glossary.ts:134-136,224). Cards: names.ts:51-54 pads to 4 digits; the save schema src/save/schema/state.ts:93 enforces /^\\d{4}$/; the only display sites are src/ui/panels/auth.ts:61, disputes.ts:99 and ledger.ts:167, all last four only. 3D canvas text (view3d/garage.ts:61-175, board.ts, office.ts, staff.ts) is generic labels and staff names. Tests: names.test.ts, names.sweep.test.ts (303 seeds, onboarding on and off) and source-audit.test.ts in the unit tier (159 files passed); privacy.spec.ts:142 checks the built notes, record and holding pages and :279 opens every station of a grown game, passing on desktop, phone and iphone-webkit.",
+      "result": "pass",
+      "artifact": "behavioural-7.log:54-63,283-292,511-519"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/content/real-names.ts",
+      "line": 92,
+      "criterion": "R76",
+      "claim": "realNamesIn matches case-sensitively and only the exact listed spellings, so a real brand written in a different case or spelling (e.g. 'Paypal', 'STRIPE', 'mastercard', 'Master Card') passes every R76 check (source audit, sweep, e2e page and station text). The producer's notes mention this; it is not a recorded known limitation.",
+      "repro": "Add a merchant suffix or glossary string 'Paypal Checkout' or 'STRIPE' under src/; run npx vitest run --project unit tests/content: source-audit 'no real card network, processor, bank or payment app is named' still passes. Fix: add a case-insensitive pass for the multi-word and unambiguous names (e.g. mastercard, paypal, stripe, adyen, worldpay)."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

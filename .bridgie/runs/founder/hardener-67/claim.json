@@ -1,0 +1,49 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "Regression gate, re-run with runner proof: the whole unit tier passes on this branch (156 of 156 files), and the JSON report shows tests/ui/glossary.test.ts ran all 41 tests and passed. The same run also passed tests/save/compact.twowriters.test.ts (3 tests), the file that failed verify-62.",
+      "proof_cmd": "npm run test:unit -- --reporter=default --reporter=json --outputFile.json=/home/user/float/.bridgie/runs/founder/hardener-67/unit.json; node -e (filter unit.json testResults for glossary|twowriters)",
+      "proof_output": "exit 0\n Test Files  156 passed (156)\n      Tests  2536 passed | 3 expected fail (2539)\ntests/save/compact.twowriters.test.ts passed 3 tests []\ntests/save/migrate.twowriters.test.ts passed 3 tests []\ntests/ui/glossary.test.ts passed 41 tests []\n(logs: hardener-67/unit.log, hardener-67/unit.json)"
+    },
+    {
+      "text": "The unit-tier claims verify-62 could not see are now proven by name in the runner's output: the lookalike-letter fix, the 3000-case sweep against an independent scan (seed 20261211), the 500-case glossaryRuns sweep (seed 7), the one-line and no-figures checks on every definition, UK English, linear time on huge text, the iOS<16.4 no-lookbehind check, and the slim-bar placement edges.",
+      "proof_cmd": "npx vitest run tests/ui/glossary.test.ts --reporter=verbose",
+      "proof_output": "✓ findTerms against an independent scan (R60, hardening) > agrees on 3000 generated texts, lookalike letters included (seed 20261211) 135ms\n✓ ... > takes a lookalike letter for no term, and still finds the real one beside it\n✓ ... > stays linear on huge text 11ms\n✓ the glossary entries (R60) > gives each a one-line definition: one sentence, a full stop, no line break, at most the limit\n✓ the glossary entries (R60) > carries no figures, so it cannot drift from the parameter file (P12)\n✓ the glossary entries (R60) > is written in UK English\n✓ glossaryRuns (R60) > always joins back to the text it was given, with no empty run (seeded sweep)\n✓ the term pattern runs where regex lookbehind does not (iOS before 16.4, R2) > finds terms with a RegExp that refuses lookbehind, as Safari before 16.4 does\n✓ tipPlacement (R60) > below what is fixed over the top of the page ... > never draws the tip over the slim bar: the reviewer case, compact landscape 640 x 280\n Test Files  1 passed (1)\n      Tests  41 passed (41)"
+    },
+    {
+      "text": "R60 in a real browser on desktop, Pixel 7 and the WebKit iPhone profile. Terms are marked once each with the text left unchanged, and controls and headings are left alone. A definition shows on hover, tap or focus and puts itself away on a second tap, a tap elsewhere, Esc (which then does nothing else) or the panel closing. It never shows unasked, and taps pass through it to the controls underneath. In the compact layout it never covers the slim bar. In the game, the clock runs on while it shows, no dialog opens and Approve still works. Shared state: two panels redrawing at once share the one tip, and it follows the last term the player asked about. Seeded DOM sweeps (seeds 4242, 1, 2, 7, 600 steps each) pass on all three profiles. A 300-card panel stays within the budgets: under 200 ms to attach and under 16 ms per re-mark.",
+      "proof_cmd": "npx playwright test tests/ui/glossary --reporter=list",
+      "proof_output": "exit 0\n42 passed (1.1m)\n14 tests x [desktop], [phone], [iphone-webkit], including tests/ui/glossary.game.e2e.ts:12 'a term in a panel shows its definition on hover or tap without leaving the panel or stopping play' on all three, glossary.sweep.e2e.ts:26 (4 seeds) and :120 (two panels, one tip) on all three. Log: hardener-67/e2e-glossary.log"
+    },
+    {
+      "text": "Mechanical tiers: lint and typecheck pass on this branch.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "lint+typecheck exit 0 (log: hardener-67/lint-typecheck.log)"
+    },
+    {
+      "text": "The verify-62 failure is not from T35. T35 changes nothing the two-writer test runs: there is no diff under src/save, src/sim, src/params/params.ts, tests/save, tests/sim, vitest.config.ts, package.json or package-lock.json against the T34 pass commit 72580b9. Every import in the test and its writer is in those paths (src/sim/explain.ts mentions ui/ only in a comment).",
+      "proof_cmd": "git diff --stat 72580b9 HEAD -- src/save src/sim src/params/params.ts tests/save tests/sim vitest.config.ts package.json package-lock.json; grep -rhoE \"from '[^']+'\" tests/save/compact.writer.ts tests/save/compact.play.ts tests/save/compact.twowriters.test.ts | sort -u",
+      "proof_output": "(empty diff)\nimports: src/params/params.ts, src/save/{compact,load,serialise,slots,storage,tabs}.ts, src/sim/{clock,core,disputes,ledger,payments,state,story}.ts, src/sim/staff/{rules,work}.ts, src/sim/staff/stations/disputes.ts, node builtins, vitest"
+    },
+    {
+      "text": "The two-writer test is flaky because of a real, pre-existing R72 race, reproduced here. It is not fixed, because the fix is outside T35's scope (see notes). Run on its own, the test failed 3 times in 12, each time at the 400 ms gap with the same assertion verify-62 hit. A probe that copies the writer and logs the generation each save writes found that the two writers wrote the same generation in all 15 of 15 pairs. A claim writes max stored generation + 1, the same number the superseded tab writes next, so stillMine() passes for both and they save in lockstep, for up to 11 saves in one pair (run 0). In 1 pair of 15, the older writer ended still 'saving' after the other's claim: the failing case.",
+      "proof_cmd": "for i in 1..12: npx vitest run tests/save/compact.twowriters.test.ts; node /home/user/float/.bridgie/runs/founder/hardener-67/probe/run.mjs 15",
+      "proof_output": "alone: pass=9 fail=3 (each: × ... (second writer 400 ms later) / AssertionError: expected 'saving' to be 'other-tab')\nprobe: run 0: a end other-tab gen 70; b first claim gen 60 end saving; generations written by both: [60..70]\nrun 7: a end saving gen 74; b first claim gen 71 end saving; generations written by both: [71,72,73,74]  <-- both still saving\npairs 15: with a shared generation 15; both ended saving 1"
+    },
+    {
+      "text": "Not applicable, with reasons. Authz: there is no new entry point. The glossary reads its own constant and DOM text, sends no command, and reaches no server, storage or URL parameter. Idempotency: it sends no commands, so double taps cannot double-act; the e2e tests show a tap toggles the tip and leaves the panel's own state alone. Migrations and data: there is no save, setting or storage change, so no migration is needed. Rollback: revert the T35 commits; there is nothing to repair because no data changes. Test hooks (R78): the page tests bundle tests/ui/glossary.entry.ts themselves, and the game carries no hook. Untrusted text: definitions are set with textContent, never innerHTML.",
+      "proof_cmd": "git diff --stat 72580b9 HEAD; grep -n \"innerHTML\\|localStorage\\|dispatch\\|command\" src/ui/glossary.ts src/ui/panel-base.ts src/params/glossary.ts",
+      "proof_output": "Files changed: docs/play build output, docs/record, src/main.ts (+1 css import), src/params/glossary.ts, src/ui/desk.ts (toggle moved to panel-base), src/ui/glossary.ts, src/ui/panel-base.ts, src/ui/styles/glossary.css, tests/ui/glossary*. Nothing under src/save, src/sim or src/app. The grep finds only a comment saying the glossary sends no command; tip text is set with textContent."
+    }
+  ],
+  "files_changed": [],
+  "dispositions": [
+    {
+      "finding": "verify-62 specified:5: npm run test:unit failed with 1 failed | 155 passed, at tests/save/compact.twowriters.test.ts:74; the log does not show that glossary.test.ts ran and passed",
+      "disposition": "reproduced",
+      "evidence": "Reproduced the failure on this branch, 3 of 12 runs of the file on its own, with the same assertion at the 400 ms gap. T35 does not cause it: none of the code the test runs differs from T34's passing commit 72580b9. Root cause: the save generation is shared between tabs, so a claim and the stale tab's next save write the same number (15 of 15 probe pairs), and both pass stillMine(). A full unit-tier re-run passed 156 of 156 files, and the JSON report shows glossary.test.ts passed 41 of 41 (hardener-67/unit.json)."
+    }
+  ],
+  "notes": "OWNER ACTION NEEDED: the pre-existing R72 race (T26 residual) makes the unit gate flaky for every task, about 1 run in 4 here. It is not fixed in T35. The fix belongs in src/save (tabs.ts and slots.ts), which is outside T35's touches, and needs a design choice on the meta record. Two options: (a) add a per-tab writer token to the meta record and have stillMine() compare generation and token, which is a meta-format change that must respect R70 and META_KEYS validation; or (b) have a claim jump the generation by a random large step, so a claim never writes the same number the stale tab writes next. The effect is real, not only a test artefact. After the second tab claims, both tabs keep saving in lockstep for several saves, up to 11 in the probe, so the stored save can be the stale tab's game. That breaks R72's 'only the latest active tab saves'. Repro: node /home/user/float/.bridgie/runs/founder/hardener-67/probe/run.mjs 15 (a copy of tests/save/compact.writer.ts that also logs saver.last.generation; no node_modules link). Until that is fixed, a T35 re-verify passes or fails specified:5 by chance. This attempt's run passed. Do not weaken compact.twowriters.test.ts to hide it. T35's own code needed no changes this attempt."
+}

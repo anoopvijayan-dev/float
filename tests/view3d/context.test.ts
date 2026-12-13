@@ -2,7 +2,7 @@
 // time, the scene is rebuilt; not back in time, the game gives up on 3D, once, and a restore after
 // that changes nothing.
 import { describe, expect, it } from 'vitest';
-import { CONTEXT_RESTORE_GRACE_MS, watchContext, webgl2Context, type Timers } from '../../src/view3d/context.ts';
+import { CONTEXT_RESTORE_GRACE_MS, hasWebGL2, watchContext, webgl2Context, type Timers } from '../../src/view3d/context.ts';
 
 /** Timers driven by hand: `tick(ms)` moves the clock on and fires what is due. */
 function fakeTimers() {
@@ -179,6 +179,44 @@ describe('WebGL2 detection', () => {
 
   it('returns null for a context that is already lost', () => {
     expect(webgl2Context(canvasWith(() => ({ isContextLost: () => true })))).toBeNull();
+  });
+});
+
+// Asked before the 3D world's code is downloaded, so a browser without WebGL2 never fetches it (R3, R9).
+describe('WebGL2 probe', () => {
+  function docWith(getContext: (type: string) => unknown) {
+    const asked: string[] = [];
+    const doc = {
+      createElement: (tag: string) => {
+        asked.push(tag);
+        return { getContext: (t: string) => (asked.push(t), getContext(t)) };
+      },
+    } as unknown as Document;
+    return { doc, asked };
+  }
+
+  it('is true where a throwaway canvas gives a WebGL2 context, and lets that context go at once', () => {
+    let released = 0;
+    const ctx = { getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext: () => released++ } : null) };
+    const { doc, asked } = docWith(() => ctx);
+    expect(hasWebGL2(doc)).toBe(true);
+    expect(asked).toEqual(['canvas', 'webgl2']);
+    expect(released).toBe(1);
+  });
+
+  it('is true where the context cannot be let go early', () => {
+    expect(hasWebGL2(docWith(() => ({ getExtension: () => null })).doc)).toBe(true);
+  });
+
+  it('is false where the browser has no WebGL2, or asking throws', () => {
+    expect(hasWebGL2(docWith(() => null).doc)).toBe(false);
+    expect(
+      hasWebGL2(
+        docWith(() => {
+          throw new Error('blocked');
+        }).doc,
+      ),
+    ).toBe(false);
   });
 });
 

@@ -1,0 +1,59 @@
+{
+  "task": "T32",
+  "claims": [
+    {
+      "text": "failure-modes/idempotency: each mutation is idempotent or guarded. moveToOffice and dismissOfficePrompt go through applyCommand's applied-id check. A repeated id of an applied office command is ignored and returns the same state object. A refused one changes nothing and may be resent. The UI makes one command per showing of the prompt or the list line, so a double tap moves once. A new seeded sweep checks this against an independent model over real play: 120 games, seed 20261211, milestone 1-4, with hires, let-go from incidents, flag flips, Move now and Not yet with fresh and repeated ids, and save round-trips. Reach: 78 offers, 27 moves, 22 dismissals, 266 refusals, 77 repeated ids, 190 let-go, 86 flag flips and 105 saves. Each office command changes nothing outside office and appliedCommandIds, and the ledger balances after every step. The sweep's first run found an error in my oracle, not in the code: refused ids are not recorded by design (core.ts:334-353), and the sweep now models that.",
+      "proof_cmd": "npx vitest run tests/sim/office.sweep.test.ts (reach printed with a temporary stderr line, since removed)",
+      "proof_output": "Tests 2 passed (2); REACH {\"offered\":78,\"moved\":27,\"dismissed\":22,\"refused\":266,\"repeats\":77,\"letGo\":190,\"flips\":86,\"saves\":105,\"offeredAfterLetGo\":40}"
+    },
+    {
+      "text": "Milestone counting (R56): the sweep finds a real defect when one is planted. Mutation: hiresMade counts only current staff, not those let go. The sweep fails on its first game. The file was restored after the run (git diff on milestone.ts is empty).",
+      "proof_cmd": "sed -i 's/members.length + state.staff.former.length;/members.length;/' src/sim/staff/milestone.ts && npx vitest run tests/sim/office.sweep.test.ts; restore",
+      "proof_output": "FAIL: \"game 0 seed 2312306946 milestone 4 day 7: 4 hires made and nothing offered\"; after restore: Tests 2 passed"
+    },
+    {
+      "text": "failure-modes/external calls and retries: not applicable. The office move makes no network or external call (static site, no server, D28), so there is nothing to time out, retry or dead-letter. A partial failure is covered by the save path: a save is one write to the other slot plus meta (unchanged by T32).",
+      "proof_cmd": "git diff HEAD~1 -- src | grep -E 'fetch\\(|XMLHttpRequest|WebSocket' | wc -l",
+      "proof_output": "0"
+    },
+    {
+      "text": "Shared state, two writers (save slots across tabs): run for real, not reasoned about. T32 changes only the body schema and the version (format 6). The unit two-tab test, the two-tab save-code e2e and the cross-version two-writer e2e all pass on desktop, phone and iphone-webkit. These include an older tab that must not write over a newer build's save, and two tabs after a rollback.",
+      "proof_cmd": "npx vitest run tests/save/storage.tabs.test.ts; npx playwright test tests/save/code.twotab.e2e.ts tests/save/migrate.crossversion.e2e.ts tests/save/migrate.e2e.ts",
+      "proof_output": "Tests 27 passed (27); 15 passed (20.6s)"
+    },
+    {
+      "text": "data: the migration is additive and has a documented repair. Format 5 to 6 only bumps stateVersion 4 to 5; office is optional and absent reads as off with nothing offered. Migrations are forward-only by design (design: Migration). The repair is R70: a rollback build leaves a newer save untouched and plays in its own slots, proven by the cross-version e2e above. Saves in format 1 to 5 still load (fixtures), and the v5 fixture loads migrated with no office (tests/sim/office.test.ts). Backfill is none, because there is no server data. No PII is added: office holds two booleans and two game-time moments.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts",
+      "proof_output": "unit: Test Files 150 passed (150), Tests 2205 passed | 3 expected fail; contracts: Tests 4 passed (4)"
+    },
+    {
+      "text": "security: input is validated at the boundary. A seeded sweep of 600 hand-edited office records (seed 20261212) checks the save schema. Well-formed records load. Bad shapes are all refused: null, an array, a string, extra or prototype-like keys, wrong types, day 0, minute -1 or above 1440, a fractional day, a missing minute, a string day, and an extra key in a moment. An absent office (format 5) loads. The new commands refuse any payload other than {} (office.test.ts). The staff desks panel and the prompt set text only, never markup. There is no authz model, because the page is static with no accounts (design: Security notes), so not applicable. No secrets and no new dependencies: package.json and the lockfile are unchanged.",
+      "proof_cmd": "npx vitest run tests/sim/office.sweep.test.ts -t 'hand-edited'; git diff HEAD~1 --stat -- package.json package-lock.json; grep -n innerHTML src/ui/office.ts src/ui/panels/staff-detail.ts",
+      "proof_output": "passed; no package changes; no innerHTML"
+    },
+    {
+      "text": "operability: the office move is behind the officeMove build flag (R81), and the rollback path was tried. I built the site twice into /tmp, with FLAG officeMove off and on, then loaded the v6-in-the-office save code in Chromium 3D. With the flag off, the canvas shows 'The garage, seen in first person' with no office line, and the game plays on (day 9, same cash). With the flag on, it shows 'The office, seen in first person' with the office line. There were no page errors in either case. The unit test 'the shell plays a saved game on with this build's office flag' also covers restart with the flag off and back on. There are no config or secret changes for deploy beyond the existing optional FLOAT_FLAG_OFFICE_MOVE.",
+      "proof_cmd": "node /tmp/t32-rollback/build-off.ts && node /tmp/t32-rollback/try.ts",
+      "proof_output": "flagoff {\"canvas\":\"The garage, seen in first person\",\"officeLine\":0,\"errors\":[],\"status\":\"Pause Time Day 9 · 09:00 Cash £3,094.91 ...\"}\nflagon {\"canvas\":\"The office, seen in first person\",\"officeLine\":1,\"errors\":[],...}"
+    },
+    {
+      "text": "observability: the new behaviour is traceable through the core events officeOffered (with day, minute and hires) and movedToOffice (with day and minute), and through the saved office record. No telemetry, alert or dashboard is added, which is not applicable by design (D28: nothing leaves the page). The office moves no money, so it is correctly absent from the money-only event feed (R57). The failure mode that matters most is the office covering the clear area or breaking play. It is guarded by the P16 sheets sweep and the office e2e in the full suite.",
+      "proof_cmd": "npx playwright test (full suite, foreground-equivalent background run, waited to completion)",
+      "proof_output": "462 passed, 66 skipped (27.5m), EXIT 0 — includes tests/e2e/office.spec.ts (5 passed, 4 skipped by project) and tests/ui/sheets.e2e.ts P16 sweep on phone and iphone-webkit"
+    },
+    {
+      "text": "performance: the new per-frame work is bounded. inViewNow builds 5 station targets plus one per staff member, and office bounds are capped at 20 desks. The staff panel redraws only while open, and only when its JSON key changes. There are no queries or endpoints, so not applicable. The save grows by one small object, and the existing R73 size tests pass in the unit tier.",
+      "proof_cmd": "npm run test:unit (includes size and compaction tests)",
+      "proof_output": "Test Files 150 passed (150)"
+    },
+    {
+      "text": "docs: the contract docs are updated. The notes page has a row for staff.officeMilestoneHires (P12 test), save format 6 is documented in the migrate.ts header, the save-format contract test now pins version 6, and the params version is 15. The design already covers R56 and the office flag. The repo has no changelog file. The record page gets the user-terms line from the task title at verify.",
+      "proof_cmd": "npm run lint && npx tsc --noEmit -p tsconfig.json",
+      "proof_output": "eslint clean; TYPECHECK_OK"
+    }
+  ],
+  "files_changed": [
+    "tests/sim/office.sweep.test.ts"
+  ],
+  "notes": "Gaps for the owner, none blocking: (1) Performance: setSpace in src/view3d/scene.ts builds the office without disposing the garage's geometries, materials and canvas textures. That leaks a small amount of GPU memory once per space switch (the move, a rewind across the move, or a flag flip on continue). On iOS, memory pressure is a context-loss risk. A fix is to traverse the old scene and dispose its resources before buildSpace on a switch (not on context restore). I left it out so the full e2e evidence matches the final code. (2) The save schema checks the office's shape but not its relations: a hand-edited save could set moved without offered, or prompt with moved. Effects are cosmetic: the game shows the office, or a prompt whose Move now is refused but Not yet closes it. Owner's call whether to add relational validation. (3) The design has no live-site signal for the office: the R82 synthetic check stops at the first hire, by design. (4) Scratch build and script live in /tmp/t32-rollback, outside .bridgie. Nothing is written under .bridgie except this claim. The new test file is uncommitted in the worktree."
+}

@@ -30,15 +30,15 @@ const v1Body = (): Body => bodyOf(readFileSync(join(FIXTURES, 'v1-hired-with-rul
 const migrate = MIGRATIONS[0].migrate;
 
 describe('the save format onboarding writes', () => {
-  it('is written as format 3 (packed) with state version 2, and the chain migrates formats 1 and 2', () => {
-    expect(SAVE_VERSION).toBe(3);
-    expect(STATE_VERSION).toBe(2);
-    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2]);
+  it('is written as format 6 (packed) with state version 5 since the office move, and the chain migrates formats 1, 2, 3, 4 and 5', () => {
+    expect(SAVE_VERSION).toBe(6);
+    expect(STATE_VERSION).toBe(5);
+    expect(MIGRATIONS.map((m) => m.from)).toEqual([1, 2, 3, 4, 5]);
     expect(chainProblem(CURRENT_VERSIONING)).toBeNull();
     const raw = serialiseSave(createInitialState(5, PARAMS), { build: BUILD_ID, generation: 1 });
-    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 3, build: BUILD_ID });
-    expect(BUILD_ID.endsWith('.state-2')).toBe(true);
-    expect(bodyOf(raw)).toMatchObject({ stateVersion: 2, onboarding: { enabled: true } });
+    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toMatchObject({ version: 6, build: BUILD_ID });
+    expect(BUILD_ID.endsWith('.state-5')).toBe(true);
+    expect(bodyOf(raw)).toMatchObject({ stateVersion: 5, onboarding: { enabled: true } });
   });
 
   it('the build before it sees a newer save, leaves both slots and the meta record untouched, and plays in its own slots (R70)', () => {
@@ -65,14 +65,15 @@ describe('the save format onboarding writes', () => {
     expect(loadGame(s)).toMatchObject({ kind: 'current', migratedFrom: null, state });
   });
 
-  it('a format 1 save loads migrated to format 2, with only the state version changed and no onboarding added (R69)', () => {
+  it('a format 1 save loads migrated to the running format, with only the state version changed and no onboarding added (R69)', () => {
     const raw = readFileSync(join(FIXTURES, 'v1-hired-with-rules.save'), 'utf8');
     const read = readStoredSave(raw);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.migratedFrom).toBe(1);
-    expect(read.state.stateVersion).toBe(2);
+    expect(read.state.stateVersion).toBe(STATE_VERSION);
     expect(read.state.onboarding).toBeUndefined();
+    expect(read.state.recon).toBeUndefined();
     expect({ ...read.state, stateVersion: 1 }).toEqual(bodyOf(raw));
     // The running build's own reader refuses format 1 unmigrated.
     expect(readSave(raw)).toMatchObject({ ok: false, reason: 'unsupported version' });

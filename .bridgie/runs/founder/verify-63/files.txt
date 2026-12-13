@@ -1,0 +1,15 @@
+docs/play/assets/index-BDPhFyqV.js
+docs/play/assets/index-igL8MMMS.css
+docs/play/index.html
+docs/record/index.html
+src/main.ts
+src/params/glossary.ts
+src/ui/desk.ts
+src/ui/glossary.ts
+src/ui/panel-base.ts
+src/ui/styles/glossary.css
+tests/ui/glossary.e2e.ts
+tests/ui/glossary.entry.ts
+tests/ui/glossary.game.e2e.ts
+tests/ui/glossary.sweep.e2e.ts
+tests/ui/glossary.test.ts

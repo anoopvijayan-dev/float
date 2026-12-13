@@ -1,0 +1,22 @@
+ docs/play/assets/alert-W-3S3Emi.wav                | Bin 0 -> 21246 bytes
+ docs/play/assets/ambient-urJ6NPkZ.wav              | Bin 0 -> 128078 bytes
+ docs/play/assets/index-BQ0peJFj.js                 | Bin 899377 -> 0 bytes
+ docs/play/assets/index-CDwILzuX.js                 | Bin 0 -> 902233 bytes
+ .../{index-MZjaDW6r.css => index-DkMg_7tW.css}     | Bin 22466 -> 23374 bytes
+ docs/play/assets/till-CTxwmQa3.wav                 | Bin 0 -> 26538 bytes
+ docs/play/index.html                               |   4 +-
+ docs/record/index.html                             |   2 +-
+ public/audio/README.md                             |  15 +
+ public/audio/alert.wav                             | Bin 0 -> 21246 bytes
+ public/audio/ambient.wav                           | Bin 0 -> 128078 bytes
+ public/audio/till.wav                              | Bin 0 -> 26538 bytes
+ src/app/sound.ts                                   | 197 ++++++++++++
+ src/main.ts                                        |  31 ++
+ src/ui/desk.ts                                     |   4 +-
+ src/ui/hud.ts                                      |  15 +-
+ src/ui/sound-control.ts                            |  37 +++
+ src/ui/styles/sound.css                            |  43 +++
+ tests/app/sound.test.ts                            | 193 ++++++++++++
+ tests/build/static-server.ts                       |   1 +
+ tests/e2e/sound.spec.ts                            | 334 +++++++++++++++++++++
+ 21 files changed, 871 insertions(+), 5 deletions(-)

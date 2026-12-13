@@ -1,0 +1,44 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "The glossary's entries, term finding (whole words, any case, longest first), once-per-panel marking and tip placement are unit-tested with exact spans and both sides of every boundary: unique ids and forms, one-sentence one-line definitions of at most 150 characters with no figures (P12) in UK English, the design's words with one meaning covered with reserve and collateral kept apart, and placement below/above/clamped at the exact edge values.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/glossary.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  28 passed (28)"
+    },
+    {
+      "text": "In a real browser (desktop, Pixel 7, iPhone WebKit), a panel made through the panel base gets its terms marked once each, where they stand, with the panel's text and its labels' roles unchanged and nothing marked inside buttons, labels or headings. The definition shows on hover, tap or keyboard focus, beside the term and inside the viewport. It goes away on a second tap, a tap elsewhere, moving away, Esc (which is then used up, so the game's Esc pause does not also fire) or the panel closing. It never shows on its own when the panel redraws, and it never takes a tap from the control beneath it.",
+      "proof_cmd": "npx playwright test tests/ui/glossary.e2e.ts",
+      "proof_output": "18 passed (6.4s)"
+    },
+    {
+      "text": "In the game itself (desktop, Pixel 7, iPhone WebKit), the authorisation queue's 3-D Secure label shows its one-line definition on hover or tap without leaving the panel. While it shows, the clock keeps moving, no dialog opens and Approve still acts (and puts the definition away). No definition appears as payments arrive and the queue redraws.",
+      "proof_cmd": "npx playwright test tests/ui/glossary.game.e2e.ts",
+      "proof_output": "3 passed (33.2s)"
+    },
+    {
+      "text": "Every verify script passes with the glossary attached to every panel: lint, typecheck, unit (all 156 files), contracts, build (CSP ok), and the full e2e suite, including the existing P16 layout sweeps, the touch-target sweeps and the label-then-value locators.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts && npm run build && npm run test:e2e",
+      "proof_output": "eslint .: no output; tsc: no errors\nTest Files  156 passed (156)\n      Tests  2523 passed | 3 expected fail (2526)\n      Tests  4 passed (4)\nCSP ok  play/index.html / index.html / notes/index.html / record/index.html\nRunning 579 tests using 2 workers\n  73 skipped\n  506 passed (26.8m)\nEXIT 0"
+    }
+  ],
+  "files_changed": [
+    "src/params/glossary.ts",
+    "src/ui/glossary.ts",
+    "src/ui/panel-base.ts",
+    "src/ui/desk.ts",
+    "src/ui/styles/glossary.css",
+    "src/main.ts",
+    "tests/ui/glossary.test.ts",
+    "tests/ui/glossary.e2e.ts",
+    "tests/ui/glossary.entry.ts",
+    "tests/ui/glossary.game.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-OaBoBzEe.js",
+    "docs/play/assets/index-igL8MMMS.css",
+    "docs/play/assets/index-BRyrV0sy.js (deleted)",
+    "docs/play/assets/index-DkMg_7tW.css (deleted)",
+    "docs/record/index.html"
+  ],
+  "notes": "Design: panel-base.ts now holds the panel toggle and the sheet Close, moved unchanged out of desk.ts (desk.ts imports them), and attaches the page's single glossary to every panel's element. So every panel (stations, books, feed, hiring, rules, escalations, incidents, board, staff desks) gets the glossary without changes of its own. A MutationObserver marks the terms in whatever the panel draws later, and the glossary discards the records its own marking makes. Marking keeps textContent and roles unchanged: a term is wrapped in a span where it stands, or, when it is the whole text of an element (a <dt> label), that element is marked itself. This keeps getByRole('term') and getByText(...).following-sibling::dd locators working, and the mark is removed if the panel later changes that element's text. Terms are focusable (tabindex 0) but carry no button role, so they add no controls to the 44 px target sweeps. They are inline targets within sentences (the WCAG 2.5.8 inline exception), so if the verifier reads R6 as covering inline terms, that needs a design change (for example a separate info button per term). The tip is a fixed role=tooltip at body level with pointer-events:none, so it can never block a tap on a control (non-interruption over WCAG 1.4.13's 'hoverable'). It is described by aria-describedby while shown, and each term also carries aria-description. Esc with a tip showing only hides it (preventDefault, which main.ts's Esc pause already honours). Files outside the task's touches list: desk.ts (imports the moved helpers), main.ts (imports the new stylesheet), src/ui/styles/glossary.css, and the build output in docs/ (earlier implementers committed it too). No shared contract changed. The 73 skipped e2e tests are the existing project-conditional skips. Nothing committed; nothing marked done."
+}

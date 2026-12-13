@@ -1,6 +1,8 @@
 import './style.css';
 import './ui/styles/touch.css';
 import './ui/styles/compact.css';
+import './ui/styles/sound.css';
+import './ui/styles/glossary.css';
 import { createAutosave } from './app/autosave.ts';
 import { browserOf, errorText, markResume, reportText, takeResume, watchUnhandled, type SessionStore } from './app/errors.ts';
 import { createCommandFactory, createStore } from './app/dispatch.ts';
@@ -8,6 +10,7 @@ import { DEFAULT_MAX_FRAME_MS, DEFAULT_STEP_MS, FixedStepLoop } from './app/loop
 import { displayMode, type Fallback } from './app/mode.ts';
 import { PauseController } from './app/pause.ts';
 import { createRunEnd } from './app/rewind.ts';
+import { SILENT_BACKEND, createSound, createWebAudioBackend } from './app/sound.ts';
 import {
   SETTINGS_KEY,
   changeSetting,
@@ -19,6 +22,7 @@ import {
   type Settings,
 } from './app/settings-store.ts';
 import { flags } from './params/flags.ts';
+import { newGameOptions } from './app/flags.ts';
 import { PARAMS } from './params/params.ts';
 import { createInitialState } from './sim/state.ts';
 import { gameOf, loadGame, saveKeysFor } from './save/load.ts';
@@ -34,6 +38,8 @@ import { createDesk } from './ui/desk.ts';
 import { createGameOver } from './ui/gameover.ts';
 import { createHirePrompt } from './ui/hiring.ts';
 import { createIncidentNotice } from './ui/incident.ts';
+import { createOfficePrompt } from './ui/office.ts';
+import { inOffice } from './sim/staff/milestone.ts';
 import { createBottomStrip, createLayout } from './ui/layout.ts';
 import { createBankNotice } from './ui/hud.ts';
 import { walkPromptOf } from './ui/overlay.ts';
@@ -45,11 +51,14 @@ import { browserDevice, recordHref, shareText } from './ui/share.ts';
 import { createFeedNotice, createNoticeSlot, createSwitchNotice, createTimeNotice } from './ui/notice.ts';
 import { createTitle, notesHref } from './ui/title.ts';
 import { createTutorialCard } from './ui/tutorial.ts';
+import { createSoundControl } from './ui/sound-control.ts';
 import { isTouchDevice } from './view3d/input/touch.ts';
 import { shakeFor } from './view3d/motion.ts';
 import { describeQuality } from './view3d/quality.ts';
-import { createView3d, type View3d } from './view3d/scene.ts';
-import { wallLines, type WallLine } from './view3d/board.ts';
+import type { SpaceId, View3d } from './view3d/scene.ts';
+import type { WallLine } from './view3d/board.ts';
+import { PLAY_WAIT_MS, loadView3d, type View3dModule } from './view3d/loader.ts';
+import { hasWebGL2 } from './view3d/context.ts';
 import { boardModel } from './ui/panels/board.ts';
 import type { StaffSeat } from './view3d/staff.ts';
 import type { GameState } from './sim/state.ts';
@@ -60,7 +69,8 @@ import type { GameState } from './sim/state.ts';
 // choose it (R9). Either way it is the same store, so the same game. Game time comes from the
 // fixed-step loop and stops with the pause rules; a tutorial prompt and the hiring screen stop it too
 // (R16, R61). When hiring unlocks the game prompts the first hire, and each hire gets a desk in the
-// garage (R45, R47).
+// garage (R45, R47). At the growth milestone the game offers a move to the office, where each hire
+// has a desk and walking up to one shows their queue, rules and recent decisions (R56).
 // The game saves itself in this browser and offers to continue it on the next visit (R65); a
 // current save that cannot be read gives way to its backup, said so, and when neither can be read
 // the title screen offers a new game and the unreadable data as a save code (R68). The pause menu
@@ -68,6 +78,8 @@ import type { GameState } from './sim/state.ts';
 // to another browser or device; a code that fails any check changes nothing (R66, R67).
 // An unhandled error stops the game and the crash recovery screen takes the page: it reloads from
 // the last save and offers the error report to copy, and sends nothing anywhere (R83).
+// The 3D world's code is a chunk of its own, asked for once the title screen is drawn, so the title
+// screen never waits for three.js (R3); play that starts before it arrives waits on the title hold.
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -123,6 +135,18 @@ async function boot(app: HTMLElement): Promise<void> {
   };
   applySettings();
   motionQuery.addEventListener('change', applySettings);
+  // Sound starts muted; one tap on a sound control turns it on, and the choice is kept on this
+  // device (R14). The build's sound flag can leave it out altogether (R81).
+  const sound = createSound({
+    enabled: flags.sound,
+    on: settings.sound,
+    backend: () => createWebAudioBackend(window) ?? SILENT_BACKEND,
+    remember: (on) => {
+      settings = changeSetting(storage, storedIsCurrent, settings, 'sound', on);
+      storedIsCurrent = saveSettings(storage, settings);
+    },
+  });
+  const soundControl = () => (sound.enabled ? createSoundControl(document, sound).element : undefined);
 
   // The seed comes from the browser here, in the shell; the core only ever uses the seeded generator.
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -132,7 +156,7 @@ async function boot(app: HTMLElement): Promise<void> {
   if (debug !== null) seed = debug.debugSeed(window.location.search) ?? seed;
 
   // A new game starts with the tutorial (R61).
-  const store = createStore(createInitialState(seed, PARAMS, { tutorial: true, onboarding: flags.onboarding }), PARAMS);
+  const store = createStore(createInitialState(seed, PARAMS, newGameOptions(flags)), PARAMS);
   // The game in play's own seed: a continued or loaded game brings its own.
   seedNow = () => store.state.seed;
   if (debug !== null) debug.installDebug(window as unknown as Record<string, unknown>, store, PARAMS);
@@ -140,23 +164,30 @@ async function boot(app: HTMLElement): Promise<void> {
   // The 3D view, made the first time play needs it; null where the browser has no WebGL2.
   let view: View3d | null = null;
   let viewTried = false;
+  // The 3D world's code, once its chunk has loaded (R3).
+  let view3d: View3dModule | null = null;
+  let view3dRequested = false;
   let playing = false;
   // What has made 3D unavailable on this page, if anything; it never clears (R9).
   let fallback: Fallback | null = null;
-  const mode = () => displayMode({ desk2d: settings.desk2d, fallback });
+  // Play has waited as long as it may for the garage's download, which is still on the way (R3).
+  let viewLate = false;
+  const mode = () => displayMode({ desk2d: settings.desk2d, fallback, loading: viewLate });
   // Each hire's desk in the garage, beside the station they work.
   const seatsOf = (state: GameState): StaffSeat[] => state.staff.members.map((m) => ({ id: m.id, name: m.name, station: PARAMS.staff.roles[m.role].station }));
   // The staff board on the wall (R55), worked out again only when a record it reads has changed.
   let boardFrom: readonly unknown[] = [];
   let board: readonly WallLine[] = [];
-  const boardOf = (state: GameState): readonly WallLine[] => {
+  const boardOf = (module: View3dModule, state: GameState): readonly WallLine[] => {
     const from = [state.staff, state.work.decisions, state.incidents, state.payments.items, state.disputes.items, state.settlement, state.clock.day, state.onboarding];
     if (from.some((x, i) => x !== boardFrom[i])) {
       boardFrom = from;
-      board = wallLines(boardModel(state, PARAMS));
+      board = module.wallLines(boardModel(state, PARAMS));
     }
     return board;
   };
+  // The garage, or the office once the company has moved and the build has it (R56, R81).
+  const spaceOf = (state: GameState): SpaceId => (inOffice(state) ? 'office' : 'garage');
   // Set once the pause rules exist, below.
   let onHiringScreen: (open: boolean) => void = () => {};
   let onRulesBuilder: (open: boolean) => void = () => {};
@@ -180,11 +211,16 @@ async function boot(app: HTMLElement): Promise<void> {
     onStationOpen: (id) => {
       if (sceneOn()) view?.pick(id);
     },
+    // A member of staff picked in the staff desks panel: in the office the player goes to them (R7, R56).
+    onStaffOpen: (id) => {
+      if (sceneOn()) view?.visitStaff(id);
+    },
     onHiringScreen: (open) => onHiringScreen(open),
     onRulesBuilder: (open) => onRulesBuilder(open),
+    soundControl: soundControl(),
   });
   // The state at each day's open, so an ended run can rewind to the previous business day (R40).
-  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding });
+  const runEnd = createRunEnd(store, PARAMS, { newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0], command, onboarding: flags.onboarding, reconciliationBreaks: flags.reconciliationBreaks, preArbitration: flags.preArbitration, officeMove: flags.officeMove });
   // The saved game, if there is one. Loading never writes; the first save of this visit does (R65, R68).
   // An older save is migrated in memory and its original kept until the next save (R69). A newer
   // build's save is left untouched, and this build plays and saves in its separate slots (R70).
@@ -217,8 +253,10 @@ async function boot(app: HTMLElement): Promise<void> {
     // Money going wrong shakes the 3D view, unless reduced motion is on (R11).
     const strength = events.reduce((most, e) => Math.max(most, shakeFor(e)), 0);
     if (strength > 0) view?.shake(strength);
+    view?.setSpace(spaceOf(state));
     view?.setStaff(seatsOf(state));
-    view?.setBoard(boardOf(state));
+    if (view !== null && view3d !== null) view.setBoard(boardOf(view3d, state));
+    sound.play(events);
   });
   const notes = notesHref(flags.launch);
   const notice = createTimeNotice(document, PARAMS, { notesHref: notes });
@@ -254,6 +292,9 @@ async function boot(app: HTMLElement): Promise<void> {
     document.hidden ? ['title', 'hidden'] : ['title'],
   );
   pause.watchWorld(() => syncView());
+  // The room tone plays while the world is live: in play, with no menu open and the page showing.
+  const followSound = () => sound.setLive(playing && !crashed && pause.worldLive);
+  pause.watchWorld(followSound);
   document.addEventListener('visibilitychange', () => (document.hidden ? pause.hold('hidden') : pause.release('hidden')));
   // Hiding is the last sure moment to save: a phone may kill a hidden tab without an unload event (R65).
   document.addEventListener('visibilitychange', () => {
@@ -296,6 +337,10 @@ async function boot(app: HTMLElement): Promise<void> {
   const incidentNotice = createIncidentNotice(document, PARAMS, { openIncidents: () => desk.openIncidents() });
   store.subscribe((state) => incidentNotice.update(state));
   incidentNotice.update(store.state);
+  // At the growth milestone the game offers the move to the office (R56).
+  const officePrompt = createOfficePrompt(document, { command, dispatch: (c) => void store.dispatch(c) });
+  store.subscribe((state) => officePrompt.update(state));
+  officePrompt.update(store.state);
   // The first review after the first staff mistake shows the first-review report, which replaces
   // play until the player keeps playing; no game time passes while it shows (R16, R62).
   const shareDevice = browserDevice(navigator);
@@ -337,6 +382,7 @@ async function boot(app: HTMLElement): Promise<void> {
   noticeSlot.add(saveWarning.element, 'other');
   noticeSlot.add(tutorial.element, 'prompt');
   noticeSlot.add(hirePrompt.element, 'prompt');
+  noticeSlot.add(officePrompt.element, 'prompt');
   noticeSlot.add(incidentNotice.element, 'incident');
   noticeSlot.add(notice.element, 'other');
   for (const n of bankNotices) noticeSlot.add(n.element, 'bank');
@@ -386,6 +432,7 @@ async function boot(app: HTMLElement): Promise<void> {
     if (event.key !== SETTINGS_KEY || event.storageArea !== storage || !storedIsCurrent) return;
     settings = parseSettings(event.newValue);
     applySettings();
+    sound.follow(settings.sound);
     syncView();
   });
 
@@ -395,11 +442,27 @@ async function boot(app: HTMLElement): Promise<void> {
   // (R5); if the page saw the key too, the menu is already open and this does nothing.
   const overlaySlot = document.createElement('div');
   overlaySlot.className = 'overlay-slot';
+  // Play started before the 3D view could show: the title hold stays until it shows, or until it
+  // is clear it will not (2D desk mode on, or no 3D on this page), so no game time is lost to a load.
+  let titleAwaitsView = false;
   syncView = () => {
     if (crashed) return;
-    if (!viewTried && !settings.desk2d) {
+    if (!viewTried && !settings.desk2d && view3d === null && fallback === null) {
+      if (!view3dRequested) {
+        view3dRequested = true;
+        // A browser with no WebGL2 is told so at once and never downloads the 3D world (R3, R9).
+        if (!hasWebGL2(document)) fallback = 'no-webgl2';
+        else
+          void loadView3d().then((module) => {
+            view3d = module;
+            // The chunk could not be fetched, even on a second try: the 2D desk plays on and says why (R9).
+            if (module === null) fallback = 'load-failed';
+            syncView();
+          });
+      }
+    } else if (!viewTried && !settings.desk2d && view3d !== null) {
       viewTried = true;
-      view = createView3d(document, {
+      view = view3d.createView3d(document, {
         panels: desk,
         fov: settings.fov,
         quality: settings.quality,
@@ -410,6 +473,7 @@ async function boot(app: HTMLElement): Promise<void> {
             if (!menu.open) menu.show();
           }, 100),
         // Lost and not back in 3 s: the 2D desk takes over the same game for the rest of the page.
+        space: spaceOf(store.state),
         onContextGaveUp: () => {
           fallback = 'context-lost';
           noticeSlot.setIdle(null);
@@ -419,13 +483,15 @@ async function boot(app: HTMLElement): Promise<void> {
         },
       });
       if (view !== null) {
+        // The garage arrived after play went on at the 2D desk without it: it takes over now.
+        viewLate = false;
         document.body.prepend(view.canvas);
         overlaySlot.append(view.overlay);
         // The walking prompt shows in the notice slot while nothing waits there (R86).
         const walkPrompt = walkPromptOf(view.overlay);
         if (walkPrompt !== null) noticeSlot.setIdle(walkPrompt);
         view.setStaff(seatsOf(store.state));
-        view.setBoard(boardOf(store.state));
+        view.setBoard(boardOf(view3d, store.state));
       } else {
         fallback = 'no-webgl2';
       }
@@ -433,6 +499,10 @@ async function boot(app: HTMLElement): Promise<void> {
     const on = sceneOn();
     document.documentElement.dataset.scene = on ? '3d' : 'none';
     switchNotice.update(mode().reason);
+    if (titleAwaitsView && (on || mode().scene === '2d' || viewTried)) {
+      titleAwaitsView = false;
+      releaseTitle();
+    }
     if (view === null) return;
     if (on && view.canvas.hidden) view.draw();
     view.canvas.hidden = !on;
@@ -448,6 +518,7 @@ async function boot(app: HTMLElement): Promise<void> {
   stopPlay = () => {
     loop.stop();
     playing = false;
+    followSound();
     document.documentElement.dataset.scene = 'none';
     // The 3D view stops drawing and taking input for good, and leaves the page.
     const stopped = view;
@@ -501,13 +572,26 @@ async function boot(app: HTMLElement): Promise<void> {
     });
     playing = true;
     claimSave();
+    // Game time waits for the garage while its chunk is still on the way (R3)...
+    titleAwaitsView = true;
     syncView();
-    // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
-    // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
-    if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
-    else pause.release('title');
+    // ...but not for long: past the wait the clock runs at the 2D desk, which says the garage is on
+    // its way, and the garage takes over when it arrives.
+    window.setTimeout(() => {
+      if (!titleAwaitsView) return;
+      viewLate = true;
+      syncView();
+    }, PLAY_WAIT_MS);
+    followSound();
     return null;
   };
+
+  // Game time starts once the garage is on screen: the first frame of a WebGL canvas can take a
+  // moment to reach the screen, and that wait is not play. The 2D desk starts at once.
+  function releaseTitle(): void {
+    if (sceneOn()) requestAnimationFrame(() => requestAnimationFrame(() => pause.release('title')));
+    else pause.release('title');
+  }
 
   const continueGame = () => {
     // The save as it is now, not as the page found it: another tab may have saved the same game
@@ -528,6 +612,14 @@ async function boot(app: HTMLElement): Promise<void> {
     onContinue: () => continueGame(),
   });
   if (saved.kind === 'current' || saved.kind === 'backup') title.element.append(createContinueDetail(document, saved.state, PARAMS));
+  // The sound control on the title screen too, so the choice is one tap before play starts (R14).
+  const titleSound = soundControl();
+  if (titleSound !== undefined) {
+    const row = document.createElement('p');
+    row.className = 'sound-row';
+    row.append(titleSound);
+    title.element.append(row);
+  }
   if (found.kind === 'newer') title.element.append(createNewerSave(document));
   if (saved.kind === 'unreadable') title.element.append(createUnreadableSave(document, saved.code, shareDevice));
   // Carry on here a game copied as a save code in another browser (R66).
@@ -545,7 +637,7 @@ async function boot(app: HTMLElement): Promise<void> {
   app.replaceChildren(title.element);
   // The crash screen reloaded the page to pick the last save up again (R83).
   if (resume && (saved.kind === 'current' || saved.kind === 'backup')) continueGame();
-  // After the title screen is drawn, so the 3D set-up never delays it (R3).
+  // After the title screen is drawn, so neither the 3D chunk's fetch nor its set-up delays it (R3).
   window.setTimeout(() => syncView(), 0);
 }
 

@@ -1,0 +1,67 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "The full unit tier passes with the T35 changes (the regression gate the verifier could not confirm), and the verbose log shows tests/ui/glossary.test.ts ran and passed all 41 tests, including the lookalike-letter fix, the 3000-case independent-scan sweep and the one-line definition checks.",
+      "proof_cmd": "npx vitest run --passWithNoTests --project unit --reporter=verbose > /home/user/float/.bridgie/runs/founder/implementer-84/unit-verbose.log 2>&1; echo exit=$?; grep -cE \"✓ \\|unit\\| tests/ui/glossary.test.ts\" .../unit-verbose.log; grep -E \"Test Files|Tests \" .../unit-verbose.log",
+      "proof_output": "exit=0\n41\n Test Files  156 passed (156)\n      Tests  2536 passed | 3 expected fail (2539)\n ✓ |unit| tests/ui/glossary.test.ts > findTerms against an independent scan (R60, hardening) > agrees on 3000 generated texts, lookalike letters included (seed 20261211) 181ms\n ✓ |unit| tests/ui/glossary.test.ts > the glossary entries (R60) > gives each a one-line definition: one sentence, a full stop, no line break, at most the limit 2ms"
+    },
+    {
+      "text": "An earlier, separate full run of npm run test:unit also passed (two consecutive clean runs of the tier).",
+      "proof_cmd": "npm run test:unit 2>&1 | grep -E \"glossary|FAIL|×|Test Files|Tests \"",
+      "proof_output": "> vitest run --passWithNoTests --project unit\n Test Files  156 passed (156)\n      Tests  2536 passed | 3 expected fail (2539)"
+    },
+    {
+      "text": "The term pattern no longer uses regex lookbehind, so it builds on Safari before iOS 16.4 (LinkedIn's in-app browser, R2). findTerms gives the same terms when RegExp refuses lookbehind, still rejects a term inside a word (letters of any script, digits, astral letters), and no file under src/ writes a lookbehind.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/glossary.test.ts --reporter=verbose 2>&1 | grep -E \"lookbehind|word character|Tests \"",
+      "proof_output": "✓ |unit| tests/ui/glossary.test.ts > the term pattern runs where regex lookbehind does not (iOS before 16.4, R2) > finds terms with a RegExp that refuses lookbehind, as Safari before 16.4 does\n✓ ... > no source file the game ships writes a lookbehind\n✓ ... > a term right after another word character, of any script or a digit, is not found; after a space, dash or symbol it is\nTests  41 passed (41)"
+    },
+    {
+      "text": "In the compact layout the definition tip is never placed over the slim bar: tipPlacement takes the bar's bottom edge (cover) and keeps the tip a margin below it. The reviewer's 640x280 case now gives top 152 instead of 14. Unit tests cover both sides of each edge; the bar edge comes from slimBarBottom (0 in the full layout).",
+      "proof_cmd": "npx vitest run --project unit tests/ui/glossary.test.ts --reporter=verbose 2>&1 | grep -E \"slim bar|cover|slimBarBottom|Tests \"",
+      "proof_output": "✓ ... tipPlacement (R60) > below what is fixed over the top of the page (the slim bar in the compact layout, R84) > never draws the tip over the slim bar: the reviewer case, compact landscape 640 x 280\n✓ ... > goes above only when it fits a margin below the cover, both sides of the edge\n✓ ... > a tip too tall for the room left is pinned a margin below the cover, not over it\n✓ ... > a term scrolled up under the bar puts its tip just below the bar, not over it\n✓ ... > below the term is unchanged by the cover when it fits\n✓ ... slimBarBottom: what the tip keeps below (R60, R84) (2 tests)\nTests  41 passed (41)"
+    },
+    {
+      "text": "In a real browser on desktop, Pixel 7 and iPhone WebKit, with a fixed 56 px slim bar at 640x280, a tapped or clicked term's tip stays at or below the bar at every scroll position, including after the term scrolls under the bar. The bar stays topmost at its middle. With the topCover wiring removed, the same test fails (tip top 40-41).",
+      "proof_cmd": "npx playwright test tests/ui/glossary.e2e.ts tests/ui/glossary.game.e2e.ts tests/ui/glossary.sweep.e2e.ts 2>&1 | grep -E \"failed|passed\"   (mutation check: glossaryFor without topCover -> npx playwright test tests/ui/glossary.e2e.ts -g \"slim bar\")",
+      "proof_output": "42 passed (57.5s)\n(mutation: Received: 41 / Received: 41 / Received: 40 — 3 failed; restored)"
+    },
+    {
+      "text": "Lint, typecheck, build and contracts pass.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build 2>&1 | tail -2; npm run test:contracts 2>&1 | grep -E \"Test Files|Tests \"",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit -p tsconfig.json (no errors)\n  CSP ok  notes/index.html\n  CSP ok  record/index.html\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
+    },
+    {
+      "text": "Full e2e tier: 526 passed, 1 failed. Every glossary e2e test, including the new slim-bar test on all three projects, passed. The one failure is tests/e2e/motion.spec.ts:217 (desktop, reduced-motion cut), a 5 s requestAnimationFrame wait timing out. It is intermittent: 2 of 8 isolated runs failed. It opens no panel and doesn't use the glossary; see notes.",
+      "proof_cmd": "npm run test:e2e > /home/user/float/.bridgie/runs/founder/implementer-84/e2e.log 2>&1; tail -6 e2e.log; for i in 1..7: npx playwright test tests/e2e/motion.spec.ts --project desktop",
+      "proof_output": "1 failed\n    [desktop] › tests/e2e/motion.spec.ts:217:3 › glide or cut to a station, and head bob (R7, R11) › cuts when the player turns reduced motion on in settings, with no head bob\n  73 skipped\n  526 passed (28.7m)\nexit=1\nisolated: 7 passed / 1 failed,6 passed / 7 passed / 7 passed / 7 passed / 7 passed / 1 failed (TimeoutError: page.waitForFunction: Timeout 5000ms exceeded)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/glossary.ts",
+    "src/ui/panel-base.ts",
+    "tests/ui/glossary.test.ts",
+    "tests/ui/glossary.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BDPhFyqV.js",
+    "docs/play/assets/index-phYnv3kt.js (deleted: rebuilt with a new content hash by npm run build)"
+  ],
+  "dispositions": [
+    {
+      "finding": "major tests/save/compact.twowriters.test.ts:74 — the regression gate and the unit-tier glossary claims are not proven: specified-5 (npm run test:unit) failed 1 failed | 155 passed on the two-writer save race (T26 residual); the log does not confirm glossary.test.ts ran.",
+      "disposition": "not_reproduced",
+      "evidence": "T35 changes nothing under src/save, src/sim or src/app; the failing assertion is T26's documented residual race between two writer processes, and the test says so in its own comments. Two consecutive full `npm run test:unit` runs both passed (156/156 files, 2536 passed); compact.twowriters passed all 3 gaps in the verbose run. The verbose log (/home/user/float/.bridgie/runs/founder/implementer-84/unit-verbose.log) lists every glossary.test.ts test as passed (41), including the 3000-case independent-scan sweep, the lookalike-letter tests and the one-line definition checks."
+    },
+    {
+      "finding": "minor src/ui/glossary.ts:45 — the term pattern uses regex lookbehind, which Safari/WKWebView supports only from iOS 16.4; on iOS 15.4-16.3 new RegExp throws in the MutationObserver and the crash screen shows when a panel opens.",
+      "disposition": "reproduced",
+      "evidence": "Reproduced in unit: with RegExp stubbed to throw on lookbehind as old Safari does, importing glossary.ts and calling findTerms threw 'invalid group specifier name'. Fix: the pattern is now `(?:forms)(?![\\p{L}\\p{N}])` with no lookbehind. findTerms rejects a match whose preceding code point (surrogate pairs handled by codePointBefore) is a letter or digit, then retries from the next character. Tests now pass: 'finds terms with a RegExp that refuses lookbehind, as Safari before 16.4 does', 'no source file the game ships writes a lookbehind' (scans all of src/), and the before-character boundary test. The existing 3000-case independent-scan sweep still agrees."
+    },
+    {
+      "finding": "minor src/ui/styles/glossary.css:8 — the tip positions itself with an 8 px viewport margin only, so in the compact layout (z 7 over the slim bar's z 6) it can cover the day/time and cash that R84 keeps in view while a panel is open (640x280 example: top = 14).",
+      "disposition": "reproduced",
+      "evidence": "Reproduced: tipPlacement for the reviewer's case returned top 14 (side above), over the bar. Fix: tipPlacement takes a `cover` (the bottom edge of what is fixed over the top of the page) and never places the tip above cover + 8. createGlossary takes options.topCover. glossaryFor in panel-base passes slimBarBottom(doc): the .slim-bar's bottom in the compact layout and 0 otherwise, the same rule main.ts gives the layout unit's topCover. The tip is placed again on scroll and resize, so it stays below the bar as the term scrolls. Proof: the unit tests for the reviewer case (now 152), both sides of the above/inside boundary, a too-tall tip and a term under the bar, plus slimBarBottom; and the browser test 'in the compact layout a definition is never drawn over the slim bar...' on desktop, phone and iphone-webkit. That test fails with the wiring removed (tip top 40-41)."
+    }
+  ],
+  "notes": "1) The behavioural tier is not clean in my run: 526 passed, 1 failed. The failure is tests/e2e/motion.spec.ts:217 [desktop], the reduced-motion cut, where a 5 s polling:'raf' waitForFunction timed out after walking. Run on its own it failed 2 of 8 times with the same timeout. It opens no panel and doesn't use the glossary or tip placement, so I believe it is frame timing under software rendering in a loaded container. I could not confirm this: my request to run it against HEAD's glossary.ts and panel-base.ts was denied, so there is no baseline run. I did not change that test. Log: /home/user/float/.bridgie/runs/founder/implementer-84/e2e.log. 2) I did not edit tests/save/compact.twowriters.test.ts: it is T26's residual race, outside T35. 3) The `below >= highest` comparison in tipPlacement is an equivalent mutant at its edge: changing >= to > reaches the clamp branch, which gives the same top and side. The case where the condition matters (a term under the bar) is tested. 4) Early on, glossary.e2e.ts:205 failed once on desktop with the tip still visible after the panel closed. It passed in every run after that: three runs of the file and the full e2e run. 5) docs/play changed only because npm run build regenerated the tracked, content-hashed bundle."
+}

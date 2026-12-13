@@ -7,9 +7,9 @@
 
 import type { Params } from '../params/params.ts';
 import { applyCommand, type Command, type CommandPayloads, type CommandType } from '../sim/core.ts';
-import { setOnboardingEnabled } from '../sim/onboarding.ts';
 import { createInitialState, type GameState } from '../sim/state.ts';
 import type { Store } from './dispatch.ts';
+import { newGameOptions, withBuildFlags, type GameFlags } from './flags.ts';
 
 /** How many day starts are kept: enough for the previous business day of a run ending on any day. */
 export const KEPT_DAY_STARTS = 3;
@@ -74,6 +74,12 @@ export interface RunEndDeps {
   readonly command: <T extends CommandType>(type: T, payload: CommandPayloads[T]) => Command;
   /** Whether this build has onboarding on (R81); on unless said. A continued game takes it too. */
   readonly onboarding?: boolean;
+  /** Whether this build has reconciliation breaks on (R34, R81); off unless said. A continued game takes it too. */
+  readonly reconciliationBreaks?: boolean;
+  /** Whether this build has pre-arbitration on (R29, R81); off unless said. A continued game takes it too. */
+  readonly preArbitration?: boolean;
+  /** Whether this build has the office move on (R56, R81); off unless said. A continued game takes it too. */
+  readonly officeMove?: boolean;
 }
 
 export interface RunEndControls {
@@ -93,6 +99,7 @@ export interface RunEndControls {
  * draw the end of the run, so they see the day start of the state they draw.
  */
 export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): RunEndControls {
+  const flags: GameFlags = { onboarding: deps.onboarding !== false, reconciliationBreaks: deps.reconciliationBreaks === true, preArbitration: deps.preArbitration === true, officeMove: deps.officeMove === true };
   const starts = createDayStarts(store.state);
   store.subscribe((state) => starts.record(state));
   return {
@@ -104,15 +111,15 @@ export function createRunEnd(store: Store, params: Params, deps: RunEndDeps): Ru
     },
     onNewGame() {
       const name = store.state.companyName;
-      let next = createInitialState(deps.newSeed(), params, { tutorial: true, onboarding: deps.onboarding !== false });
+      let next = createInitialState(deps.newSeed(), params, newGameOptions(flags));
       // The name was accepted once, so it is accepted again.
       if (name !== '') next = applyCommand(next, deps.command('setCompanyName', { name }), params).state;
       starts.reset(next);
       store.replace(next);
     },
     restart(given) {
-      // A saved game plays on with this build's onboarding flag: switched off, its applications are pre-approved.
-      const next = setOnboardingEnabled(given, deps.onboarding !== false, params).state;
+      // A saved game plays on with this build's flags (R81): a system switched off lets go of what it holds.
+      const next = withBuildFlags(given, flags, params).state;
       starts.reset(next);
       store.replace(next);
     },

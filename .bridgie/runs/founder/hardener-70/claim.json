@@ -1,0 +1,45 @@
+{
+  "task": "T37",
+  "claims": [
+    {
+      "text": "R74: every page of the site (holding, game, notes, record; launch flag off and on) and a game played from the title screen set no cookie (header or script), send no beacon and request nothing from another origin, in desktop, Pixel 7 and iPhone WebKit profiles; the watch is proven to catch a planted cookie, beacon and outside fetch. A hand scan of the built docs/ found only the game's own URL and the maker's LinkedIn link as absolute URLs in the bundle; the bundle's second fetch( is three.js's loader code, never called (the network watch confirms).",
+      "proof_cmd": "npx playwright test tests/e2e/privacy.spec.ts; grep -oE 'document\\.cookie|sendBeacon|cookieStore|XMLHttpRequest|new WebSocket|EventSource|fetch\\(|https?://[a-zA-Z0-9./_-]+' docs/play/assets/*.js | sort | uniq -c",
+      "proof_output": "60 passed (36.5s), including [desktop]/[phone]/[iphone-webkit] privacy.spec.ts:110 x8 pages, :126 x2 game starts, :155 watch self-test. Bundle scan: 2 fetch(, http://www.w3.org/1999/xhtml, https://anoopvijayan-dev.github.io/float/, https://www.linkedin.com/in/anoop-vijayan-580362128; no document.cookie, sendBeacon, XMLHttpRequest, WebSocket or EventSource."
+    },
+    {
+      "text": "R74/R75/R76 at source level: no cookie, beacon, tracker or network API except the sound module fetching its own bundled audio; the only fields are the audited ones; the only free-text player field is the optional company name with autofill off; no PII field types or labels; no real payments name or card-length digit run in src/, site/, scripts/ or the holding page; cards shown only as last four digits in auth, disputes and ledger panels.",
+      "proof_cmd": "npx vitest run --project unit tests/content",
+      "proof_output": "Test Files 2 passed (2); Tests 24 passed (24) (before the hardener's sweep was added)"
+    },
+    {
+      "text": "R75: the title screen has exactly one field (Company name (optional), type text, autocomplete off, empty); a game starts without a name; the typed name is stored only under float.founder.* keys, appears exactly once in the save state (companyName), and in no other key; no IndexedDB database.",
+      "proof_cmd": "npx playwright test tests/e2e/privacy.spec.ts",
+      "proof_output": "privacy.spec.ts:179 (title screen, company name kept only on device) passed on desktop (9.4s), phone (8.9s), iphone-webkit (7.5s); privacy.spec.ts:239 (no company name) passed on all three"
+    },
+    {
+      "text": "R76 seeded sweep (added by hardener): 303 generated games (seeds from fixed seed 37076 via the game's rng, plus 0, 1 and 2147483646), 5 business days each (120 ticks, reaching day 6), with onboarding on and off. Each is checked against an independent recount: merchant/application names are prefix x suffix pairs for their type, no duplicate live merchant names, people are given x family pairs, no duplicate staff, every cardLast4 is /^[0-9]{4}$/, and the serialised state has no card-length digit run and no real payments name. Zero failures. A planted 16-digit card, a duplicate merchant and a 'Visa' name are each detected. Per-game probe at seed 42: 54-66 payments, 2-5 merchants, 3 applications, 8-10 candidates.",
+      "proof_cmd": "npx vitest run --project unit tests/content/names.sweep.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 3 passed (3); Duration 1.77s. Probe: 'true ticks 120 day 6 pay 54 merch 2 apps 3 cand 10 runEnd null' / 'false ticks 120 day 6 pay 66 merch 5 apps 3 cand 8 runEnd null'"
+    },
+    {
+      "text": "R76 on built pages (gap closed by hardener): the notes page (generated from params) and the record page (generated from .bridgie files, which the source audit does not read) are now checked, with the launch flag off and on, plus both holding-page locations. Their rendered text, title and meta content name no real payments company and hold no card-length digit run. A static probe of the built docs/ found no real names in any page or bundle; the 26 long digit runs in the JS bundle are three.js maths constants (e.g. 7071067811865476, 141592653589793), never rendered, which the in-game rendered-text test confirms.",
+      "proof_cmd": "npx playwright test tests/e2e/privacy.spec.ts -g 'R76'; node /tmp/t37probe.ts docs/index.html docs/notes/index.html docs/record/index.html docs/play/index.html docs/play/assets/*.js docs/play/assets/*.css",
+      "proof_output": "privacy.spec.ts:142 x6 paths passed on desktop, phone and iphone-webkit (18 tests); privacy.spec.ts:279 (game some days in, every station) passed on all three. Probe: docs/index.html [] [] 0; docs/notes/index.html [] [] 0; docs/record/index.html [] [] 0; docs/play/index.html [] [] 0; index-xoOgpYRz.js [] [\"7071067811865476\",\"141592653589793\",...] 26; index-DrGPz4kB.css [] [] 0"
+    },
+    {
+      "text": "No regressions: lint, typecheck and the full unit tier pass with the new tests.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit",
+      "proof_output": "eslint . (no output); tsc --noEmit (no output); Test Files 159 passed (159); Tests 2563 passed | 3 expected fail (2566)"
+    },
+    {
+      "text": "Not applicable here, with reasons: idempotency, migrations, authz and two-writers. This task adds tests only and changes no product code, storage, save format or money path (src/sim/names.ts is unchanged), so there is no new entry point, write or shared state. The R75 e2e already exercises the save write path read-only. Rollback is reverting commits cf499bd and 672a88a, with no data effect.",
+      "proof_cmd": "git diff --stat 637ad34..HEAD",
+      "proof_output": "Changed files: docs/record/index.html (T36 record row), tests/content/names.test.ts, tests/content/real-names.ts, tests/content/source-audit.test.ts, tests/content/names.sweep.test.ts, tests/e2e/privacy.spec.ts; no src/ changes"
+    }
+  ],
+  "files_changed": [
+    "tests/content/names.sweep.test.ts",
+    "tests/e2e/privacy.spec.ts"
+  ],
+  "notes": "No defects found. Gap for the owner: the real-names list (tests/content/real-names.ts) is hand-maintained and matches whole words, case-sensitively, so a lower-case mention or a company missing from the list would not be caught; keeping it current is a content-ownership call. The source audit does not read built output; the hardener's new e2e check covers the generated notes and record pages, and the in-game rendered-text and network tests cover the built bundle at runtime. The new R76 page tests sit inside the describe block titled 'every page of the site (R74)' (title only)."
+}

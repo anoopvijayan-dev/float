@@ -1,0 +1,7 @@
+ docs/record/index.html             |   2 +-
+ tests/content/names.sweep.test.ts  | 113 +++++++++++++
+ tests/content/names.test.ts        | 138 ++++++++++++++++
+ tests/content/real-names.ts        | 106 ++++++++++++
+ tests/content/source-audit.test.ts | 196 +++++++++++++++++++++++
+ tests/e2e/privacy.spec.ts          | 319 +++++++++++++++++++++++++++++++++++++
+ 6 files changed, 873 insertions(+), 1 deletion(-)

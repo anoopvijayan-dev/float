@@ -1,0 +1,16 @@
+ .../{index-DkMg_7tW.css => index-igL8MMMS.css}     | Bin 23374 -> 23952 bytes
+ .../{index-BRyrV0sy.js => index-phYnv3kt.js}       | Bin 902391 -> 916480 bytes
+ docs/play/index.html                               |   4 +-
+ docs/record/index.html                             |   2 +-
+ src/main.ts                                        |   1 +
+ src/params/glossary.ts                             | 264 +++++++++++++++
+ src/ui/desk.ts                                     |  61 +---
+ src/ui/glossary.ts                                 | 374 +++++++++++++++++++++
+ src/ui/panel-base.ts                               |  80 +++++
+ src/ui/styles/glossary.css                         |  22 ++
+ tests/ui/glossary.e2e.ts                           | 222 ++++++++++++
+ tests/ui/glossary.entry.ts                         |   6 +
+ tests/ui/glossary.game.e2e.ts                      |  68 ++++
+ tests/ui/glossary.sweep.e2e.ts                     | 200 +++++++++++
+ tests/ui/glossary.test.ts                          | 304 +++++++++++++++++
+ 15 files changed, 1545 insertions(+), 63 deletions(-)

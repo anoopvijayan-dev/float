@@ -138,7 +138,7 @@ describe('loadGame over random storage', () => {
         'junk',
         '',
         save(1, 1 + Math.floor(r() * 9)),
-        save(2 + Math.floor(r() * 3), 1 + Math.floor(r() * 9)),
+        save(SAVE_VERSION - 1 + Math.floor(r() * 3), 1 + Math.floor(r() * 9)),
         mutate(save(1, 3), r),
         `${JSON.stringify({ format: SAVE_FORMAT, version: 2, novel: [1] })}\n???`,
       ]);

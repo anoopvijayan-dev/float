@@ -1,6 +1,6 @@
 {
   "bet": "founder",
-  "next_id": 44,
+  "next_id": 45,
   "decisions": [
     {
       "id": "D1",
@@ -1223,6 +1223,32 @@
       "decided_at": "2026-12-10T20:19:07.430Z",
       "effect": "task T29 gets one more attempt",
       "created_at": "2026-12-10T18:30:07.576Z",
+      "via": {
+        "channel": "cli",
+        "agent": "claude-code",
+        "os_user": "root",
+        "host": "vm",
+        "relayed": true
+      }
+    },
+    {
+      "id": "D44",
+      "type": "accept",
+      "raised_by": null,
+      "context": "Accept \"Fintech founder: first-person payments tycoon\"? 1 approval(s) required. Read the acceptance package first.",
+      "options": [
+        "approve",
+        "approve with conditions",
+        "reject"
+      ],
+      "allow_free_text": true,
+      "status": "answered",
+      "answer": "approve with conditions",
+      "free_text": "1) Fix F1 (R64 leak: baseline lines and decision answers can publish LinkedIn figures on /record/) before recording the LinkedIn baseline anywhere on the publish list, or keep the figure off the list. 2) Fix F2 (limit Deploy's workflow_dispatch to refs/heads/main, or guard the push step) before the first hand-started deploy. 3) After merging to main, confirm a green Deploy run then a green Synthetic check in GitHub Actions (R82). 4) At the launch gate, before turning launch on: run the cold play test (R46), check fps on a real phone (R10), and decide F4 (no staff mistake can happen if the player declined every merchant before hiring).",
+      "decided_by": "anoop",
+      "decided_at": "2026-12-12T20:20:56.512Z",
+      "effect": "approved_with_conditions; bet delivered. Merge bridgie/founder when you are ready.",
+      "created_at": "2026-12-12T10:15:44.749Z",
       "via": {
         "channel": "cli",
         "agent": "claude-code",

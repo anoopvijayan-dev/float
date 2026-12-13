@@ -2,7 +2,7 @@
 // so the simulation and the model notes page read the same numbers (P12). Bump PARAMS_VERSION
 // whenever a value or the shape changes; saves record the version they were played under.
 
-export const PARAMS_VERSION = 12;
+export const PARAMS_VERSION = 15;
 
 export interface ClockParams {
   /** The business day opens at this minute after midnight (09:00). */
@@ -250,6 +250,8 @@ export interface StaffParams {
   readonly salaryNoisePence: number;
   /** Payday is the cutoff of every business day that is a multiple of this; a salary is paid for each pay period. */
   readonly payPeriodDays: number;
+  /** The growth milestone: the hire, counted from the first, at which the move to an office is offered (R56). */
+  readonly officeMilestoneHires: number;
   readonly roles: { readonly [R in StaffRole]: StaffRoleParams };
 }
 
@@ -320,6 +322,34 @@ export interface OnboardingParams {
   readonly onePersonItemsPerDay: number;
 }
 
+/** Reconciliation breaks (R34): how often the network's settlement report disagrees with the ledger on a capture. */
+export interface ReconParams {
+  /** The chance a capture shows twice in the network's report: a duplicate capture. */
+  readonly duplicateBps: number;
+  /** The chance a capture is not in the network's report at all: a missing capture. */
+  readonly missingBps: number;
+  /** The chance the network's report shows a capture for less than the ledger: an amount mismatch. */
+  readonly mismatchBps: number;
+  /** An amount mismatch is short by this share of the capture, drawn from `minBps` to `maxBps`, at least a penny. */
+  readonly mismatchShare: { readonly minBps: number; readonly maxBps: number };
+  /** Satisfaction a merchant loses at each open its payout is held by an unresolved break (R43). */
+  readonly heldPayoutPenalty: number;
+}
+
+/** Pre-arbitration (R29): the issuer contesting a chargeback the merchant's evidence won. */
+export interface PrearbParams {
+  /** The chance the issuer contests a won fight again, opening a pre-arbitration case. */
+  readonly contestBps: number;
+  /** The case's response deadline is the cutoff this many business days after it opens. */
+  readonly responseDays: number;
+  /** The larger fee at stake: charged with the amount when the case is fought and lost, or lost by default; not when it is accepted. */
+  readonly feePence: number;
+  /** Business days from fighting the case to its final result. */
+  readonly resolveDays: DayRange;
+  /** A pre-arbitration fight wins this share of what the same evidence won the first fight with: the issuer has answered it once. */
+  readonly winShareBps: number;
+}
+
 export interface Params {
   readonly version: number;
   readonly clock: ClockParams;
@@ -335,6 +365,8 @@ export interface Params {
   readonly work: WorkParams;
   readonly incidents: IncidentParams;
   readonly onboarding: OnboardingParams;
+  readonly recon: ReconParams;
+  readonly prearb: PrearbParams;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -488,6 +520,8 @@ export const PARAMS: Params = deepFreeze({
     salaryNoisePence: 5_000,
     // 3 business days stand for about a month, the monitoring period: salaries are paid monthly.
     payPeriodDays: 3,
+    // The third hire outgrows the garage (R56).
+    officeMilestoneHires: 3,
     roles: {
       paymentsAnalyst: { name: 'Payments analyst', station: 'authorisation', salaryBasePence: 40_000, salaryPerSkillPence: 15_000, capacityBase: 20, capacityPerSkill: 10 },
       disputesAnalyst: { name: 'Disputes analyst', station: 'disputes', salaryBasePence: 45_000, salaryPerSkillPence: 15_000, capacityBase: 4, capacityPerSkill: 2 },
@@ -534,5 +568,22 @@ export const PARAMS: Params = deepFreeze({
     businessDaysPerMonth: 21,
     // About 4 real seconds an item in a 2-minute business day.
     onePersonItemsPerDay: 30,
+  },
+  recon: {
+    // About 2.4% of captures break: with three merchants, a break every two or three business days.
+    duplicateBps: 80,
+    missingBps: 60,
+    mismatchBps: 100,
+    mismatchShare: { minBps: 500, maxBps: 3_000 },
+    heldPayoutPenalty: 5,
+  },
+  prearb: {
+    // About one won fight in four comes back as a pre-arbitration case.
+    contestBps: 2_500,
+    responseDays: 2,
+    // Two and a half times the £20.00 chargeback fee.
+    feePence: 5_000,
+    resolveDays: { min: 2, max: 4 },
+    winShareBps: 6_000,
   },
 });

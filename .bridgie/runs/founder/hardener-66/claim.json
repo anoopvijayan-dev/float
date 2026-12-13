@@ -1,0 +1,70 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "failure-modes (matching): a seeded sweep of 3000 generated texts compares findTerms with an independent left-to-right scan. It found a defect: the 'iu' regex lets Unicode case folding match lookalikes ('reserveſ' with a long s matched as 'reserves'), and findTerms returned a match with id undefined. Fixed in src/ui/glossary.ts: when the folded match is not a real form, findTerms takes the longest real form at that place or moves on by one character. Kept as tests in tests/ui/glossary.test.ts 'findTerms against an independent scan', seed 20261211, 3000 cases. These fail on the implementer's code (2 failed) and pass with the fix.",
+      "proof_cmd": "npx vitest run --project unit tests/ui/glossary.test.ts  (and with src/ui/glossary.ts from HEAD)",
+      "proof_output": "first probe: diffs ['{\"text\":\"reserveſ\",\"got\":\"0-8-undefined\",\"want\":\"\"}']; after the fix: cases 3000 diffs []; Tests 31 passed (31); with the HEAD glossary.ts: × agrees on 3000 generated texts ... (seed 20261211), × takes a lookalike letter ..., Tests 2 failed | 29 passed (31)"
+    },
+    {
+      "text": "failure-modes (panel redraws): a seeded in-browser sweep (tests/ui/glossary.sweep.e2e.ts, seeds 4242, 1, 2 and 7, 600 steps each, two panels sharing the one glossary) sets text, adds, removes, edits text nodes and hides or shows parts and panels. After each step it checks: the text is unchanged, each visible term is marked exactly once, no mark sits in a control or heading, whole-element marks still match their text, and no tip shows unasked. It found a defect: once a term's only mark was removed or hidden (for example the player approves the first authorisation card), the same term elsewhere in the panel stayed unmarked, so it had no definition. Fixed: marking counts only marks the player can see and skips text the panel hides; a removed, hidden, shown or invalidated mark causes the whole panel to be marked again; and a duplicate visible mark is unwrapped (its text is unchanged). All 4 seeds fail on the implementer's code and pass with the fix, on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npx playwright test tests/ui/glossary.sweep.e2e.ts --project desktop (HEAD glossary.ts, then fixed); npm run test:e2e",
+      "proof_output": "HEAD: 'step 473 op 1 panel panel-A: panel-A shows \"chargeback\" unmarked; marks: none', 'step 126 ... marks: hidden/true'; 4 failed. Fixed: 4 passed; full run: 18 sweep tests passed (6 tests x 3 projects)"
+    },
+    {
+      "text": "failure-modes (two writers on shared state): the page's single glossary and tip are shared by every panel. Two panels redraw on their own 5 ms timers while the player taps a term in each in turn, 6 times. There is always exactly one tip and one aria-describedby anchor. The tip follows the last term tapped, and the other panel's redraws neither hide it nor move it. Every redraw is marked once, with no page errors. Two tabs share nothing, because the glossary uses no storage (see data).",
+      "proof_cmd": "npx playwright test tests/ui/glossary.sweep.e2e.ts -g 'two panels'",
+      "proof_output": "passed on desktop, phone and iphone-webkit in the full e2e run (/home/user/float/.bridgie/runs/founder/hardener-66/e2e.log)"
+    },
+    {
+      "text": "failure-modes (Esc, taps, pause): the glossary's capture-phase Esc handler calls preventDefault only while a tip shows. The game's pause handler at src/main.ts:537 returns on event.defaultPrevented, so one Esc puts the tip away and does nothing else. The tip has pointer-events none. The implementer's tests prove these on all 3 profiles, along with the in-game test in which the clock keeps running while a tip shows.",
+      "proof_cmd": "grep -n \"'Escape'\" src/main.ts src/ui/glossary.ts; npm run test:e2e",
+      "proof_output": "src/main.ts:537: if (event.key !== 'Escape' || event.defaultPrevented || crashed) return; glossary.e2e.ts and glossary.game.e2e.ts pass on desktop, phone and iphone-webkit (e2e.log lines 107, 306, 505 for glossary.game)"
+    },
+    {
+      "text": "performance: findTerms stays linear on huge input (220k chars in 4.4 ms, kept as a <500 ms test). In the browser, a 300-card panel attaches in 24-29 ms, and a full re-mark after a removal takes 5-9.5 ms per change, including a setTimeout flush. Both are kept as test bounds (attach <200 ms, re-mark <16 ms). Panels skip unchanged text (if textContent !== text), and marking keeps textContent the same, so it does not cause redraw loops. The observer discards its own records with takeRecords.",
+      "proof_cmd": "npm run test:e2e (glossary.sweep.e2e.ts 'marking stays cheap'); vitest probe",
+      "proof_output": "glossary cost: attach 29.0 ms, full re-mark after a removal 5.00 ms (desktop); 26.2/5.33 (phone); 24.0/9.45 (iphone-webkit); 220000 chars 4.4 ms"
+    },
+    {
+      "text": "data: not applicable, because the change touches no data. It adds no storage key, setting, save field or migration, and src/sim, src/save and src/params/params.ts are untouched. The glossary entries are static, carry no figures (a test pins this, P12), and are separate from the params file.",
+      "proof_cmd": "grep -nE 'localStorage|sessionStorage|indexedDB|fetch\\(' src/ui/glossary.ts src/ui/panel-base.ts src/params/glossary.ts; git diff HEAD~1 --stat -- src/save src/sim src/params/params.ts",
+      "proof_output": "no matches; empty diffstat"
+    },
+    {
+      "text": "security: the glossary opens no new entry point and crosses no trust boundary. Panel text, including names that come from saves, is only scanned. Marked text is re-inserted with createTextNode and span.textContent, and tip text is set with textContent. The new code uses no innerHTML, no eval, no fetch and no commands. The regex is a literal alternation plus lookarounds: it is linear on 220k-character crafted input and cannot be made to hang. The build's CSP check still passes.",
+      "proof_cmd": "grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|eval\\(|fetch\\(' src/ui/glossary.ts src/ui/panel-base.ts; npm run build",
+      "proof_output": "no matches; CSP ok play/index.html, index.html, notes/index.html, record/index.html"
+    },
+    {
+      "text": "observability: no telemetry, by design (D28). A glossary exception in an event handler or observer callback reaches the existing unhandled-error watcher and its crash screen. Every glossary e2e test fails on any pageerror or console error, and the synthetic check fails on console errors in production.",
+      "proof_cmd": "grep -n \"pageerror\" tests/ui/glossary*.e2e.ts",
+      "proof_output": "glossary.game.e2e.ts and glossary.sweep.e2e.ts collect pageerror and assert errors equal []"
+    },
+    {
+      "text": "operability / rollback: the glossary has no flag. It is not one of the non-core systems in R81 (onboarding, reconciliation breaks, pre-arbitration, office move, sound) and holds no state, so rollback is a revert of the T35 commits with nothing to repair. docs/play is rebuilt from the hardened source, and a second build after a comment-only edit produced the same hashed bundle (index-phYnv3kt.js).",
+      "proof_cmd": "npm run build; git status --short",
+      "proof_output": " D docs/play/assets/index-OaBoBzEe.js, M docs/play/index.html, ?? docs/play/assets/index-phYnv3kt.js (unchanged across two builds)"
+    },
+    {
+      "text": "docs: the header comment in src/ui/glossary.ts now says a term is marked where the player can see it, and that the next visible place takes the mark when that one is removed or hidden. Each new test file opens with a comment stating what it checks and the seeds that found each defect. The model notes page is unaffected, because the glossary holds no params values.",
+      "proof_cmd": "head -8 src/ui/glossary.ts; head -10 tests/ui/glossary.sweep.e2e.ts",
+      "proof_output": "'...the first time it appears where the player can see it in that panel ... (when that mark is removed or hidden, the next place the term shows is marked instead)'"
+    },
+    {
+      "text": "regression gates: lint, typecheck, unit, contracts, build and the full e2e suite all pass with the hardening in place.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit; npm run test:contracts; npm run build; npm run test:e2e",
+      "proof_output": "lint ok; typecheck ok; Test Files 156 passed (156), Tests 2526 passed | 3 expected fail; contracts 4 passed; build CSP ok; e2e: 73 skipped, 524 passed (28.0m), exit=0 (log copied to run dir e2e.log)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/glossary.ts",
+    "tests/ui/glossary.test.ts",
+    "tests/ui/glossary.entry.ts",
+    "tests/ui/glossary.sweep.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-phYnv3kt.js",
+    "docs/play/assets/index-OaBoBzEe.js"
+  ],
+  "notes": "Gaps for the owner: (1) A glossary bug that throws inside its MutationObserver or event handlers reaches the crash screen (R83), so an optional aid can end a session. Containing it (catch, disconnect that panel's glossary, console.error so the synthetic check still alerts) is a design choice, so it is left uncoded. (2) P16: a tip is drawn only on the player's tap or hover, beside the term. In the compact layout, a tip on a term near the bottom of a short sheet can extend over the clear area. The P16 sweep's four states do not include an open tip, so this is not covered. (3) Every marked term is a tab stop (tabindex=0), at most one per term per panel. T36's keyboard-only pass should confirm this is acceptable. (4) A tip the player is reading is put away if the panel's redraw unwraps its term as a duplicate, which needs a hidden part to show again with the same term. This is rare and was judged acceptable. Changes are left uncommitted in the worktree."
+}

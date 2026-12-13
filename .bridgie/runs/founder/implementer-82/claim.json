@@ -1,0 +1,58 @@
+{
+  "task": "T34",
+  "claims": [
+    {
+      "text": "The behavioural tier is green: the full Playwright run passes on desktop, phone and iphone-webkit, including all motion.spec.ts tests.",
+      "proof_cmd": "npm run test:e2e",
+      "proof_output": "73 skipped\n485 passed (26.5m)\nEXIT 0"
+    },
+    {
+      "text": "Under CPU load (6 busy loops, 8 workers) the three head-bob/settling tests in motion.spec.ts pass every time with the fixed counter. Before the fix, the same test failed 2 of 30 times under 4 busy loops, with 'Received: 1' and 'Received: 3'.",
+      "proof_cmd": "(6 x `while :; do :; done` in background) & npx playwright test tests/e2e/motion.spec.ts --project=desktop -g \"glide or cut\" --repeat-each=40 --workers=8",
+      "proof_output": "120 passed (2.3m)"
+    },
+    {
+      "text": "The R81 flag matrix, sweep, config and older-save tests still pass (unchanged in this attempt).",
+      "proof_cmd": "npx vitest run --project unit tests/bot/flags tests/save/flags",
+      "proof_output": "Test Files  4 passed (4)\nTests  268 passed (268)"
+    },
+    {
+      "text": "Unit and contracts tiers pass.",
+      "proof_cmd": "npm run test:unit; npm run test:contracts",
+      "proof_output": "unit: Test Files  155 passed (155); Tests  2495 passed | 3 expected fail (2498)\ncontracts: Test Files  1 passed (1); Tests  4 passed (4)"
+    },
+    {
+      "text": "Lint and typecheck pass.",
+      "proof_cmd": "npm run lint && npm run typecheck",
+      "proof_output": "> eslint .\n> tsc --noEmit -p tsconfig.json\n(no errors)"
+    }
+  ],
+  "files_changed": [
+    "src/app/flags.ts",
+    "src/app/rewind.ts",
+    "src/main.ts",
+    "tests/bot/flags.config.test.ts",
+    "tests/bot/flags.matrix.test.ts",
+    "tests/bot/flags.player.ts",
+    "tests/bot/flags.sweep.test.ts",
+    "tests/save/flags.matrix.test.ts",
+    "tests/e2e/motion.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BRyrV0sy.js",
+    "docs/play/assets/index-Dbbtfgyl.js (deleted, replaced by the rebuilt bundle)",
+    "docs/record/index.html"
+  ],
+  "dispositions": [
+    {
+      "finding": "tests/e2e/motion.spec.ts:152: [desktop] 'glides with full motion, and the bobbing eye comes level when walking stops' expected settling 2 and got 1; timing-sensitive, likely flaky, not a T34 regression; tier still red.",
+      "disposition": "reproduced",
+      "evidence": "Passes 10/10 alone but failed 2/30 under CPU load ('Received: 1' and 'Received: 3'). This is a race in the test, not a game bug. afterWalking counted every distinct view from when the counter started until 500 ms after key-up, so the number of walking frames caught before key-up was handled depended on timing. A first fix exposed a second race in the full run: the player spawns facing the payments desk about 1 m away, so 500 ms of walking plus latency can reach it before counting starts, and with reduced motion nothing is redrawn after that. Fix (test only, no game code): counting starts before the key goes down and keeps samples in order. A capture-phase keyup listener notes the index where the key came up, and the count is the distinct views from the last sample before key-up onward (full motion: the last bobbing view plus the level view = 2; reduced motion: 1). The walk is now 200 ms (about 0.36 m, near the deepest dip of the first step and well short of the desk). If no walking view was drawn, the test fails with a clear message instead of passing on 0. The reduced-motion tests were tightened from <=1 to exactly 1; the old bound also passed when nothing was drawn. Proof: 120/120 under 6 busy loops with 8 workers, and the full `npm run test:e2e` gives 485 passed, 0 failed."
+    },
+    {
+      "finding": "src/app/flags.ts:1: claim's files_changed lists only tests/bot/flags.sweep.test.ts, but the diff adds/edits src/app/flags.ts, tests/bot/flags.config.test.ts, flags.matrix.test.ts, flags.player.ts, tests/save/flags.matrix.test.ts, src/app/rewind.ts, src/main.ts, docs/play and docs/record.",
+      "disposition": "reproduced",
+      "evidence": "`git diff --name-only 9648bda` (the T33 verify commit) lists those files. files_changed in this claim now lists every file changed for T34 against that base, plus tests/e2e/motion.spec.ts from this attempt."
+    }
+  ],
+  "notes": "This attempt changes only tests/e2e/motion.spec.ts. It is outside T34's `touches` list, but the behavioural tier must be green and the failure was a timing race in that test, which I reproduced and fixed in the test's measurement, not in game code. R81 work (src/app/flags.ts, rewind.ts, main.ts and the flag tests) is unchanged from the previous attempt. The motion test now measures the same thing it did before (full motion redraws once when walking stops, reduced motion does not), with exact counts that no longer depend on machine load."
+}

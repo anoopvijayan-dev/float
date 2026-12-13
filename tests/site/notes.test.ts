@@ -159,6 +159,7 @@ describe('parameter table (P12)', () => {
       'Skill levels': '1 to 5',
       'Salary spread between candidates': 'up to £50.00 either side of the rate for their skill',
       'Payday': 'the cutoff of every 3 business days, about a month of compressed time; a hire is paid pro rata for the business days they were on the books in the period',
+      'Growth milestone: the office move': 'offered once you have made 3 hires, those let go included: an office with a desk for each member of staff, where walking up to one shows their queue, rules and recent decisions',
       'Staff role: paymentsAnalyst':
         'Payments analyst, at the authorisation station; salary £400.00 a pay period at skill 1, plus £150.00 for each skill level above it; 20 items a business day at skill 1, plus 10 for each skill level above it',
       'Staff role: disputesAnalyst':
@@ -194,6 +195,16 @@ describe('parameter table (P12)', () => {
       'Director check flagged': 'sound applicants 5.00%, unsound 40.00%',
       'Expected monthly volume': 'the type’s payments a business day times its average ticket times 21 business days; a sound applicant declined by an underwriter forgoes a month of its margin',
       'What one person clears in a day': 'about 30 items: payments, chargebacks, applications and a batch; the station list shows the day’s work against it',
+      'Reconciliation break: duplicate capture': '0.80% of captures show twice in the card network’s settlement report',
+      'Reconciliation break: missing capture': '0.60% of captures are not in the network’s report at all',
+      'Reconciliation break: amount mismatch': '1.00% of captures show for less in the network’s report than in your ledger',
+      'How short an amount mismatch is': '5.00% to 30.00% of the capture, at least a penny',
+      'A payout held by a break': 'the merchant loses 5 satisfaction points at each open its payout stays held',
+      'Pre-arbitration: how often a win is contested': '25.00% of won fights come back as a pre-arbitration case',
+      'Pre-arbitration response deadline': 'the cutoff 2 business days after the case opens',
+      'Pre-arbitration fee': '£50.00, charged with the amount when a case is fought and lost or lost by default; accepting costs the amount alone',
+      'Time for a pre-arbitration fight to resolve': '2 to 4 business days after you fight it once more',
+      'Pre-arbitration win chance': '60.00% of what the same evidence wins a first fight',
     });
   });
 
@@ -284,6 +295,7 @@ describe('parameter table (P12)', () => {
       'staff.maxSkill',
       'staff.salaryNoisePence',
       'staff.payPeriodDays',
+      'staff.officeMilestoneHires',
       'staff.roles.paymentsAnalyst',
       'staff.roles.disputesAnalyst',
       'staff.roles.settlementAnalyst',
@@ -314,6 +326,16 @@ describe('parameter table (P12)', () => {
       'onboarding.directorFlagged',
       'onboarding.businessDaysPerMonth',
       'onboarding.onePersonItemsPerDay',
+      'recon.duplicateBps',
+      'recon.missingBps',
+      'recon.mismatchBps',
+      'recon.mismatchShare',
+      'recon.heldPayoutPenalty',
+      'prearb.contestBps',
+      'prearb.responseDays',
+      'prearb.feePence',
+      'prearb.resolveDays',
+      'prearb.winShareBps',
     ]);
     for (const row of rows) {
       expect(row.standsFor.length).toBeGreaterThan(10);
@@ -343,7 +365,7 @@ describe('parameter table (P12)', () => {
   });
 
   it('shows the parameter version', () => {
-    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 12.');
+    expect(renderNotes(PARAMS, template, off)).toContain('Parameter file version 15.');
     expect(renderNotes({ ...PARAMS, version: 4 }, template, off)).toContain('Parameter file version 4.');
   });
 });

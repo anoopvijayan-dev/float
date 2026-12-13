@@ -1029,12 +1029,19 @@
         "src/save/schema/**",
         "tests/sim/recon*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
       "branch": "bridgie-task/founder/T30",
-      "evidence": null,
-      "escalation": "the last attempt was interrupted before it finished (its process ended); it is not counted"
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-55/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T00:46:20.681Z"
+      }
     },
     {
       "id": "T31",
@@ -1056,12 +1063,19 @@
         "src/save/schema/**",
         "tests/sim/prearb*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T31",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-57/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T05:14:12.892Z"
+      }
     },
     {
       "id": "T32",
@@ -1082,12 +1096,19 @@
         "src/save/schema/**",
         "tests/e2e/office.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T32",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-58/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T07:28:10.428Z"
+      }
     },
     {
       "id": "T33",
@@ -1106,12 +1127,19 @@
         "public/audio/**",
         "tests/e2e/sound.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T33",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-59/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T09:35:35.666Z"
+      }
     },
     {
       "id": "T34",
@@ -1130,12 +1158,19 @@
         "tests/bot/flags*.test.ts",
         "tests/save/flags*.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T34",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-61/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T12:46:36.656Z"
+      }
     },
     {
       "id": "T35",
@@ -1154,12 +1189,19 @@
         "src/ui/panel-base.ts",
         "tests/ui/glossary.test.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 3,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T35",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-64/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T18:28:17.064Z"
+      }
     },
     {
       "id": "T36",
@@ -1178,12 +1220,19 @@
         "src/ui/styles/**",
         "tests/e2e/a11y.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T36",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-65/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T20:40:59.413Z"
+      }
     },
     {
       "id": "T37",
@@ -1204,12 +1253,19 @@
         "tests/e2e/privacy.spec.ts",
         "tests/content/**"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 1,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T37",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-66/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-11T22:10:23.220Z"
+      }
     },
     {
       "id": "T38",
@@ -1229,12 +1285,19 @@
         "src/view3d/loader.ts",
         "tests/e2e/budget.spec.ts"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T38",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-68/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-12T03:54:59.875Z"
+      }
     },
     {
       "id": "T39",
@@ -1257,12 +1320,19 @@
         "scripts/build.ts",
         "tests/synthetic/**"
       ],
-      "status": "todo",
-      "attempts": 0,
+      "status": "passed",
+      "attempts": 2,
       "max_attempts": 3,
-      "branch": null,
-      "evidence": null,
-      "escalation": null
+      "branch": "bridgie-task/founder/T39",
+      "evidence": "/home/user/float/.bridgie/runs/founder/verify-70/evidence.json",
+      "escalation": null,
+      "review": {
+        "adapter": "claude-code",
+        "vendor": "anthropic",
+        "producer_vendor": "anthropic",
+        "cross_family": false,
+        "at": "2026-12-12T10:14:06.434Z"
+      }
     },
     {
       "id": "T40",

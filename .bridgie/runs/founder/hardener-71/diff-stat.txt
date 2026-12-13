@@ -1,0 +1,16 @@
+ docs/play/assets/board-eGzA_76q.js | Bin 0 -> 188567 bytes
+ docs/play/assets/index-CiklR6Ih.js | Bin 0 -> 361824 bytes
+ docs/play/assets/index-xoOgpYRz.js | Bin 916929 -> 0 bytes
+ docs/play/assets/scene-B1Vnf6Jl.js | Bin 0 -> 371111 bytes
+ docs/play/index.html               |   2 +-
+ docs/record/index.html             |   2 +-
+ src/app/mode.ts                    |   3 +-
+ src/main.ts                        |  54 ++++++++++---
+ src/view3d/loader.ts               |  40 +++++++++
+ tests/app/mode.test.ts             |   9 ++-
+ tests/build/build.test.ts          |   7 +-
+ tests/build/no-debug.test.ts       |   9 ++-
+ tests/build/static-server.ts       |  13 ++-
+ tests/e2e/budget.spec.ts           | 161 +++++++++++++++++++++++++++++++++++++
+ tests/view3d/loader.test.ts        |  78 ++++++++++++++++++
+ 15 files changed, 355 insertions(+), 23 deletions(-)

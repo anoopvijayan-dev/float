@@ -1,0 +1,52 @@
+{
+  "task": "T34",
+  "claims": [
+    {
+      "text": "Bot playthrough end to end under each build R81 must keep playable (all on, each of the 5 non-core flags off alone, all off): 40 seeded games (seed 20261211) to day 20 per build, 280 games. In each one the whole core path is played, nothing is refused, the books balance (P1), and each non-core system is present only where its flag is on.",
+      "proof_cmd": "npx vitest run tests/bot/flags.config.test.ts tests/bot/flags.matrix.test.ts tests/save/flags.matrix.test.ts",
+      "proof_output": "Test Files  3 passed (3)\n      Tests  235 passed (235)"
+    },
+    {
+      "text": "Older saves load under each build: all 20 released fixtures (formats v1-v6, including v6-in-the-office) load through the slots, keep their balances, day, clock, merchants, staff and rules (P9), play on 3 days, and save and reload, under all 7 builds. Saves holding open onboarding, recon, pre-arb or office work are released exactly when that system is off, with no money moved, and are picked up again when it is back on.",
+      "proof_cmd": "npx vitest run tests/save/flags.matrix.test.ts (part of the run above)",
+      "proof_output": "included in 235 passed (235) above; 7 builds x (20 fixtures + office fixture + 4 open-work saves)"
+    },
+    {
+      "text": "Core path not switchable: CORE_PATH has no flag name, and resolveFlags refuses FLOAT_FLAG_<core>=off with 'Unknown flag ... The core path has no flag.' for each of the 7 core systems. newGameOptions carries only the tutorial and the 4 game systems.",
+      "proof_cmd": "npx vitest run tests/bot/flags.config.test.ts",
+      "proof_output": "passed within the 235 above (it.each over CORE_PATH, 7 cases)"
+    },
+    {
+      "text": "Hardening sweep (new test, kept): withBuildFlags is checked over all 16 combinations of the 4 game flags (the matrix covers only 6 of them) on 24 games caught at random points of bot play, with fixed seed 0x7a34, so 384 cases. Each case checks against independent conditions: enabled matches the flag; it is idempotent (applying it twice gives an equal state and no events on the second pass); it is pure (the input's JSON is unchanged); it moves no money (balances, posting count and clock unchanged, trial balance 0). Then 8 games x 16 combos play on a business day with nothing refused. The sweep asserts it includes pending applications, open breaks and moved-office states. Result: no failures found.",
+      "proof_cmd": "npx vitest run tests/bot/flags.sweep.test.ts",
+      "proof_output": "Test Files  1 passed (1)\n      Tests  33 passed (33)"
+    },
+    {
+      "text": "Single entry point: every path that continues or loads a saved game (main.ts:509 continue, main.ts:559 load) goes through runEnd.restart -> withBuildFlags. New games (main.ts boot, rewind onNewGame) go through newGameOptions. No direct set*Enabled calls remain outside src/sim and src/app/flags.ts.",
+      "proof_cmd": "grep -rn 'setOnboardingEnabled\\|setReconEnabled\\|setPrearbEnabled\\|setOfficeEnabled\\|withBuildFlags' src | grep -v ^src/sim/ ; grep -n 'restart(' src/main.ts",
+      "proof_output": "src/app/flags.ts:12-15,41-45 (imports/use); src/app/rewind.ts:12,122; src/main.ts:509 runEnd.restart(state); src/main.ts:559 runEnd.restart(game.state)"
+    },
+    {
+      "text": "Full gates pass, and the build reproduces the committed docs/play asset (no diff after a rebuild).",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit; npm run test:contracts; npm run build; git status --short",
+      "proof_output": "lint clean; tsc clean; unit: Test Files 155 passed, Tests 2495 passed | 3 expected fail; contracts: 4 passed; build: CSP ok index.html, notes/index.html, record/index.html; git status: only ?? tests/bot/flags.sweep.test.ts"
+    },
+    {
+      "text": "Browser paths touched by the main.ts/rewind.ts refactor (continue, load, save code, migration, onboarding flag-off build, and two tabs after a rollback) still pass.",
+      "proof_cmd": "npx playwright test tests/sim/onboarding.flagoff.e2e.ts tests/save/core.e2e.ts tests/save/code.e2e.ts tests/save/migrate.e2e.ts tests/app/title-pause.e2e.ts --project=desktop",
+      "proof_output": "30 passed (34.7s)"
+    },
+    {
+      "text": "Two writers: not applicable to the new code. src/app/flags.ts is pure: no storage, no locks, no caches, and the sweep proves it does not mutate its input. The shared-state case (two tabs on one save) is owned by R72, and its real two-tab test passes.",
+      "proof_cmd": "npx playwright test tests/save/migrate.e2e.ts --project=desktop",
+      "proof_output": "[29/30] tests/save/migrate.e2e.ts:105:1 two tabs playing after a rollback: only the tab gone back to last saves... (R70, R72): passed"
+    },
+    {
+      "text": "Reversible, with a rollback path: the off->on round trip is proven (withBuildFlags off then all on gives all enabled, and the office save returns to the office). The change adds no save format and no migration. Rollback means reverting the T34 commit, because flags.ts only gathers calls rewind.ts already made. Authz: no new entry point; the game is static and has no server (design, Security notes).",
+      "proof_cmd": "npx vitest run tests/bot/flags.config.test.ts tests/save/flags.matrix.test.ts",
+      "proof_output": "'switches each system ... And back on' and 'a build with every system back on picks the game up again' pass within the 235"
+    }
+  ],
+  "files_changed": ["tests/bot/flags.sweep.test.ts"],
+  "notes": "Not run here: the full Playwright e2e across the phone and iphone-webkit projects; only the desktop subset that covers the continue, load and flag paths ran. The sweep covers all 16 game-flag combinations at the withBuildFlags level, but end-to-end bot play to day 20 runs only for the 7 R81 builds; pairs of flags off together are covered by the 1-day play-on in the sweep, not by full playthroughs. Asymmetry for the owner to note: switching onboarding off pre-approves pending applications permanently, so turning it back on does not undo those approvals. This is by design (no money moves), but it is a one-way effect of a flag rollback. Pre-arbitration open cases are not asserted to appear among the sweep snapshots; tests/save/flags.matrix.test.ts covers them with a dedicated save. No new dependency or service is needed."
+}

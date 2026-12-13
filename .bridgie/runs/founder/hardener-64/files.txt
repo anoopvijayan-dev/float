@@ -1,0 +1,10 @@
+docs/play/assets/index-BRyrV0sy.js
+docs/play/index.html
+docs/record/index.html
+src/app/flags.ts
+src/app/rewind.ts
+src/main.ts
+tests/bot/flags.config.test.ts
+tests/bot/flags.matrix.test.ts
+tests/bot/flags.player.ts
+tests/save/flags.matrix.test.ts

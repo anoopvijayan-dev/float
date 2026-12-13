@@ -1,6 +1,7 @@
 // The event feed (R57): one entry for each movement of money the player did not just choose (a
 // chargeback, its recovery or its win, a reserve hold or release, a merchant's refund, a collateral
-// top-up, a fine, a founder loan, payday, payouts delayed by a missed cutoff, and everything
+// top-up, a fine, a founder loan, payday, payouts delayed by a missed cutoff or held by a
+// reconciliation break, a break written off, and everything
 // staff did: the payments they approved, the batches they ran and every staff mistake that cost
 // money). Each says what caused it, the original decision and who made it, the amounts and the
 // accounts it touched, and can follow its payment in the ledger view. Entries are read from the
@@ -16,6 +17,7 @@ import { formatGameTime, formatMoney } from './format.ts';
 import { collateralText, reviewText } from './hud.ts';
 import { holderText, recoveryText } from './panels/disputes.ts';
 import { accountLabel, lineText, type LineView } from './panels/ledger.ts';
+import { breakText } from './panels/settlement.ts';
 import { costText, endSentence, incidentRuleText } from './incident.ts';
 import { MISTAKE_NAMES } from '../sim/staff/mistakes.ts';
 import type { AccountId, Posting } from '../sim/ledger.ts';
@@ -72,11 +74,40 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
         text: `The fight ${by} started on ${c.paymentId} won: ${formatMoney(c.amount)} came back to your cash. The ${formatMoney(c.fee)} fee did not. ${approvedText(state, c.paymentId)}.`,
       };
     }
+    case 'prearbOpened': {
+      const c = cause.chargeback;
+      const pa = cause.prearb;
+      return {
+        title: `Pre-arbitration ${pa.id} on ${c.id}: ${formatMoney(pa.amount)} at stake again`,
+        text:
+          `The cardholder’s bank contested the chargeback won on ${c.paymentId} at ${merchant(c.merchantId)}. Nothing has moved yet. ` +
+          `Accept it and ${formatMoney(pa.amount)} leaves your cash again, with no fee; fight it once more and a loss costs ${formatMoney(pa.amount)} and a ${formatMoney(pa.fee)} pre-arbitration fee. ` +
+          `Respond by ${formatGameTime(pa.deadlineDay, params.clock.cutoffMinute)}, or it is lost by default.`,
+      };
+    }
+    case 'prearbCharged': {
+      const c = cause.chargeback;
+      const pa = cause.prearb;
+      const o = cause.outcome;
+      const why =
+        o.result === 'accepted'
+          ? `It was accepted by ${holderText(o.heldBy, state)}, so the amount went back with no fee`
+          : o.result === 'lost'
+            ? `The final fight ${holderText(o.heldBy, state)} made was lost, so the amount and the ${formatMoney(pa.fee)} pre-arbitration fee went`
+            : `It was ${o.text}, held by ${holderText(o.heldBy, state)}, so the amount and the ${formatMoney(pa.fee)} pre-arbitration fee went`;
+      return {
+        title: `Pre-arbitration ${pa.id} lost: ${formatMoney(o.charged)} from your cash`,
+        text: `${why}. This outcome is final. ${approvedText(state, c.paymentId)}. What ${merchant(c.merchantId)}’s funds can cover is recovered next.`,
+      };
+    }
     case 'chargebackRecovered': {
       const c = cause.chargeback;
       const o = c.outcome;
+      const pa = c.prearb?.outcome?.postingId != null ? c.prearb : undefined;
       const why =
-        o === null
+        pa !== undefined
+          ? `Its pre-arbitration case ${pa.id} was lost after the chargeback was won`
+          : o === null
           ? 'It was lost'
           : o.result === 'accepted'
             ? `It was accepted by ${holderText(o.heldBy, state)}`
@@ -121,6 +152,25 @@ function words(state: GameState, cause: MoneyCause, params: Params): { title: st
       return {
         title: `Payouts delayed: ${formatMoney(m.total)}`,
         text: `Settlement was not run before the Day ${m.day} cutoff, so ${formatMoney(m.total)} of payouts are paid a business day late (${who}). Each merchant lost ${count(params.merchants.latePayoutPenalty, 'satisfaction point')}. No money has moved yet.`,
+      };
+    }
+    case 'payoutHeld': {
+      const { batch, line } = cause;
+      const amount = formatMoney(line.payout - line.recovered);
+      return {
+        title: `Payout held: ${formatMoney(line.payout - line.recovered)} to ${merchant(line.merchantId)}`,
+        text:
+          `${merchant(line.merchantId)}’s payout of ${amount} for ${batch.id} was held at ${formatGameTime(cause.day, params.clock.openMinute)}: a reconciliation break on the batch was still open. ` +
+          `It stays in the merchant’s unsettled funds and is paid at the first open after the break is resolved; the merchant loses ${count(params.recon.heldPayoutPenalty, 'satisfaction point')} at each open it stays held. ` +
+          'Resolve breaks under Settlement.',
+      };
+    }
+    case 'breakWrittenOff': {
+      const b = cause.reconBreak;
+      const by = b.closed === null || b.closed.by === 'flagOff' ? 'nobody' : holderText(b.closed.by, state, params);
+      return {
+        title: `Reconciliation break written off: ${formatMoney(Math.abs(b.reportAmount - b.ledgerAmount))}`,
+        text: `${breakText(state, b)} ${by} ran settlement over it unresolved, so the payout went on the ledger’s figure and the difference was written off from your cash to reconciliation losses. ${approvedText(state, b.paymentId)}.`,
       };
     }
     case 'founderLoan': {

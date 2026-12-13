@@ -10,8 +10,17 @@ import { formatMoney } from '../ui/format.ts';
 import type { BoardModel, RuleTally } from '../ui/panels/board.ts';
 import { ROOM } from './stations.ts';
 
-/** Where the board hangs: its middle and size, in metres, on the right-hand wall (x = ROOM.maxX), facing the room. */
-export const BOARD_SPOT = Object.freeze({ x: ROOM.maxX, y: 1.85, z: 1.9, width: 1.5, height: 0.94 });
+/** Where a board hangs: its middle and size, in metres, on a space's right-hand wall, facing the room. */
+export interface BoardSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Where the board hangs in the garage: on the right-hand wall (x = ROOM.maxX). */
+export const BOARD_SPOT: BoardSpot = Object.freeze({ x: ROOM.maxX, y: 1.85, z: 1.9, width: 1.5, height: 0.94 });
 /** How many stations' rows the board has room for: every station staff can work. */
 export const WALL_ROWS_MAX = 4;
 
@@ -77,7 +86,7 @@ export class WallBoard {
   private readonly texture: CanvasTexture | null;
   private drawn: string | null = null;
 
-  constructor(doc: Document, parent: Object3D) {
+  constructor(doc: Document, parent: Object3D, spot: BoardSpot = BOARD_SPOT) {
     this.canvas = doc.createElement('canvas');
     this.canvas.width = CANVAS_W;
     this.canvas.height = CANVAS_H;
@@ -85,9 +94,9 @@ export class WallBoard {
     this.texture = g === null ? null : new CanvasTexture(this.canvas);
     if (this.texture !== null) this.texture.colorSpace = SRGBColorSpace;
     const material = new MeshStandardMaterial(this.texture === null ? { color: 0xf4f6f7, roughness: 0.6 } : { map: this.texture, roughness: 0.6 });
-    this.mesh = new Mesh(new PlaneGeometry(BOARD_SPOT.width, BOARD_SPOT.height), material);
+    this.mesh = new Mesh(new PlaneGeometry(spot.width, spot.height), material);
     // Just off the wall, facing into the room (−x).
-    this.mesh.position.set(BOARD_SPOT.x - 0.01, BOARD_SPOT.y, BOARD_SPOT.z);
+    this.mesh.position.set(spot.x - 0.01, spot.y, spot.z);
     this.mesh.rotation.y = -Math.PI / 2;
     this.mesh.name = 'staff-board';
     this.mesh.userData.board = true;

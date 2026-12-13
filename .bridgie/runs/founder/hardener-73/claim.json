@@ -1,0 +1,60 @@
+{
+  "task": "T39",
+  "claims": [
+    {
+      "text": "R82 synthetic check works end to end: phone (Pixel 7, slow-4G + 4x CPU) and desktop profiles load the launched build within the R3 budgets, hit-test the clear area on the phone, switch to 2D and play to the first hire with no console error, third-party request, missing asset or cookie.",
+      "proof_cmd": "npx playwright test -c tests/synthetic/playwright.config.ts",
+      "proof_output": "✓ 2 [desktop] first-hire.synthetic.ts:48:1 R82 ... (2.0m)\n✓ 1 [phone] first-hire.synthetic.ts:48:1 R82 ... (2.1m)\n2 passed (2.1m)"
+    },
+    {
+      "text": "The synthetic check fails on what it must fail on: a tampered copy of the site (a missing same-origin image and an image from another origin) fails the run with a console error, a third-party request and a missing asset, each named.",
+      "proof_cmd": "cp -r .e2e-site /tmp/h73-site; inject <img src=./missing-h73.png><img src=https://example.com/h73.png> into on/index.html; node tests/build/static-server.ts /tmp/h73-site 4394 & FLOAT_SYNTHETIC_URL=http://127.0.0.1:4394/on/ npx playwright test -c tests/synthetic/playwright.config.ts --project=desktop",
+      "proof_output": "exit 1\nError: console errors  + \"console: Loading the image 'https://example.com/h73.png' violates ... img-src 'self'\"\nError: third-party requests  + \"https://example.com/h73.png\"\nError: missing assets  + \"404 http://127.0.0.1:4394/on/missing-h73.png\"\n1 failed"
+    },
+    {
+      "text": "R79 card size check (imageSize) is correct against a real encoder and over a seeded sweep: 300 Chromium JPEG/PNG screenshots at random sizes (seed 39) gave 0 mismatches. The new kept test tests/synthetic/image-size.sweep.test.ts (seed 7901) covers 2,000 generated JPEGs with random APPn/COM/DQT/DHT/DRI segments, fill bytes, length-free markers and every SOFn; 2,000 PNGs up to 2^31-1; and 2,000 random or truncated inputs that never throw.",
+      "proof_cmd": "node .bridgie/runs/founder/hardener-73/probe-real-images.ts; npx vitest run --project unit tests/synthetic/ --reporter verbose",
+      "proof_output": "seed 39: 300 real images, 0 mismatches\n✓ imageSize sweep (seed 7901, 2000 cases each) > reads back the size of every generated JPEG ...\n✓ ... every generated PNG, up to 2^31 - 1\n✓ ... never throws on random or truncated bytes\nTest Files 4 passed (4), Tests 41 passed (41)"
+    },
+    {
+      "text": "Deploy idempotency: building twice leaves docs/ exactly as committed, so the deploy step makes no commit for an unchanged build. The bot's push uses GITHUB_TOKEN and does not start the workflow again.",
+      "proof_cmd": "npm run build; git status --short docs; npm run build; git status --short docs",
+      "proof_output": "build1 0\nbuild2 0\n(git status --short docs empty both times)"
+    },
+    {
+      "text": "Rollback path: building with launch on puts the game and its og:image card at the root; building again with launch off (the revert of the launch commit) restores the committed root byte for byte.",
+      "proof_cmd": "FLOAT_FLAG_LAUNCH=on node scripts/build.ts; grep -c og:image...card.jpg docs/index.html; FLOAT_FLAG_LAUNCH=off node scripts/build.ts; diff <(git show HEAD:docs/index.html) docs/index.html",
+      "proof_output": "on 0\n1\n M docs/index.html ... D docs/play/assets/...\noff 0\nafter revert: ?? docs/holding/  (leftover copy of the holding page, removed)\nroot-identical"
+    },
+    {
+      "text": "Two writers on docs/: two builds started at once; the second is refused by the build lock and docs/ stays consistent. In CI the deploy concurrency group (cancel-in-progress false) also runs one deploy at a time.",
+      "proof_cmd": "(node scripts/build.ts &) ; (node scripts/build.ts &) ; wait; git status --short docs",
+      "proof_output": "w1 1\nw2 0\nAnother build is writing .../docs (lock .build.lock, pid 25322)...\n(git status --short docs empty)"
+    },
+    {
+      "text": "wait-for-pages exits 0 when the live pages match docs/, and exits 1 when they are stale, the server is down, or the server never answers. Hardened: each probe now has a 30 s AbortSignal timeout, so a server that never answers ends the wait in 31 s instead of up to 5 minutes per probe.",
+      "proof_cmd": "FLOAT_SITE_URL=<docs server> node tests/synthetic/wait-for-pages.ts; FLOAT_SITE_URL=<stale server> FLOAT_WAIT_S=1 ...; FLOAT_SITE_URL=<closed port> ...; FLOAT_SITE_URL=<accept-but-never-answer> FLOAT_WAIT_S=1 ...",
+      "proof_output": "/: live, /play/: live  fresh exit 0\nstale exit 1\ndown exit 1\nhang exit 1 after 31s"
+    },
+    {
+      "text": "The schedule plan runs under plain Node as the workflow calls it: a scheduled run before launch skips, a push or a manual run checks the /play/ preview, and the GITHUB_OUTPUT lines are written.",
+      "proof_cmd": "GITHUB_EVENT_NAME=schedule node tests/synthetic/plan.ts; GITHUB_EVENT_NAME=push ...; GITHUB_OUTPUT=/tmp/h73-out GITHUB_EVENT_NAME=workflow_dispatch ...; cat /tmp/h73-out",
+      "proof_output": "schedule: not launched yet, so the root is still the holding page\npush: check https://anoopvijayan-dev.github.io/float/play/\nrun=true\nurl=https://anoopvijayan-dev.github.io/float/play/"
+    },
+    {
+      "text": "Authz and least privilege: the synthetic workflow holds contents: read only. Only deploy's build job may write contents. Both workflow files parse as YAML (the permissions themselves are pinned by tests/synthetic/workflows.test.ts).",
+      "proof_cmd": "python3 -c 'yaml.safe_load(...)' on both workflows; npx vitest run --project unit tests/synthetic/workflows.test.ts",
+      "proof_output": "deploy {jobs: [build, synthetic], permissions: [contents]}\nsynthetic {on: [schedule, workflow_dispatch, workflow_call], permissions: [contents]}\nworkflows.test.ts passed (part of 41 passed)"
+    },
+    {
+      "text": "Gates: lint, typecheck, unit, contracts and the deploy's privacy audit (desktop and phone) all pass after hardening.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run test:unit; npm run test:contracts; npx playwright test tests/e2e/privacy.spec.ts --project=desktop --project=phone",
+      "proof_output": "lint 0\ntypecheck 0\nunit 0: Test Files 164 passed (164), Tests 2625 passed | 3 expected fail\ncontracts 0: Tests 4 passed\nprivacy: 40 passed (19.7s)"
+    }
+  ],
+  "files_changed": [
+    "tests/synthetic/image-size.sweep.test.ts",
+    "tests/synthetic/wait-for-pages.ts"
+  ],
+  "notes": "Gaps for the owner: (1) The workflows have not run on GitHub Actions; there is no actionlint in the container, so I only checked that the YAML parses and that the existing text tests pass. Three things are unproven until the first real deploy: that GitHub Pages rebuilds after the GITHUB_TOKEN push, that the 6-hourly cron fires (GitHub runs schedules only from the default branch, which must be main), and who is emailed when a scheduled run fails (the last person to edit the cron line). (2) Before launch, scheduled runs skip by design, so /play/ is checked only on deploy and by hand, not every 6 h; decide whether that is wanted. (3) If main moves during a deploy, the bot's push is rejected and the workflow fails, which emails the owner; re-running the deploy fixes it. A fetch-and-retry would be a design choice, so I left it out. (4) Pre-existing build behaviour, not T39: after a launch-on then launch-off build, docs/holding/ is left behind as a harmless copy of the holding page. (5) linkPreviewProblems resolves %2e%2e%2f inside og:image after decoding. It only checks our own build output, so the risk is nil and I left it. (6) The full npm run test:e2e was not re-run in this pass; verify runs it."
+}

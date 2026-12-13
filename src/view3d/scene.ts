@@ -9,6 +9,10 @@
 // The quality governor lowers resolution, shadows and effects to hold the frame rate (R10); walking
 // bobs the eye and money going wrong shakes it, neither with reduced motion (R11). While a station
 // is staffed, the staff board hangs on the wall; clicking or tapping it opens the board panel (R55).
+// Once the company has moved (R56), the view is of the office instead: a bigger room with the same
+// stations and a desk for each member of staff. There, a person in view and in reach is worked like
+// a station: E, a click or a tap on them opens their queue, rules and recent decisions, and picking
+// them from the staff desks panel moves the player beside them (R7).
 
 import { ACESFilmicToneMapping, Fog, Mesh, NoToneMapping, PerspectiveCamera, PointLight, Raycaster, Vector2, WebGLRenderer, type Object3D } from 'three';
 import type { Quality } from '../app/settings-store.ts';
@@ -19,11 +23,13 @@ import { watchContext, webgl2Context } from './context.ts';
 import { buildGarage, type Garage } from './garage.ts';
 import { KeyboardMouse } from './input/keyboard-mouse.ts';
 import { TOUCH_LOOK_SENSITIVITY, TouchControls } from './input/touch.ts';
-import { WallBoard, type WallLine } from './board.ts';
+import { BOARD_SPOT, WallBoard, type BoardSpot, type WallLine } from './board.ts';
 import { CameraMotion, NO_OFFSET, type ViewOffset } from './motion.ts';
 import { QualityGovernor, pixelRatio, type RenderQuality } from './quality.ts';
-import { StaffDesks, type StaffSeat } from './staff.ts';
-import { GARAGE, PLACEMENTS, SPAWN, placement, stationInView, type StationId } from './stations.ts';
+import { buildOffice, OFFICE_BOARD_SPOT, OFFICE_PLACEMENTS, OFFICE_SPAWN, officeBounds, officeSeat, staffTargets, standBeside } from './office.ts';
+import { GARAGE_SEATS, StaffDesks, type SeatPlacer, type StaffSeat } from './staff.ts';
+import { GARAGE, PLACEMENTS, SPAWN, stationInView, type Placement, type StationId, type Target } from './stations.ts';
+import type { Bounds } from './camera.ts';
 import { Travel } from './travel.ts';
 
 /** The panels the view opens and closes: the desk's station panels. */
@@ -36,7 +42,44 @@ export interface PanelHost {
   openPanel(): string | null;
   /** Opens the staff board panel and closes the others; false while it is not offered (R55). */
   openBoard(): boolean;
+  /** Opens a member of staff's queue, rules and recent decisions and closes the others; false if nobody has that id (R56). */
+  openStaff(id: string): boolean;
 }
+
+/** The two spaces the game is played in: the garage, and the office from the growth milestone (R56). */
+export type SpaceId = 'garage' | 'office';
+
+interface Space {
+  /** The prompt's name for it, and how the canvas is described. */
+  readonly name: string;
+  readonly description: string;
+  readonly placements: readonly Placement[];
+  readonly spawn: Pose;
+  readonly board: BoardSpot;
+  readonly seats: SeatPlacer;
+  /** People can be walked up to and worked like stations. */
+  readonly staffInView: boolean;
+  build(doc: Document): Garage;
+  bounds(staff: number): Bounds;
+}
+
+const SPACES: { readonly [S in SpaceId]: Space } = {
+  garage: { name: 'Garage', description: 'The garage, seen in first person', placements: PLACEMENTS, spawn: SPAWN, board: BOARD_SPOT, seats: GARAGE_SEATS, staffInView: false, build: buildGarage, bounds: () => GARAGE },
+  office: {
+    name: 'Office',
+    description: 'The office, seen in first person',
+    placements: OFFICE_PLACEMENTS,
+    spawn: OFFICE_SPAWN,
+    board: OFFICE_BOARD_SPOT,
+    seats: (_seat, _atStation, hired) => officeSeat(hired),
+    staffInView: true,
+    build: buildOffice,
+    bounds: officeBounds,
+  },
+};
+
+/** What the player can work from where they stand: a station, or in the office a member of staff. */
+type InView = { readonly kind: 'station'; readonly id: StationId } | { readonly kind: 'staff'; readonly id: string };
 
 export interface View3dOptions {
   readonly panels: PanelHost;
@@ -51,6 +94,8 @@ export interface View3dOptions {
   readonly touch: boolean;
   /** The WebGL context was lost and not restored within 3 s: the view is no use any more (R9). */
   readonly onContextGaveUp: () => void;
+  /** The space the game is in when the view is made; the garage unless said (R56). */
+  readonly space?: SpaceId;
 }
 
 export interface View3d {
@@ -70,6 +115,12 @@ export interface View3d {
   setStaff(seats: readonly StaffSeat[]): void;
   /** Draws the staff board on the wall, or takes it down with no lines (R55). */
   setBoard(lines: readonly WallLine[]): void;
+  /** The space shown now. */
+  readonly space: SpaceId;
+  /** Shows the garage or the office, with the player at its door; no change if it is shown already (R56). */
+  setSpace(space: SpaceId): void;
+  /** In the office, moves the player beside a member of staff and opens their panel; elsewhere just opens it (R7, R56). */
+  visitStaff(id: string): void;
   /** Draws the current view now, running or not. */
   draw(): void;
   /** Stops drawing and taking input for good, and takes the canvas and overlay off the page. */
@@ -99,10 +150,12 @@ function prepareShadows(garage: Garage): void {
 }
 
 export function createView3d(doc: Document, options: View3dOptions): View3d | null {
+  let spaceId: SpaceId = options.space ?? 'garage';
+  let space = SPACES[spaceId];
   const canvas = doc.createElement('canvas');
   canvas.className = 'view3d';
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'The garage, seen in first person');
+  canvas.setAttribute('aria-label', space.description);
   const context = webgl2Context(canvas);
   if (context === null) return null;
   let renderer: WebGLRenderer;
@@ -112,12 +165,26 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     return null;
   }
   const win = doc.defaultView;
-  let garage: Garage = buildGarage(doc);
-  let staffDesks = new StaffDesks(doc, garage.scene);
   let seats: readonly StaffSeat[] = [];
-  let wallBoard = new WallBoard(doc, garage.scene);
   let boardLines: readonly WallLine[] = [];
-  prepareShadows(garage);
+  let garage!: Garage;
+  let staffDesks!: StaffDesks;
+  let wallBoard!: WallBoard;
+  let stationObjects: Object3D[] = [];
+  let bounds: Bounds = space.bounds(0);
+  // Builds the space shown now afresh, with its staff desks and board: at the start, for a restored
+  // context (every GPU resource went with the lost one) and on the move to the office.
+  const buildSpace = () => {
+    garage = space.build(doc);
+    staffDesks = new StaffDesks(doc, garage.scene, space.seats);
+    staffDesks.sync(seats);
+    wallBoard = new WallBoard(doc, garage.scene, space.board);
+    wallBoard.sync(boardLines);
+    prepareShadows(garage);
+    stationObjects = [...garage.stations.values()];
+    bounds = space.bounds(seats.length);
+  };
+  buildSpace();
   const governor = new QualityGovernor(options.quality);
   const motion = new CameraMotion();
   // The view starts stopped, until the game runs it.
@@ -127,9 +194,10 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   camera.rotation.order = 'YXZ';
   // Shaders are compiled now, while the title screen is up, not in the first frames of play.
   const overlay: Overlay = createOverlay(doc);
+  overlay.setPlace(space.name);
   const panels = options.panels;
 
-  let pose: Pose = SPAWN;
+  let pose: Pose = space.spawn;
   let travel: Travel | null = null;
   let running = false;
   let handle: number | null = null;
@@ -180,16 +248,45 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
   };
   applyQuality();
 
+  const placementOf = (id: StationId): Placement => {
+    const found = space.placements.find((p) => p.id === id);
+    if (found === undefined) throw new RangeError(`no station ${JSON.stringify(id)} here`);
+    return found;
+  };
+
   const pick = (id: StationId) => {
-    travel = new Travel(pose, placement(id).stand, options.reducedMotion());
+    travel = new Travel(pose, placementOf(id).stand, options.reducedMotion());
     input.releasePointer();
     input.clear();
     touch?.clear();
     if (!panels.openStation(id)) panels.closePanels();
   };
 
+  /** Opens a member of staff's panel, as a station's is opened: the pointer let go, walking stopped. */
+  const openStaff = (id: string) => {
+    input.releasePointer();
+    input.clear();
+    touch?.clear();
+    if (!panels.openStaff(id)) panels.closePanels();
+  };
+
+  /** In the office, moves the player beside a member of staff (R7). */
+  const goToStaff = (id: string) => {
+    const hired = seats.findIndex((s) => s.id === id);
+    if (!space.staffInView || hired < 0) return;
+    travel = new Travel(pose, standBeside(officeSeat(hired)), options.reducedMotion());
+  };
+
+  /** The station, or in the office the member of staff, in reach and nearest the centre of the view. */
+  const inViewNow = (): InView | null => {
+    const targets: Target<string>[] = space.placements.map((p) => ({ id: `station:${p.id}`, target: p.target }));
+    if (space.staffInView) for (const t of staffTargets(seats.map((s) => s.id))) targets.push({ id: `staff:${t.id}`, target: t.target });
+    const hit = stationInView(pose, targets);
+    if (hit === null) return null;
+    return hit.startsWith('staff:') ? { kind: 'staff', id: hit.slice(6) } : { kind: 'station', id: hit.slice(8) as StationId };
+  };
+
   const raycaster = new Raycaster();
-  let stationObjects = [...garage.stations.values()];
   const stationOf = (object: Object3D | null): StationId | null => {
     for (let o = object; o !== null; o = o.parent) {
       const id = o.userData.station as StationId | undefined;
@@ -197,17 +294,28 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     }
     return null;
   };
+  const staffOf = (object: Object3D | null): string | null => {
+    for (let o = object; o !== null; o = o.parent) {
+      const id = o.userData.staff as string | undefined;
+      if (id !== undefined) return id;
+    }
+    return null;
+  };
 
-  /** The station or the staff board drawn nearest at these client coordinates, or null. */
-  const stationAt = (x: number, y: number): StationId | 'board' | null => {
+  /** The station, the staff board or (in the office) the member of staff drawn nearest at these client coordinates, or null. */
+  const stationAt = (x: number, y: number): StationId | 'board' | { readonly staff: string } | null => {
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     const ndc = new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const targets = wallBoard.visible ? [...stationObjects, wallBoard.object] : stationObjects;
+    const targets = [...stationObjects];
+    if (wallBoard.visible) targets.push(wallBoard.object);
+    if (space.staffInView) targets.push(staffDesks.object);
     const hit = raycaster.intersectObjects(targets, true)[0];
     if (hit === undefined) return null;
-    return hit.object.userData.board === true ? 'board' : stationOf(hit.object);
+    if (hit.object.userData.board === true) return 'board';
+    const person = staffOf(hit.object);
+    return person !== null ? { staff: person } : stationOf(hit.object);
   };
 
   const openBoard = () => {
@@ -224,14 +332,16 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       if (travel === null) pose = look(pose, dx, dy);
     },
     interact: () => {
-      const id = stationInView(pose, PLACEMENTS);
-      if (id !== null) pick(id);
+      const target = inViewNow();
+      if (target?.kind === 'station') pick(target.id);
+      else if (target?.kind === 'staff') openStaff(target.id);
     },
     pick,
     clickAt: (x, y) => {
       const id = stationAt(x, y);
       if (id === null) return false;
       if (id === 'board') openBoard();
+      else if (typeof id === 'object') openStaff(id.staff);
       else pick(id);
       return true;
     },
@@ -251,6 +361,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
         tap: (x, y) => {
           const id = stationAt(x, y);
           if (id === 'board') openBoard();
+          else if (id !== null && typeof id === 'object') openStaff(id.staff);
           else if (id !== null) pick(id);
           else panels.closePanels();
         },
@@ -287,13 +398,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       options.onContextGaveUp();
       return;
     }
-    garage = buildGarage(doc);
-    staffDesks = new StaffDesks(doc, garage.scene);
-    staffDesks.sync(seats);
-    wallBoard = new WallBoard(doc, garage.scene);
-    wallBoard.sync(boardLines);
-    prepareShadows(garage);
-    stationObjects = [...garage.stations.values()];
+    buildSpace();
     applyQuality();
     lost = false;
     renderer.compile(garage.scene, camera);
@@ -325,15 +430,22 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       const keys = input.move;
       const stick = touch?.walking;
       const byKeys = keys.forward !== 0 || keys.strafe !== 0 || stick === undefined;
-      pose = byKeys ? walk(pose, keys, ms, GARAGE) : walk(pose, stick.move, ms, GARAGE, WALK_SPEED * stick.speed);
+      pose = byKeys ? walk(pose, keys, ms, bounds) : walk(pose, stick.move, ms, bounds, WALK_SPEED * stick.speed);
     }
     // Bob follows the distance walked, not glides to a station.
     const walked = travel === null && pose !== before ? Math.hypot(pose.x - before.x, pose.z - before.z) : 0;
     motion.update(ms, walked, options.reducedMotion());
     touch?.sync();
     const open = panels.openPanel();
-    const inView = open === null ? stationInView(pose, PLACEMENTS) : null;
-    overlay.update({ locked: input.locked, inView: inView === null ? null : nameOf(inView), hasWork: inView !== null && panels.hasPanel(inView), panel: open, touch: touch !== null });
+    const inView = open === null ? inViewNow() : null;
+    overlay.update({
+      locked: input.locked,
+      inView: inView === null ? null : inView.kind === 'station' ? nameOf(inView.id) : (seats.find((s) => s.id === inView.id)?.name ?? null),
+      person: inView?.kind === 'staff',
+      hasWork: inView !== null && (inView.kind === 'staff' || panels.hasPanel(inView.id)),
+      panel: open,
+      touch: touch !== null,
+    });
     drewLast = dirty || pose !== drawn || motion.offset !== drawnOffset;
     if (drewLast) draw();
     handle = win?.requestAnimationFrame(frame) ?? null;
@@ -377,6 +489,7 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
     setStaff(next) {
       seats = next;
       if (!staffDesks.sync(seats)) return;
+      bounds = space.bounds(seats.length);
       // New meshes take the current rung's shadows and effects, and the still frame is drawn again.
       prepareShadows(garage);
       applyQuality();
@@ -385,6 +498,26 @@ export function createView3d(doc: Document, options: View3dOptions): View3d | nu
       boardLines = lines;
       // The still frame is drawn again with the new board.
       if (wallBoard.sync(lines)) dirty = true;
+    },
+    get space() {
+      return spaceId;
+    },
+    setSpace(next) {
+      if (next === spaceId) return;
+      spaceId = next;
+      space = SPACES[next];
+      buildSpace();
+      // In at the door of the new space, with nothing on the way.
+      pose = space.spawn;
+      travel = null;
+      canvas.setAttribute('aria-label', space.description);
+      overlay.setPlace(space.name);
+      applyQuality();
+      if (!lost) renderer.compile(garage.scene, camera);
+    },
+    visitStaff(id) {
+      goToStaff(id);
+      openStaff(id);
     },
     draw,
     dispose() {

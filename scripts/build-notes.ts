@@ -51,6 +51,7 @@ const rateRange = (v: unknown, path: string) => `${formatBps(field(v, 'minBps', 
 
 const count = (n: number, unit: string) => `${n.toLocaleString('en-GB')} ${unit}${n === 1 ? '' : 's'}`;
 
+
 const RISK_POINTS: readonly [string, string][] = [
   ['crossBorder', 'card and IP countries differ'],
   ['notAuthenticated', 'not authenticated'],
@@ -191,6 +192,74 @@ const ONBOARDING_NOTES: Readonly<Record<string, ParamNote>> = {
     show: (v) => `about ${count(whole(v, 'onboarding.onePersonItemsPerDay'), 'item')}: payments, chargebacks, applications and a batch; the station list shows the day’s work against it`,
     standsFor: 'The point at which a founder has to hire.',
     simplified: 'A rough figure for a 2-minute business day; it is shown, not enforced.',
+  },
+};
+
+/** The reconciliation notes (R34), added to NOTES below. */
+const RECON_NOTES: Readonly<Record<string, ParamNote>> = {
+  'recon.duplicateBps': {
+    name: 'Reconciliation break: duplicate capture',
+    show: (v) => `${formatBps(v, 'recon.duplicateBps')} of captures show twice in the card network’s settlement report`,
+    standsFor: 'Settlement reconciliation: matching the network’s settlement report line by line against your own ledger, and investigating every break before money goes out.',
+    simplified: 'Breaks are drawn per capture at a flat rate; resolving one is a single step that always succeeds and costs nothing. With reconciliation breaks switched off by build flag, no report disagrees with the ledger.',
+  },
+  'recon.missingBps': {
+    name: 'Reconciliation break: missing capture',
+    show: (v) => `${formatBps(v, 'recon.missingBps')} of captures are not in the network’s report at all`,
+    standsFor: 'A capture the network has no record of, so it will not fund it.',
+    simplified: 'Only one network and one report a batch; no late-arriving report lines.',
+  },
+  'recon.mismatchBps': {
+    name: 'Reconciliation break: amount mismatch',
+    show: (v) => `${formatBps(v, 'recon.mismatchBps')} of captures show for less in the network’s report than in your ledger`,
+    standsFor: 'A capture the network recorded at a different amount.',
+    simplified: 'The report is only ever short, never over; there are no currency or fee-rounding differences.',
+  },
+  'recon.mismatchShare': {
+    name: 'How short an amount mismatch is',
+    show: (v) => `${rateRange(v, 'recon.mismatchShare')} of the capture, at least a penny`,
+    standsFor: 'The size of the difference an analyst has to explain.',
+    simplified: 'A break holds the merchant’s payout until resolved; a settlement analyst who slips runs settlement over it, and its whole difference is written off from your cash to reconciliation losses.',
+  },
+  'recon.heldPayoutPenalty': {
+    name: 'A payout held by a break',
+    show: (v) => `the merchant loses ${count(whole(v, 'recon.heldPayoutPenalty'), 'satisfaction point')} at each open its payout stays held`,
+    standsFor: 'A merchant chasing money that should have arrived.',
+    simplified: 'The payout is paid at the first open after its break is resolved, with no interest or partial release.',
+  },
+};
+
+/** The pre-arbitration notes (R29), added to NOTES below. */
+const PREARB_NOTES: Readonly<Record<string, ParamNote>> = {
+  'prearb.contestBps': {
+    name: 'Pre-arbitration: how often a win is contested',
+    show: (v) => `${formatBps(v, 'prearb.contestBps')} of won fights come back as a pre-arbitration case`,
+    standsFor: 'The issuer rejecting the representment and raising pre-arbitration, the last step before arbitration by the card network.',
+    simplified: 'Drawn at a flat rate when a fight is won, whatever the evidence. The cycle ends here: no arbitration by the network. With pre-arbitration switched off by build flag, every win stands.',
+  },
+  'prearb.responseDays': {
+    name: 'Pre-arbitration response deadline',
+    show: (v) => `the cutoff ${count(whole(v, 'prearb.responseDays'), 'business day')} after the case opens`,
+    standsFor: 'The shorter time an acquirer has to accept or decline a pre-arbitration case. Unanswered, it is lost by default.',
+    simplified: 'One deadline for every reason; compressed like every deadline.',
+  },
+  'prearb.feePence': {
+    name: 'Pre-arbitration fee',
+    show: (v) => `${formatMoney(whole(v, 'prearb.feePence'))}, charged with the amount when a case is fought and lost or lost by default; accepting costs the amount alone`,
+    standsFor: 'The larger fees at stake once a dispute goes past representment: the loser of a pre-arbitration or arbitration case pays them.',
+    simplified: 'One fee, charged only on a lost fight or a missed deadline; no separate filing or review fees.',
+  },
+  'prearb.resolveDays': {
+    name: 'Time for a pre-arbitration fight to resolve',
+    show: (v) => dayRange(v, 'prearb.resolveDays', 'after you fight it once more'),
+    standsFor: 'The issuer reviewing the acquirer’s final response.',
+    simplified: 'The result is final: no arbitration follows.',
+  },
+  'prearb.winShareBps': {
+    name: 'Pre-arbitration win chance',
+    show: (v) => `${formatBps(v, 'prearb.winShareBps')} of what the same evidence wins a first fight`,
+    standsFor: 'The issuer has already seen and answered this evidence once, so the same case is harder to win again.',
+    simplified: 'The evidence is the same the merchant could supply for the chargeback; no new evidence turns up.',
   },
 };
 
@@ -449,7 +518,7 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     name: 'Time for a fight to resolve',
     show: (v) => dayRange(v, 'disputes.fightResolveDays', 'after you fight'),
     standsFor: 'The issuer reviewing the representment and deciding.',
-    simplified: 'The issuer decides once; pre-arbitration comes later in the game.',
+    simplified: 'The issuer decides once, unless it contests a win with pre-arbitration (below).',
   },
   'disputes.supplyBps': {
     name: 'Evidence the merchant can supply',
@@ -586,6 +655,12 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     standsFor: 'A monthly payroll run.',
     simplified: 'Salaries are paid from cash with no tax, pension or national insurance; a payroll cash cannot cover ends the run once you have staff.',
   },
+  'staff.officeMilestoneHires': {
+    name: 'Growth milestone: the office move',
+    show: (v) => `offered once you have made ${count(whole(v, 'staff.officeMilestoneHires'), 'hire')}, those let go included: an office with a desk for each member of staff, where walking up to one shows their queue, rules and recent decisions`,
+    standsFor: 'Outgrowing the founder’s garage once there is a team to sit somewhere.',
+    simplified: 'The move is free and instant: no rent, lease or fit-out. With the office move switched off by build flag, the game stays in the garage.',
+  },
   ...Object.fromEntries(STAFF_ROLES.map((role) => [`staff.roles.${role}`, staffRoleNote(role)])),
   'work.maxRules': {
     name: 'Rules for each staff member',
@@ -667,6 +742,8 @@ const NOTES: Readonly<Record<string, ParamNote>> = {
     simplified: 'Staged so you see one within 2 business days of the first hire; later mistakes come only at the rates above.',
   },
   ...ONBOARDING_NOTES,
+  ...RECON_NOTES,
+  ...PREARB_NOTES,
 };
 
 const BAND_NAMES: Readonly<Record<RatioBand, string>> = { standard: 'below both thresholds', earlyWarning: 'early warning', excessive: 'excessive' };

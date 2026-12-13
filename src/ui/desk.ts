@@ -1,6 +1,8 @@
 // The 2D desk: the HUD, the list of stations and their work panels, and the books: the merchants
 // panel and the event feed (R57). Hiring, each hire's rules (R48) and the items staff escalate to
-// the player (R54) are listed after the books, and, while a station is staffed, the staff board (R55). The authorisation queue, disputes, settlement and the ledger
+// the player (R54) are listed after the books, and, while a station is staffed, the staff board (R55)
+// and the staff desks: each hire's queue, rules and recent decisions (R56). Once the growth
+// milestone offers the office, a line offers the move until it is made. The authorisation queue, disputes, settlement and the ledger
 // (postings by account and by payment, R58) open from their stations, and so do merchant
 // applications (R42), unless the build switched onboarding off and merchants arrive pre-approved.
 // The list shows each station's backlog, and the merchants panel a day's work against one person's (R44). Over the 3D view the same list and panels are shown. In the compact 3D
@@ -11,13 +13,16 @@
 import type { Params } from '../params/params.ts';
 import type { Command, CommandPayloads, CommandType } from '../sim/core.ts';
 import { disputesQueue } from '../sim/disputes.ts';
+import { prearbQueue, type PrearbCase } from '../sim/prearb.ts';
 import { authorisationQueue } from '../sim/payments.ts';
+import { openBreaks } from '../sim/recon.ts';
 import { unsettledCaptures } from '../sim/settlement.ts';
 import type { GameState } from '../sim/state.ts';
 import { createFeedPanel } from './feed.ts';
 import { createHiringPanel } from './hiring.ts';
 import { createHud } from './hud.ts';
 import { createIncidentsPanel } from './incident.ts';
+import { sheetCloseButton, toggleButton, type Togglable, type Toggle, type ToggleHooks } from './panel-base.ts';
 import type { LayoutUnit } from './layout.ts';
 import { openIncidents } from '../sim/staff/incidents.ts';
 import { formatGameTime } from './format.ts';
@@ -29,6 +34,8 @@ import { createLedgerPanel } from './panels/ledger.ts';
 import { createMerchantsPanel } from './panels/merchants.ts';
 import { createEscalationsPanel, escalationsBacklogText } from './panels/escalations.ts';
 import { createSettlementPanel } from './panels/settlement.ts';
+import { createStaffDetailPanel, STAFF_PANEL_NAME } from './panels/staff-detail.ts';
+import { createOfficeListItem } from './office.ts';
 import { createRulesBuilder } from './rules-builder.ts';
 import { onboardingOf } from '../sim/onboarding.ts';
 import { STATIONS, backlogTotal, createStationsControl, stationsBacklog } from './stations.ts';
@@ -53,6 +60,8 @@ export interface Desk {
   openFeed(): void;
   /** Opens the staff board and closes the other panels; false while no station is staffed (R55). */
   openBoard(): boolean;
+  /** Opens a member of staff's queue, rules and recent decisions and closes the other panels; false if nobody on staff has that id (R56). */
+  openStaff(id: string): boolean;
   /** Folds the full status away, as whenever a game is started or continued (R84). */
   collapseStatus(): void;
 }
@@ -62,6 +71,8 @@ export interface DeskActions {
   readonly dispatch: (command: Command) => void;
   /** A station's panel was opened from the list, so the 3D view can move the player there (R7). */
   readonly onStationOpen?: (id: StationId) => void;
+  /** A member of staff was picked in the staff desks panel, so in the office the view can move the player to them (R7, R56). */
+  readonly onStaffOpen?: (id: string) => void;
   /** The hiring screen opened or closed: game time stops while it is open (R16). */
   readonly onHiringScreen?: (open: boolean) => void;
   /** The rules builder opened or closed: game time stops while it is open (R16). */
@@ -70,6 +81,8 @@ export interface DeskActions {
   readonly onPause?: () => void;
   /** The viewport's layout, which decides how the status shows (R84). */
   readonly layout?: LayoutUnit;
+  /** The sound control, at the head of the full status; absent when the build has no sound (R14, R81). */
+  readonly soundControl?: HTMLElement;
 }
 
 type StationId = (typeof STATIONS)[number]['id'];
@@ -82,8 +95,10 @@ export function backlogText(waiting: number): string {
 export function settlementBacklogText(state: GameState): string {
   const waiting = unsettledCaptures(state).length;
   const captures = `${waiting} capture${waiting === 1 ? '' : 's'}`;
-  if (state.settlement.lastRunDay === state.clock.day) return waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`;
-  return waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`;
+  const open = openBreaks(state).length;
+  const breaks = open === 0 ? '' : ` ${open} reconciliation break${open === 1 ? '' : 's'} open.`;
+  if (state.settlement.lastRunDay === state.clock.day) return (waiting === 0 ? 'Ran today.' : `Ran today; ${captures} for the next batch.`) + breaks;
+  return (waiting === 0 ? 'Not run today; nothing waiting.' : `Not run today; ${captures} waiting.`) + breaks;
 }
 
 /** How many incidents wait for a response. */
@@ -101,77 +116,18 @@ export function hiringStatusText(state: GameState): string {
 
 /** The disputes station's backlog: how many chargebacks wait for a response, and the first deadline. */
 export function disputesBacklogText(state: GameState, params: Params): string {
-  const open = disputesQueue(state);
+  // Chargebacks and pre-arbitration cases waiting for a response (R29), by their own deadlines.
+  const open = [...disputesQueue(state).map((c) => c.deadlineDay), ...prearbQueue(state).map((c) => (c.prearb as PrearbCase).deadlineDay)];
   if (open.length === 0) return 'Nothing waiting.';
-  const first = Math.min(...open.map((c) => c.deadlineDay));
+  const first = Math.min(...open);
   return `${open.length} to answer; first deadline ${formatGameTime(first, params.clock.cutoffMinute)}.`;
-}
-
-interface Togglable {
-  readonly element: HTMLElement;
-  readonly open: boolean;
-  setOpen(open: boolean): void;
-}
-
-interface Toggle {
-  readonly button: HTMLButtonElement;
-  /** The Close at the top of the panel, drawn when the panel is a sheet (R86). */
-  readonly sheetClose: HTMLButtonElement;
-  readonly name: string;
-  readonly panel: Togglable;
-  /** Opens or closes the panel and says so on the button. */
-  set(open: boolean): void;
-}
-
-interface ToggleHooks {
-  /** The player opened the panel from its button. */
-  readonly onOpen?: () => void;
-  /** The panel opened or closed, by any route. */
-  readonly onSet?: (open: boolean) => void;
-  /** The player closed the panel with the Close at its top. */
-  readonly onSheetClose?: () => void;
-}
-
-/** A sheet's own one-tap Close, named for what it closes (R86). */
-function sheetCloseButton(doc: Document, name: string): HTMLButtonElement {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = 'sheet-close';
-  button.textContent = 'Close';
-  button.setAttribute('aria-label', `Close ${name}`);
-  return button;
-}
-
-function toggleButton(doc: Document, name: string, panel: Togglable, hooks: ToggleHooks = {}): Toggle {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.setAttribute('aria-controls', panel.element.id);
-  const set = (open: boolean) => {
-    panel.setOpen(open);
-    button.textContent = open ? 'Close' : 'Open';
-    button.setAttribute('aria-label', `${open ? 'Close' : 'Open'} ${name}`);
-    button.setAttribute('aria-expanded', String(open));
-    hooks.onSet?.(open);
-  };
-  set(false);
-  button.addEventListener('click', () => {
-    set(!panel.open);
-    if (panel.open) hooks.onOpen?.();
-  });
-  const sheetClose = sheetCloseButton(doc, name);
-  sheetClose.addEventListener('click', () => {
-    set(false);
-    hooks.onSheetClose?.();
-  });
-  panel.element.prepend(sheetClose);
-  return { button, sheetClose, name, panel, set };
 }
 
 export function createDesk(doc: Document, params: Params, actions: DeskActions): Desk {
   const element = doc.createElement('section');
   element.className = 'desk';
   element.setAttribute('aria-label', 'Desk');
-  const hud = createHud(doc, params, { onPause: actions.onPause, layout: actions.layout });
+  const hud = createHud(doc, params, { onPause: actions.onPause, layout: actions.layout, soundControl: actions.soundControl });
   const heading = doc.createElement('h2');
   heading.textContent = 'Stations';
   const list = doc.createElement('ul');
@@ -231,7 +187,8 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   let openStationFor: (id: StationId) => void = () => {};
   const escalations = createEscalationsPanel(doc, params, { openStation: (id) => openStationFor(id) });
   const board = createBoardPanel(doc, params);
-  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations' | 'incidents' | 'board', Toggle>();
+  const staffPanel = createStaffDetailPanel(doc, params, { onPick: (id) => actions.onStaffOpen?.(id) });
+  const toggles = new Map<StationId | 'merchants' | 'feed' | 'hiring' | 'rules' | 'escalations' | 'incidents' | 'board' | 'staff', Toggle>();
   const only = (target: Toggle) => {
     for (const toggle of toggles.values()) if (toggle !== target && toggle.panel.open) toggle.set(false);
   };
@@ -247,7 +204,7 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     },
   });
   // A panel opened from another, as the incidents panel opens the rules builder or the hiring screen.
-  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents' | 'board' | 'feed') => {
+  const show = (key: 'rules' | 'hiring' | 'ledger' | 'incidents' | 'board' | 'feed' | 'staff') => {
     const target = toggles.get(key) as Toggle;
     only(target);
     if (!target.panel.open) target.set(true);
@@ -346,7 +303,19 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
   toggles.set('board', boardToggle);
   boardItem.append(boardName, doc.createTextNode(' · Each staffed station’s backlog, work today, decisions by rule, losses and incidents. '), boardToggle.button);
   list.append(boardItem);
-  element.append(hud.element, stationSheet, auth.element, disputes.element, settlement.element, applications.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element, board.element);
+  // Each hire's desk: their queue, rules and recent decisions, offered while anyone is on staff (R56).
+  const staffItem = doc.createElement('li');
+  staffItem.hidden = true;
+  const staffName = doc.createElement('strong');
+  staffName.textContent = STAFF_PANEL_NAME;
+  const staffToggle = toggleButton(doc, STAFF_PANEL_NAME, staffPanel, hooksFor('staff'));
+  toggles.set('staff', staffToggle);
+  staffItem.append(staffName, doc.createTextNode(' · Each hire’s queue, rules and recent decisions. '), staffToggle.button);
+  list.append(staffItem);
+  // The move to the office, once the growth milestone offers it (R56).
+  const officeItem = createOfficeListItem(doc, actions);
+  list.append(officeItem.element);
+  element.append(hud.element, stationSheet, auth.element, disputes.element, settlement.element, applications.element, merchants.element, ledger.element, feed.element, hiring.element, rules.element, escalations.element, incidents.element, board.element, staffPanel.element);
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -419,6 +388,10 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
       if (boardItem.hidden === staffed) boardItem.hidden = !staffed;
       if (!staffed && board.open) boardToggle.set(false);
       board.update(state);
+      if (staffItem.hidden === staffed) staffItem.hidden = !staffed;
+      if (!staffed && staffPanel.open) staffToggle.set(false);
+      staffPanel.update(state);
+      officeItem.update(state);
     },
     openStation,
     openIncidents() {
@@ -430,6 +403,11 @@ export function createDesk(doc: Document, params: Params, actions: DeskActions):
     openBoard() {
       if (boardItem.hidden) return false;
       show('board');
+      return true;
+    },
+    openStaff(id) {
+      if (!staffPanel.select(id)) return false;
+      show('staff');
       return true;
     },
     openHiring() {

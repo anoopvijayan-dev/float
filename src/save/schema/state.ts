@@ -7,9 +7,10 @@
 import { CHARGEBACK_REASONS, EVIDENCE_KINDS, MERCHANT_TYPE_IDS, PARAMS, RATIO_BANDS, STAFF_ROLES } from '../../params/params.ts';
 import { MAX_COMPANY_NAME_LENGTH } from '../../sim/core.ts';
 import { FIXED_ACCOUNTS, MERCHANT_ACCOUNT_KINDS } from '../../sim/ledger.ts';
+import { BREAK_KINDS } from '../../sim/recon.ts';
 import { CORE_JOBS } from '../../sim/staff/hiring.ts';
 import { INCIDENT_CAUSES, RESPONSES } from '../../sim/staff/incidents.ts';
-import { MISTAKE_KINDS } from '../../sim/staff/mistakes.ts';
+import { MISTAKE_KINDS, SLIP_ACTIONS } from '../../sim/staff/mistakes.ts';
 import { NUMBER_COMPARISONS, RULE_STATIONS, STATION_ACTIONS } from '../../sim/staff/rules.ts';
 import { STATE_VERSION, type GameState } from '../../sim/state.ts';
 import { TUTORIAL_STEPS } from '../../sim/tutorial.ts';
@@ -21,6 +22,8 @@ const text = str(2000);
 const count = int(0);
 const day = int(1);
 const minute = int(0, 24 * 60);
+/** A moment of game time: a business day and a minute of it. */
+const moment = obj({ day, minute });
 /**
  * The largest single amount a save may hold: £100m, far past anything a game reaches. Bounding each
  * amount keeps every sum the game takes over a save (at most a few hundred thousand amounts fit in
@@ -123,7 +126,17 @@ const settlement = obj({
       minute,
       by: holder,
       paymentIds: arr(id),
-      merchants: arr(obj({ ...merchantSettlement, recovered: pence, postingId: nullable(id), holdId: nullable(id), payoutPostingId: nullable(id) })),
+      merchants: arr(
+        obj({
+          ...merchantSettlement,
+          recovered: pence,
+          postingId: nullable(id),
+          holdId: nullable(id),
+          payoutPostingId: nullable(id),
+          // Absent unless a reconciliation break held the payout (R34).
+          held: optional(obj({ day, releasedDay: nullable(day) })),
+        }),
+      ),
       payoutDay: day,
       paidDay: nullable(day),
     }),
@@ -153,6 +166,8 @@ const reserves = obj({
   nextHoldSeq: int(1),
 });
 
+const chargebackResponse = obj({ action: lit('accept', 'fight'), by: holder, day, minute, evidence: arr(evidence), winBps: bps, resolveDay: nullable(day) });
+
 const disputes = obj({
   rng,
   scheduled: arr(obj({ paymentId: id, reason, approvedDay: day, arrivalDay: day })),
@@ -171,7 +186,7 @@ const disputes = obj({
       debitPostingId: id,
       available: arr(evidence),
       status: lit('open', 'fighting', 'accepted', 'won', 'lost', 'lostByDefault'),
-      response: nullable(obj({ action: lit('accept', 'fight'), by: holder, day, minute, evidence: arr(evidence), winBps: bps, resolveDay: nullable(day) })),
+      response: nullable(chargebackResponse),
       outcome: nullable(obj({ result: lit('accepted', 'won', 'lost', 'lostByDefault'), day, minute, text, heldBy: holder, returnPostingId: nullable(id) })),
       recovery: nullable(
         obj({
@@ -185,6 +200,20 @@ const disputes = obj({
           day,
           minute,
           postingId: nullable(id),
+        }),
+      ),
+      // Absent unless the issuer contested the won fight (R29), and in a game saved before format 5.
+      prearb: optional(
+        obj({
+          id,
+          openedDay: day,
+          deadlineDay: day,
+          amount,
+          fee: amount,
+          heldBy: holder,
+          status: lit('open', 'fighting', 'accepted', 'won', 'lost', 'lostByDefault', 'withdrawn'),
+          response: nullable(chargebackResponse),
+          outcome: nullable(obj({ result: lit('accepted', 'won', 'lost', 'lostByDefault', 'withdrawn'), day, minute, text, heldBy: holder, charged: pence, postingId: nullable(id) })),
         }),
       ),
     }),
@@ -299,7 +328,7 @@ const work = obj({
       rule: nullable(rule),
       fallback: nullable(fallback),
       intended: fallbackAction,
-      done: either(stationAction, lit('skip')),
+      done: either(stationAction, lit(...SLIP_ACTIONS)),
       mistake: nullable(lit(...MISTAKE_KINDS)),
       errorBps: bps,
       queue: count,
@@ -370,6 +399,21 @@ const application = obj({
 });
 const onboarding = obj({ rng, enabled: bool, applications: arr(application), nextDay: day, nextId: int(1) });
 
+const reconBreak = obj({
+  id,
+  batchId: id,
+  merchantId: id,
+  paymentId: id,
+  kind: lit(...BREAK_KINDS),
+  ledgerAmount: amount,
+  reportAmount: amount,
+  day,
+  minute,
+  status: lit('open', 'resolved', 'paidOver'),
+  closed: nullable(obj({ day, minute, by: either(holder, lit('flagOff')), postingId: nullable(id) })),
+});
+const recon = obj({ rng, enabled: bool, breaks: arr(reconBreak), nextId: int(1) });
+
 const story = obj({
   firstMistake: nullable(
     obj({ staffId: staffHolder, hiredDay: day, status: lit('waiting', 'forced', 'met'), decisionId: nullable(id), incidentId: nullable(id), incidentDay: nullable(day) }),
@@ -428,6 +472,12 @@ export const GAME_STATE_SCHEMA = obj({
   incidents,
   // Absent in a game first saved in format 1, before onboarding existed: migrated as is (R69, P9).
   onboarding: optional(onboarding),
+  // Absent in a game first saved before format 4, before reconciliation breaks existed (R34, P9).
+  recon: optional(recon),
+  // Absent in a game first saved before format 5, before pre-arbitration existed (R29, P9).
+  prearb: optional(obj({ rng, enabled: bool, nextSeq: int(1) })),
+  // Absent in a game first saved before format 6, before the office move existed (R56, P9).
+  office: optional(obj({ enabled: bool, offered: nullable(moment), prompt: bool, moved: nullable(moment) })),
   story,
   // Absent until a save folds a chargeback (R73: compact.ts).
   folded: optional(obj({ chargebacksThroughDay: int(0), chargebackLosses: keyed(CHARGEBACK_REASONS, pence) })),

@@ -13,6 +13,7 @@ import { formatGameTime, formatMoney } from '../format.ts';
 import { UI_FORMAT } from '../rules-builder.ts';
 import { STATIONS } from '../stations.ts';
 import { holderText } from './disputes.ts';
+import { findPrearb } from '../../sim/prearb.ts';
 
 export interface EscalationRow {
   readonly id: string;
@@ -44,6 +45,8 @@ function itemTitle(state: GameState, e: Escalation): string {
     return p === undefined ? `Payment ${e.itemId}` : `Payment ${p.id}: ${formatMoney(p.signals.amount)} at ${findMerchant(state, p.merchantId).name}`;
   }
   if (e.station === 'disputes') {
+    const pa = findPrearb(state, e.itemId);
+    if (pa !== undefined) return `Pre-arbitration ${e.itemId}: ${formatMoney(pa.amount)} on ${pa.id} (${pa.paymentId}) for ${findMerchant(state, pa.merchantId).name}`;
     const c = state.disputes.items.find((x) => x.id === e.itemId);
     return c === undefined ? `Chargeback ${e.itemId}` : `Chargeback ${c.id}: ${formatMoney(c.amount)} on ${c.paymentId} for ${findMerchant(state, c.merchantId).name}`;
   }

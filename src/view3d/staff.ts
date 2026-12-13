@@ -114,14 +114,22 @@ function buildDesk(doc: Document, seat: StaffSeat, n: number): Group {
   return group;
 }
 
+/** Where a seat's desk stands: given the seat, how many at its station come before it, and how many hires before it. */
+export type SeatPlacer = (seat: StaffSeat, atStation: number, hired: number) => SeatPose;
+
+/** In the garage, beside the station they work. */
+export const GARAGE_SEATS: SeatPlacer = (seat, atStation) => seatFor(seat.station, atStation);
+
 /** The staff desks in a scene, kept in step with the staff hired. */
 export class StaffDesks {
   private readonly root = new Group();
   private readonly doc: Document;
+  private readonly placer: SeatPlacer;
   private drawn = '';
 
-  constructor(doc: Document, parent: Object3D) {
+  constructor(doc: Document, parent: Object3D, placer: SeatPlacer = GARAGE_SEATS) {
     this.doc = doc;
+    this.placer = placer;
     this.root.name = 'staff';
     parent.add(this.root);
   }
@@ -136,13 +144,18 @@ export class StaffDesks {
     seats.forEach((seat, n) => {
       const index = atStation.get(seat.station) ?? 0;
       atStation.set(seat.station, index + 1);
-      const pose = seatFor(seat.station, index);
+      const pose = this.placer(seat, index, n);
       const desk = buildDesk(this.doc, seat, n);
       desk.position.set(pose.x, 0, pose.z);
       desk.rotation.y = pose.yaw;
       this.root.add(desk);
     });
     return true;
+  }
+
+  /** Every desk, for picking a member of staff by clicking them. */
+  get object(): Object3D {
+    return this.root;
   }
 
   /** The seats drawn now, by id, in hiring order. */

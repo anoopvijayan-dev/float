@@ -1,7 +1,8 @@
 // Staff mistakes (R50, R51). Every mistake is one of three kinds, named the same in copy and code:
 // - your rule: the rule did what it said and that cost money, such as declining every cross-border card;
 // - slip: the staff member misapplied a rule, at a rate set by skill and workload, such as approving
-//   what the rule declines, or letting an evidence deadline pass unworked;
+//   what the rule declines, letting an evidence deadline pass unworked, or running settlement over
+//   an unresolved reconciliation break;
 // - judgement: a wrong call on a “use your judgement” item, at a rate set by skill.
 //
 // A slip grows with overload: the slip rate rises by `overloadSlipBps` for each daily capacity the
@@ -19,8 +20,14 @@ export type MistakeKind = (typeof MISTAKE_KINDS)[number];
 /** The names the game shows for each kind. */
 export const MISTAKE_NAMES: { readonly [K in MistakeKind]: string } = Object.freeze({ yourRule: 'your rule', slip: 'slip', judgement: 'judgement' });
 
-/** What a staff member did with an item: one of the station's actions, or `skip` when a slip left the day's batch unrun. */
-export type DoneAction = StationAction | 'skip';
+/**
+ * What a staff member did with an item: one of the station's actions; `skip` when a slip left the
+ * day's batch unrun; or `runOverBreak` when a slip ran it over the reconciliation breaks still open
+ * instead of resolving them (R34, R50).
+ */
+export type DoneAction = StationAction | 'skip' | 'runOverBreak';
+
+export const SLIP_ACTIONS = ['skip', 'runOverBreak'] as const;
 
 /** The slip rate before overload: lower for each skill level above 1. */
 export function baseSlipBps(skill: number, w: WorkParams): number {

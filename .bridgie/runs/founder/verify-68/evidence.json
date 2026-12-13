@@ -1,0 +1,77 @@
+{
+  "task": "T38",
+  "criteria": [
+    {
+      "id": "R3",
+      "tier": "adversarial",
+      "check": "Title within 3 s, playable garage within 8 s, at most 1 MB compressed to playable, on Lighthouse mobile throttling. Code: src/main.ts:58-61 now imports the 3D modules as types only. src/view3d/loader.ts:80-83 loads scene.ts and board.ts through dynamic import(), and main.ts:641 asks for them after the title screen is drawn. Built output (mechanical-4.log; same hashes as the committed docs/play): index-DfgB-2gy.js 111.35 kB gzip, scene 91.58 kB, board 51.68 kB, css 5.01 kB, html 0.52 kB, about 260 kB in all. The wavs load only through sound.ts fetch when sound is on, and the game starts muted (R14). A grep of docs/play/assets for THREE.|WebGLRenderer|REVISION finds them only in the scene and board chunks, none in the entry. The title hold (main.ts:447,502-505,576-584) keeps game time stopped until the garage shows, or until 4 s (PLAY_WAIT_MS), then plays at the 2D desk with LOADING_REASON. A failed or stalled fetch is tried twice, each try limited to 15 s, then gives load-failed (loader.ts:59-77). A browser with no WebGL2 never downloads the chunks (context.ts hasWebGL2, main.ts:454). Measurement: tests/e2e/budget.spec.ts:97 sets CDP network conditions to Lighthouse's applied slow-4G figures (562.5 ms latency, 1,474.56 kbps down, 675 kbps up) and a 4x CPU rate on the Pixel 7 project (playwright.config.ts:40), with the cache disabled. It times from navigation start, taps Start as soon as it shows, and counts encodedDataLength of every finished request. Text is served gzipped (tests/build/static-server.ts), and the test asserts gzip on js/css/html. Runner proof: behavioural-7.log:419 shows [phone] budget.spec.ts:97 passing, and :420 shows the split-chunk test passing. The fallback, retry, stall, late-arrival and no-WebGL2 tests pass on desktop (185-189), phone (421-424, 440) and iphone-webkit (655-658, 672). The unit tier passed 160 files (159 at T37 plus tests/view3d/loader.test.ts; vitest.config.ts:9 includes tests/**/*.test.ts). Build, lint, typecheck and contracts pass. The claim's 8-repeat timings are not in the runner log, which shows one pass with no annotation output. The single runner pass is enough for the requirement row.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-68/behavioural-7.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-68/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "src/main.ts",
+      "line": 576,
+      "criterion": "R3",
+      "claim": "Between Start and the garage arriving (up to PLAY_WAIT_MS = 4 s), play() has already put the desk and bottom strip on the page. switchNotice shows nothing, because mode() is still '3d' with viewLate false, and the 'title' hold keeps game time stopped. The player sees a working 2D desk whose clock does not move, with no explanation. The producer says so in note (4), but it is not an accepted known limitation.",
+      "repro": "Hold the scene chunk as in budget.spec.ts:232 (page.route on /assets/scene-*.js awaiting a promise), then press Start. For the first ~4 s the 2D desk and Stations control show, the HUD Time value does not change, and getByText(LOADING) has count 0. The loading notice appears only after the 4 s timer at main.ts:580."
+    }
+  ],
+  "verdict": "pass",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "task": "T35",
+  "claims": [
+    {
+      "text": "The full status (R17) now offers glossary definitions (R60): its figure labels and the sponsor bank's word are marked, and hover (mouse) or tap shows the one-line definition while the status stays expanded and the clock keeps running; the slim bar stays unmarked so a tap on it only expands/folds (R84). Proven on desktop, phone and iphone-webkit.",
+      "proof_cmd": "npm run build && npx playwright test tests/ui/glossary.game.e2e.ts",
+      "proof_output": "✓ [desktop] glossary.game.e2e.ts:70:1 › the full status offers the same definitions, and the slim bar stays one control (R60, R17, R84)\n✓ [desktop] glossary.game.e2e.ts:12:1\n✓ [phone] glossary.game.e2e.ts:70:1\n✓ [phone] glossary.game.e2e.ts:12:1\n✓ [iphone-webkit] glossary.game.e2e.ts:70:1\n✓ [iphone-webkit] glossary.game.e2e.ts:12:1\n6 passed (46.6s)"
+    },
+    {
+      "text": "Full behavioural tier passes, including [desktop] motion.spec.ts:217 that failed in verify-63.",
+      "proof_cmd": "npm run build && npm run test:e2e",
+      "proof_output": "✓ 169 [desktop] › tests/e2e/motion.spec.ts:217:3 › ... cuts when the player turns reduced motion on in settings, with no head bob (3.2s)\n73 skipped\n530 passed (29.7m)\nEXIT 0 (log: .bridgie/runs/founder/implementer-85/e2e.log)"
+    },
+    {
+      "text": "Lint, typecheck, unit and contract tiers pass.",
+      "proof_cmd": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contracts",
+      "proof_output": "eslint . (no errors)\ntsc --noEmit -p tsconfig.json (no errors)\nunit: Test Files 156 passed (156); Tests 2536 passed | 3 expected fail (2539)\ncontracts: Test Files 1 passed (1); Tests 4 passed (4)"
+    },
+    {
+      "text": "motion.spec.ts:217 does not fail on the T35 branch when run repeatedly.",
+      "proof_cmd": "npx playwright test tests/e2e/motion.spec.ts --project=desktop --repeat-each=8 --workers=4",
+      "proof_output": "✓ ... motion.spec.ts:217:3 ... (each of 8 repeats)\n56 passed (4.2m)"
+    }
+  ],
+  "files_changed": [
+    "src/ui/hud.ts",
+    "tests/ui/glossary.game.e2e.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-lkcKVy11.js",
+    "docs/play/assets/index-BDPhFyqV.js"
+  ],
+  "dispositions": [
+    {
+      "finding": "src/ui/hud.ts:1 — The full status (R17), and the sponsor bank's review and collateral explanations it holds, are not built with toggleButton, so they get no glossary; 'Chargeback ratio', 'Collateral', 'early warning' offer no definition.",
+      "disposition": "reproduced",
+      "evidence": "New test tests/ui/glossary.game.e2e.ts:70 failed first on all three projects (expect(label('Chargeback ratio')).toHaveAttribute('data-term','chargeback-ratio') failed). Fix: createHud now calls glossaryFor(doc).attach(full) on the .full-status element (dt labels, dd values and the bank note), leaving the slim bar unmarked because a tap anywhere on it must only expand/fold (R84). The test now passes on desktop (hover), phone and iphone-webkit (tap): labels marked once, the value still follows its term (hudValue), tooltip text equals the chargeback-ratio entry, status stays expanded, the clock moves, no dialog, and folding the status hides the tip. Full e2e 530 passed."
+    },
+    {
+      "finding": "tests/e2e/motion.spec.ts:167 — [desktop] motion.spec.ts:217 (reduced motion turned on in settings) timed out in waitForFunction waiting for a drawn canvas sample after 'w' went down.",
+      "disposition": "not_reproduced",
+      "evidence": "On the T35 branch: 8/8 passes with --repeat-each=8 (56 passed), and it passed again in the full npm run test:e2e run (✓ 169 [desktop] motion.spec.ts:217:3, 530 passed, 0 failed). It also passed in verify-62's behavioural tier on the earlier T35 commit. The glossary's only keydown handler returns unless key is Escape and a tip is showing, so it cannot intercept 'w'. The likely cause is frame starvation on the loaded machine, which the spec itself names."
+    }
+  ],
+  "notes": "src/ui/hud.ts is outside the task's touches list; it was changed because the reviewer's finding is located there and the fix is one attach call through the existing glossaryFor in panel-base.ts (no shared contract changed). docs/play is the rebuilt preview bundle from npm run build. 'Settlement cutoff' is on the slim bar and is deliberately left unmarked there: the bar is one expand/fold control in the compact layout (R84), and a term on it would compete with that tap."
+}

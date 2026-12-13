@@ -1,0 +1,43 @@
+/* The sound control (R14): a full 44 px target with a speaker drawn in CSS, crossed out while the
+   sound is off, and the state in words beside the name, so the state never rests on colour (R12). */
+.sound-control { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; }
+.sound-control .sound-state { min-width: 2em; color: var(--muted); font-weight: 400; text-align: left; }
+.sound-control[aria-pressed="true"] .sound-state { color: var(--amber); }
+.sound-icon { position: relative; display: inline-block; width: 18px; height: 16px; flex: none; }
+/* The speaker: a small box and its cone. */
+.sound-icon::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid currentColor;
+}
+/* Off: a stroke across it. */
+.sound-control[aria-pressed="false"] .sound-icon::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: -2px;
+  width: 2px;
+  height: 20px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+/* On: a wave beside the cone. */
+.sound-control[aria-pressed="true"] .sound-icon::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 3px;
+  width: 6px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+}
+.full-status .sound-row { margin-bottom: 8px; }
+.title .sound-row { margin-top: 16px; }

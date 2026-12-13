@@ -1,0 +1,85 @@
+{
+  "task": "T34",
+  "criteria": [
+    {
+      "id": "R81",
+      "tier": "adversarial",
+      "check": "Non-core flags switchable, core not: src/params/flags.ts:7 NON_CORE_SYSTEMS has only onboarding, reconciliationBreaks, preArbitration, officeMove, sound; resolveFlags (flags.ts:42-53) throws 'Unknown flag ... The core path has no flag.' for any other FLOAT_FLAG_* name, pinned per CORE_PATH entry in tests/bot/flags.config.test.ts. One entry point: src/app/flags.ts newGameOptions is used for new games at src/main.ts:154 and src/app/rewind.ts:114; withBuildFlags (flags.ts:41-46) is applied on every saved-game path through runEnd.restart (rewind.ts:120-125): save-code load main.ts:509, continue main.ts:559, crash-reload resume main.ts:595->continueGame. Build flags go in at main.ts:213. Each set*Enabled is a no-op when the flag already matches (e.g. src/sim/staff/milestone.ts:108). Playable end to end: tests/bot/flags.matrix.test.ts plays 40 seeded games to day 20 under all on, each of the 5 flags off alone, and all off. It checks no rejected commands, trial balance 0, the full core path (payment review, chargebacks, reserves, settlement, hire with rules, staff mistake incident, bank review, report), runs ending only via R40 after the first hire, and each non-core system present only when its flag is on. Older saves: tests/save/flags.matrix.test.ts loads every fixture in tests/save/fixtures through loadGame under each build, keeps balances, day, clock, merchants, staff and rules, plays on 3 days and saves and reloads; it also covers saves holding open onboarding, recon, pre-arb and office work. tests/bot/flags.sweep.test.ts covers all 16 game-flag combinations. Runner: unit tier (vitest project 'unit' includes tests/**/*.test.ts) passed 155 files against 151 at T33, so the 4 new flag test files ran. behavioural-7.log lines 80, 267 and 453 show tests/sim/onboarding.flagoff.e2e.ts passing on desktop, phone and iphone-webkit.",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/reviewer-60/specified-5.log"
+    },
+    {
+      "id": "mechanical:1",
+      "tier": "mechanical",
+      "check": "npm ci --no-audit --no-fund",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/mechanical-1.log"
+    },
+    {
+      "id": "mechanical:2",
+      "tier": "mechanical",
+      "check": "npm run lint",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/mechanical-2.log"
+    },
+    {
+      "id": "mechanical:3",
+      "tier": "mechanical",
+      "check": "npm run typecheck",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/mechanical-3.log"
+    },
+    {
+      "id": "mechanical:4",
+      "tier": "mechanical",
+      "check": "npm run build",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/mechanical-4.log"
+    },
+    {
+      "id": "specified:5",
+      "tier": "specified",
+      "check": "npm run test:unit",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/specified-5.log"
+    },
+    {
+      "id": "contracts:6",
+      "tier": "contracts",
+      "check": "npm run test:contracts",
+      "result": "pass",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/contracts-6.log"
+    },
+    {
+      "id": "behavioural:7",
+      "tier": "behavioural",
+      "check": "npm run test:e2e",
+      "result": "fail",
+      "artifact": "/home/user/float/.bridgie/runs/founder/verify-60/behavioural-7.log"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tests/e2e/motion.spec.ts",
+      "line": 152,
+      "criterion": null,
+      "claim": "The runner's behavioural tier (npm run test:e2e) failed: [desktop] motion.spec.ts:145 'glides with full motion, and the bobbing eye comes level when walking stops' expected settling 2 and got 1 (behavioural-7.log:159, 570). T34's only runtime change (src/main.ts:154, src/app/rewind.ts:102-125) builds identical new-game options and applies the same set*Enabled calls in the same order, and touches no rendering or motion code. The assertion counts distinct canvas hashes in a fixed 500 ms window, so it is timing-sensitive and most likely flaky, not a T34 regression. The tier is still red and is not proven green for this task.",
+      "repro": "npx playwright test tests/e2e/motion.spec.ts --project=desktop (repeat a few times); compare against the T33 commit."
+    },
+    {
+      "severity": "minor",
+      "file": "src/app/flags.ts",
+      "line": 1,
+      "criterion": "R81",
+      "claim": "The claim's files_changed lists only tests/bot/flags.sweep.test.ts, but the diff adds src/app/flags.ts, tests/bot/flags.config.test.ts, tests/bot/flags.matrix.test.ts, tests/bot/flags.player.ts and tests/save/flags.matrix.test.ts, and edits src/app/rewind.ts, src/main.ts, docs/play and docs/record. The producer's change record is incomplete.",
+      "repro": "git diff --stat against the T34 base; compare with claim.json files_changed."
+    }
+  ],
+  "verdict": "fail",
+  "verifier": {
+    "seat": "reviewer",
+    "adapter": "claude-code",
+    "model": "default"
+  }
+}

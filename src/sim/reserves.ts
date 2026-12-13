@@ -197,7 +197,11 @@ export function holdWaitsForChargebacks(hold: ReserveHold, merchant: Merchant): 
 /** The merchants with a chargeback still open or being fought. */
 export function merchantsWithOpenChargebacks(state: GameState): ReadonlySet<string> {
   const open = new Set<string>();
-  for (const c of state.disputes.items) if (c.status === 'open' || c.status === 'fighting') open.add(c.merchantId);
+  for (const c of state.disputes.items) {
+    // A pre-arbitration case still open or being fought can still cost the merchant (R29).
+    const p = c.prearb?.status;
+    if (c.status === 'open' || c.status === 'fighting' || p === 'open' || p === 'fighting') open.add(c.merchantId);
+  }
   return open;
 }
 

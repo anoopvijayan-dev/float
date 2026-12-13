@@ -147,9 +147,14 @@ describe('buildSite with the launch flag on (R80)', () => {
   it('is safe to run twice: the holding page is not replaced by the game', async () => {
     await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
     const first = read('holding', 'index.html');
+    const scripts = () => readdirSync(join(docs, 'assets')).filter((f) => f.endsWith('.js')).sort();
+    const firstScripts = scripts();
+    // The entry chunk and the 3D world's chunks (R3), and no more.
+    expect(firstScripts.filter((f) => f.startsWith('index-'))).toHaveLength(1);
     await buildSite({ docsDir: docs, flags: on, logLevel: 'silent' });
     expect(read('holding', 'index.html')).toBe(first);
-    expect(readdirSync(join(docs, 'assets')).filter((f) => f.endsWith('.js'))).toHaveLength(1);
+    // The second build leaves the same scripts, not a second copy beside the first.
+    expect(scripts()).toEqual(firstScripts);
   });
 
   it('refuses to launch when the root is the game and no holding page is kept', async () => {

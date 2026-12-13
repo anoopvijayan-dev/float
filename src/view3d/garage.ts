@@ -29,16 +29,16 @@ export interface Garage {
   readonly stations: ReadonlyMap<StationId, Object3D>;
 }
 
-const mat = (color: number, roughness = 0.85, metalness = 0.05) => new MeshStandardMaterial({ color, roughness, metalness });
+export const mat = (color: number, roughness = 0.85, metalness = 0.05) => new MeshStandardMaterial({ color, roughness, metalness });
 
-function box(w: number, h: number, d: number, material: Material, x: number, y: number, z: number, parent: Object3D): Mesh {
+export function box(w: number, h: number, d: number, material: Material, x: number, y: number, z: number, parent: Object3D): Mesh {
   const mesh = new Mesh(new BoxGeometry(w, h, d), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
 }
 
-function canvasTexture(doc: Document, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): CanvasTexture | null {
+export function canvasTexture(doc: Document, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): CanvasTexture | null {
   const canvas = doc.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -50,7 +50,7 @@ function canvasTexture(doc: Document, w: number, h: number, draw: (g: CanvasRend
   return texture;
 }
 
-const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+export const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
 function screenTexture(doc: Document, name: string, key: number): CanvasTexture | null {
   return canvasTexture(doc, 512, 320, (g) => {
@@ -79,7 +79,8 @@ function screenTexture(doc: Document, name: string, key: number): CanvasTexture 
   });
 }
 
-function desk(doc: Document, p: Placement, name: string, key: number): Group {
+/** A station's desk, with its monitor naming the station and its number key, facing the room. */
+export function desk(doc: Document, p: Placement, name: string, key: number): Group {
   const group = new Group();
   group.userData.station = p.id;
   const d = p.desk;

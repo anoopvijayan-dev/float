@@ -1,0 +1,80 @@
+{
+  "task": "T38",
+  "claims": [
+    {
+      "text": "Performance (hot path measured): R3 budgets met on the Chromium Pixel 7 profile with Lighthouse mobile slow-4G applied throttling and 4x CPU. Title screen 1,947 ms (budget 3,000), playable garage 3,704 ms (budget 8,000), 259,653 compressed bytes to playable (budget 1,000,000), every text asset gzip. Entry chunk 110,147 B; three.js in the scene (91,428 B) and board (51,652 B) chunks, fetched after the title screen.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts:85 --project phone --reporter=json (annotation 'budget')",
+      "proof_output": "passed {\"titleMs\":1947,\"playableMs\":3704} transfer=259653; 764 gzip /off/play/; 5232 gzip index.css; 110147 gzip index.js; 430 gzip icon.svg; 51652 gzip board.js; 91428 gzip scene.js"
+    },
+    {
+      "text": "Performance (stability under load): the budget test run 12 times with 6 parallel workers on a 4-core box stayed inside budget every time. Worst title 2,410 ms (margin 590 ms), worst playable 5,183 ms, transfer 259,653 B each time.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts:85 --project phone --repeat-each=12 --workers=6 --reporter=json",
+      "proof_output": "12/12 passed; titleMs 2100-2410; playableMs 4058-5183; transfer=259653"
+    },
+    {
+      "text": "Performance (measurement fidelity): the test's upload throttle applied Lighthouse's 0.9 factor twice (675*0.9 = 607.5 kbps). Fixed to Lighthouse mobileSlow4G's applied figures: 562.5 ms latency, 1,474.56 kbps down, 675 kbps up (750*0.9). Download and latency were already correct.",
+      "proof_cmd": "grep -n 'uploadThroughput\\|750 kbps' tests/e2e/budget.spec.ts",
+      "proof_output": "uploadThroughput: kbpsToBytesPerSecond(750 * 0.9); comment: 'RTT 150 ms, 1,638.4 kbps down, 750 kbps up ... uploadThroughputKbps 675'. Budget test still passes (e2e.log line 418)."
+    },
+    {
+      "text": "Failure modes (external call has a timeout): reproduced. If the 3D chunk fetch stalls (no answer, no error), game time stayed frozen with no 3D and no message, because play waits on the title hold until the view shows. Fixed in src/view3d/loader.ts: each try is limited to 15 s (LOAD_TIMEOUT_MS) and a stall counts as a failure. After both tries the game falls back to the 2D desk with the 'load-failed' reason, and the clock runs. Kept as an e2e test.",
+      "proof_cmd": "probe before the fix: route scene-*.js never answered, skipTutorial, wait 25 s; after the fix: npx playwright test tests/e2e/budget.spec.ts --project phone",
+      "proof_output": "before: 'time Day 1 · 09:00 -> Day 1 · 09:00 scene none' (control without stall: '09:00 -> 10:40 scene 3d'). After: '✓ R3, R9: a fetch of the 3D world that never answers does not hold the game ... (32.0s)' (e2e.log line 436)"
+    },
+    {
+      "text": "Failure modes (retries have backoff and a cap): the loader retried at once, and the e2e 'refused >= 2' check was met by two chunks each refused once, so it did not show a retry. Added a 1 s pause before the retry (RETRY_DELAY_MS) on top of the existing 2-try cap. The test now asserts the scene chunk itself was requested exactly twice. Added a 'drops once, then recovers' e2e test. Probed both engines: Chromium and WebKit both refetch a dynamic import that failed (scene requests 2, scene 3d), so the retry does work in the browser.",
+      "proof_cmd": "npx playwright test tests/e2e/budget.spec.ts --project phone; probe spec on --project phone and --project iphone-webkit",
+      "proof_output": "probe: 'chromium scene requests 2 scene 3d', 'webkit scene requests 2 scene 3d'. e2e.log 419: '✓ ... cannot be fetched, even on a second try ...'; 420: '✓ ... drops once is tried again, and the garage shows'"
+    },
+    {
+      "text": "Failure modes (seeded sweep, idempotent shared load): the loader was checked against an independent model over 2,000 seeded cases (seed 38): 1-4 tries, 1-5 concurrent callers, random fail/stall/ok outcomes per try. Every caller gets the same result, the first answer within the cap wins, no try is made after an answer or past the cap, there is one time limit per try plus one pause per retry, and a later call never reloads. Also unit tests for the stall timeout (real timers), backoff order and stall-then-success. No mismatch found.",
+      "proof_cmd": "npx vitest run --project unit tests/view3d/loader.test.ts",
+      "proof_output": "Test Files 1 passed (1); Tests 14 passed (14)"
+    },
+    {
+      "text": "Failure modes (partial failure repairable): a failed or stalled load leaves fallback='load-failed' for this page only. Nothing is stored, and a reload tries again. A late-arriving module after a timeout is ignored because the shared promise has already settled to null. Game state and saves are untouched (the 2D desk plays the same game).",
+      "proof_cmd": "read src/main.ts syncView and src/view3d/loader.ts; e2e stall test checks the clock runs at the 2D desk afterwards",
+      "proof_output": "e2e.log line 436 passed: LOAD_FAILED text visible, Time advances, no 3D canvas"
+    },
+    {
+      "text": "Full regression gates after the hardening changes: lint, typecheck, build, unit, contracts and the full e2e suite all pass. docs/play was rebuilt, so its hashed chunk names changed.",
+      "proof_cmd": "npm run lint; npm run typecheck; npm run build; npm run test:unit; npm run test:contracts; npm run test:e2e (log at .bridgie/runs/founder/hardener-71/e2e.log)",
+      "proof_output": "lint=0; typecheck clean; build 0; unit: Test Files 160 passed, Tests 2578 passed | 3 expected fail; contracts: 4 passed; e2e: '604 passed (29.2m)', 89 skipped, e2e=0"
+    },
+    {
+      "text": "Performance (payload bounded; no N+1): N+1 queries and pagination are not applicable because the game is a static site with no queries and no list endpoints. Payload is bounded by the 1 MB budget test, which fails the build tier if exceeded. The .wav sound assets are not fetched before playable (absent from the transfer list).",
+      "proof_cmd": "budget annotation transfer list",
+      "proof_output": "6 requests to playable, none .wav; total 259,653 B"
+    },
+    {
+      "text": "Security: not applicable for authz (no server or entry points, per the design's Security notes). Input: no new input. The loader imports fixed same-origin chunks, the CSP is unchanged, and the network audit still passes (privacy.spec in the e2e run). No secrets added. No new dependencies; package.json and the lockfile are untouched.",
+      "proof_cmd": "git diff --stat HEAD -- package.json package-lock.json; e2e.log privacy.spec lines",
+      "proof_output": "no changes to package.json or the lockfile; privacy.spec passed on all three projects within '604 passed'"
+    },
+    {
+      "text": "Data: not applicable. There is no migration, storage key, save field or PII change. The 'load-failed' fallback is in-memory and never saved.",
+      "proof_cmd": "git diff HEAD~1 --stat -- src/save src/params",
+      "proof_output": "no changes under src/save or src/params"
+    },
+    {
+      "text": "Operability (rollback): rollback is a revert of the T38 commits plus a rebuild. No flag is needed because there is no data or save change, and the design's Rollout says a bad build is reverted. Not tried in a non-production environment in this run (gap, see notes).",
+      "proof_cmd": "n/a",
+      "proof_output": "gap noted"
+    },
+    {
+      "text": "Docs: the contract change (loader timing constants, the new 'load-failed' fallback reason) is documented in the loader.ts and main.ts header comments and pinned by tests. No changelog or design consequences line was written (gap, see notes).",
+      "proof_cmd": "head -12 src/view3d/loader.ts",
+      "proof_output": "header explains split chunk, one retry after a short pause, stall time limit, 2D fallback"
+    }
+  ],
+  "files_changed": [
+    "src/view3d/loader.ts",
+    "tests/view3d/loader.test.ts",
+    "tests/e2e/budget.spec.ts",
+    "docs/play/index.html",
+    "docs/play/assets/index-BzNEh3BX.js",
+    "docs/play/assets/scene-CrSJ3d5u.js",
+    "docs/play/assets/board-BcdxFHhJ.js"
+  ],
+  "notes": "Gaps for the owner: (1) The budget is measured with Lighthouse's applied (DevTools) mobile throttling in Playwright's Pixel 7 profile, not by running Lighthouse itself (default 'simulate' mode, Moto G Power viewport). A real Lighthouse run, as named under Observability 'a Lighthouse mobile run on the preview', needs the lighthouse dependency, so I stopped at that line rather than add it. (2) The production alert for budgets is T39's synthetic check; until then the only signal is the e2e tier. No runbook entry exists yet. (3) On a browser without WebGL2 the ~143 kB 3D chunks are still downloaded before the 2D fallback is chosen; a WebGL2 probe before fetching would save that, but it is a behaviour change outside this task. (4) The worst-case stall wait is about 31 s of paused game time (two 15 s tries plus a 1 s pause) before the 2D desk takes over; the owner may want a shorter limit. (5) The title budget margin under 6-way parallel load is about 0.6 s; if CI shows flakes, run budget.spec serially. (6) Rollback was not tried in a non-production environment, and no changelog or design-consequences line was written. Changes are left uncommitted in the worktree."
+}

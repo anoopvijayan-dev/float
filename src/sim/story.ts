@@ -265,13 +265,15 @@ function ledgerAt(ledger: LedgerState, day: number, minute: number): LedgerState
   return { ...ledger, postings: ledger.postings.filter((p) => atOrBefore(p.day, p.minute, day, minute)) };
 }
 
-/** Each chargeback's postings (its debit, its recovery, its win) by posting id. */
+/** Each chargeback's postings (its debit, its recovery, its win, a lost pre-arbitration case's charge) by posting id. */
 function chargebackPostings(state: GameState): Map<string, Chargeback> {
   const of = new Map<string, Chargeback>();
   for (const c of state.disputes.items) {
     of.set(c.debitPostingId, c);
     if (c.recovery?.postingId != null) of.set(c.recovery.postingId, c);
     if (c.outcome?.returnPostingId != null) of.set(c.outcome.returnPostingId, c);
+    // A lost pre-arbitration case's charge counts for the chargeback's reason (R29).
+    if (c.prearb?.outcome?.postingId != null) of.set(c.prearb.outcome.postingId, c);
   }
   return of;
 }

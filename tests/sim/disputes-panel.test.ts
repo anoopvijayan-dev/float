@@ -52,7 +52,7 @@ function approved(s: GameState, amount: number, threeDs: Payment['signals']['thr
 describe('disputes panel (R27, R28, R30)', () => {
   it('shows nothing to answer before any chargeback', () => {
     const s = game();
-    expect(disputesModel(s, P)).toEqual({ open: [], fighting: [], resolved: [] });
+    expect(disputesModel(s, P)).toEqual({ open: [], fighting: [], resolved: [], prearb: [], prearbFighting: [], prearbResolved: [] });
     expect(disputesBacklogText(s, P)).toBe('Nothing waiting.');
   });
 
