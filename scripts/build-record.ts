@@ -2,7 +2,9 @@
 // Bridgie files on the owner's publish list (site/record/publish.json), and from nothing else.
 // Within those files it leaves out the decisions the list names by id (D14 and D21, the employer
 // policy questions, by default: question, options and answer alike) and any Markdown section whose
-// heading the list names (LinkedIn analytics, D29). Before anything is written, the page's text is
+// heading the list names (LinkedIn analytics, D29). A LinkedIn analytics figure written anywhere else,
+// such as on the bet's Baseline line or in a decision's answer, is left out where it stands (F1).
+// Before anything is written, the page's text is
 // searched for the text of everything left out, and the build fails rather than publish a page that
 // still holds any of it, quoted whole or cut short. Every file is shown as text, never as markup, and
 // the page carries the site's CSP and, before launch, noindex like the preview (R77, R80).
@@ -337,6 +339,45 @@ export function leaveOutMarkdown(source: string, leaveOut: LeaveOut): LeftOut {
   return { text: kept.join('\n'), removed, forbidden };
 }
 
+// ---- LinkedIn analytics figures (F1, D29) ----
+
+/** What LinkedIn analytics counts: a figure next to one of these is the owner's analytics. */
+const METRIC =
+  "(?:(?:post|profile|page|unique)\\s+)?(?:impressions?|views?|visits?|reach|followers?|engagement\\s+rate|engagements?|reactions?|likes?|comments?|reposts?|shares?|click-through\\s+rate|clicks?|ctr|members\\s+reached)";
+/** A figure: 1240, 1,240, 1.2k, 18k, 4.2%. Not a multiplier (3x), a lower bound (3+), part of an id (R64) or of a date. */
+const NUMBER = "(?<![\\w.,/-])\\d+(?:[.,]\\d+)*(?:\\s?[km](?![a-z]))?%?(?![\\w+×/-]|[.,]\\d)";
+/** Words allowed between a figure and the metric it counts: "1,240 median impressions". */
+const QUALIFIER = '(?:\\s+(?:median|average|avg|total|monthly|weekly|daily|linkedin|organic|new))';
+const FIGURE = new RegExp(
+  [
+    // "impressions: 1,240", "median impressions of 1240", "followers were ~3,100", "reach = 18k"
+    `(?<=\\b${METRIC}(?:\\s*[:=~]\\s*|\\s+(?:of|was|were|is|are|at|around|about|roughly|approximately|averaged|averaging|hit|reached)\\s+|\\s+)+~?)${NUMBER}`,
+    // "impressions of my last 10 posts: 1,234": the metric, a few words, then the figure it was
+    `(?<=\\b${METRIC}(?:\\s+[\\w'’]+){1,6}(?:\\s*[:=]\\s*|\\s+(?:was|were|is|are|averaged|=)\\s+)~?)${NUMBER}`,
+    // "1,240 impressions", "1.2k post impressions", "37 reactions"
+    `${NUMBER}(?=${QUALIFIER}{0,2}\\s+${METRIC}\\b)`,
+  ].join('|'),
+  'gi',
+);
+const FIGURE_LEFT_OUT = '[figure left out]';
+
+/** The text with every LinkedIn analytics figure in it replaced by "[figure left out]" (F1, D29). */
+export function leaveOutFigures(text: string): string {
+  return text.replace(FIGURE, FIGURE_LEFT_OUT);
+}
+
+/** The LinkedIn analytics figures a page or text still holds, each with the words around it. */
+export function findFigures(htmlOrText: string): string[] {
+  const text = htmlOrText
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m;
+      return String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+    })
+    .replace(/\s+/g, ' ');
+  return [...text.matchAll(FIGURE)].map((m) => text.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).trim());
+}
+
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
 
 /** The words a reader sees, lower case, with markup, entities and punctuation gone. */
@@ -404,10 +445,10 @@ function renderDecisions(decisions: readonly Decision[], leaveOut: LeaveOut): st
     .map((d) => {
       const head = [d.id, str(d.type).replace(/_/g, ' '), d.raised_by?.seat === undefined ? '' : `raised by ${d.raised_by.seat}`].filter((s) => s !== '').join(' · ');
       const parts = [`<h3 id="${escapeHtml(d.id.toLowerCase())}">${escapeHtml(head)}</h3>`];
-      if (str(d.context) !== '') parts.push(`<p>${escapeHtml(str(d.context))}</p>`);
-      const options = (d.options ?? []).filter((o): o is string => typeof o === 'string');
+      if (str(d.context) !== '') parts.push(`<p>${escapeHtml(leaveOutFigures(str(d.context)))}</p>`);
+      const options = (d.options ?? []).filter((o): o is string => typeof o === 'string').map(leaveOutFigures);
       if (options.length > 0) parts.push(`<ul class="options">${options.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul>`);
-      const answer = [str(d.answer), str(d.free_text)].filter((s) => s !== '').join(' — ');
+      const answer = leaveOutFigures([str(d.answer), str(d.free_text)].filter((s) => s !== '').join(' — '));
       if (answer !== '') {
         const date = str(d.decided_at).slice(0, 10);
         parts.push(`<p class="answer">Answer${date === '' ? '' : ` (${escapeHtml(date)})`}: ${escapeHtml(answer)}</p>`);
@@ -515,7 +556,7 @@ export function renderRecord(list: PublishList, read: ReadFile, template: string
     } else if (entry.kind === 'markdown') {
       const left = leaveOutMarkdown(source, list.leaveOut);
       forbidden.push(...left.forbidden);
-      body = renderMarkdown(left.text);
+      body = renderMarkdown(leaveOutFigures(left.text));
     } else if (entry.kind === 'decisions') {
       body = renderDecisions(decisionsOf(source, entry.path), list.leaveOut);
     } else {
@@ -541,6 +582,8 @@ export function renderRecord(list: PublishList, read: ReadFile, template: string
 
   const leaks = findLeaks(html, forbidden);
   if (leaks.length > 0) throw new Error(`Build record would publish left-out text: ${leaks.join('; ')}`);
+  const figures = findFigures(html);
+  if (figures.length > 0) throw new Error(`Build record would publish a LinkedIn analytics figure: ${figures.map((f) => `“${f}”`).join('; ')}`);
   return html;
 }
 

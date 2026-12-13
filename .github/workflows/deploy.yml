@@ -23,6 +23,9 @@ permissions:
 
 jobs:
   build:
+    # Publishes only from main (F2). A run started by hand on any other branch is skipped, and the
+    # synthetic check that needs it with it, so it can never push unreviewed code to main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -45,6 +48,7 @@ jobs:
       - run: npm run build
       - name: Push the built docs/ to main
         run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "refusing to publish from $GITHUB_REF"; exit 1; }
           git add docs
           if git diff --cached --quiet; then
             echo "docs/ is already this build"
