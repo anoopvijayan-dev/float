@@ -1,9 +1,10 @@
 // The root page's link card (R79): the build adds it to the game page, puts its 1200 × 628 image at an
 // absolute URL on the site, and fails unless the page at the root carries a whole card.
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { copyPreLaunchDocs } from '../build/committed-docs.ts';
 import { CARD_HEIGHT, CARD_URL, CARD_WIDTH, GAME_MARKER, addLinkPreview, buildSite, imageSize, linkPreviewProblems } from '../../scripts/build.ts';
 import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
 import { GAME_URL } from '../../src/ui/share.ts';
@@ -170,7 +171,7 @@ describe('buildSite and the link card (R79)', () => {
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), 'float-og-build-'));
     docs = join(tmp, 'docs');
-    cpSync(resolve(import.meta.dirname, '../../docs'), docs, { recursive: true, filter: (src) => !/[\\/]docs[\\/](play|holding|assets|og)([\\/]|$)/.test(src) });
+    copyPreLaunchDocs(docs, ['og']);
   });
   afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 

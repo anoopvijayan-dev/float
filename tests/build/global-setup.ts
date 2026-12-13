@@ -1,7 +1,9 @@
 // Builds the site twice into .e2e-site/: off/ (launch flag off) and on/ (launch flag on),
-// each starting from a copy of the real docs/ folder.
-import { cpSync, rmSync, writeFileSync } from 'node:fs';
+// each starting from a copy of the real docs/ folder as it stands before launch (committed-docs.ts),
+// so the e2e tests run the same after the launch commit as before it.
+import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { copyPreLaunchDocs } from './committed-docs.ts';
 import { buildSite } from '../../scripts/build.ts';
 import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
 
@@ -11,10 +13,7 @@ export default async function globalSetup(): Promise<void> {
   rmSync(SITE_DIR, { recursive: true, force: true });
   for (const [name, launch] of [['off', false], ['on', true]] as const) {
     const docs = join(SITE_DIR, name);
-    cpSync(resolve(import.meta.dirname, '../../docs'), docs, {
-      recursive: true,
-      filter: (src) => !/[\\/]docs[\\/](play|holding|assets)([\\/]|$)/.test(src),
-    });
+    copyPreLaunchDocs(docs);
     const { gameDir } = await buildSite({ docsDir: docs, flags: { ...DEFAULT_FLAGS, launch }, logLevel: 'silent' });
     // A same-origin script (allowed by script-src) that tries eval, to prove the CSP forbids eval.
     // It lives only in the test copy of the site, never in docs/.
