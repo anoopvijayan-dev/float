@@ -10,8 +10,9 @@
 //   from, and no text holds a run of digits as long as a card number.
 // tests/e2e/privacy.spec.ts checks the same in a real browser, on every page and during play.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { HOLDING_SOURCE } from '../build/committed-docs.ts';
 import { GAME_URL, MAKER_LINKEDIN_URL } from '../../src/ui/share.ts';
 import { cardNumberLikeRuns, realNamesIn } from './real-names.ts';
 
@@ -26,8 +27,11 @@ function walk(dir: string): string[] {
 }
 
 /** Every source a page of the site is built from, as repo-relative paths with their text. */
+// The holding page as committed: at the root before launch, kept at docs/holding/ after it.
+const HOLDING_PAGE = relative(ROOT, join(HOLDING_SOURCE, 'index.html')).split(sep).join('/');
+
 const SOURCES: ReadonlyMap<string, string> = new Map(
-  [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'site')), ...walk(join(ROOT, 'scripts')), join(ROOT, 'index.html'), join(ROOT, 'docs/index.html'), join(ROOT, 'docs/holding.css')].map((path) => [
+  [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'site')), ...walk(join(ROOT, 'scripts')), join(ROOT, 'index.html'), join(HOLDING_SOURCE, 'index.html'), join(HOLDING_SOURCE, 'holding.css')].map((path) => [
     relative(ROOT, path).replaceAll('\\', '/'),
     readFileSync(path, 'utf8'),
   ]),
@@ -45,7 +49,7 @@ function hits(pattern: RegExp, files: ReadonlyMap<string, string> = SOURCES): Re
 
 describe('the sources the audit reads', () => {
   it('include the game, the notes and record generators, the build and the holding page', () => {
-    for (const file of ['src/main.ts', 'src/sim/names.ts', 'src/ui/title.ts', 'site/notes/index.html', 'site/record/index.html', 'scripts/build.ts', 'scripts/csp.ts', 'index.html', 'docs/index.html']) {
+    for (const file of ['src/main.ts', 'src/sim/names.ts', 'src/ui/title.ts', 'site/notes/index.html', 'site/record/index.html', 'scripts/build.ts', 'scripts/csp.ts', 'index.html', HOLDING_PAGE]) {
       expect(SOURCES.has(file), file).toBe(true);
     }
     expect(SOURCES.size).toBeGreaterThan(100);
@@ -92,7 +96,7 @@ describe('no cookies, analytics or requests to another origin (R74)', () => {
   it('every absolute URL is the site itself, a link the player opens, or a name never requested', () => {
     expect(hits(ABSOLUTE_URL)).toEqual({
       // The og:image of the holding page's link card: read by LinkedIn's crawler, never by the page.
-      'docs/index.html': ['https://anoopvijayan-dev.github.io/float/og.jpg'],
+      [HOLDING_PAGE]: ['https://anoopvijayan-dev.github.io/float/og.jpg'],
       // A placeholder origin the build resolves relative URLs against; never fetched.
       'scripts/build.ts': ['https://site.invalid'],
       // The SVG namespace, a name and not a request.

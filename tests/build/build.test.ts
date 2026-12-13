@@ -2,10 +2,10 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HOLDING_SOURCE, copyPreLaunchDocs } from './committed-docs.ts';
 import { CSP, auditHtml, buildSite } from '../../scripts/build.ts';
 import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
 
-const REAL_DOCS = resolve(import.meta.dirname, '../../docs');
 // The holding page as it was before the build first moved it under the CSP (commit 4192ac3).
 const HOLDING_ORIGINAL = readFileSync(resolve(import.meta.dirname, 'fixtures/holding-original.html'), 'utf8');
 const ORIGINAL_CSS = /<style>([\s\S]*?)<\/style>/.exec(HOLDING_ORIGINAL)![1];
@@ -19,7 +19,7 @@ let docs: string;
 
 beforeEach(() => {
   docs = join(mkdtempSync(join(tmpdir(), 'float-build-')), 'docs');
-  cpSync(REAL_DOCS, docs, { recursive: true });
+  copyPreLaunchDocs(docs);
   // Start from the original page, so every test also covers the first build after it.
   writeFileSync(join(docs, 'index.html'), HOLDING_ORIGINAL);
   rmSync(join(docs, 'holding.css'), { force: true });
@@ -77,8 +77,8 @@ describe('buildSite with the launch flag off (R80)', () => {
 
   it('matches the holding page committed in docs/, so the live root already has the CSP', async () => {
     await buildSite({ docsDir: docs, flags: off, logLevel: 'silent' });
-    expect(read('index.html')).toBe(readFileSync(join(REAL_DOCS, 'index.html'), 'utf8'));
-    expect(read('holding.css')).toBe(readFileSync(join(REAL_DOCS, 'holding.css'), 'utf8'));
+    expect(read('index.html')).toBe(readFileSync(join(HOLDING_SOURCE, 'index.html'), 'utf8'));
+    expect(read('holding.css')).toBe(readFileSync(join(HOLDING_SOURCE, 'holding.css'), 'utf8'));
   });
 
   it('lists every built page and every one passes the audit', async () => {

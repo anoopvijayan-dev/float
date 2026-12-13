@@ -3,7 +3,7 @@
 // no flag reaches.
 import { describe, expect, it } from 'vitest';
 import { CORE_PATH, GAME_SYSTEMS, flagConfig, flagMatrix, newGameOptions, withBuildFlags, type GameFlags } from '../../src/app/flags.ts';
-import { FLAG_NAMES, NON_CORE_SYSTEMS, envNameFor, resolveFlags } from '../../src/params/flags.ts';
+import { FLAG_NAMES, NON_CORE_SYSTEMS, envNameFor, resolveFlags, DEFAULT_FLAGS } from '../../src/params/flags.ts';
 import { PARAMS } from '../../src/params/params.ts';
 import { onboardingOf } from '../../src/sim/onboarding.ts';
 import { prearbOf } from '../../src/sim/prearb.ts';
@@ -45,7 +45,7 @@ describe('the flag matrix (R81)', () => {
   it('agrees with the build: each configuration is what FLOAT_FLAG_* variables resolve to', () => {
     for (const c of flagMatrix()) {
       const env = Object.fromEntries(NON_CORE_SYSTEMS.map((s) => [envNameFor(s), c.flags[s] ? 'on' : 'off']));
-      expect(resolveFlags(env)).toEqual({ launch: false, ...c.flags });
+      expect(resolveFlags(env)).toEqual({ launch: DEFAULT_FLAGS.launch, ...c.flags });
     }
   });
 });

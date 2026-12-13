@@ -1,11 +1,12 @@
 // R78: a production build carries no debug or cheat features. The debug module (seed override,
 // time skip, state view) must be absent from every file the build writes, while a development
 // build of the same source does carry it, which proves these markers would notice it.
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { build as viteBuild } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { copyPreLaunchDocs } from './committed-docs.ts';
 import { buildSite } from '../../scripts/build.ts';
 import { DEBUG_GLOBAL } from '../../src/app/debug.ts';
 import { DEFAULT_FLAGS } from '../../src/params/flags.ts';
@@ -48,10 +49,7 @@ describe('production builds carry no debug hooks (R78)', () => {
   for (const launch of [false, true]) {
     it(`with the launch flag ${launch ? 'on' : 'off'}`, async () => {
       const docs = join(tmp, `docs-${launch}`);
-      cpSync(resolve(import.meta.dirname, '../../docs'), docs, {
-        recursive: true,
-        filter: (src) => !/[\\/]docs[\\/](play|holding|assets)([\\/]|$)/.test(src),
-      });
+      copyPreLaunchDocs(docs);
       const { gameDir } = await buildSite({ docsDir: docs, flags: { ...DEFAULT_FLAGS, launch }, logLevel: 'silent' });
       const scripts = filesUnder(gameDir).filter((f) => f.endsWith('.js'));
       expect(scripts.length).toBeGreaterThan(0);
