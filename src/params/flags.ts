@@ -15,8 +15,9 @@ export type FlagName = (typeof FLAG_NAMES)[number];
 export type Flags = { readonly [K in FlagName]: boolean };
 
 export const DEFAULT_FLAGS: Flags = Object.freeze({
-  // Off: the root keeps the holding page and the game is at the noindex preview path /play/.
-  launch: false,
+  // On since the launch commit: the game takes the root and the holding page is kept at /holding/.
+  // Rolling back is the revert of that commit: the root serves the holding page again (design: Rollout and flag).
+  launch: true,
   onboarding: true,
   reconciliationBreaks: true,
   preArbitration: true,

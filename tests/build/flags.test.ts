@@ -23,9 +23,9 @@ describe('flag file', () => {
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([...FLAG_NAMES].sort());
   });
 
-  it('defaults to the preview: launch off, every non-core system on', () => {
+  it('defaults to the launched game: launch on (the launch commit), every non-core system on', () => {
     expect(DEFAULT_FLAGS).toEqual({
-      launch: false,
+      launch: true,
       onboarding: true,
       reconciliationBreaks: true,
       preArbitration: true,
