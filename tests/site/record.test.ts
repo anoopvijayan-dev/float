@@ -11,7 +11,9 @@ import { auditHtml } from '../../scripts/build.ts';
 import {
   PUBLISH_LIST,
   RECORD_TEMPLATE,
+  findFigures,
   findLeaks,
+  leaveOutFigures,
   leaveOutMarkdown,
   parsePublishList,
   readPublishList,
@@ -379,11 +381,19 @@ describe('the generated record (R64)', () => {
     expect(() => renderRecord(list, cut, template, off)).toThrow(/left-out text: D14/);
   });
 
-  it('fails rather than publish a LinkedIn analytics figure repeated outside its section', () => {
-    const leaked = BET.replace('Payments people.', 'Payments people. Median impressions of the last 10 posts: 1,234');
+  it('fails rather than publish a line of the LinkedIn analytics section repeated outside it', () => {
+    const bet = BET.replace('- Profile views in the week: 567', '- Profile views in the week: 567\n- Best time to post: Tuesday mornings before the commute');
+    const leaked = bet.replace('Payments people.', 'Payments people. Best time to post: Tuesday mornings before the commute');
     expect(() => renderRecord(LIST, files({ '.bridgie/bets/founder/bet.md': leaked }), template, off)).toThrow(
-      /left-out text: LinkedIn analytics \(“Median impressions of the last 10 posts: 1,234”\)/,
+      /left-out text: LinkedIn analytics \(“Best time to post: Tuesday mornings before the commute”\)/,
     );
+  });
+
+  it('leaves out a LinkedIn analytics figure repeated outside its section, keeping the words around it (F1)', () => {
+    const leaked = BET.replace('Payments people.', 'Payments people. Median impressions of the last 10 posts: 1,234');
+    const text = visible(renderRecord(LIST, files({ '.bridgie/bets/founder/bet.md': leaked }), template, off));
+    expect(text).toContain('Median impressions of the last 10 posts: [figure left out]');
+    expect(text).not.toContain('1,234');
   });
 
   it('passes the site policy, noindex before launch and indexable after, with the way back to the game (R77, R80)', () => {
@@ -393,6 +403,62 @@ describe('the generated record (R64)', () => {
     const after = renderRecord(LIST, files(), template, on);
     expect(auditHtml(after, { noindex: false })).toEqual([]);
     expect(after).toContain('<a href="../">Back to the game</a>');
+  });
+});
+
+describe('LinkedIn analytics figures wherever they are written (F1, R64, D29)', () => {
+  const FIGURES = [
+    ['Baseline: median impressions 1,240 across my last 10 LinkedIn posts', 'Baseline: median impressions [figure left out] across my last 10 LinkedIn posts'],
+    ['median impressions of 1240', 'median impressions of [figure left out]'],
+    ['Impressions: 1,240; profile views: 412', 'Impressions: [figure left out]; profile views: [figure left out]'],
+    ['my posts usually get 1.2k impressions', 'my posts usually get [figure left out] impressions'],
+    ['about 1,240 post impressions and 37 reactions', 'about [figure left out] post impressions and [figure left out] reactions'],
+    ['engagement rate 4.2%', 'engagement rate [figure left out]'],
+    ['followers were ~3,100', 'followers were ~[figure left out]'],
+    ['reach = 18k', 'reach = [figure left out]'],
+    ['Baseline: median impressions of my last 10 posts: 1,234', 'Baseline: median impressions of my last 10 posts: [figure left out]'],
+  ] as const;
+
+  it.each(FIGURES)('leaves the figure out of “%s” and keeps the words around it', (source, expected) => {
+    expect(leaveOutFigures(source)).toBe(expected);
+    expect(findFigures(leaveOutFigures(source))).toEqual([]);
+    expect(findFigures(source)).not.toEqual([]);
+  });
+
+  it('keeps counts, multipliers and dates that are not analytics figures', () => {
+    for (const kept of [
+      "Baseline: median impressions of the owner's last 10 LinkedIn posts, pulled before posting; 0 work enquiries from posts today.",
+      'Target: 3x usual impressions and 3+ enquiries about Bridgie or building work that mention the game.',
+      "Kill: the launch post is below the owner's usual reach (1x median impressions) after 7 days.",
+      'Read by: 2027-01-15 (7 days after a launch around 2027-01-08).',
+      'R64 leaves out any LinkedIn analytics figures (D29).',
+    ]) {
+      expect(leaveOutFigures(kept)).toBe(kept);
+      expect(findFigures(kept)).toEqual([]);
+    }
+  });
+
+  it('leaves out a baseline figure written on the bet’s Baseline line, which no LinkedIn analytics heading covers', () => {
+    const bet = BET.replace('Payments people.', 'Payments people.\n\n- **Baseline:** median impressions 1,240 across the last 10 LinkedIn posts.');
+    const text = visible(renderRecord(LIST, files({ '.bridgie/bets/founder/bet.md': bet }), template, off));
+    expect(text).toContain('median impressions [figure left out] across the last 10 LinkedIn posts.');
+    expect(text).not.toContain('1,240');
+  });
+
+  it('leaves out a figure given in a decision’s answer, question or options', () => {
+    const log = JSON.parse(JSON.stringify(DECISIONS)) as typeof DECISIONS;
+    Object.assign(log.decisions[3], { context: 'Why now? My reach is 9,800 a month.', options: ['Nothing changed', 'Followers: 2,500'], answer: 'Nothing changed', free_text: 'Last post drew 3,456 impressions' });
+    const text = visible(renderRecord(LIST, files({ '.bridgie/decisions/founder.json': JSON.stringify(log) }), template, off));
+    for (const figure of ['9,800', '2,500', '3,456']) expect(text).not.toContain(figure);
+    expect(text).toContain('My reach is [figure left out] a month.');
+    expect(text).toContain('Last post drew [figure left out] impressions');
+  });
+
+  it('fails rather than publish a figure it could not leave out, such as one in a task title', () => {
+    const tasks = { tasks: [{ id: 'T01', title: 'Show 4,500 impressions on the card', status: 'todo', evidence: null }] };
+    expect(() => renderRecord(LIST, files({ '.bridgie/specs/founder/tasks.json': JSON.stringify(tasks) }), template, off)).toThrow(
+      /would publish a LinkedIn analytics figure: “.*4,500 impressions.*”/,
+    );
   });
 });
 
@@ -439,6 +505,8 @@ describe('the record from this repository (R64)', () => {
     expect(text).not.toMatch(/\bd14 ·|\bd21 ·/);
     for (const title of ['The bet', 'Decision log', 'Requirements', 'Design', 'Test results', 'Acceptance']) expect(html).toContain(`>${title}</h2>`);
     expect(text).toContain('r64 · ubiquitous · risk: security');
+    // Nothing in the owner's files today reads as an analytics figure, so nothing is changed (F1).
+    expect(text).not.toContain('[figure left out]');
   });
 
   it('fails the build and leaves no record behind, not even an old one, when the page would hold left-out text', () => {

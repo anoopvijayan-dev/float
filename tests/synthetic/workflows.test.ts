@@ -56,6 +56,15 @@ describe('the deploy workflow', () => {
     expect(deploy).toContain('git add docs\n');
   });
 
+  it('publishes only from main: a run started by hand on any other branch does nothing (F2)', () => {
+    // The job pushes HEAD to main with a write token, so a hand-started run on another branch would
+    // publish unreviewed code. The guard sits on the job, ahead of every step, and on the push itself.
+    const job = deploy.slice(deploy.indexOf('\n  build:\n'), deploy.indexOf('\n    steps:'));
+    expect(job).toMatch(/^\s+if: github\.ref == 'refs\/heads\/main'$/m);
+    const push = deploy.slice(deploy.indexOf('- name: Push the built docs/ to main'), deploy.indexOf('git push origin HEAD:main'));
+    expect(push).toContain('test "$GITHUB_REF" = refs/heads/main');
+  });
+
   it('may write only the repository contents, in the build job; the rest of the workflow reads', () => {
     expect(deploy).toMatch(/^permissions:\n\s+contents: read\n/m);
     expect(deploy.match(/: write\b/g)).toEqual([': write']);
