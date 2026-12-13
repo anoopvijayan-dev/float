@@ -1,5 +1,7 @@
-// The error boundary (R83). An unhandled error or promise rejection anywhere in the page stops the
-// game, and the shell shows the crash recovery screen (ui/crash.ts) in place of play. The screen
+// The error boundary (R83). An unhandled error or promise rejection in the game's own scripts stops
+// the game, and the shell shows the crash recovery screen (ui/crash.ts) in place of play. Errors
+// from scripts that are not the game's, such as those an in-app browser or an extension injects into
+// the page, are let pass, so they never end a game the player cannot reload (F3). The screen
 // offers an error report to copy, which holds only the error, the build id, the browser's name and
 // version, and the seed: no user agent, no game state, no company name. Nothing is sent anywhere.
 // Reloading from the last save is a page reload with a one-shot mark in this tab's session storage,
@@ -111,11 +113,47 @@ export interface ErrorSource {
   removeEventListener(type: string, listener: (event: Event) => void): void;
 }
 
+/** A script's address in a stack frame, as V8 ("at f (url:1:2)"), WebKit and Firefox ("f@url:1:2") write it. */
+const FRAME_URL = /([a-z][\w+.-]*:\/\/[^\s()@]+):\d+:\d+/gi;
+const SCRIPT_PATH = /\.(?:m?js|tsx?)$/;
+
 /**
- * Calls `onCrash` with the first unhandled error or rejection, then with nothing more. Returns a
- * function that stops watching.
+ * Whether a script address is the game's own: a script file served by the same site as the page.
+ * The page itself is not: the game has no inline script (its CSP forbids one), so a script the
+ * browser places in the page is injected by an in-app browser or an extension (F3).
  */
-export function watchUnhandled(target: ErrorSource, onCrash: (error: unknown) => void): () => void {
+export function ownScripts(pageHref: string): (url: string) => boolean {
+  let origin: string;
+  try {
+    origin = new URL(pageHref).origin;
+  } catch {
+    return () => false;
+  }
+  return (url) => {
+    try {
+      const u = new URL(url);
+      return u.origin === origin && SCRIPT_PATH.test(u.pathname);
+    } catch {
+      return false;
+    }
+  };
+}
+
+/** Whether any frame of a thrown value's stack runs through one of the game's own scripts. Never throws. */
+function stackIsOwn(error: unknown, isOwn: (url: string) => boolean): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const stack = read(error, 'stack');
+  if (typeof stack !== 'string') return false;
+  for (const match of stack.matchAll(FRAME_URL)) if (isOwn(match[1])) return true;
+  return false;
+}
+
+/**
+ * Calls `onCrash` with the first unhandled error or rejection, then with nothing more. Given
+ * `isOwn`, only an error raised in, or a rejection whose stack runs through, one of the game's own
+ * scripts counts; any other is let pass and watching goes on (F3). Returns a function that stops watching.
+ */
+export function watchUnhandled(target: ErrorSource, onCrash: (error: unknown) => void, isOwn?: (url: string) => boolean): () => void {
   let crashed = false;
   const crash = (error: unknown) => {
     if (crashed) return;
@@ -124,12 +162,17 @@ export function watchUnhandled(target: ErrorSource, onCrash: (error: unknown) =>
   };
   // An ErrorEvent and a PromiseRejectionEvent, read as plain records.
   const onError = (event: Event) => {
-    const { message, error } = event as unknown as { readonly message?: unknown; readonly error?: unknown };
+    const { message, error, filename } = event as unknown as { readonly message?: unknown; readonly error?: unknown; readonly filename?: unknown };
     const text = typeof message === 'string' ? message : '';
     if (isBenign(text)) return;
+    if (isOwn !== undefined && !(typeof filename === 'string' && isOwn(filename)) && !stackIsOwn(error, isOwn)) return;
     crash(error ?? text);
   };
-  const onRejection = (event: Event) => crash((event as unknown as { readonly reason?: unknown }).reason);
+  const onRejection = (event: Event) => {
+    const { reason } = event as unknown as { readonly reason?: unknown };
+    if (isOwn !== undefined && !stackIsOwn(reason, isOwn)) return;
+    crash(reason);
+  };
   target.addEventListener('error', onError);
   target.addEventListener('unhandledrejection', onRejection);
   return () => {
